@@ -29,3 +29,10 @@ Estado: diseño, sin código. Fuentes [O]: `SwiftUICore/DISENO-FRONTERA-CORE-UI.
 - **G2. Tecnología de render en Windows**: cómo dibujar de verdad (por ejemplo Direct2D, o un canvas propio). Sin esto no hay ventana real; la prueba headless sí funciona.
 - **G3. Texto**: composición real de texto (fuentes, saltos de línea) en Windows. Hace falta una interfaz de plataforma antes de la primera ventana.
 - **G4. Alcance de la primera versión**: qué controles entran primero. Propuesta: botón, interruptor, etiqueta, lista y campo de texto.
+
+## 6. Alcance de paridad (regla)
+- **Objetivo de paridad**: SwiftUI de macOS 15.8. Toda afirmación de paridad (controles, layout, gestos, animación) se refiere a ese binario y a sus oráculos.
+- **iOS** (UIKit, gestos táctiles, rutas de iOS) queda **fuera de paridad**. No se supone que coincide con macOS.
+- **Windows** no tiene paridad medida de comportamiento de controles. Ahí solo entran el backend de render y lo específico de la plataforma.
+- **No-op de iOS**: se permite solo donde un camino compartido necesite el punto de enganche. Cada no-op va marcado como «fuera de paridad (macOS 15.8)», describe el comportamiento que deja de existir, y una prueba comprueba que el camino no-op no se ejecuta en los caminos soportados. Evitar escribir código de iOS cuando no hace falta.
+- **Mapas de referencia**: `docs/MAPA-SWIFTUI-MOTOR.md` (llamadas al grafo) y `docs/MAPA-SWIFTUI-CORE.md` (dependencias no de grafo). Cada control debe cubrir solo las partes del núcleo que usa, según esos mapas.
