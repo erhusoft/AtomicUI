@@ -30,3 +30,21 @@ Método: funciones de `SwiftUI` cuyo nombre empieza por `SwiftUI.Button`, `Swift
 1. Decidir el dueño de los huecos: modificadores, geometría y accesibilidad.
 2. Medir cada hueco en el desensamblado y en el oráculo (igual que el resto del núcleo).
 3. Solo entonces escribir `Button`, `Toggle` y `Label` sobre SAGCore.
+
+## Sistema de modificadores (medido, núcleo)
+
+Funciones de `SwiftUICore` con `ModifiedContent` o `ViewModifier` en el nombre (1.012, sin metadatos ni witnesses). Sus llamadas a AttributeGraph se resuelven con la tabla de stubs (`core/stubs.txt`): **489 llamadas desde 164 funciones**.
+
+| Llamada a AG | Llamadas | Equivalente y estado |
+|---|---:|---|
+| `CreateWeakAttribute` | 149 | Débiles (`WeakAttribute`): **Cubierta** |
+| `CreateOffsetAttribute2` | 75 | Desplazamientos: **Parcial** |
+| `SubgraphShouldRecordTree`, `SubgraphBeginTreeElement`, `SubgraphEndTreeElement` | 59 + 59 + 43 | Árbol de depuración: **Fuera de alcance v1** |
+| `GraphGetValue` | 28 | Lectura: **Cubierta** |
+| `GraphMutateAttribute` | 23 | Mutación de cuerpo: **Cubierta** |
+| `MakeUniqueID` | 8 | Identidad de vista: **Hueco** |
+| `GraphGetCurrentAttribute` | 7 | Atributo actual: **Hueco** |
+| `GraphSetOutputValue` | 7 | Salida de regla con estado: **Cubierta** |
+| `TypeGetKind`, `SubgraphApply` | 4 + 4 | Metadatos y aplicación de subgrafo: **Parcial / no del grafo** |
+
+**Lectura**: los modificadores son sobre todo grafo ya cubierto. Los huecos reales son `GetCurrentAttribute` y `MakeUniqueID` (identidad de vista). El árbol de depuración queda fuera de la v1 por decisión de alcance.
