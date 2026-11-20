@@ -48,3 +48,21 @@ Funciones de `SwiftUICore` con `ModifiedContent` o `ViewModifier` en el nombre (
 | `TypeGetKind`, `SubgraphApply` | 4 + 4 | Metadatos y aplicación de subgrafo: **Parcial / no del grafo** |
 
 **Lectura**: los modificadores son sobre todo grafo ya cubierto. Los huecos reales son `GetCurrentAttribute` y `MakeUniqueID` (identidad de vista). El árbol de depuración queda fuera de la v1 por decisión de alcance.
+
+## Geometría (medido, núcleo)
+
+Llamadas a AttributeGraph desde las funciones de `SwiftUICore` de `GeometryProxy` (43 funciones) y `Path` (453 funciones, por nombre demasiado amplio; se refina después).
+
+| Llamada a AG | GeometryProxy | Path | Equivalente y estado |
+|---|---:|---:|---|
+| `WeakAttributeGetAttribute` | 20 | 2 | Débiles: **Cubierta** |
+| `GraphGetInputValue` (lector explícito) | 10 | — | `inputValue(of:for:)`: **Cubierta** |
+| `CreateWeakAttribute` | 6 | 7 | Débiles: **Cubierta** |
+| `GraphGetWeakValue` | 4 | — | Débiles: **Cubierta** |
+| `GraphGetValue` | — | 15 | Lectura: **Cubierta** |
+| `GraphSetOutputValue` / `GraphGetOutputValue` | — | 5 / 3 | Salidas de regla: **Cubierta** |
+| `GraphGetCurrentAttribute` | — | 3 | Atributo actual: **Hueco** (igual que en modificadores) |
+| `GraphWithUpdate` | 1 | — | Patrón `clear`/`set`: **Parcial** (`withUpdate`, C10) |
+| `SubgraphShouldRecordTree`, `BeginTreeElement` | — | 2 + 2 | Árbol de depuración: **Fuera de alcance v1** |
+
+**Lectura**: la geometría depende casi toda de grafo ya cubierto. El único hueco común con los modificadores es `GetCurrentAttribute`. Falta además el tipo `Path` en SAGCore, que es modelo de dibujo (no de grafo) y hay que decidir si va al núcleo o a la plataforma.
