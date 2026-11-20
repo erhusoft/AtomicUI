@@ -14,7 +14,7 @@ Estado: diseño, sin código. Fuentes [O]: `SwiftUICore/DISENO-FRONTERA-CORE-UI.
 - **D1. Controles compuestos, no primitivos**: cada control se construye con vistas de SAGCore (`Rectangle`, `Text`, `HStack`, `ZStack`, `Image`, estado). SAGUI no añade atributos ni reglas propias del grafo: solo describe vistas. Así el control hereda corte, layout y lista de dibujo ya medidos.
 - **D2. Escenas y ventanas sobre `ViewRenderer`**: una escena es un `GraphHost` más un `ViewRenderer` de plataforma. El contrato `ViewRenderer` (C10) no tiene tipos de plataforma; SAGUI lo implementa para Windows.
 - **D3. Plataforma detrás de interfaces**: texto (medida y composición) e imagen se piden a una interfaz de plataforma (`TextBackend`, `ImageBackend`), con una implementación headless para pruebas. Esto mantiene el núcleo libre de plataforma, como en la frontera.
-- **D4. Gestos concretos en SAGUI**: `DragGesture`, `LongPressGesture` y `TapGesture` viven en SAGUI, sobre la entrada de la plataforma. `[?]` la frontera dice que el motor de gestos es del núcleo; ver §5.
+- **D4. Gestos según Apple**: el motor de gestos (grafo de gestos, subgrafos, atributos indirectos, `TapGesture`, `ExclusiveGesture`, `SimultaneousGesture`) va en SAGCore, como en `SwiftUICore`. Los gestos concretos (`DragGesture`, `LongPressGesture`, `SequenceGesture`) van en SAGUI, como en `SwiftUI` [O, DISENO-FRONTERA-CORE-UI.md, fila «Gestos»].
 - **D5. Plataforma principal Windows ARM64**: el render real debe funcionar ahí. La tecnología de render no está decidida (§5).
 
 ## 4. Pruebas previstas (TDD, en orden)
@@ -25,7 +25,7 @@ Estado: diseño, sin código. Fuentes [O]: `SwiftUICore/DISENO-FRONTERA-CORE-UI.
 5. Un arrastre (`DragGesture`) actualiza un estado de vista y provoca un render.
 
 ## 5. Decisiones abiertas (para el dueño)
-- **G1. Motor de gestos**: la frontera lo pone en el núcleo, pero el análisis de la fase 9 encontró los gestos en el binario de `SwiftUI`. Elegir: (a) motor de gestos en SAGUI (lo que dice la práctica de este diseño), o (b) en SAGCore como la frontera. Mi recomendación es (a) y actualizar la frontera.
+- **G1. Motor de gestos: decidido según Apple.** Motor en SAGCore; gestos concretos en SAGUI. Corrige la propuesta anterior (motor en SAGUI), que no coincidía con el binario de Apple. Pendiente: diseñar el motor de gestos en SAGCore como paso propio, con su mapa de llamadas.
 - **G2. Tecnología de render en Windows**: cómo dibujar de verdad (por ejemplo Direct2D, o un canvas propio). Sin esto no hay ventana real; la prueba headless sí funciona.
 - **G3. Texto**: composición real de texto (fuentes, saltos de línea) en Windows. Hace falta una interfaz de plataforma antes de la primera ventana.
 - **G4. Alcance de la primera versión**: qué controles entran primero. Propuesta: botón, interruptor, etiqueta, lista y campo de texto.
