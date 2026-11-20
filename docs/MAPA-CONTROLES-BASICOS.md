@@ -66,3 +66,16 @@ Llamadas a AttributeGraph desde las funciones de `SwiftUICore` de `GeometryProxy
 | `SubgraphShouldRecordTree`, `BeginTreeElement` | — | 2 + 2 | Árbol de depuración: **Fuera de alcance v1** |
 
 **Lectura**: la geometría depende casi toda de grafo ya cubierto. El único hueco común con los modificadores es `GetCurrentAttribute`. Falta además el tipo `Path` en SAGCore, que es modelo de dibujo (no de grafo) y hay que decidir si va al núcleo o a la plataforma.
+
+## Accesibilidad y semántica (medido, núcleo)
+
+Funciones de `SwiftUICore` con `Semantics`, `SemanticFeature` o `Accessibility` en el nombre: 2.439 funciones (amplio; se refina después). Llamadas a AttributeGraph: **23 desde 15 funciones**.
+
+| Llamada a AG | Llamadas | Equivalente y estado |
+|---|---:|---|
+| `CompareValues` | 8 | Comparación de valores: **Cubierta** (`compare-values-*`) |
+| `SubgraphShouldRecordTree`, `BeginTreeElement`, `EndTreeElement` | 3 + 3 + 3 | Árbol de depuración: **Fuera de alcance v1** |
+| `GraphSetFlags` | 2 | Banderas de atributo: **Hueco** (igual que en el mapa del grafo) |
+| `CreateWeakAttribute` / `WeakAttributeGetAttribute` | 2 + 2 | Débiles: **Cubierta** |
+
+**Lectura**: la accesibilidad hace pocas llamadas al grafo; su dificultad real es el tamaño (2.439 funciones) y que no tiene dueño. Su único hueco de grafo es `SetFlags`, que ya está en la lista general.
