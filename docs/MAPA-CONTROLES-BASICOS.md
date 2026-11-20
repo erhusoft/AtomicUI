@@ -43,11 +43,11 @@ Funciones de `SwiftUICore` con `ModifiedContent` o `ViewModifier` en el nombre (
 | `GraphGetValue` | 28 | Lectura: **Cubierta** |
 | `GraphMutateAttribute` | 23 | Mutación de cuerpo: **Cubierta** |
 | `MakeUniqueID` | 8 | Identidad de vista: **Hueco** |
-| `GraphGetCurrentAttribute` | 7 | Atributo actual: **Hueco** |
+| `GraphGetCurrentAttribute` | 7 | Atributo actual: **Cubierta** (`get-current-attribute`) |
 | `GraphSetOutputValue` | 7 | Salida de regla con estado: **Cubierta** |
 | `TypeGetKind`, `SubgraphApply` | 4 + 4 | Metadatos y aplicación de subgrafo: **Parcial / no del grafo** |
 
-**Lectura**: los modificadores son sobre todo grafo ya cubierto. Los huecos reales son `GetCurrentAttribute` y `MakeUniqueID` (identidad de vista). El árbol de depuración queda fuera de la v1 por decisión de alcance.
+**Lectura**: los modificadores son sobre todo grafo ya cubierto. Los huecos reales son `MakeUniqueID` (identidad de vista); `GetCurrentAttribute` ya está cubierto. El árbol de depuración queda fuera de la v1 por decisión de alcance.
 
 ## Geometría (medido, núcleo)
 
@@ -61,7 +61,7 @@ Llamadas a AttributeGraph desde las funciones de `SwiftUICore` de `GeometryProxy
 | `GraphGetWeakValue` | 4 | — | Débiles: **Cubierta** |
 | `GraphGetValue` | — | 15 | Lectura: **Cubierta** |
 | `GraphSetOutputValue` / `GraphGetOutputValue` | — | 5 / 3 | Salidas de regla: **Cubierta** |
-| `GraphGetCurrentAttribute` | — | 3 | Atributo actual: **Hueco** (igual que en modificadores) |
+| `GraphGetCurrentAttribute` | — | 3 | Atributo actual: **Cubierta** (`get-current-attribute`) |
 | `GraphWithUpdate` | 1 | — | Patrón `clear`/`set`: **Parcial** (`withUpdate`, C10) |
 | `SubgraphShouldRecordTree`, `BeginTreeElement` | — | 2 + 2 | Árbol de depuración: **Fuera de alcance v1** |
 

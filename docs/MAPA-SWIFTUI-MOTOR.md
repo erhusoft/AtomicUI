@@ -17,7 +17,7 @@ Por qué importa: SwiftUI llama al grafo 5.944 veces. Un control que use una de 
 | `GraphGetWeakValue` | 178 | `WeakAttribute.value` | `weak-attribute-in-rule`, `weak-attribute-outside-rule` | **Cubierta** |
 | `CreateWeakAttribute` | 144 | `WeakAttribute(…)` | `weak-*` | **Cubierta** |
 | `GraphSetFlags` | 130 | `setFlags(_:for:)` (motor) | `set-flags-bit3-and-mask`, `set-flags-high-bits`, `cc-create-…-flags-scoped` (bits 0 a 7) | **Cubierta** (125 llamadas en SwiftUICore: 40 con valor constante cubiertos; 84 con valor calculado cubiertos por el mecanismo bit a bit) |
-| `GraphGetCurrentAttribute` | 107 | — (no hay equivalente público) | — | **Hueco** |
+| `GraphGetCurrentAttribute` | 107 | `Graph.currentAttribute` (motor) | `get-current-attribute` | **Cubierta** |
 | `SubgraphSetCurrent` | 94 | `withSubgraph` (`SetCurrent`) | `subgraph-*` | **Parcial** |
 | `SubgraphGetCurrent` | 89 | `Subgraph.current` | `subgraph-*` | **Parcial** |
 | `WeakAttributeGetAttribute` | 77 | `WeakAttribute.attribute` | `weak-*` | **Cubierta** |
@@ -26,7 +26,7 @@ Por qué importa: SwiftUI llama al grafo 5.944 veces. Un control que use una de 
 | `GraphSetValue` | 38 | `setValue(_:for:)` | `direct-edge-*` | **Cubierta** |
 | `GraphGetFlags` | 31 | — | — | **Hueco** |
 | `SubgraphIsValid` | 29 | `isValid` | `subgraph-*` | **Cubierta** |
-| `GraphCurrentAttributeWasModified` | 27 | — | — | **Hueco** |
+| `GraphCurrentAttributeWasModified` | 27 | `Graph.currentAttributeWasModified` (motor) | `current-attribute-was-modified`, `current-attribute-was-modified-invalidate` | **Cubierta** |
 | `SubgraphGetGraph` | 23 | `graph` de un subgrafo | `shared-context-subgraphs` | **Cubierta** |
 | `GraphMakeUniqueID` | 22 | — (identidad propia de SAGCore) | — | **No necesario** (política de la UI) |
 | `TupleElementOffset` | 21 | — (metadatos de tipo, no del grafo) | — | **No necesario** |
