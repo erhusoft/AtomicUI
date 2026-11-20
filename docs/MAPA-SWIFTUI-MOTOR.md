@@ -16,7 +16,7 @@ Por qué importa: SwiftUI llama al grafo 5.944 veces. Un control que use una de 
 | `GraphSetUpdate` | 253 | `Graph.setUpdate()` | `clear-set-update*` | **Cubierta** |
 | `GraphGetWeakValue` | 178 | `WeakAttribute.value` | `weak-attribute-in-rule`, `weak-attribute-outside-rule` | **Cubierta** |
 | `CreateWeakAttribute` | 144 | `WeakAttribute(…)` | `weak-*` | **Cubierta** |
-| `GraphSetFlags` | 130 | — (`setFlags` no está en SAG) | — | **Hueco** |
+| `GraphSetFlags` | 130 | `setFlags(_:for:)` (motor) | `set-flags-bit3-and-mask`, `set-flags-high-bits`, `cc-create-…-flags-scoped` (bits 0 a 7) | **Cubierta** (125 llamadas en SwiftUICore: 40 con valor constante cubiertos; 84 con valor calculado cubiertos por el mecanismo bit a bit) |
 | `GraphGetCurrentAttribute` | 107 | — (no hay equivalente público) | — | **Hueco** |
 | `SubgraphSetCurrent` | 94 | `withSubgraph` (`SetCurrent`) | `subgraph-*` | **Parcial** |
 | `SubgraphGetCurrent` | 89 | `Subgraph.current` | `subgraph-*` | **Parcial** |
