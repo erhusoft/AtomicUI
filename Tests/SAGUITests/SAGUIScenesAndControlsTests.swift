@@ -100,4 +100,29 @@ struct SAGUIScenesAndControlsTests {
         }
         #expect(list.body.axes == .vertical)
     }
+
+    @MainActor
+    @Test func sliderAndProgressViewBehavior() {
+        var sliderVal = 0.5
+        let binding = Binding(
+            get: { sliderVal },
+            set: { sliderVal = $0 }
+        )
+
+        let slider = Slider(value: binding, in: 0.0...10.0, step: 2.0) {
+            Text("Volume")
+        }
+        slider.updateValue(5.1)
+        // With step 2.0, nearest step to 5.1 from 0.0 is 6.0
+        #expect(binding.wrappedValue == 6.0)
+
+        slider.updateValue(15.0) // clamped to upperBound 10.0
+        #expect(binding.wrappedValue == 10.0)
+
+        let progress = ProgressView("Loading...", value: 45.0, total: 90.0)
+        #expect(progress.fractionCompleted == 0.5)
+
+        let indeterminate = ProgressView()
+        #expect(indeterminate.fractionCompleted == nil)
+    }
 }
