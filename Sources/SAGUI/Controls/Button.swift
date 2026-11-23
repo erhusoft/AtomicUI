@@ -4,15 +4,15 @@ import SAGCore
 public struct Button<Label: View>: View {
     public typealias Body = ModifiedContent<ButtonStyleConfiguration.Label, _OpacityModifier>
 
-    private let action: @MainActor () -> Void
+    private let action: () -> Void
     private let label: Label
 
-    public init(action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) {
+    public init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
         self.action = action
         self.label = label()
     }
 
-    public init(_ titleKey: String, action: @escaping @MainActor () -> Void) where Label == Text {
+    public init(_ titleKey: String, action: @escaping () -> Void) where Label == Text {
         self.action = action
         self.label = Text(titleKey)
     }
@@ -28,7 +28,6 @@ public struct Button<Label: View>: View {
     }
 
     /// Invokes the button's action explicitly.
-    @MainActor
     public func performAction() {
         action()
     }

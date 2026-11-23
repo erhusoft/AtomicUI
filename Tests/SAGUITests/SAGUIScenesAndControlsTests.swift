@@ -141,4 +141,47 @@ struct SAGUIScenesAndControlsTests {
         }
         let _ = nav.body
     }
+
+    @MainActor
+    @Test func stepperAndPickerBehavior() {
+        var count = 5
+        let countBinding = Binding(
+            get: { count },
+            set: { count = $0 }
+        )
+
+        let stepper = Stepper("Quantity", value: countBinding, in: 0...10, step: 2)
+        stepper.increment()
+        #expect(countBinding.wrappedValue == 7)
+
+        stepper.increment()
+        #expect(countBinding.wrappedValue == 9)
+
+        stepper.increment() // 9 + 2 = 11 > 10, so clamped to 9
+        #expect(countBinding.wrappedValue == 9)
+
+        stepper.decrement()
+        #expect(countBinding.wrappedValue == 7)
+
+        var selection = "Red"
+        let selBinding = Binding(
+            get: { selection },
+            set: { selection = $0 }
+        )
+
+        let picker = Picker("Color", selection: selBinding) {
+            Text("Red")
+            Text("Green")
+            Text("Blue")
+        }
+        #expect(selBinding.wrappedValue == "Red")
+
+        picker.select("Green")
+        #expect(selBinding.wrappedValue == "Green")
+        #expect(selection == "Green")
+
+        // Test navigationTitle modifier chaining
+        let titledView = Text("Hello").navigationTitle("Home Page")
+        #expect(titledView.content == Text("Hello"))
+    }
 }
