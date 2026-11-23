@@ -57,4 +57,28 @@ struct SAGUIScenesAndControlsTests {
         #expect(binding.wrappedValue)
         #expect(storedValue)
     }
+
+    @MainActor
+    @Test func labelAndDividerComposition() {
+        let label = Label("User Profile", systemImage: "person.circle")
+        let _ = label.body
+
+        let divider = Divider()
+        #expect(divider.body == Rectangle())
+    }
+
+    @MainActor
+    @Test func textFieldBindingMutation() {
+        var inputString = "initial"
+        let binding = Binding(
+            get: { inputString },
+            set: { inputString = $0 }
+        )
+
+        let _ = TextField("Search", text: binding, prompt: Text("Type query..."))
+        #expect(binding.wrappedValue == "initial")
+
+        binding.wrappedValue = "updated query"
+        #expect(inputString == "updated query")
+    }
 }
