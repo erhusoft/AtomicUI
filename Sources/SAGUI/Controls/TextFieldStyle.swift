@@ -1,0 +1,43 @@
+import SAGCore
+
+/// A type that applies standard interaction behavior and a custom appearance to all text fields within a view hierarchy (`SwiftUI.TextFieldStyle`).
+public protocol TextFieldStyle: Sendable {
+}
+
+/// The default text field style (`SwiftUI.DefaultTextFieldStyle`).
+public struct DefaultTextFieldStyle: TextFieldStyle {
+    public init() {}
+}
+
+/// A text field style with no adornment (`SwiftUI.PlainTextFieldStyle`).
+public struct PlainTextFieldStyle: TextFieldStyle {
+    public init() {}
+}
+
+/// A text field style that displays a rounded border (`SwiftUI.RoundedBorderTextFieldStyle`).
+public struct RoundedBorderTextFieldStyle: TextFieldStyle {
+    public init() {}
+}
+
+/// A text field style that displays a square border (`SwiftUI.SquareBorderTextFieldStyle`).
+public struct SquareBorderTextFieldStyle: TextFieldStyle {
+    public init() {}
+}
+
+struct TextFieldStyleKey: EnvironmentKey {
+    static let defaultValue: any TextFieldStyle = DefaultTextFieldStyle()
+}
+
+extension EnvironmentValues {
+    var textFieldStyle: any TextFieldStyle {
+        get { self[TextFieldStyleKey.self] }
+        set { self[TextFieldStyleKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Sets the style for text fields within this view hierarchy.
+    public func textFieldStyle<S: TextFieldStyle>(_ style: S) -> some View {
+        environment(\.textFieldStyle, style)
+    }
+}

@@ -25,7 +25,7 @@ public struct ButtonStyleConfiguration {
 }
 
 /// A type that applies standard interaction behavior and a custom appearance to all buttons within a view hierarchy (`SwiftUI.ButtonStyle`).
-public protocol ButtonStyle {
+public protocol ButtonStyle: Sendable {
     /// A view that represents the appearance of a button.
     associatedtype Body: View
 
@@ -43,3 +43,60 @@ public struct DefaultButtonStyle: ButtonStyle {
     }
 }
 
+/// A button style that applies a border (`SwiftUI.BorderedButtonStyle`).
+public struct BorderedButtonStyle: ButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.7 : 1.0)
+    }
+}
+
+/// A button style that applies no border (`SwiftUI.BorderlessButtonStyle`).
+public struct BorderlessButtonStyle: ButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.6 : 1.0)
+    }
+}
+
+/// A button style that doesn't style or decorate its content (`SwiftUI.PlainButtonStyle`).
+public struct PlainButtonStyle: ButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.8 : 1.0)
+    }
+}
+
+/// A button style that fills the button with a prominent tint color (`SwiftUI.BorderedProminentButtonStyle`).
+public struct BorderedProminentButtonStyle: ButtonStyle {
+    public init() {}
+
+    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        configuration.label
+            .opacity(configuration.isPressed ? 0.8 : 1.0)
+    }
+}
+
+struct ButtonStyleKey: EnvironmentKey {
+    static let defaultValue: any ButtonStyle = DefaultButtonStyle()
+}
+
+extension EnvironmentValues {
+    var buttonStyle: any ButtonStyle {
+        get { self[ButtonStyleKey.self] }
+        set { self[ButtonStyleKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Sets the style for buttons within this view hierarchy.
+    public func buttonStyle<S: ButtonStyle>(_ style: S) -> some View {
+        environment(\.buttonStyle, style)
+    }
+}
