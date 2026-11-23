@@ -184,4 +184,26 @@ struct SAGUIScenesAndControlsTests {
         let titledView = Text("Hello").navigationTitle("Home Page")
         #expect(titledView.content == Text("Hello"))
     }
+
+    @MainActor
+    @Test func formMenuAndTabViewComposition() {
+        let form = Form {
+            Section("Account") {
+                TextField("Username", text: Binding(get: { "user" }, set: { _ in }))
+            }
+        }
+        #expect(form.body.axes == .vertical)
+
+        let menu = Menu("Options") {
+            Button("Action 1") {}
+            Button("Action 2") {}
+        }
+        #expect(menu.label == Text("Options"))
+
+        let tabView = TabView {
+            Text("Tab 1").tabItem { Label("First", systemImage: "1.circle") }
+            Text("Tab 2").tabItem { Label("Second", systemImage: "2.circle") }
+        }
+        let _ = tabView.body
+    }
 }
