@@ -125,4 +125,20 @@ struct SAGUIScenesAndControlsTests {
         let indeterminate = ProgressView()
         #expect(indeterminate.fractionCompleted == nil)
     }
+
+    @MainActor
+    @Test func sectionAndNavigationStackComposition() {
+        let section = Section("Header Title") {
+            Text("Content 1")
+            Text("Content 2")
+        }
+        #expect(section.header == Text("Header Title"))
+
+        let nav = NavigationStack {
+            List {
+                NavigationLink("Details", destination: Text("Detail View"))
+            }
+        }
+        let _ = nav.body
+    }
 }
