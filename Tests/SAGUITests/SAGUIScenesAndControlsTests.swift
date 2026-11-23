@@ -81,4 +81,23 @@ struct SAGUIScenesAndControlsTests {
         binding.wrappedValue = "updated query"
         #expect(inputString == "updated query")
     }
+
+    @MainActor
+    @Test func scrollViewAndListComposition() {
+        let scroll = ScrollView(.horizontal, showsIndicators: false) {
+            HStack {
+                Text("Item 1")
+                Text("Item 2")
+            }
+        }
+        #expect(scroll.axes == .horizontal)
+        #expect(!scroll.showsIndicators)
+
+        let list = List {
+            Text("Row 1")
+            Text("Row 2")
+            Text("Row 3")
+        }
+        #expect(list.body.axes == .vertical)
+    }
 }
