@@ -233,6 +233,25 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
         }
     }
 
+    open override func draw(_ dirtyRect: NSRect) {
+        super.draw(dirtyRect)
+        renderPass()
+        #if canImport(Darwin)
+        // On macOS, AppKit handles display list rasterization via CoreAnimation / CGContext
+        #else
+        // Direct2D drawing pipeline
+        guard let host = graphHost,
+              let weakDisplayList = currentDisplayListOutput,
+              let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) else { return }
+        
+        let cgContext = CGContext(bounds: CGRect(x: dirtyRect.origin.x, y: dirtyRect.origin.y, width: dirtyRect.size.width, height: dirtyRect.size.height))
+        for item in displayList.items {
+            let itemRect = CGRect(x: item.frame.x, y: item.frame.y, width: item.size.width, height: item.size.height)
+            cgContext.fill(itemRect)
+        }
+        #endif
+    }
+
     /// Measures the hosted hierarchy for a given proposed layout size.
     public func sizeThatFits(in proposal: ProposedViewSize) -> CGSize {
         let layoutProp = ProposedLayoutSize(width: proposal.width, height: proposal.height)

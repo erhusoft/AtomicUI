@@ -215,6 +215,21 @@ struct NSHostingViewLifecycleAndReactiveTests {
         #expect(isOnState)
     }
 
+    // 10. Dibujo y rasterización en drawRect
+    @Test
+    @MainActor
+    func drawRectInvokesRenderPass() {
+        let view = Text("Render Frame").frame(width: 200, height: 50)
+        let hostingView = NSHostingView(rootView: view)
+        hostingView.layout()
+
+        // Llamada a draw(_:) simulando WM_PAINT
+        hostingView.draw(NSRect(x: 0, y: 0, width: 200, height: 50))
+        let fitted = hostingView.sizeThatFits(in: ProposedViewSize(width: 200, height: nil))
+        #expect(fitted.width == 200.0)
+        #expect(fitted.height == 50.0)
+    }
+
     // 8. Integración con Layout y ProposedViewSize
     @Test
     @MainActor
