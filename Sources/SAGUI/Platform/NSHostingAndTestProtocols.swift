@@ -80,9 +80,15 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
     }
     #endif
 
+    #if canImport(Darwin)
     public override init(frame: NSRect) {
         fatalError("init(frame:) has not been implemented. Use init(rootView:)")
     }
+    #else
+    public override init(frame: WinAppKit.NSRect) {
+        fatalError("init(frame:) has not been implemented. Use init(rootView:)")
+    }
+    #endif
 
     private func setupHost() {
         let host = GraphHost()

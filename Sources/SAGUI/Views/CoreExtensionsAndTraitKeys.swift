@@ -1,6 +1,12 @@
 import Foundation
 import SAGCore
 
+#if !canImport(Darwin)
+public final class NSItemProvider: @unchecked Sendable {
+    public init() {}
+}
+#endif
+
 // MARK: - Accessibility Rotor Content Extensions
 
 /// Optional accessibility rotor content (`SwiftUI.AccessibilityOptionalRotorContent`).

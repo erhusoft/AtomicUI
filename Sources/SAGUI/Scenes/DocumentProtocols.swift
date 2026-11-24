@@ -19,6 +19,13 @@ public struct UTType: Equatable, Hashable, Sendable {
     public static let data = UTType("public.data")
 }
 #endif
+
+#if !canImport(Darwin)
+public final class FileWrapper: @unchecked Sendable {
+    public init() {}
+    public init(regularFileWithContents contents: Data) {}
+}
+#endif
 import SAGCore
 
 // MARK: - DocumentBaseBox Protocol

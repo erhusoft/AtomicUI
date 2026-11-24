@@ -102,11 +102,13 @@ public struct WindowControlButton: View {
                 }
             }
             #elseif os(Windows)
-            guard let window = NSApplication.shared.windows.first else { return }
-            switch btnType {
-            case .close: window.close()
-            case .minimize: window.miniaturize(nil)
-            case .maximize: window.zoom(nil)
+            Task { @MainActor in
+                guard let window = NSApplication.shared.windows.first else { return }
+                switch btnType {
+                case .close: window.close()
+                case .minimize: window.miniaturize(nil)
+                case .maximize: window.zoom(nil)
+                }
             }
             #endif
         }) {
