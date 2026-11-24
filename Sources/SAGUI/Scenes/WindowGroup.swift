@@ -38,17 +38,18 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
     /// Instantiates a native window hosting this content scene.
     @MainActor
     public func makeNativeWindow() -> NSWindow {
+        let chromeRoot = _WindowChromeRootView(title: title, content: content)
+        let hostingView = NSHostingView(rootView: chromeRoot)
         #if canImport(Darwin)
-        let hostingView = NSHostingView(rootView: content)
         let window = NSWindow(
             contentRect: NSRect(x: 100, y: 100, width: 800, height: 600),
-            styleMask: [.titled, .closable, .resizable, .miniaturizable],
+            styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
         #else
-        let chromeRoot = _WindowChromeRootView(title: title, content: content)
-        let hostingView = NSHostingView(rootView: chromeRoot)
         let window = NSWindow(
             contentRect: NSRect(x: 100, y: 100, width: 800, height: 600),
             styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
