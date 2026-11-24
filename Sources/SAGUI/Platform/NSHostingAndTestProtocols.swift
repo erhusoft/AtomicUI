@@ -163,7 +163,7 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
         }
     }
 
-    open func layout() {
+    open override func layout() {
         renderPass()
     }
 
