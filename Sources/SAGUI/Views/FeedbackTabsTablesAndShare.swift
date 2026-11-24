@@ -374,6 +374,20 @@ public struct TabCustomizationBehavior: Sendable, Hashable {
 /// An object representing tab view customization state (`SwiftUI.TabViewCustomization`).
 public struct TabViewCustomization: Sendable, Hashable {
     public init() {}
+
+    /// Customization options for tab view sections (`SwiftUI.TabViewCustomization.SectionCustomization`).
+    public struct SectionCustomization: Sendable, Hashable {
+        public var isHidden: Bool
+
+        public init(isHidden: Bool = false) {
+            self.isHidden = isHidden
+        }
+    }
+
+    public subscript(section id: String) -> SectionCustomization {
+        get { SectionCustomization() }
+        set {}
+    }
 }
 
 // MARK: - TableColumnCustomization, TableColumnCustomizationBehavior, TableColumnForEach
