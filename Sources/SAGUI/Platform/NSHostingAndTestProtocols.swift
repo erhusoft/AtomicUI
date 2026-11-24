@@ -107,6 +107,9 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
             guard let self else { return }
             #if canImport(Darwin)
             self.needsLayout = true
+            #else
+            self.needsDisplay = true
+            self.renderPass()
             #endif
         }
 
@@ -215,13 +218,33 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
 
     /// Evaluates interactive targets at `point` and invokes their bound actions.
     private func dispatchActionAt(point: LayoutPoint) {
-        // If rootView itself is an actionable Button or Toggle
-        if let button = rootView as? (any _ButtonActionTrigger) {
-            button._triggerAction()
+        // Traverse the view hierarchy iteratively to find and trigger interactive elements
+        var queue: [Any] = [rootView]
+        var triggered = false
+
+        while !queue.isEmpty && !triggered {
+            let item = queue.removeFirst()
+            if let button = item as? (any _ButtonActionTrigger) {
+                button._triggerAction()
+                triggered = true
+                break
+            } else if let toggle = item as? (any _ToggleActionTrigger) {
+                toggle._triggerToggle()
+                triggered = true
+                break
+            }
+
+            let mirror = Mirror(reflecting: item)
+            for child in mirror.children {
+                queue.append(child.value)
+            }
+        }
+
+        if triggered {
             renderPass()
-        } else if let toggle = rootView as? (any _ToggleActionTrigger) {
-            toggle._triggerToggle()
-            renderPass()
+            #if !canImport(Darwin)
+            self.needsDisplay = true
+            #endif
         }
     }
 
