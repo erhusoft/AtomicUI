@@ -17,6 +17,16 @@ public struct Button<Label: View>: View {
         self.label = Text(titleKey)
     }
 
+    public init(_ titleKey: String, role: ButtonRole?, action: @escaping () -> Void) where Label == Text {
+        self.action = action
+        self.label = Text(titleKey)
+    }
+
+    public init(role: ButtonRole?, action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
+        self.action = action
+        self.label = label()
+    }
+
     public var body: ModifiedContent<ButtonStyleConfiguration.Label, _OpacityModifier> {
         // Built on pure SAGCore primitives and gesture host triggers [DISENO-SAGUI.md §3 D1]
         let config = ButtonStyleConfiguration(
