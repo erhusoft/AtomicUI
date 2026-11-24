@@ -96,9 +96,49 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
     open override var fittingSize: NSSize {
         NSSize(width: frame.size.width, height: frame.size.height)
     }
+
+    open override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+    }
+
+    open override func mouseUp(with event: NSEvent) {
+        super.mouseUp(with: event)
+    }
+
+    open override func mouseDragged(with event: NSEvent) {
+        super.mouseDragged(with: event)
+    }
+
+    open override func keyDown(with event: NSEvent) {
+        super.keyDown(with: event)
+    }
+
+    open override func keyUp(with event: NSEvent) {
+        super.keyUp(with: event)
+    }
     #else
     open var fittingSize: NSSize {
         NSSize(width: frame.size.width, height: frame.size.height)
+    }
+
+    open override func mouseDown(with event: NSEvent) {
+        super.mouseDown(with: event)
+    }
+
+    open override func mouseUp(with event: NSEvent) {
+        super.mouseUp(with: event)
+    }
+
+    open override func mouseDragged(with event: NSEvent) {
+        super.mouseDragged(with: event)
+    }
+
+    open override func keyDown(with event: NSEvent) {
+        super.keyDown(with: event)
+    }
+
+    open override func keyUp(with event: NSEvent) {
+        super.keyUp(with: event)
     }
     #endif
 }
