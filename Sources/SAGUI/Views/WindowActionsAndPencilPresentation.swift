@@ -1,5 +1,9 @@
 import Foundation
+#if canImport(CoreGraphics)
 import CoreGraphics
+#elseif canImport(WinCoreGraphics)
+import WinCoreGraphics
+#endif
 import SAGCore
 
 // MARK: - OpenSettingsAction, OpenWindowAction, PushWindowAction, RefreshAction
