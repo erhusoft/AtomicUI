@@ -206,3 +206,4 @@ public struct AccessibilityRotorEntry<ID: Hashable>: Identifiable {
         self.id = id
     }
 }
+extension AccessibilityRotorEntry: Sendable where ID: Sendable {}

@@ -240,6 +240,19 @@ public struct FetchRequest<Result>: DynamicProperty where Result: Sendable {
     public var wrappedValue: FetchedResults<Result> {
         FetchedResults<Result>()
     }
+
+    /// Configuration for a fetch request (`SwiftUI.FetchRequest.Configuration`).
+    public struct Configuration: Sendable {
+        public var entityName: String
+        public var sortDescriptors: [String]
+        public var predicateFormat: String?
+
+        public init(entityName: String, sortDescriptors: [String] = [], predicateFormat: String? = nil) {
+            self.entityName = entityName
+            self.sortDescriptors = sortDescriptors
+            self.predicateFormat = predicateFormat
+        }
+    }
 }
 
 /// A property wrapper type that retrieves sectioned entities from a persistent store (`SwiftUI.SectionedFetchRequest`).
@@ -257,6 +270,19 @@ public struct SectionedFetchRequest<SectionIdentifier: Hashable & Sendable, Resu
 
     public var wrappedValue: [FetchedResults<Result>] {
         []
+    }
+
+    /// Configuration for a sectioned fetch request (`SwiftUI.SectionedFetchRequest.Configuration`).
+    public struct Configuration: Sendable {
+        public var sectionIdentifier: SectionIdentifier
+        public var sortDescriptors: [String]
+        public var predicateFormat: String?
+
+        public init(sectionIdentifier: SectionIdentifier, sortDescriptors: [String] = [], predicateFormat: String? = nil) {
+            self.sectionIdentifier = sectionIdentifier
+            self.sortDescriptors = sortDescriptors
+            self.predicateFormat = predicateFormat
+        }
     }
 }
 

@@ -30,6 +30,15 @@ public struct PresentationDetent: Hashable, Equatable, Sendable {
     public static func height(_ height: Double) -> PresentationDetent {
         PresentationDetent(id: .height(height))
     }
+
+    /// Context for calculating custom presentation detents (`SwiftUI.PresentationDetent.Context`).
+    public struct Context: Sendable {
+        public var maxDetentValue: Double
+
+        public init(maxDetentValue: Double = 0) {
+            self.maxDetentValue = maxDetentValue
+        }
+    }
 }
 
 /// An anchor for popover presentation (`SwiftUI.PopoverAttachmentAnchor`).
