@@ -38,8 +38,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
     /// Instantiates a native window hosting this content scene.
     @MainActor
     public func makeNativeWindow() -> NSWindow {
-        let chromeRoot = _WindowChromeRootView(title: title, content: content)
-        let hostingView = NSHostingView(rootView: chromeRoot)
+        let hostingView = NSHostingView(rootView: content)
         #if canImport(Darwin)
         let window = NSWindow(
             contentRect: NSRect(x: 100, y: 100, width: 800, height: 600),

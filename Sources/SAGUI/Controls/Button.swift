@@ -2,6 +2,7 @@ import SAGCore
 
 /// Internal protocol for triggering button actions from hosting containers.
 public protocol _ButtonActionTrigger {
+    var _buttonLabelText: String? { get }
     func _triggerAction()
 }
 
@@ -11,25 +12,30 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
 
     private let action: () -> Void
     private let label: Label
+    public let _buttonLabelText: String?
 
     public init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
         self.action = action
         self.label = label()
+        self._buttonLabelText = nil
     }
 
     public init(_ titleKey: String, action: @escaping () -> Void) where Label == Text {
         self.action = action
         self.label = Text(titleKey)
+        self._buttonLabelText = titleKey
     }
 
     public init(_ titleKey: String, role: ButtonRole?, action: @escaping () -> Void) where Label == Text {
         self.action = action
         self.label = Text(titleKey)
+        self._buttonLabelText = titleKey
     }
 
     public init(role: ButtonRole?, action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
         self.action = action
         self.label = label()
+        self._buttonLabelText = nil
     }
 
     public var body: ModifiedContent<ButtonStyleConfiguration.Label, _OpacityModifier> {
