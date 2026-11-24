@@ -170,6 +170,18 @@ extension View {
 
 // MARK: - Table View
 
+/// A table row content container whose rows are dynamically generated (`SwiftUI.DynamicTableRowContent`).
+public protocol DynamicTableRowContent<TableRowValue>: TableRowContent where Value == TableRowValue {
+    associatedtype TableRowValue: Identifiable
+}
+
+/// A modifier applied to table row content (`SwiftUI._TableRowContentModifier`).
+public protocol _TableRowContentModifier {
+    associatedtype Content: TableRowContent
+    associatedtype Body: TableRowContent
+    func body(content: Content) -> Body
+}
+
 /// A container that presents rows of data arranged in columns (`SwiftUI.Table`).
 public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue>>: View {
     public let data: [RowValue]
