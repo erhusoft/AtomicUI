@@ -2,6 +2,17 @@ import SAGCore
 
 /// A type that applies standard interaction behavior and a custom appearance to all text fields within a view hierarchy (`SwiftUI.TextFieldStyle`).
 public protocol TextFieldStyle: Sendable {
+    associatedtype _Body: View = Never
+    typealias _Label = _TextFieldStyleLabel
+
+    @ViewBuilder
+    func _body(configuration: TextField<Self._Label>) -> Self._Body
+}
+
+extension TextFieldStyle where Self._Body == Never {
+    public func _body(configuration: TextField<Self._Label>) -> Never {
+        fatalError("Primitive TextFieldStyle._body cannot be evaluated directly")
+    }
 }
 
 /// The default text field style (`SwiftUI.DefaultTextFieldStyle`).

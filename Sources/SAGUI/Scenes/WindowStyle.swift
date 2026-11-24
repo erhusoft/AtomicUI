@@ -9,7 +9,9 @@ public protocol _LimitedAvailabilitySceneMarker {}
 // MARK: - WindowStyle Protocol
 
 /// A specification for the appearance and behavior of windows (`SwiftUI.WindowStyle`).
-public protocol WindowStyle: Sendable {}
+public protocol WindowStyle: Sendable {
+    associatedtype _Body: View = Never
+}
 
 // MARK: - Built-in Window Styles
 
