@@ -246,16 +246,41 @@ public enum MenuOrder: Sendable, Hashable {
     case priority
 }
 
+#if canImport(Darwin)
+// MARK: - NSApplicationDelegateAdaptor and Bridging Options
+/// A property wrapper that coordinates application lifecycle events with an NSApplication delegate (`SwiftUI.NSApplicationDelegateAdaptor`).
+@propertyWrapper
+public struct NSApplicationDelegateAdaptor<DelegateType: NSObject>: DynamicProperty {
+    public var wrappedValue: DelegateType
+
+    public init(_ delegateType: DelegateType.Type = DelegateType.self) {
+        self.wrappedValue = delegateType.init()
+    }
+
+    public init(_ makeDelegate: () -> DelegateType) {
+        self.wrappedValue = makeDelegate()
+    }
+}
+#else
+public protocol _AppKitDelegate: AnyObject {
+    init()
+}
+
 // MARK: - NSApplicationDelegateAdaptor and Bridging Options
 /// A property wrapper that coordinates application lifecycle events with an NSApplication delegate (`SwiftUI.NSApplicationDelegateAdaptor`).
 @propertyWrapper
 public struct NSApplicationDelegateAdaptor<DelegateType: AnyObject>: DynamicProperty {
     public var wrappedValue: DelegateType
 
-    public init(_ delegateType: DelegateType.Type) where DelegateType: NSObject {
+    public init(_ delegateType: DelegateType.Type = DelegateType.self) where DelegateType: _AppKitDelegate {
         self.wrappedValue = delegateType.init()
     }
+
+    public init(_ makeDelegate: () -> DelegateType) {
+        self.wrappedValue = makeDelegate()
+    }
 }
+#endif
 
 /// Options controlling bridging behavior for NSHostingScene (`SwiftUI.NSHostingSceneBridgingOptions`).
 public struct NSHostingSceneBridgingOptions: OptionSet, Sendable, Hashable {
