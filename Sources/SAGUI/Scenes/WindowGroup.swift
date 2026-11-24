@@ -57,6 +57,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         if let titleText = title {
             window.title = "\(titleText)"
         }
+        hostingView.frame = NSRect(x: 0, y: 0, width: 800, height: 600)
         window.contentView = hostingView
         return window
     }

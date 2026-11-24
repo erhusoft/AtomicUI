@@ -240,12 +240,16 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
         // On macOS, AppKit handles display list rasterization via CoreAnimation / CGContext
         #else
         // Direct2D / DirectWrite drawing pipeline
-        guard let host = graphHost,
-              let weakDisplayList = currentDisplayListOutput,
-              let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) else { return }
-        
         let targetBackend = window?.renderTarget
         let cgContext = CGContext(bounds: CGRect(x: dirtyRect.origin.x, y: dirtyRect.origin.y, width: dirtyRect.size.width, height: dirtyRect.size.height), renderTarget: targetBackend)
+        
+        guard let host = graphHost,
+              let weakDisplayList = currentDisplayListOutput,
+              let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) else {
+            cgContext.flush()
+            return
+        }
+        
         for item in displayList.items {
             let itemRect = CGRect(x: item.frame.x, y: item.frame.y, width: item.size.width, height: item.size.height)
             if let content = item.content {
