@@ -25,7 +25,7 @@ public struct AccessibilitySystemRotor: Equatable, Hashable, Sendable {
 }
 
 /// A container of entries built by `AccessibilityRotorContentBuilder`.
-public struct AccessibilityRotorContent<ID: Hashable> {
+public struct AccessibilityRotorContent<ID: Hashable>: _AccessibilityRotorContentProtocol {
     public var entries: [AccessibilityRotorEntry<ID>]
 
     public init(entries: [AccessibilityRotorEntry<ID>] = []) {
