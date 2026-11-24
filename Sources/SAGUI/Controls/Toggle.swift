@@ -1,7 +1,12 @@
 import SAGCore
 
+/// Internal protocol for triggering toggle actions from hosting containers.
+public protocol _ToggleActionTrigger {
+    @MainActor func _triggerToggle()
+}
+
 /// A control that toggles between on and off states (`SwiftUI.Toggle`).
-public struct Toggle<Label: View>: View {
+public struct Toggle<Label: View>: View, _ToggleActionTrigger {
     public typealias Body = HStack<TupleView<(Label, Spacer, Text)>>
 
     @Binding private var isOn: Bool
@@ -29,5 +34,10 @@ public struct Toggle<Label: View>: View {
     @MainActor
     public func toggle() {
         isOn.toggle()
+    }
+
+    @MainActor
+    public func _triggerToggle() {
+        toggle()
     }
 }

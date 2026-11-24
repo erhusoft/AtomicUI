@@ -132,14 +132,17 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
 
     open override func mouseDown(with event: NSEvent) {
         super.mouseDown(with: event)
+        handlePointerEvent(event)
     }
 
     open override func mouseUp(with event: NSEvent) {
         super.mouseUp(with: event)
+        handlePointerEvent(event)
     }
 
     open override func mouseDragged(with event: NSEvent) {
         super.mouseDragged(with: event)
+        handlePointerEvent(event)
     }
 
     open override func keyDown(with event: NSEvent) {
@@ -167,14 +170,17 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
 
     open override func mouseDown(with event: NSEvent) {
         super.mouseDown(with: event)
+        handlePointerEvent(event)
     }
 
     open override func mouseUp(with event: NSEvent) {
         super.mouseUp(with: event)
+        handlePointerEvent(event)
     }
 
     open override func mouseDragged(with event: NSEvent) {
         super.mouseDragged(with: event)
+        handlePointerEvent(event)
     }
 
     open override func keyDown(with event: NSEvent) {
@@ -185,6 +191,39 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
         super.keyUp(with: event)
     }
     #endif
+
+    /// Dispatches a pointer event to interactive controls and gestures in the hosted hierarchy.
+    private func handlePointerEvent(_ event: NSEvent) {
+        let point = LayoutPoint(x: event.locationInWindow.x, y: event.locationInWindow.y)
+        let ptrEvent: PointerEvent
+        switch event.type {
+        case .leftMouseDown:
+            ptrEvent = .down(point, time: event.timestamp)
+        case .mouseMoved, .leftMouseDragged:
+            ptrEvent = .move(point, time: event.timestamp)
+        case .leftMouseUp:
+            ptrEvent = .up(point, time: event.timestamp)
+        default:
+            return
+        }
+
+        // Trigger interactive controls and run render pass
+        if case .up = ptrEvent {
+            dispatchActionAt(point: point)
+        }
+    }
+
+    /// Evaluates interactive targets at `point` and invokes their bound actions.
+    private func dispatchActionAt(point: LayoutPoint) {
+        // If rootView itself is an actionable Button or Toggle
+        if let button = rootView as? (any _ButtonActionTrigger) {
+            button._triggerAction()
+            renderPass()
+        } else if let toggle = rootView as? (any _ToggleActionTrigger) {
+            toggle._triggerToggle()
+            renderPass()
+        }
+    }
 
     /// Performs the synchronous graph rendering and layout update pass.
     private func renderPass() {

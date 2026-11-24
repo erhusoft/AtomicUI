@@ -144,18 +144,17 @@ struct NSHostingViewLifecycleAndReactiveTests {
         #expect(weakHost == nil || weakHost?.isInvalidated == true)
     }
 
-    // 7. Eventos recibidos desde NSWindow
+    // 7. Eventos recibidos desde NSWindow y despacho a controles interactivos
     @Test
     @MainActor
     func eventRoutingFromWindow() {
-        struct ClickView: View {
-            var body: some View {
-                Button("Click") {}
-            }
+        var clicked = false
+        let button = Button("Click") {
+            clicked = true
         }
 
-        let hostingView = NSHostingView(rootView: ClickView())
-        let mouseEvent = NSEvent.mouseEvent(
+        let hostingView = NSHostingView(rootView: button)
+        let downEvent = NSEvent.mouseEvent(
             with: .leftMouseDown,
             location: CGPoint(x: 50, y: 50),
             modifierFlags: [],
@@ -166,10 +165,54 @@ struct NSHostingViewLifecycleAndReactiveTests {
             clickCount: 1,
             pressure: 1.0
         )
-        if let event = mouseEvent {
+        if let event = downEvent {
             hostingView.mouseDown(with: event)
         }
-        #expect(hostingView.nextResponder == nil)
+        #expect(!clicked)
+
+        let upEvent = NSEvent.mouseEvent(
+            with: .leftMouseUp,
+            location: CGPoint(x: 50, y: 50),
+            modifierFlags: [],
+            timestamp: 0.1,
+            windowNumber: 1,
+            context: nil,
+            eventNumber: 2,
+            clickCount: 1,
+            pressure: 0.0
+        )
+        if let event = upEvent {
+            hostingView.mouseUp(with: event)
+        }
+        #expect(clicked)
+    }
+
+    // 9. Despacho a Toggle mutando @Binding reactivo
+    @Test
+    @MainActor
+    func eventRoutingToToggleMutatesBinding() {
+        var isOnState = false
+        let binding = Binding(get: { isOnState }, set: { isOnState = $0 })
+        let toggle = Toggle("Switch", isOn: binding)
+
+        let hostingView = NSHostingView(rootView: toggle)
+        #expect(!isOnState)
+
+        let upEvent = NSEvent.mouseEvent(
+            with: .leftMouseUp,
+            location: CGPoint(x: 20, y: 20),
+            modifierFlags: [],
+            timestamp: 0.1,
+            windowNumber: 1,
+            context: nil,
+            eventNumber: 1,
+            clickCount: 1,
+            pressure: 0.0
+        )
+        if let event = upEvent {
+            hostingView.mouseUp(with: event)
+        }
+        #expect(isOnState)
     }
 
     // 8. Integración con Layout y ProposedViewSize

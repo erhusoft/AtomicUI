@@ -1,7 +1,12 @@
 import SAGCore
 
+/// Internal protocol for triggering button actions from hosting containers.
+public protocol _ButtonActionTrigger {
+    func _triggerAction()
+}
+
 /// A control that initiates an action (`SwiftUI.Button`).
-public struct Button<Label: View>: View {
+public struct Button<Label: View>: View, _ButtonActionTrigger {
     public typealias Body = ModifiedContent<ButtonStyleConfiguration.Label, _OpacityModifier>
 
     private let action: () -> Void
@@ -39,6 +44,10 @@ public struct Button<Label: View>: View {
 
     /// Invokes the button's action explicitly.
     public func performAction() {
+        action()
+    }
+
+    public func _triggerAction() {
         action()
     }
 }
