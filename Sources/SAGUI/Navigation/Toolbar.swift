@@ -26,9 +26,7 @@ public struct ToolbarItemPlacement: Equatable, Hashable, Sendable {
 }
 
 /// An item that can be placed in a toolbar (`SwiftUI.ToolbarItem`).
-public struct ToolbarItem<ID: Sendable, Content: View>: View {
-    public typealias Body = Content
-
+public struct ToolbarItem<ID: Sendable, Content: View>: View, ToolbarContent {
     public let id: ID?
     public let placement: ToolbarItemPlacement
     public let content: Content
@@ -52,15 +50,17 @@ public struct ToolbarItem<ID: Sendable, Content: View>: View {
         self.content = content()
     }
 
-    public var body: Content {
+    public var body: some View {
         content
+    }
+
+    public var toolbarBody: _EmptyToolbarContent {
+        _EmptyToolbarContent()
     }
 }
 
 /// A group of toolbar items (`SwiftUI.ToolbarItemGroup`).
-public struct ToolbarItemGroup<Content: View>: View {
-    public typealias Body = Content
-
+public struct ToolbarItemGroup<Content: View>: View, ToolbarContent {
     public let placement: ToolbarItemPlacement
     public let content: Content
 
@@ -72,8 +72,12 @@ public struct ToolbarItemGroup<Content: View>: View {
         self.content = content()
     }
 
-    public var body: Content {
+    public var body: some View {
         content
+    }
+
+    public var toolbarBody: _EmptyToolbarContent {
+        _EmptyToolbarContent()
     }
 }
 
