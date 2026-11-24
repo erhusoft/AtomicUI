@@ -10,6 +10,7 @@ let package = Package(
     dependencies: [
         .package(path: "../AttributeGraph"),
         .package(path: "../SwiftUICore"),
+        .package(path: "../AppKit"),
     ],
     targets: [
         .target(
@@ -17,6 +18,7 @@ let package = Package(
             dependencies: [
                 .product(name: "SwiftAttributeGraph", package: "AttributeGraph"),
                 .product(name: "SAGCore", package: "SwiftUICore"),
+                .product(name: "WinAppKit", package: "AppKit"),
             ]
         ),
         .testTarget(
