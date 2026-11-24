@@ -38,8 +38,8 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
     /// Instantiates a native window hosting this content scene.
     @MainActor
     public func makeNativeWindow() -> NSWindow {
-        let hostingView = NSHostingView(rootView: content)
         #if canImport(Darwin)
+        let hostingView = NSHostingView(rootView: content)
         let window = NSWindow(
             contentRect: NSRect(x: 100, y: 100, width: 800, height: 600),
             styleMask: [.titled, .closable, .resizable, .miniaturizable],
@@ -47,6 +47,8 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
             defer: false
         )
         #else
+        let chromeRoot = _WindowChromeRootView(title: title, content: content)
+        let hostingView = NSHostingView(rootView: chromeRoot)
         let window = NSWindow(
             contentRect: NSRect(x: 100, y: 100, width: 800, height: 600),
             styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
@@ -68,5 +70,53 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         let window = makeNativeWindow()
         window.makeKeyAndOrderFront(nil)
         return [window]
+    }
+}
+
+/// Internal wrapper that automatically injects the titlebar and window controls in environments requiring custom chrome.
+public struct _WindowChromeRootView<Content: View>: View {
+    public let title: Text?
+    public let content: Content
+
+    public init(title: Text?, content: Content) {
+        self.title = title
+        self.content = content
+    }
+
+    public var body: some View {
+        VStack(spacing: 0) {
+            // Automatic macOS-style or Windows-style titlebar chrome
+            HStack(spacing: 12) {
+                #if os(Windows)
+                if let title {
+                    title
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(Color.black)
+                        .padding(.leading, 12)
+                }
+                Spacer()
+                WindowControlButtons()
+                #else
+                WindowControlButtons()
+                if let title {
+                    Spacer()
+                    title
+                        .font(.system(size: 13, weight: .semibold))
+                    Spacer()
+                } else {
+                    Spacer()
+                }
+                #endif
+            }
+            .frame(height: 38)
+            .background(Color(white: 0.96))
+            .windowDragHandle()
+
+            Divider()
+
+            // User application content
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }

@@ -79,11 +79,32 @@ extension _SceneModifier where Self.Body == Never {
     }
 }
 
+public extension WindowToolbarStyle where Self == DefaultWindowToolbarStyle {
+    static var automatic: DefaultWindowToolbarStyle { DefaultWindowToolbarStyle() }
+}
+
+public extension WindowToolbarStyle where Self == UnifiedWindowToolbarStyle {
+    static var unified: UnifiedWindowToolbarStyle { UnifiedWindowToolbarStyle() }
+}
+
+public extension WindowToolbarStyle where Self == UnifiedCompactWindowToolbarStyle {
+    static var unifiedCompact: UnifiedCompactWindowToolbarStyle { UnifiedCompactWindowToolbarStyle() }
+}
+
+public extension WindowToolbarStyle where Self == ExpandedWindowToolbarStyle {
+    static var expanded: ExpandedWindowToolbarStyle { ExpandedWindowToolbarStyle() }
+}
+
 // MARK: - Scene Modifiers
 
 public extension Scene {
     /// Sets the style for windows created by this scene.
     func windowStyle<S: WindowStyle>(_ style: S) -> some Scene {
+        self
+    }
+
+    /// Sets the style for toolbars in windows created by this scene.
+    func windowToolbarStyle<S: WindowToolbarStyle>(_ style: S) -> some Scene {
         self
     }
 
