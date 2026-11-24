@@ -57,9 +57,9 @@ public enum SquareAzimuth: Equatable, Hashable, Sendable {
 
 /// An action that performs a zoom gesture on an accessibility element (`SwiftUI.AccessibilityZoomGestureAction`).
 public struct AccessibilityZoomGestureAction: Equatable, Sendable {
-    public var scale: CGFloat
+    public var scale: SAGCore.CGFloat
 
-    public init(scale: CGFloat = 1.0) {
+    public init(scale: SAGCore.CGFloat = 1.0) {
         self.scale = scale
     }
 }

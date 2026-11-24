@@ -16,9 +16,9 @@ public struct DropProposal: Sendable, Equatable, Hashable {
 
 /// Information about the current state of a drag and drop operation (`SwiftUI.DropInfo`).
 public struct DropInfo: Sendable {
-    public let location: CGPoint
+    public let location: SAGCore.CGPoint
 
-    public init(location: CGPoint) {
+    public init(location: SAGCore.CGPoint) {
         self.location = location
     }
 }
