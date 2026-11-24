@@ -98,6 +98,17 @@ public struct TextSelection: Sendable, Hashable {
     public init(range: Range<Int>) {
         self.range = range
     }
+
+    /// Indices collection within a text selection (`SwiftUI.TextSelection.Indices`).
+    public struct Indices: Sendable, Hashable {
+        public var start: Int
+        public var end: Int
+
+        public init(start: Int = 0, end: Int = 0) {
+            self.start = start
+            self.end = end
+        }
+    }
 }
 
 // MARK: - TimelineView

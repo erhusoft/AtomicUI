@@ -49,9 +49,36 @@ public struct SequenceGesture<First: Gesture, Second: Gesture>: Gesture {
 /// A collection of spatial input events (`SwiftUI.SpatialEventCollection`).
 public struct SpatialEventCollection: RandomAccessCollection, Sendable {
     public struct Event: Sendable, Hashable {
+        public struct ID: Sendable, Hashable {
+            public var value: UUID
+            public init(value: UUID = UUID()) {
+                self.value = value
+            }
+        }
+
+        public enum Kind: Sendable, Hashable {
+            case touch
+            case pointer
+            case indirect
+        }
+
+        public struct InputDevicePose: Sendable, Hashable {
+            public var position: CGPoint
+            public init(position: CGPoint = .zero) {
+                self.position = position
+            }
+        }
+
+        public var id: ID
+        public var kind: Kind
         public var location: CGPoint
-        public init(location: CGPoint = .zero) {
+        public var devicePose: InputDevicePose
+
+        public init(id: ID = ID(), kind: Kind = .touch, location: CGPoint = .zero, devicePose: InputDevicePose = InputDevicePose()) {
+            self.id = id
+            self.kind = kind
             self.location = location
+            self.devicePose = devicePose
         }
     }
 

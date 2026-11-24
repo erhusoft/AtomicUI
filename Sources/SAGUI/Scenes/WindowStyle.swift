@@ -70,6 +70,13 @@ public protocol _SceneModifier {
     @MainActor @SceneBuilder func body(content: _SceneModifier_Content<Self>) -> Self.Body
 }
 
+extension _SceneModifier where Self.Body == Never {
+    @MainActor
+    public func body(content: _SceneModifier_Content<Self>) -> Never {
+        fatalError("\(Self.self) is a primitive _SceneModifier and has no body")
+    }
+}
+
 // MARK: - Scene Modifiers
 
 public extension Scene {
