@@ -49,7 +49,13 @@ public struct BorderedButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.7 : 1.0)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(Color(white: configuration.isPressed ? 0.90 : 0.96))
+            )
+            .opacity(configuration.isPressed ? 0.8 : 1.0)
     }
 }
 
@@ -79,7 +85,13 @@ public struct BorderedProminentButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
         configuration.label
-            .opacity(configuration.isPressed ? 0.8 : 1.0)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(Color(red: 0.0, green: 0.48, blue: 1.0, opacity: configuration.isPressed ? 0.8 : 1.0))
+            )
+            .opacity(configuration.isPressed ? 0.85 : 1.0)
     }
 }
 
