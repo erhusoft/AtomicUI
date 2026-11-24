@@ -49,10 +49,11 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         #else
         let window = NSWindow(
             contentRect: NSRect(x: 100, y: 100, width: 800, height: 600),
-            styleMask: [.titled, .closable, .resizable, .miniaturizable],
+            styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )
+        window.titlebarAppearsTransparent = true
         #endif
         if let titleText = title {
             window.title = "\(titleText)"
