@@ -39,20 +39,75 @@ public enum __App: Sendable, Equatable, Hashable {
 
 // MARK: - NSHosting Family (Classes)
 
+#if os(Windows)
+import WinAppKit
+#else
+import AppKit
+#endif
+@_spi(Host) import SAGCore
+
 /// An AppKit view that hosts a SwiftUI view hierarchy (`SwiftUI.NSHostingView`).
 @MainActor
-open class NSHostingView<Content: View>: @unchecked Sendable {
-    public var rootView: Content
+open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
+    public var rootView: Content {
+        didSet {
+            rendererHost?.invalidateProperties(.rootView, mayDeferUpdate: false)
+            #if canImport(Darwin)
+            needsLayout = true
+            #endif
+        }
+    }
+
+    private var rendererHost: HeadlessViewRenderer?
 
     public init(rootView: Content) {
         self.rootView = rootView
+        super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
+        setupHost()
     }
+
+    #if canImport(Darwin)
+    public required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+    #endif
+
+    public override init(frame: NSRect) {
+        fatalError("init(frame:) has not been implemented. Use init(rootView:)")
+    }
+
+    private func setupHost() {
+        let graphHost = GraphHost()
+        self.rendererHost = HeadlessViewRenderer(host: graphHost)
+    }
+
+    #if canImport(Darwin)
+    open override func layout() {
+        super.layout()
+        _ = rendererHost?.render(at: Time(seconds: 0)) { _ in }
+    }
+    #else
+    open func layout() {
+        _ = rendererHost?.render(at: Time(seconds: 0)) { _ in }
+    }
+    #endif
+
+    #if canImport(Darwin)
+    open override var fittingSize: NSSize {
+        NSSize(width: frame.size.width, height: frame.size.height)
+    }
+    #else
+    open var fittingSize: NSSize {
+        NSSize(width: frame.size.width, height: frame.size.height)
+    }
+    #endif
 }
 
 /// An AppKit view controller that hosts a SwiftUI view hierarchy (`SwiftUI.NSHostingController`).
 @MainActor
 open class NSHostingController<Content: View>: @unchecked Sendable {
     public var rootView: Content
+    public private(set) lazy var view: NSHostingView<Content> = NSHostingView(rootView: rootView)
 
     public init(rootView: Content) {
         self.rootView = rootView

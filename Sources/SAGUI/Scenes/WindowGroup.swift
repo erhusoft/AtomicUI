@@ -1,4 +1,9 @@
 import SAGCore
+#if os(Windows)
+import WinAppKit
+#else
+import AppKit
+#endif
 
 /// A scene that presents a group of identically structured windows (`SwiftUI.WindowGroup`).
 public struct WindowGroup<Content: View>: Scene {
@@ -28,5 +33,31 @@ public struct WindowGroup<Content: View>: Scene {
 
     public var body: Never {
         fatalError("WindowGroup.body cannot be evaluated directly")
+    }
+
+    /// Instantiates a native window hosting this content scene.
+    @MainActor
+    public func makeNativeWindow() -> NSWindow {
+        let hostingView = NSHostingView(rootView: content)
+        #if canImport(Darwin)
+        let window = NSWindow(
+            contentRect: NSRect(x: 100, y: 100, width: 800, height: 600),
+            styleMask: [.titled, .closable, .resizable, .miniaturizable],
+            backing: .buffered,
+            defer: false
+        )
+        #else
+        let window = NSWindow(
+            contentRect: NSRect(x: 100, y: 100, width: 800, height: 600),
+            styleMask: [.titled, .closable, .resizable, .miniaturizable],
+            backing: .buffered,
+            defer: false
+        )
+        #endif
+        if let titleText = title {
+            window.title = "\(titleText)"
+        }
+        window.contentView = hostingView
+        return window
     }
 }

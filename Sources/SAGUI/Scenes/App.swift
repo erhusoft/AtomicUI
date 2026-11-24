@@ -1,4 +1,7 @@
 import SAGCore
+#if os(Windows)
+import WinAppKit
+#endif
 
 /// A type that represents the structure and behavior of an app (`SwiftUI.App`).
 @MainActor
@@ -18,5 +21,8 @@ extension App {
     public static func main() {
         let app = Self()
         _ = app.body
+        #if os(Windows)
+        NSApp.run()
+        #endif
     }
 }
