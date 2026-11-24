@@ -64,7 +64,7 @@ struct SAGUIScenesAndControlsTests {
         let _ = label.body
 
         let divider = Divider()
-        #expect(divider.body == Rectangle())
+        #expect(divider.body == Color(white: 0.85).frame(height: 1))
     }
 
     @MainActor
