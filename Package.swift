@@ -8,12 +8,14 @@ let package = Package(
         .library(name: "SAGUI", targets: ["SAGUI"]),
     ],
     dependencies: [
+        .package(path: "../AttributeGraph"),
         .package(path: "../SwiftUICore"),
     ],
     targets: [
         .target(
             name: "SAGUI",
             dependencies: [
+                .product(name: "SwiftAttributeGraph", package: "AttributeGraph"),
                 .product(name: "SAGCore", package: "SwiftUICore"),
             ]
         ),

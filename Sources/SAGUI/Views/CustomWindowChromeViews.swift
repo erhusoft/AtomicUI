@@ -102,7 +102,12 @@ public struct WindowControlButton: View {
                 }
             }
             #elseif os(Windows)
-            // Under WinAppKit
+            guard let window = NSApplication.shared.windows.first else { return }
+            switch btnType {
+            case .close: window.close()
+            case .minimize: window.miniaturize(nil)
+            case .maximize: window.zoom(nil)
+            }
             #endif
         }) {
             ZStack {

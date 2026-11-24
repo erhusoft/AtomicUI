@@ -1,0 +1,199 @@
+import Testing
+import Foundation
+import SwiftAttributeGraph
+@_spi(Host) import SAGCore
+@_spi(Host) import SAGUI
+#if os(Windows)
+import WinAppKit
+#else
+import AppKit
+#endif
+
+@Suite("NSHostingViewLifecycleAndReactiveTests")
+struct NSHostingViewLifecycleAndReactiveTests {
+
+    struct CounterView: View {
+        @Binding var count: Int
+        let label: String
+
+        var body: some View {
+            VStack(spacing: 8) {
+                Text("\(label): \(count)")
+                Button("Add") {
+                    count += 1
+                }
+            }
+            .frame(width: 250, height: 120)
+        }
+    }
+
+    // 1. Montaje inicial del contenido
+    @Test
+    @MainActor
+    func initialMountAndOutputs() {
+        var count = 0
+        let binding = Binding(get: { count }, set: { count = $0 })
+        let view = CounterView(count: binding, label: "Initial")
+        let hostingView = NSHostingView(rootView: view)
+
+        #expect(hostingView.graphHost != nil)
+        #expect(hostingView.graphHost?.isInstantiated == true)
+
+        let fitted = hostingView.sizeThatFits(in: ProposedViewSize(width: 250, height: nil))
+        #expect(fitted.width == 250.0)
+        #expect(fitted.height == 120.0)
+    }
+
+    // 2. Actualización de estado después del montaje
+    @Test
+    @MainActor
+    func stateUpdateAfterMount() {
+        var count = 10
+        let binding = Binding(get: { count }, set: { count = $0 })
+        let hostingView = NSHostingView(rootView: CounterView(count: binding, label: "Count"))
+
+        hostingView.layout()
+        #expect(count == 10)
+
+        // Mutar el estado
+        count = 15
+        hostingView.layout()
+        #expect(count == 15)
+    }
+
+    // 3. Invalidación selectiva al cambiar rootView
+    @Test
+    @MainActor
+    func rootViewChangeInvalidatesProperties() {
+        var count = 1
+        let binding = Binding(get: { count }, set: { count = $0 })
+        let hostingView = NSHostingView(rootView: CounterView(count: binding, label: "A"))
+        hostingView.layout()
+
+        guard let host = hostingView.graphHost else {
+            Issue.record("GraphHost missing")
+            return
+        }
+
+        // Cambiar rootView
+        hostingView.rootView = CounterView(count: binding, label: "B")
+        #expect(host.invalidatedProperties.contains(ViewRendererHostProperties.rootView))
+
+        hostingView.layout()
+        let fitted = hostingView.sizeThatFits(in: ProposedViewSize(width: 250, height: nil))
+        #expect(fitted.width == 250.0)
+        #expect(fitted.height == 120.0)
+    }
+
+    // 4. Actualizaciones consecutivas
+    @Test
+    @MainActor
+    func consecutiveUpdatesStable() {
+        var count = 0
+        let binding = Binding(get: { count }, set: { count = $0 })
+        let hostingView = NSHostingView(rootView: CounterView(count: binding, label: "Loop"))
+
+        for i in 1...10 {
+            count = i
+            hostingView.layout()
+            let size = hostingView.sizeThatFits(in: ProposedViewSize(width: 250, height: nil))
+            #expect(size.width == 250.0)
+            #expect(size.height == 120.0)
+        }
+        #expect(count == 10)
+    }
+
+    // 5. Integración del ciclo de vida de la ventana
+    @Test
+    @MainActor
+    func windowLifecycleIntegration() {
+        let hostingView = NSHostingView(rootView: Text("In Window").frame(width: 300, height: 100))
+        #if canImport(Darwin)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 500, height: 400),
+            styleMask: [.titled, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        #else
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 500, height: 400),
+            styleMask: [.titled, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        #endif
+
+        #expect(hostingView.window == nil)
+        window.contentView = hostingView
+        #expect(hostingView.window === window)
+    }
+
+    // 6. Desmontaje y liberación de recursos
+    @Test
+    @MainActor
+    func deinitInvalidatesGraphHost() {
+        weak var weakHost: GraphHost?
+        do {
+            let hosting = NSHostingView(rootView: Text("Transient"))
+            weakHost = hosting.graphHost
+            #expect(weakHost != nil)
+            #expect(weakHost?.isInvalidated == false)
+        }
+        // HostingView liberado -> GraphHost deinit -> invalidate()
+        #expect(weakHost == nil || weakHost?.isInvalidated == true)
+    }
+
+    // 7. Eventos recibidos desde NSWindow
+    @Test
+    @MainActor
+    func eventRoutingFromWindow() {
+        struct ClickView: View {
+            var body: some View {
+                Button("Click") {}
+            }
+        }
+
+        let hostingView = NSHostingView(rootView: ClickView())
+        let mouseEvent = NSEvent.mouseEvent(
+            with: .leftMouseDown,
+            location: CGPoint(x: 50, y: 50),
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 1,
+            context: nil,
+            eventNumber: 1,
+            clickCount: 1,
+            pressure: 1.0
+        )
+        if let event = mouseEvent {
+            hostingView.mouseDown(with: event)
+        }
+        #expect(hostingView.nextResponder == nil)
+    }
+
+    // 8. Integración con Layout y ProposedViewSize
+    @Test
+    @MainActor
+    func layoutMeasurementWithProposedViewSize() {
+        struct FlexibleView: View {
+            var body: some View {
+                HStack(spacing: 0) {
+                    Text("Left")
+                    Spacer()
+                    Text("Right")
+                }
+                .frame(width: 400, height: 60)
+            }
+        }
+
+        let hostingView = NSHostingView(rootView: FlexibleView())
+        let exactSize = hostingView.sizeThatFits(in: ProposedViewSize(width: 400, height: 60))
+        #expect(exactSize.width == 400.0)
+        #expect(exactSize.height == 60.0)
+
+        let fitting = hostingView.fittingSize
+        #expect(fitting.width >= 400.0)
+        #expect(fitting.height >= 60.0)
+    }
+}

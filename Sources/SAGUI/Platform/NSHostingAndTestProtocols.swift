@@ -44,6 +44,7 @@ import WinAppKit
 #else
 import AppKit
 #endif
+import SwiftAttributeGraph
 @_spi(Host) import SAGCore
 
 /// An AppKit view that hosts a SwiftUI view hierarchy (`SwiftUI.NSHostingView`).
@@ -51,6 +52,9 @@ import AppKit
 open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
     public var rootView: Content {
         didSet {
+            if let host = graphHost, let input = rootViewInput {
+                host.data.graph.setValue(rootView, for: input)
+            }
             rendererHost?.invalidateProperties(.rootView, mayDeferUpdate: false)
             #if canImport(Darwin)
             needsLayout = true
@@ -58,7 +62,11 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
         }
     }
 
+    @_spi(Host) public private(set) var graphHost: GraphHost?
     private var rendererHost: HeadlessViewRenderer?
+    private var rootViewInput: Attribute<Content>?
+    private var currentLayoutOutput: WeakAttribute<LayoutComputer>?
+    private var currentDisplayListOutput: WeakAttribute<DisplayList>?
 
     public init(rootView: Content) {
         self.rootView = rootView
@@ -77,24 +85,49 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
     }
 
     private func setupHost() {
-        let graphHost = GraphHost()
-        self.rendererHost = HeadlessViewRenderer(host: graphHost)
+        let host = GraphHost()
+        self.graphHost = host
+        self.rendererHost = HeadlessViewRenderer(host: host)
+
+        host.onInstantiateOutputs = { [weak self] h in
+            guard let self else { return }
+            let outputs = h.makeRootView(self.rootView) { val, inputs in
+                self.rootViewInput = val.value
+                return Content._makeView(view: val, inputs: inputs)
+            }
+            if let layoutAttr = outputs[LayoutOutputKey.self] {
+                self.currentLayoutOutput = WeakAttribute(layoutAttr)
+            }
+            if let displayListAttr = outputs[DisplayListOutputKey.self] {
+                self.currentDisplayListOutput = WeakAttribute(displayListAttr)
+            }
+        }
+
+        host.onUpdateCallback = { [weak self] in
+            guard let self else { return }
+            #if canImport(Darwin)
+            self.needsLayout = true
+            #endif
+        }
+
+        host.instantiateIfNeeded()
     }
 
     #if canImport(Darwin)
+    open override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil {
+            layout()
+        }
+    }
+
     open override func layout() {
         super.layout()
-        _ = rendererHost?.render(at: Time(seconds: 0)) { _ in }
+        renderPass()
     }
-    #else
-    open func layout() {
-        _ = rendererHost?.render(at: Time(seconds: 0)) { _ in }
-    }
-    #endif
 
-    #if canImport(Darwin)
     open override var fittingSize: NSSize {
-        NSSize(width: frame.size.width, height: frame.size.height)
+        calculateFittingSize(proposal: ProposedLayoutSize(width: frame.size.width, height: nil))
     }
 
     open override func mouseDown(with event: NSEvent) {
@@ -117,8 +150,19 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
         super.keyUp(with: event)
     }
     #else
+    open override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil {
+            layout()
+        }
+    }
+
+    open func layout() {
+        renderPass()
+    }
+
     open var fittingSize: NSSize {
-        NSSize(width: frame.size.width, height: frame.size.height)
+        calculateFittingSize(proposal: ProposedLayoutSize(width: frame.size.width, height: nil))
     }
 
     open override func mouseDown(with event: NSEvent) {
@@ -141,6 +185,32 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
         super.keyUp(with: event)
     }
     #endif
+
+    /// Performs the synchronous graph rendering and layout update pass.
+    private func renderPass() {
+        guard let renderer = rendererHost else { return }
+        renderer.render(at: Time(seconds: 0)) { h in
+            h.instantiateIfNeeded()
+        }
+    }
+
+    /// Measures the hosted hierarchy for a given proposed layout size.
+    public func sizeThatFits(in proposal: ProposedViewSize) -> CGSize {
+        let layoutProp = ProposedLayoutSize(width: proposal.width, height: proposal.height)
+        let measured = calculateFittingSize(proposal: layoutProp)
+        return CGSize(width: measured.width, height: measured.height)
+    }
+
+    private func calculateFittingSize(proposal: ProposedLayoutSize) -> NSSize {
+        renderPass()
+        guard let host = graphHost,
+              let weakLayout = currentLayoutOutput,
+              let computer: LayoutComputer = host.readWeakRootOutput(weakLayout) else {
+            return NSSize(width: frame.size.width, height: frame.size.height)
+        }
+        let measured = computer.engine.size(proposal)
+        return NSSize(width: measured.width, height: measured.height)
+    }
 }
 
 /// An AppKit view controller that hosts a SwiftUI view hierarchy (`SwiftUI.NSHostingController`).
