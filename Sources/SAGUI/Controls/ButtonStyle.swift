@@ -95,6 +95,13 @@ public struct BorderedProminentButtonStyle: ButtonStyle {
     }
 }
 
+extension ButtonStyle where Self == BorderedButtonStyle {
+    /// A button style that applies a border.
+    public static var bordered: BorderedButtonStyle {
+        BorderedButtonStyle()
+    }
+}
+
 extension ButtonStyle where Self == BorderlessButtonStyle {
     /// A button style that applies no border.
     public static var borderless: BorderlessButtonStyle {
