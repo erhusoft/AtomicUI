@@ -22,6 +22,10 @@ public struct FocusedValues: @unchecked Sendable {
             storage[ObjectIdentifier(key)] = newValue
         }
     }
+
+    public subscript<Value>(dynamicMember keyPath: KeyPath<FocusedValues, Value?>) -> Value? {
+        nil
+    }
 }
 
 // MARK: - ImmersionStyle Protocol & Implementations
