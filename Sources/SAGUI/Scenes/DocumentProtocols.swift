@@ -4,7 +4,21 @@ import CoreGraphics
 #elseif canImport(WinCoreGraphics)
 import WinCoreGraphics
 #endif
+#if canImport(UniformTypeIdentifiers)
 import UniformTypeIdentifiers
+#else
+public struct UTType: Equatable, Hashable, Sendable {
+    public var identifier: String
+
+    public init(_ identifier: String) {
+        self.identifier = identifier
+    }
+
+    public static let plainText = UTType("public.plain-text")
+    public static let utf8PlainText = UTType("public.utf8-plain-text")
+    public static let data = UTType("public.data")
+}
+#endif
 import SAGCore
 
 // MARK: - DocumentBaseBox Protocol

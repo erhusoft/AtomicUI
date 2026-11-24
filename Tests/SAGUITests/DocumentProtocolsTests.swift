@@ -1,6 +1,8 @@
 import Testing
 import Foundation
+#if canImport(UniformTypeIdentifiers)
 import UniformTypeIdentifiers
+#endif
 import SAGCore
 @testable import SAGUI
 
