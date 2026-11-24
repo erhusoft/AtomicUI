@@ -6,7 +6,7 @@ import AppKit
 #endif
 
 /// A scene that presents a group of identically structured windows (`SwiftUI.WindowGroup`).
-public struct WindowGroup<Content: View>: Scene {
+public struct WindowGroup<Content: View>: Scene, _SceneInternal {
     public typealias Body = Never
 
     public let id: String?
@@ -59,5 +59,12 @@ public struct WindowGroup<Content: View>: Scene {
         }
         window.contentView = hostingView
         return window
+    }
+
+    @MainActor
+    public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        let window = makeNativeWindow()
+        window.makeKeyAndOrderFront(nil)
+        return [window]
     }
 }

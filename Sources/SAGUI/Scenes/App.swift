@@ -20,9 +20,12 @@ extension App {
     /// Initializes and runs the app.
     public static func main() {
         let app = Self()
-        _ = app.body
+        let scene = app.body
         #if os(Windows)
+        let _ = scene._makeAndPresentNativeWindows()
         NSApp.run()
+        #else
+        let _ = scene
         #endif
     }
 }
