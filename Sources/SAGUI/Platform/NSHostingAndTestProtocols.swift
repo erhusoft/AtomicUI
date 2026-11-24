@@ -65,8 +65,8 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
     @_spi(Host) public private(set) var graphHost: GraphHost?
     private var rendererHost: HeadlessViewRenderer?
     private var rootViewInput: Attribute<Content>?
-    private var currentLayoutOutput: WeakAttribute<LayoutComputer>?
-    private var currentDisplayListOutput: WeakAttribute<DisplayList>?
+    @_spi(Host) public private(set) var currentLayoutOutput: WeakAttribute<LayoutComputer>?
+    @_spi(Host) public private(set) var currentDisplayListOutput: WeakAttribute<DisplayList>?
 
     public init(rootView: Content) {
         self.rootView = rootView
@@ -239,16 +239,59 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
         #if canImport(Darwin)
         // On macOS, AppKit handles display list rasterization via CoreAnimation / CGContext
         #else
-        // Direct2D drawing pipeline
+        // Direct2D / DirectWrite drawing pipeline
         guard let host = graphHost,
               let weakDisplayList = currentDisplayListOutput,
               let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) else { return }
         
-        let cgContext = CGContext(bounds: CGRect(x: dirtyRect.origin.x, y: dirtyRect.origin.y, width: dirtyRect.size.width, height: dirtyRect.size.height))
+        let targetBackend = window?.renderTarget
+        let cgContext = CGContext(bounds: CGRect(x: dirtyRect.origin.x, y: dirtyRect.origin.y, width: dirtyRect.size.width, height: dirtyRect.size.height), renderTarget: targetBackend)
         for item in displayList.items {
             let itemRect = CGRect(x: item.frame.x, y: item.frame.y, width: item.size.width, height: item.size.height)
-            cgContext.fill(itemRect)
+            if let content = item.content {
+                switch content {
+                case .fillRect(let r, let g, let b, let a):
+                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
+                    cgContext.fill(itemRect)
+                case .strokeRect(let r, let g, let b, let a, let width):
+                    cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
+                    cgContext.setLineWidth(width)
+                    cgContext.stroke(itemRect)
+                case .roundedRect(let cornerRadius, let r, let g, let b, let a):
+                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
+                    cgContext.fillRoundedRect(in: itemRect, cornerRadius: cornerRadius)
+                case .ellipse(let r, let g, let b, let a):
+                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
+                    cgContext.fillEllipse(in: itemRect)
+                case .capsule(let r, let g, let b, let a):
+                    let radius = min(itemRect.size.width, itemRect.size.height) / 2
+                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
+                    cgContext.fillRoundedRect(in: itemRect, cornerRadius: radius)
+                case .path(_, let r, let g, let b, let a, let isStroke, let lineWidth):
+                    if isStroke {
+                        cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
+                        cgContext.setLineWidth(lineWidth)
+                        cgContext.stroke(itemRect)
+                    } else {
+                        cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
+                        cgContext.fill(itemRect)
+                    }
+                case .text(let string, let fontName, let fontSize, _, _, let r, let g, let b, let a):
+                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
+                    let line = CTLine(text: string, font: CTFont(name: fontName, size: fontSize))
+                    line.draw(in: cgContext, at: CGPoint(x: itemRect.origin.x, y: itemRect.origin.y))
+                case .image:
+                    cgContext.fill(itemRect)
+                case .linearGradient:
+                    cgContext.fill(itemRect)
+                case .layer(let opacity, _):
+                    cgContext.setAlpha(opacity)
+                }
+            } else {
+                cgContext.fill(itemRect)
+            }
         }
+        cgContext.flush()
         #endif
     }
 

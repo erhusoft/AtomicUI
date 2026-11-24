@@ -254,4 +254,89 @@ struct NSHostingViewLifecycleAndReactiveTests {
         #expect(fitting.width >= 400.0)
         #expect(fitting.height >= 60.0)
     }
+
+    // 11. Pipeline de rasterización Direct2D con DisplayList y contenido estructurado
+    @Test
+    @MainActor
+    func direct2DDisplayListRasterizationPipeline() {
+        let view = Text("Direct2D Text").frame(width: 320, height: 80)
+        let hostingView = NSHostingView(rootView: view)
+        hostingView.layout()
+
+        // Verifica que la salida de DisplayList exista en el grafo
+        #expect(hostingView.currentDisplayListOutput != nil)
+        if let host = hostingView.graphHost,
+           let weakDisplayList = hostingView.currentDisplayListOutput,
+           let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) {
+            #expect(!displayList.items.isEmpty)
+            let first = displayList.items[0]
+            #expect(first.payload == 1)
+        } else {
+            Issue.record("DisplayList output not resolved in graph")
+        }
+
+        // Simula ciclo WM_PAINT con draw
+        hostingView.draw(NSRect(x: 0, y: 0, width: 320, height: 80))
+        #expect(hostingView.sizeThatFits(in: ProposedViewSize(width: 320, height: 80)).width == 320.0)
+
+        // Verifica que el contenido de DisplayList tenga .text estructurado
+        if let host = hostingView.graphHost,
+           let weakDisplayList = hostingView.currentDisplayListOutput,
+           let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) {
+            #expect(!displayList.items.isEmpty)
+            let item = displayList.items[0]
+            if case .text(let str, _, _, _, _, _, _, _, _) = item.content {
+                #expect(str == "Direct2D Text")
+            } else {
+                Issue.record("Expected .text DisplayListContent in hosted Direct2D pipeline")
+            }
+        }
+    }
+
+    // 12. End-to-End Pipeline con Shapes y Layout en Direct2D DisplayList
+    @Test
+    @MainActor
+    func endToEndDisplayListShapesAndReactivePipeline() {
+        struct CardView: View {
+            @Binding var isExpanded: Bool
+
+            var body: some View {
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(Color.blue)
+                    .frame(width: 200, height: 50)
+            }
+        }
+
+        var expanded = false
+        let binding = Binding(get: { expanded }, set: { expanded = $0 })
+        let hostingView = NSHostingView(rootView: CardView(isExpanded: binding))
+        hostingView.layout()
+
+        // Primer pase de renderizado y lectura de DisplayList
+        guard let host = hostingView.graphHost,
+              let weakDL = hostingView.currentDisplayListOutput,
+              let dl1: DisplayList = host.readWeakRootOutput(weakDL) else {
+            Issue.record("Failed to read DisplayList output from graph")
+            return
+        }
+
+        #expect(!dl1.items.isEmpty)
+        var foundRoundedRect = false
+
+        for item in dl1.items {
+            if let content = item.content {
+                switch content {
+                case .roundedRect(let radius, _, _, _, _):
+                    if radius == 12 { foundRoundedRect = true }
+                default:
+                    break
+                }
+            }
+        }
+
+        #expect(foundRoundedRect == true)
+
+        // Simular ciclo de dibujo
+        hostingView.draw(NSRect(x: 0, y: 0, width: 300, height: 200))
+    }
 }
