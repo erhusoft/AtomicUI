@@ -88,8 +88,8 @@ public struct _WindowChromeRootView<Content: View>: View {
             // Automatic macOS-style or Windows-style titlebar chrome
             HStack(spacing: 12) {
                 #if os(Windows)
-                if let title {
-                    title
+                if let unwrappedTitle = title {
+                    unwrappedTitle
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(Color.black)
                         .padding(.leading, 12)
@@ -98,9 +98,9 @@ public struct _WindowChromeRootView<Content: View>: View {
                 WindowControlButtons()
                 #else
                 WindowControlButtons()
-                if let title {
+                if let unwrappedTitle = title {
                     Spacer()
-                    title
+                    unwrappedTitle
                         .font(.system(size: 13, weight: .semibold))
                     Spacer()
                 } else {
