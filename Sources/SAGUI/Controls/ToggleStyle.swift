@@ -54,8 +54,25 @@ public struct SwitchToggleStyle: ToggleStyle {
                 let binding = configuration.$isOn
                 binding.wrappedValue.toggle()
             }) {
-                Text(configuration.isOn ? "ON" : "OFF")
+                HStack(spacing: 0) {
+                    if configuration.isOn {
+                        Spacer()
+                    }
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 20, height: 20)
+                        .padding(.all, 2)
+                    if !configuration.isOn {
+                        Spacer()
+                    }
+                }
+                .frame(width: 44, height: 24)
+                .background(
+                    Capsule()
+                        .fill(configuration.isOn ? Color(red: 0.20, green: 0.78, blue: 0.35) : Color(white: 0.82))
+                )
             }
+            .buttonStyle(.plain)
         }
     }
 }
