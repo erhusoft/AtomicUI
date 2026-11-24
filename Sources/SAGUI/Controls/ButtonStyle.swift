@@ -83,6 +83,27 @@ public struct BorderedProminentButtonStyle: ButtonStyle {
     }
 }
 
+extension ButtonStyle where Self == BorderlessButtonStyle {
+    /// A button style that applies no border.
+    public static var borderless: BorderlessButtonStyle {
+        BorderlessButtonStyle()
+    }
+}
+
+extension ButtonStyle where Self == PlainButtonStyle {
+    /// A button style that applies no decoration.
+    public static var plain: PlainButtonStyle {
+        PlainButtonStyle()
+    }
+}
+
+extension ButtonStyle where Self == BorderedProminentButtonStyle {
+    /// A button style that fills the button with a prominent tint color.
+    public static var borderedProminent: BorderedProminentButtonStyle {
+        BorderedProminentButtonStyle()
+    }
+}
+
 struct ButtonStyleKey: EnvironmentKey {
     static let defaultValue: any ButtonStyle = DefaultButtonStyle()
 }

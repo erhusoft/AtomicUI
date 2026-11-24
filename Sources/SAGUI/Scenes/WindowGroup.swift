@@ -104,6 +104,7 @@ public struct _WindowChromeRootView<Content: View>: View {
             }
             .frame(height: 38)
             .background(Color(white: 0.96))
+            .controlSize(.small)
             .windowDragHandle()
 
             Divider()

@@ -52,6 +52,8 @@ public struct ToolbarItem<ID: Sendable, Content: View>: View, ToolbarContent {
 
     public var body: some View {
         content
+            .controlSize(.small)
+            .buttonStyle(.borderless)
     }
 
     public var toolbarBody: _EmptyToolbarContent {
@@ -74,6 +76,8 @@ public struct ToolbarItemGroup<Content: View>: View, ToolbarContent {
 
     public var body: some View {
         content
+            .controlSize(.small)
+            .buttonStyle(.borderless)
     }
 
     public var toolbarBody: _EmptyToolbarContent {
