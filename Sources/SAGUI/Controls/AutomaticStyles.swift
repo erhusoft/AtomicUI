@@ -157,3 +157,53 @@ extension View {
         environment(\.disclosureGroupStyle, style)
     }
 }
+
+// MARK: - AutomaticFormStyle
+
+/// The default form style based on the current context (`SwiftUI.AutomaticFormStyle`).
+public struct AutomaticFormStyle: Sendable, Equatable {
+    public init() {}
+}
+
+// MARK: - AutomaticLabeledContentStyle
+
+/// The default labeled content style based on the current context (`SwiftUI.AutomaticLabeledContentStyle`).
+public struct AutomaticLabeledContentStyle: Sendable, Equatable {
+    public init() {}
+}
+
+// MARK: - AutomaticNavigationSplitViewStyle
+
+/// The default navigation split view style based on the current context (`SwiftUI.AutomaticNavigationSplitViewStyle`).
+public struct AutomaticNavigationSplitViewStyle: Sendable, Equatable {
+    public init() {}
+}
+
+// MARK: - AutomaticNavigationTransition
+
+/// The default navigation transition based on the current context (`SwiftUI.AutomaticNavigationTransition`).
+public struct AutomaticNavigationTransition: Sendable, Equatable {
+    public init() {}
+}
+
+// MARK: - AutomaticPresentationSizing
+
+/// The default presentation sizing based on the current context (`SwiftUI.AutomaticPresentationSizing`).
+public struct AutomaticPresentationSizing: Sendable, Equatable {
+    public init() {}
+}
+
+// MARK: - AutomaticTableStyle
+
+/// The default table style based on the current context (`SwiftUI.AutomaticTableStyle`).
+public struct AutomaticTableStyle: Sendable, Equatable {
+    public init() {}
+}
+
+// MARK: - AutomaticTextEditorStyle
+
+/// The default text editor style based on the current context (`SwiftUI.AutomaticTextEditorStyle`).
+public struct AutomaticTextEditorStyle: Sendable, Equatable {
+    public init() {}
+}
+
