@@ -2,8 +2,6 @@ import SAGCore
 
 /// A control for selecting a value from a bounded linear range of values (`SwiftUI.Slider`).
 public struct Slider<Label: View>: View {
-    public typealias Body = HStack<TupleView<(Label, Rectangle)>>
-
     @Binding private var value: Double
     private let bounds: ClosedRange<Double>
     private let step: Double?
@@ -32,10 +30,29 @@ public struct Slider<Label: View>: View {
         self.label = EmptyView()
     }
 
-    public var body: HStack<TupleView<(Label, Rectangle)>> {
-        HStack {
+    public var body: some View {
+        HStack(spacing: 8) {
             label
-            Rectangle()
+            HStack(spacing: 0) {
+                // Active track portion
+                Capsule()
+                    .fill(Color(red: 0.0, green: 0.48, blue: 1.0))
+                    .frame(height: 4)
+                
+                // Thumb circle
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 16, height: 16)
+                    .overlay(
+                        Circle().stroke(Color(white: 0.75), lineWidth: 1)
+                    )
+
+                // Inactive track portion
+                Capsule()
+                    .fill(Color(white: 0.82))
+                    .frame(height: 4)
+            }
+            .frame(height: 20)
         }
     }
 

@@ -2,7 +2,6 @@ import SAGCore
 
 /// A control that displays an editable text interface (`SwiftUI.TextField`).
 public struct TextField<Label: View>: View {
-    public typealias Body = HStack<TupleView<(Label, Text)>>
 
     @Binding private var text: String
     private let prompt: Text?
@@ -28,11 +27,22 @@ public struct TextField<Label: View>: View {
         self.label = Text(titleKey)
     }
 
-    public var body: HStack<TupleView<(Label, Text)>> {
-        HStack {
+    public var body: some View {
+        HStack(spacing: 8) {
             label
             Text(text.isEmpty ? (prompt?.storage.description ?? "") : text)
+                .opacity(text.isEmpty ? 0.5 : 1.0)
         }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color(white: 0.97))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(Color(white: 0.82), lineWidth: 1)
+        )
     }
 }
 
