@@ -114,6 +114,18 @@ public struct CircularProgressViewStyle: ProgressViewStyle {
     }
 }
 
+extension ProgressViewStyle where Self == LinearProgressViewStyle {
+    public static var linear: LinearProgressViewStyle { LinearProgressViewStyle() }
+}
+
+extension ProgressViewStyle where Self == CircularProgressViewStyle {
+    public static var circular: CircularProgressViewStyle { CircularProgressViewStyle() }
+}
+
+extension ProgressViewStyle where Self == DefaultProgressViewStyle {
+    public static var automatic: DefaultProgressViewStyle { DefaultProgressViewStyle() }
+}
+
 /// The default progress view style (`SwiftUI.DefaultProgressViewStyle`).
 public struct DefaultProgressViewStyle: ProgressViewStyle {
     public init() {}

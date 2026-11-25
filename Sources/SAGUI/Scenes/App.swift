@@ -1,6 +1,8 @@
 import SAGCore
 #if os(Windows)
 import WinAppKit
+#else
+import AppKit
 #endif
 
 /// A type that represents the structure and behavior of an app (`SwiftUI.App`).
@@ -25,7 +27,15 @@ extension App {
         let _ = scene._makeAndPresentNativeWindows()
         NSApp.run()
         #else
-        let _ = scene
+        let appInstance = NSApplication.shared
+        appInstance.setActivationPolicy(.regular)
+        let windows = scene._makeAndPresentNativeWindows()
+        for window in windows {
+            window.center()
+            window.makeKeyAndOrderFront(nil)
+        }
+        appInstance.activate(ignoringOtherApps: true)
+        appInstance.run()
         #endif
     }
 }
