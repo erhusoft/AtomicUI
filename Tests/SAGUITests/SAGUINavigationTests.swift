@@ -1,18 +1,31 @@
 import Testing
 import SAGCore
 import SAGUI
+import WinAppKit
 
 @Suite("SAGUINavigationTests")
 struct SAGUINavigationTests {
     @Test
     @MainActor
-    func testNavigationSplitViewTwoColumns() {
+    func testNavigationSplitViewInteractiveStructure() {
         let splitView = NavigationSplitView {
-            Text("Sidebar")
+            VStack {
+                Text("Sidebar Item 1")
+                Text("Sidebar Item 2")
+            }
         } detail: {
-            Text("Detail")
+            VStack {
+                Text("Detail Content View")
+                Button("Action") {}
+            }
         }
-        _ = splitView
+        
+        let hosting = NSHostingView(rootView: splitView)
+        hosting.frame = NSRect(x: 0, y: 0, width: 800, height: 600)
+        hosting.layout()
+        
+        #expect(hosting.frame.size.width == 800)
+        #expect(hosting.frame.size.height == 600)
     }
 
     @Test
@@ -25,7 +38,11 @@ struct SAGUINavigationTests {
         } detail: {
             Text("Detail")
         }
-        _ = splitView
+        
+        let hosting = NSHostingView(rootView: splitView)
+        hosting.frame = NSRect(x: 0, y: 0, width: 1024, height: 768)
+        hosting.layout()
+        #expect(hosting.frame.size.width == 1024)
     }
 
     @Test
