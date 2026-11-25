@@ -23,8 +23,6 @@ public struct NavigationSplitViewVisibility: Equatable, Hashable, Sendable {
 
 /// A view that presents views in two or three columns (`SwiftUI.NavigationSplitView`).
 public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: View {
-    public typealias Body = HStack<TupleView<(Sidebar, Divider, Content, Divider, Detail)>>
-
     public let sidebar: Sidebar
     public let content: Content
     public let detail: Detail
@@ -40,13 +38,14 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
         self.detail = detail()
     }
 
-    public var body: HStack<TupleView<(Sidebar, Divider, Content, Divider, Detail)>> {
+    public var body: some View {
         HStack(spacing: 0) {
             sidebar
-            Divider()
+                .frame(width: 220)
             content
-            Divider()
+                .frame(width: 260)
             detail
+                .frame(width: 570)
         }
     }
 }
