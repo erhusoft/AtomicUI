@@ -2,8 +2,7 @@ import SAGCore
 
 /// A view that shows the progress of a task over time (`SwiftUI.ProgressView`).
 public struct ProgressView<Label: View>: View {
-    public typealias Body = VStack<TupleView<(Label, Rectangle)>>
-
+    @Environment(\.progressViewStyle) private var progressViewStyle: any ProgressViewStyle
     public let value: Double?
     public let total: Double
     private let label: Label
@@ -38,10 +37,22 @@ public struct ProgressView<Label: View>: View {
         return min(max(value / total, 0.0), 1.0)
     }
 
-    public var body: VStack<TupleView<(Label, Rectangle)>> {
-        VStack {
-            label
-            Rectangle()
+    public var body: some View {
+        let config = ProgressViewStyleConfiguration(
+            fractionCompleted: fractionCompleted,
+            label: ProgressViewStyleConfiguration.Label(label),
+            currentValueLabel: nil
+        )
+        return AnyView(progressViewStyle.makeBody(configuration: config))
+    }
+}
+
+private extension ProgressViewStyle {
+    func makeBody(configuration: ProgressViewStyleConfiguration) -> AnyView {
+        let erased = (self as any ProgressViewStyle)
+        func open<S: ProgressViewStyle>(_ style: S) -> AnyView {
+            AnyView(style.makeBody(configuration: configuration))
         }
+        return _openExistential(erased, do: open)
     }
 }

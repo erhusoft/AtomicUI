@@ -2,16 +2,28 @@ import SAGCore
 
 /// A view that can display and edit longform text (`SwiftUI.TextEditor`).
 public struct TextEditor: View {
-    public typealias Body = Text
-
     @Binding public var text: String
 
     public init(text: Binding<String>) {
         self._text = text
     }
 
-    public var body: Text {
-        Text(text)
+    public var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(text.isEmpty ? " " : text)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .padding(8)
+        }
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color(white: 0.98))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(Color(white: 0.82), lineWidth: 1)
+        )
     }
 }
 

@@ -2,8 +2,7 @@ import SAGCore
 
 /// A control for selecting from a set of mutually exclusive values (`SwiftUI.Picker`).
 public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View {
-    public typealias Body = HStack<TupleView<(Label, Spacer, Content)>>
-
+    @Environment(\.pickerStyle) private var pickerStyle: any PickerStyle
     @Binding private var selection: SelectionValue
     private let label: Label
     private let content: Content
@@ -28,17 +27,29 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         self.content = content()
     }
 
-    public var body: HStack<TupleView<(Label, Spacer, Content)>> {
-        HStack {
-            label
-            Spacer()
-            content
-        }
+    public var body: some View {
+        let title = String(describing: selection)
+        let config = PickerStyleConfiguration(
+            label: PickerStyleConfiguration.Label(label),
+            content: PickerStyleConfiguration.Content(content),
+            selectedTitle: title
+        )
+        return AnyView(pickerStyle.makeBody(configuration: config))
     }
 
     /// Selects a new value.
     @MainActor
     public func select(_ value: SelectionValue) {
         selection = value
+    }
+}
+
+private extension PickerStyle {
+    func makeBody(configuration: PickerStyleConfiguration) -> AnyView {
+        let erased = (self as any PickerStyle)
+        func open<S: PickerStyle>(_ style: S) -> AnyView {
+            AnyView(style.makeBody(configuration: configuration))
+        }
+        return _openExistential(erased, do: open)
     }
 }

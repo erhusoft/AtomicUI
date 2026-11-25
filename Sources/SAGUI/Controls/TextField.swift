@@ -1,4 +1,9 @@
 import SAGCore
+#if canImport(AppKit) && !targetEnvironment(macCatalyst)
+import AppKit
+#else
+import WinAppKit
+#endif
 
 /// A control that displays an editable text interface (`SwiftUI.TextField`).
 public struct TextField<Label: View>: View {
@@ -30,19 +35,38 @@ public struct TextField<Label: View>: View {
     public var body: some View {
         HStack(spacing: 8) {
             label
-            Text(text.isEmpty ? (prompt?.storage.description ?? "") : text)
-                .opacity(text.isEmpty ? 0.5 : 1.0)
+            HStack(spacing: 0) {
+                if text.isEmpty {
+                    Text(prompt?.storage.description ?? "")
+                        .opacity(0.45)
+                } else {
+                    Text(text)
+                }
+                // Cursor blinking representation
+                Rectangle()
+                    .fill(Color.accentColor)
+                    .frame(width: 1.5, height: 14)
+                    .opacity(0.85)
+            }
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
         .background(
             RoundedRectangle(cornerRadius: 6)
-                .fill(Color(white: 0.97))
+                .fill(Color(white: 0.98))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 6)
                 .stroke(Color(white: 0.82), lineWidth: 1)
         )
+    }
+
+    /// Pastes text from the system clipboard into this textfield.
+    @MainActor
+    public func pasteFromClipboard() {
+        if let clipboardString = NSPasteboard.general.string(forType: .string) {
+            text.append(clipboardString)
+        }
     }
 }
 

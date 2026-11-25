@@ -56,21 +56,30 @@ public struct LinearProgressViewStyle: ProgressViewStyle {
     public init() {}
 
     public func makeBody(configuration: ProgressViewStyleConfiguration) -> some View {
-        VStack(spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
             if let label = configuration.label {
                 label
-            } else {
-                EmptyView()
             }
-            if let fraction = configuration.fractionCompleted {
-                Text("\(Int(fraction * 100))%")
-            } else {
-                Text("...")
+            // Track bar
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(Color(white: 0.88))
+                    .frame(height: 4)
+                if let fraction = configuration.fractionCompleted {
+                    GeometryReader { geo in
+                        Capsule()
+                            .fill(Color.accentColor)
+                            .frame(width: max(geo.size.width * CGFloat(fraction), 4), height: 4)
+                    }
+                    .frame(height: 4)
+                } else {
+                    Capsule()
+                        .fill(Color.accentColor)
+                        .frame(width: 40, height: 4)
+                }
             }
             if let valueLabel = configuration.currentValueLabel {
                 valueLabel
-            } else {
-                EmptyView()
             }
         }
     }
@@ -81,16 +90,25 @@ public struct CircularProgressViewStyle: ProgressViewStyle {
     public init() {}
 
     public func makeBody(configuration: ProgressViewStyleConfiguration) -> some View {
-        VStack(spacing: 4) {
-            if let fraction = configuration.fractionCompleted {
-                Text("○ \(Int(fraction * 100))%")
-            } else {
-                Text("◌ Loading...")
+        VStack(spacing: 6) {
+            ZStack {
+                Circle()
+                    .stroke(Color(white: 0.85), lineWidth: 3)
+                    .frame(width: 20, height: 20)
+                if let fraction = configuration.fractionCompleted {
+                    Circle()
+                        .trim(from: 0, to: CGFloat(fraction))
+                        .stroke(Color.accentColor, lineWidth: 3)
+                        .frame(width: 20, height: 20)
+                } else {
+                    Circle()
+                        .trim(from: 0, to: 0.75)
+                        .stroke(Color.accentColor, lineWidth: 3)
+                        .frame(width: 20, height: 20)
+                }
             }
             if let label = configuration.label {
                 label
-            } else {
-                EmptyView()
             }
         }
     }
