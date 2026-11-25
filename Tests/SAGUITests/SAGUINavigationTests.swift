@@ -1,7 +1,11 @@
 import Testing
 import SAGCore
 import SAGUI
+#if os(Windows)
 import WinAppKit
+#else
+import AppKit
+#endif
 
 @Suite("SAGUINavigationTests")
 struct SAGUINavigationTests {
