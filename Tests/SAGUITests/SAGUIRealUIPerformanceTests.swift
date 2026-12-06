@@ -53,17 +53,17 @@ struct SAGUIRealUIPerformanceTests {
         let mountStart = clock.now
         var initialSize = LayoutSize(width: 0, height: 0)
 
-        graph.withCurrent(root) {
+        root.apply {
             let host = GraphHost(sharedGraph: graph)
             let inputs = ViewInputs(base: GraphInputs(host: host), owner: root)
             let tree = makeView(counter: binding)
             let outputs = type(of: tree)._makeView(
-                view: _GraphValue(value: graph.makeInput(tree)),
+                view: _GraphValue(value: Attribute(value: tree)),
                 inputs: inputs
             )
 
             if let comp = outputs[LayoutOutputKey.self] {
-                initialSize = graph.value(of: comp).engine.size(ProposedLayoutSize(width: 400, height: 600))
+                initialSize = comp.value.engine.size(ProposedLayoutSize(width: 400, height: 600))
             }
         }
         let mountDuration = clock.now - mountStart
@@ -73,16 +73,16 @@ struct SAGUIRealUIPerformanceTests {
         for r in 1...updateRounds {
             let t0 = clock.now
             counterState = r
-            graph.withCurrent(root) {
+            root.apply {
                 let host = GraphHost(sharedGraph: graph)
                 let inputs = ViewInputs(base: GraphInputs(host: host), owner: root)
                 let tree = makeView(counter: binding)
                 let outputs = type(of: tree)._makeView(
-                    view: _GraphValue(value: graph.makeInput(tree)),
+                    view: _GraphValue(value: Attribute(value: tree)),
                     inputs: inputs
                 )
                 if let comp = outputs[LayoutOutputKey.self] {
-                    _ = graph.value(of: comp).engine.size(ProposedLayoutSize(width: 400, height: 600))
+                    _ = comp.value.engine.size(ProposedLayoutSize(width: 400, height: 600))
                 }
             }
             let dt = clock.now - t0

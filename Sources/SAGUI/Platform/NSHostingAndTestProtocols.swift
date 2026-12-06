@@ -52,8 +52,8 @@ import SwiftAttributeGraph
 open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
     public var rootView: Content {
         didSet {
-            if let host = graphHost, let input = rootViewInput {
-                host.data.graph.setValue(rootView, for: input)
+            if graphHost != nil, let input = rootViewInput {
+                input.value = rootView
             }
             rendererHost?.invalidateProperties(.rootView, mayDeferUpdate: false)
             #if canImport(Darwin)
