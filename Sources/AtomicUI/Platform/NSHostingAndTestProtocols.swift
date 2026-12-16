@@ -91,6 +91,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         #if canImport(Darwin)
         // Lay text out with the fonts it is drawn with.
         host.data.environment.value.textMeasurer = AppKitTextMeasurer()
+        host.data.environment.value.imageProvider = AppKitImages()
         #endif
 
         host.onInstantiateOutputs = { [weak self] h in
@@ -351,8 +352,18 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     } else {
                         string.draw(at: NSPoint(x: itemRect.origin.x, y: itemRect.origin.y), withAttributes: attrs)
                     }
-                case .image:
-                    break
+                case .image(let name, let bundle, _):
+                    platformImage(named: name, bundle: bundle)?.draw(
+                        in: itemRect, from: .zero, operation: .sourceOver, fraction: 1,
+                        respectFlipped: true, hints: nil)
+                case .symbol(let name, let pointSize, let r, let g, let b, let a):
+                    // Black stands for the text color, as for text.
+                    let color = r == 0 && g == 0 && b == 0
+                        ? NSColor.labelColor.withAlphaComponent(NSColor.labelColor.alphaComponent * a)
+                        : NSColor(red: r, green: g, blue: b, alpha: a)
+                    platformSymbol(named: name, pointSize: pointSize, color: color)?.draw(
+                        in: itemRect, from: .zero, operation: .sourceOver, fraction: 1,
+                        respectFlipped: true, hints: nil)
                 case .linearGradient:
                     break
                 case .hitRegion, .lifecycle:
@@ -420,7 +431,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
                     let line = CTLine(text: string, font: CTFont(name: fontName, size: fontSize))
                     line.draw(in: cgContext, at: CGPoint(x: itemRect.origin.x, y: itemRect.origin.y))
-                case .image:
+                case .image, .symbol:
                     cgContext.fill(itemRect)
                 case .linearGradient:
                     cgContext.fill(itemRect)
