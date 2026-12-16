@@ -49,7 +49,7 @@ import AtomicGraph
 
 /// An AppKit view that hosts a SwiftUI view hierarchy (`SwiftUI.NSHostingView`).
 @MainActor
-open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
+open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable {
     public var rootView: Content {
         didSet {
             if graphHost != nil, let input = rootViewInput {
@@ -146,6 +146,7 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
 
     open override func mouseDown(with event: NSEvent) {
         super.mouseDown(with: event)
+        window?.makeFirstResponder(self)
         handlePointerEvent(event)
     }
 
@@ -159,12 +160,12 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
         handlePointerEvent(event)
     }
 
-    open override func keyDown(with event: NSEvent) {
-        super.keyDown(with: event)
-    }
-
-    open override func keyUp(with event: NSEvent) {
-        super.keyUp(with: event)
+    override func deliver(_ input: TextInputEvent) {
+        renderPass()
+        if graphHost?.send(input) == true {
+            renderPass()
+            needsDisplay = true
+        }
     }
     #else
     open override func viewDidMoveToWindow() {

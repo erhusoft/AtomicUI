@@ -11,6 +11,7 @@ public struct TextField<Label: View>: View {
     @Binding private var text: String
     private let prompt: Text?
     private let label: Label
+    @State private var isFocused = false
 
     public init(
         @ViewBuilder label: () -> Label,
@@ -33,7 +34,9 @@ public struct TextField<Label: View>: View {
     }
 
     public var body: some View {
-        HStack(spacing: 8) {
+        let binding = _text
+        let isFocused = _isFocused
+        return HStack(spacing: 8) {
             label
             HStack(spacing: 0) {
                 if text.isEmpty {
@@ -46,7 +49,7 @@ public struct TextField<Label: View>: View {
                 Rectangle()
                     .fill(Color.accentColor)
                     .frame(width: 1.5, height: 14)
-                    .opacity(0.85)
+                    .opacity(isFocused.wrappedValue ? 0.85 : 0)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -60,6 +63,16 @@ public struct TextField<Label: View>: View {
             RoundedRectangle(cornerRadius: 6)
                 .stroke(Color(white: 0.82), lineWidth: 1)
         )
+        ._onTextInput(focus: { isFocused.wrappedValue = $0 }) { event in
+            switch event {
+            case .insert(let typed):
+                // A single line: no control characters or line breaks.
+                let printable = String(typed.unicodeScalars.filter { $0.properties.generalCategory != .control })
+                binding.wrappedValue += printable
+            case .deleteBackward:
+                if !binding.wrappedValue.isEmpty { binding.wrappedValue.removeLast() }
+            }
+        }
     }
 
     /// Pastes text from the system clipboard into this textfield.

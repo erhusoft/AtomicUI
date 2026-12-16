@@ -88,3 +88,77 @@ private struct Window<Content: View> {
         #expect(log.taps.isEmpty)
     }
 }
+
+private struct Form: View {
+    @State var name = ""
+    @State var city = ""
+    @State var level = 0.0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TextField("Name", text: $name)
+            TextField("City", text: $city)
+            Text("hello \(name)!")
+            Slider(value: $level, in: 0...10, step: 1)
+            Text("level \(Int(level))")
+        }
+    }
+}
+
+private extension Window {
+    /// How many text cursors are showing.
+    var cursors: Int {
+        guard let output = hosting.currentDisplayListOutput,
+              let list = hosting.graphHost?.readWeakRootOutput(output) else { return 0 }
+        return list.items.filter {
+            guard case let .fillRect(_, _, _, alpha)? = $0.content else { return false }
+            return $0.size.width == 1.5 && alpha > 0
+        }.count
+    }
+
+
+    func key(_ characters: String, code: UInt16) {
+        hosting.keyDown(with: NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+            context: nil, characters: characters, charactersIgnoringModifiers: characters, isARepeat: false,
+            keyCode: code)!)
+        hosting.layout()
+    }
+}
+
+@Suite(.serialized) struct TypingTests {
+    @MainActor
+    @Test func keysWriteIntoTheClickedTextField() throws {
+        let window = Window(Form())
+        window.click(try #require(window.frames(of: "Name").first))
+        window.key("h", code: 4)
+        window.key("i", code: 34)
+        window.key("x", code: 7)
+        window.key("\u{7F}", code: 51)
+        #expect(window.frames(of: "hello hi!").count == 1)
+        window.hosting.insertText("é", replacementRange: NSRange(location: NSNotFound, length: 0))
+        window.hosting.layout()
+        #expect(window.frames(of: "hello hié!").count == 1)
+    }
+
+    @MainActor
+    @Test func clickingTheEndOfTheSliderSetsItsMaximum() throws {
+        let window = Window(Form())
+        let label = try #require(window.frames(of: "level 0").first)
+        // The track is the 20 points above the spacing over the label.
+        window.click(NSRect(x: 296, y: label.minY - 20, width: 0, height: 0))
+        #expect(window.frames(of: "level 10").count == 1)
+    }
+
+    @MainActor
+    @Test func onlyTheFocusedFieldShowsItsCursor() throws {
+        let window = Window(Form())
+        #expect(window.cursors == 0)
+        window.click(try #require(window.frames(of: "Name").first))
+        #expect(window.cursors == 1)
+        window.click(try #require(window.frames(of: "City").first))
+        #expect(window.cursors == 1)
+        window.click(NSRect(x: 298, y: 2, width: 0, height: 0))
+        #expect(window.cursors == 0)
+    }
+}

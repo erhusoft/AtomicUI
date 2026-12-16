@@ -33,38 +33,36 @@ public struct Slider<Label: View>: View {
     public var body: some View {
         HStack(spacing: 8) {
             label
-            HStack(spacing: 0) {
-                // Active track portion
-                Capsule()
-                    .fill(Color(red: 0.0, green: 0.48, blue: 1.0))
-                    .frame(height: 4)
-                
-                // Thumb circle
-                Circle()
-                    .fill(Color.white)
-                    .frame(width: 16, height: 16)
-                    .overlay(
-                        Circle().stroke(Color(white: 0.75), lineWidth: 1)
-                    )
-
-                // Inactive track portion
-                Capsule()
-                    .fill(Color(white: 0.82))
-                    .frame(height: 4)
-            }
-            .frame(height: 20)
+            track
         }
+    }
+
+    private var track: _SliderTrack {
+        let value = _value
+        let bounds = bounds
+        let step = step
+        return _SliderTrack(fraction: fraction) { fraction in
+            let pointed = bounds.lowerBound + fraction * (bounds.upperBound - bounds.lowerBound)
+            value.wrappedValue = Self.fitted(pointed, to: bounds, step: step)
+        }
+    }
+
+    /// Where the value is between the bounds, from 0 to 1.
+    private var fraction: Double {
+        let length = bounds.upperBound - bounds.lowerBound
+        return length > 0 ? (value - bounds.lowerBound) / length : 0
     }
 
     /// Sets the value, clamping to `bounds` and snapping to `step` if provided.
     @MainActor
     public func updateValue(_ newValue: Double) {
+        value = Self.fitted(newValue, to: bounds, step: step)
+    }
+
+    nonisolated private static func fitted(_ newValue: Double, to bounds: ClosedRange<Double>, step: Double?) -> Double {
         let clamped = min(max(newValue, bounds.lowerBound), bounds.upperBound)
-        if let step = step, step > 0 {
-            let steps = ((clamped - bounds.lowerBound) / step).rounded()
-            value = bounds.lowerBound + steps * step
-        } else {
-            value = clamped
-        }
+        guard let step, step > 0 else { return clamped }
+        let steps = ((clamped - bounds.lowerBound) / step).rounded()
+        return min(bounds.lowerBound + steps * step, bounds.upperBound)
     }
 }
