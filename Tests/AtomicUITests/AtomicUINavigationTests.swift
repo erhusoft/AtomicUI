@@ -2,7 +2,7 @@ import Testing
 import AtomicCore
 import AtomicUI
 #if os(Windows)
-import WinAppKit
+import AtomicKit
 #else
 import AppKit
 #endif

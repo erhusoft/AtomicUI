@@ -2,8 +2,8 @@ import Testing
 import Foundation
 #if canImport(CoreGraphics)
 import CoreGraphics
-#elseif canImport(WinCoreGraphics)
-import WinCoreGraphics
+#elseif canImport(AtomicGraphics)
+import AtomicGraphics
 #endif
 import AtomicCore
 @testable import AtomicUI

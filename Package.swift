@@ -10,7 +10,7 @@ let package = Package(
     dependencies: [
         .package(path: "../AtomicGraph/bindings/swift"),
         .package(path: "../AtomicCore"),
-        .package(path: "../../Frameworks Swift/AppKit"),
+        .package(path: "../AtomicKit"),
     ],
     targets: [
         .target(
@@ -18,7 +18,7 @@ let package = Package(
             dependencies: [
                 .product(name: "AtomicGraph", package: "swift"),
                 .product(name: "AtomicCore", package: "AtomicCore"),
-                .product(name: "WinAppKit", package: "AppKit"),
+                .product(name: "AtomicKit", package: "AtomicKit"),
             ]
         ),
         .testTarget(

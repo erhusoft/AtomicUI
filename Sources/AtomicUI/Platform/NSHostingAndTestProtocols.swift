@@ -40,7 +40,7 @@ public enum __App: Sendable, Equatable, Hashable {
 // MARK: - NSHosting Family (Classes)
 
 #if os(Windows)
-import WinAppKit
+import AtomicKit
 #else
 import AppKit
 #endif

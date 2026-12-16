@@ -2,7 +2,7 @@ import AtomicCore
 #if canImport(AppKit) && !targetEnvironment(macCatalyst)
 import AppKit
 #else
-import WinAppKit
+import AtomicKit
 #endif
 
 /// A control that displays an editable text interface (`SwiftUI.TextField`).

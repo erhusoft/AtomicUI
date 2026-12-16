@@ -74,7 +74,7 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
     }
 }
 #else
-import WinAppKit
+import AtomicKit
 
 /// Keyboard input is not connected on this platform yet.
 public typealias _KeyboardInputView = NSView

@@ -4,7 +4,7 @@ import AtomicGraph
 @_spi(Host) import AtomicCore
 @_spi(Host) import AtomicUI
 #if os(Windows)
-import WinAppKit
+import AtomicKit
 #else
 import AppKit
 #endif
