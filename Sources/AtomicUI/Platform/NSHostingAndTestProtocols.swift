@@ -355,8 +355,13 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
                         cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
                         cgContext.fill(itemRect)
                     }
-                case .text(let string, let fontName, let fontSize, _, _, let r, let g, let b, let a):
-                    let font = NSFont(name: fontName, size: fontSize) ?? NSFont.systemFont(ofSize: fontSize)
+                case .text(let string, let fontName, let fontSize, let isBold, let isItalic, let r, let g, let b, let a):
+                    var font = NSFont(name: fontName, size: fontSize)
+                        ?? NSFont.systemFont(ofSize: fontSize, weight: isBold ? .bold : .regular)
+                    var traits: NSFontDescriptor.SymbolicTraits = font.fontDescriptor.symbolicTraits
+                    if isBold { traits.insert(.bold) }
+                    if isItalic { traits.insert(.italic) }
+                    font = NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(traits), size: fontSize) ?? font
                     // If color is pure black on dark appearance, use labelColor
                     let isBlack = (r == 0.0 && g == 0.0 && b == 0.0)
                     let color = isBlack ? NSColor.labelColor : NSColor(red: r, green: g, blue: b, alpha: a)
