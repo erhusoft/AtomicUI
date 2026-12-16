@@ -117,7 +117,26 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             #endif
         }
 
+        // State may be written with no event behind it, as tasks do: draw it soon.
+        host.onTransactionEnqueued = { [weak self] in
+            self?.scheduleRedraw()
+        }
+
         host.instantiateIfNeeded()
+    }
+
+    private var redrawScheduled = false
+
+    nonisolated private func scheduleRedraw() {
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.redrawScheduled else { return }
+                self.redrawScheduled = false
+                self.renderPass()
+                self.needsDisplay = true
+            }
+        }
+        MainActor.assumeIsolated { redrawScheduled = true }
     }
 
     #if canImport(Darwin)
@@ -245,8 +264,13 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         renderer.render(at: Time(seconds: 0)) { h in
             h.instantiateIfNeeded()
         }
-        // State may ask for the keyboard to move, which changes what is drawn.
-        if graphHost?.reconcileFocus() == true {
+        // Lifecycle actions and focus requests change what is drawn, which may call for more of them. A view that
+        // never settles is left for the next redraw.
+        for _ in 0..<8 {
+            guard let host = graphHost else { break }
+            let ran = host.processLifecycle()
+            let moved = host.reconcileFocus()
+            guard ran || moved else { break }
             renderer.render(at: Time(seconds: 0)) { _ in }
         }
     }
@@ -331,7 +355,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     break
                 case .linearGradient:
                     break
-                case .hitRegion:
+                case .hitRegion, .lifecycle:
                     break
                 case .layer(let opacity, _):
                     cgContext.setAlpha(opacity)
@@ -400,7 +424,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     cgContext.fill(itemRect)
                 case .linearGradient:
                     cgContext.fill(itemRect)
-                case .hitRegion:
+                case .hitRegion, .lifecycle:
                     break
                 case .layer(let opacity, _):
                     cgContext.setAlpha(opacity)
