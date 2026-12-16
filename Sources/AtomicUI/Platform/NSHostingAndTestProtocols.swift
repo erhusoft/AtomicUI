@@ -88,6 +88,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let host = GraphHost()
         self.graphHost = host
         self.rendererHost = HeadlessViewRenderer(host: host)
+        #if canImport(Darwin)
+        // Lay text out with the fonts it is drawn with.
+        host.data.environment.value.textMeasurer = AppKitTextMeasurer()
+        #endif
 
         host.onInstantiateOutputs = { [weak self] h in
             guard let self else { return }
@@ -301,12 +305,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                         cgContext.fill(itemRect)
                     }
                 case .text(let string, let fontName, let fontSize, let isBold, let isItalic, let r, let g, let b, let a):
-                    var font = NSFont(name: fontName, size: fontSize)
-                        ?? NSFont.systemFont(ofSize: fontSize, weight: isBold ? .bold : .regular)
-                    var traits: NSFontDescriptor.SymbolicTraits = font.fontDescriptor.symbolicTraits
-                    if isBold { traits.insert(.bold) }
-                    if isItalic { traits.insert(.italic) }
-                    font = NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(traits), size: fontSize) ?? font
+                    let font = platformFont(name: fontName, size: fontSize, isBold: isBold, isItalic: isItalic)
                     // If color is pure black on dark appearance, use labelColor
                     let isBlack = (r == 0.0 && g == 0.0 && b == 0.0)
                     let color = isBlack ? NSColor.labelColor : NSColor(red: r, green: g, blue: b, alpha: a)
