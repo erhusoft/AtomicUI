@@ -129,6 +129,13 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
         renderPass()
     }
 
+    open override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        // The content is laid out for the size of the view.
+        needsLayout = true
+        needsDisplay = true
+    }
+
     open override var fittingSize: NSSize {
         calculateFittingSize(proposal: ProposedLayoutSize(width: frame.size.width, height: nil))
     }
@@ -284,6 +291,7 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
 
     /// Performs the synchronous graph rendering and layout update pass.
     private func renderPass() {
+        graphHost?.setViewportSize(LayoutSize(width: frame.size.width, height: frame.size.height))
         guard let renderer = rendererHost else { return }
         renderer.render(at: Time(seconds: 0)) { h in
             h.instantiateIfNeeded()
@@ -319,6 +327,16 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
                     let path = CGPath(roundedRect: itemRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
                     cgContext.addPath(path)
                     cgContext.fillPath()
+                case .strokeRoundedRect(let cornerRadius, let r, let g, let b, let a, let width):
+                    cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
+                    cgContext.setLineWidth(width)
+                    let radius = max(0, min(cornerRadius, min(itemRect.size.width, itemRect.size.height) / 2))
+                    cgContext.addPath(CGPath(roundedRect: itemRect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+                    cgContext.strokePath()
+                case .strokeEllipse(let r, let g, let b, let a, let width):
+                    cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
+                    cgContext.setLineWidth(width)
+                    cgContext.strokeEllipse(in: itemRect)
                 case .ellipse(let r, let g, let b, let a):
                     cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
                     cgContext.fillEllipse(in: itemRect)
@@ -346,7 +364,14 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
                         .font: font,
                         .foregroundColor: color
                     ]
-                    string.draw(at: NSPoint(x: itemRect.origin.x, y: itemRect.origin.y), withAttributes: attrs)
+                    if itemRect.size.height > fontSize * 1.5 {
+                        // Several lines: let the text wrap at the width layout gave it, with room to spare below.
+                        var area = itemRect
+                        area.size.height *= 2
+                        string.draw(in: area, withAttributes: attrs)
+                    } else {
+                        string.draw(at: NSPoint(x: itemRect.origin.x, y: itemRect.origin.y), withAttributes: attrs)
+                    }
                 case .image:
                     break
                 case .linearGradient:
@@ -384,6 +409,16 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
                 case .roundedRect(let cornerRadius, let r, let g, let b, let a):
                     cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
                     cgContext.fillRoundedRect(in: itemRect, cornerRadius: cornerRadius)
+                case .strokeRoundedRect(let cornerRadius, let r, let g, let b, let a, let width):
+                    cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
+                    cgContext.setLineWidth(width)
+                    let radius = max(0, min(cornerRadius, min(itemRect.size.width, itemRect.size.height) / 2))
+                    cgContext.addPath(CGPath(roundedRect: itemRect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+                    cgContext.strokePath()
+                case .strokeEllipse(let r, let g, let b, let a, let width):
+                    cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
+                    cgContext.setLineWidth(width)
+                    cgContext.strokeEllipse(in: itemRect)
                 case .ellipse(let r, let g, let b, let a):
                     cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
                     cgContext.fillEllipse(in: itemRect)

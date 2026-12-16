@@ -48,6 +48,7 @@ public struct TextField<Label: View>: View {
                     .frame(width: 1.5, height: 14)
                     .opacity(0.85)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
