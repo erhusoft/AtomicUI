@@ -71,6 +71,9 @@ public struct TextField<Label: View>: View {
                 binding.wrappedValue += printable
             case .deleteBackward:
                 if !binding.wrappedValue.isEmpty { binding.wrappedValue.removeLast() }
+            case .submit, .focusNext, .focusPrevious:
+                // Handled before reaching the field.
+                break
             }
         }
     }

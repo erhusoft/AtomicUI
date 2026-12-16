@@ -17,8 +17,12 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
     }
 
     open override func doCommand(by selector: Selector) {
-        if selector == #selector(NSResponder.deleteBackward(_:)) {
-            deliver(.deleteBackward)
+        switch selector {
+        case #selector(NSResponder.deleteBackward(_:)): deliver(.deleteBackward)
+        case #selector(NSResponder.insertNewline(_:)): deliver(.submit)
+        case #selector(NSResponder.insertTab(_:)): deliver(.focusNext)
+        case #selector(NSResponder.insertBacktab(_:)): deliver(.focusPrevious)
+        default: break
         }
     }
 

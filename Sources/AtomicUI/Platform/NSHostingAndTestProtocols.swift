@@ -245,6 +245,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         renderer.render(at: Time(seconds: 0)) { h in
             h.instantiateIfNeeded()
         }
+        // State may ask for the keyboard to move, which changes what is drawn.
+        if graphHost?.reconcileFocus() == true {
+            renderer.render(at: Time(seconds: 0)) { _ in }
+        }
     }
 
     open override func draw(_ dirtyRect: NSRect) {
@@ -308,7 +312,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     let font = platformFont(name: fontName, size: fontSize, isBold: isBold, isItalic: isItalic)
                     // If color is pure black on dark appearance, use labelColor
                     let isBlack = (r == 0.0 && g == 0.0 && b == 0.0)
-                    let color = isBlack ? NSColor.labelColor : NSColor(red: r, green: g, blue: b, alpha: a)
+                    let color = isBlack
+                        ? NSColor.labelColor.withAlphaComponent(NSColor.labelColor.alphaComponent * a)
+                        : NSColor(red: r, green: g, blue: b, alpha: a)
                     let attrs: [NSAttributedString.Key: Any] = [
                         .font: font,
                         .foregroundColor: color
