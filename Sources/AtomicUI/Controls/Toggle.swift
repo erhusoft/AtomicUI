@@ -7,7 +7,7 @@ public protocol _ToggleActionTrigger {
 
 /// A control that toggles between on and off states (`SwiftUI.Toggle`).
 public struct Toggle<Label: View>: View, _ToggleActionTrigger {
-    public typealias Body = HStack<TupleView<(Label, Spacer, Text)>>
+    public typealias Body = ModifiedContent<HStack<TupleView<(Label, Spacer, Text)>>, _PressModifier>
 
     @Binding private var isOn: Bool
     private let label: Label
@@ -22,12 +22,14 @@ public struct Toggle<Label: View>: View, _ToggleActionTrigger {
         self.label = Text(titleKey)
     }
 
-    public var body: HStack<TupleView<(Label, Spacer, Text)>> {
+    public var body: Body {
+        let isOn = _isOn
         HStack {
             label
             Spacer()
-            Text(isOn ? "[ON]" : "[OFF]")
+            Text(isOn.wrappedValue ? "[ON]" : "[OFF]")
         }
+        ._onPress { isOn.wrappedValue.toggle() }
     }
 
     /// Toggles the underlying state binding.

@@ -156,7 +156,7 @@ struct NSHostingViewLifecycleAndReactiveTests {
         let hostingView = NSHostingView(rootView: button)
         let downEvent = NSEvent.mouseEvent(
             with: .leftMouseDown,
-            location: CGPoint(x: 50, y: 50),
+            location: CGPoint(x: 200, y: 150),
             modifierFlags: [],
             timestamp: 0,
             windowNumber: 1,
@@ -172,7 +172,7 @@ struct NSHostingViewLifecycleAndReactiveTests {
 
         let upEvent = NSEvent.mouseEvent(
             with: .leftMouseUp,
-            location: CGPoint(x: 50, y: 50),
+            location: CGPoint(x: 200, y: 150),
             modifierFlags: [],
             timestamp: 0.1,
             windowNumber: 1,
@@ -198,9 +198,23 @@ struct NSHostingViewLifecycleAndReactiveTests {
         let hostingView = NSHostingView(rootView: toggle)
         #expect(!isOnState)
 
+        let pressEvent = NSEvent.mouseEvent(
+            with: .leftMouseDown,
+            location: CGPoint(x: 200, y: 150),
+            modifierFlags: [],
+            timestamp: 0,
+            windowNumber: 1,
+            context: nil,
+            eventNumber: 0,
+            clickCount: 1,
+            pressure: 1.0
+        )
+        if let event = pressEvent {
+            hostingView.mouseDown(with: event)
+        }
         let upEvent = NSEvent.mouseEvent(
             with: .leftMouseUp,
-            location: CGPoint(x: 20, y: 20),
+            location: CGPoint(x: 200, y: 150),
             modifierFlags: [],
             timestamp: 0.1,
             windowNumber: 1,

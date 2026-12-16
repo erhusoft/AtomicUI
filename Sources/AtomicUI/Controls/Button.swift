@@ -8,7 +8,7 @@ public protocol _ButtonActionTrigger {
 
 /// A control that initiates an action (`SwiftUI.Button`).
 public struct Button<Label: View>: View, _ButtonActionTrigger {
-    public typealias Body = ModifiedContent<ButtonStyleConfiguration.Label, _OpacityModifier>
+    public typealias Body = ModifiedContent<ModifiedContent<ButtonStyleConfiguration.Label, _PressModifier>, _OpacityModifier>
 
     private let action: () -> Void
     private let label: Label
@@ -38,14 +38,16 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
         self._buttonLabelText = nil
     }
 
-    public var body: ModifiedContent<ButtonStyleConfiguration.Label, _OpacityModifier> {
+    public var body: Body {
         // Built on pure AtomicCore primitives and gesture host triggers
         let config = ButtonStyleConfiguration(
             isPressed: false,
             label: ButtonStyleConfiguration.Label(label)
         )
         let defaultStyle = DefaultButtonStyle()
-        return defaultStyle.makeBody(configuration: config)
+        let styled = defaultStyle.makeBody(configuration: config)
+        // The press area goes inside the style's own modifier.
+        return ModifiedContent(content: styled.content._onPress(perform: action), modifier: styled.modifier)
     }
 
     /// Invokes the button's action explicitly.

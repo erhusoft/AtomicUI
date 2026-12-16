@@ -206,86 +206,30 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
     }
     #endif
 
-    /// Dispatches a pointer event to interactive controls and gestures in the hosted hierarchy.
+    /// Sends a pointer event to the views under it and draws what their actions changed.
     private func handlePointerEvent(_ event: NSEvent) {
-        let point = LayoutPoint(x: event.locationInWindow.x, y: event.locationInWindow.y)
-        let ptrEvent: PointerEvent
+        #if canImport(Darwin)
+        let location = convert(event.locationInWindow, from: nil)
+        #else
+        let location = event.locationInWindow
+        #endif
+        let point = LayoutPoint(x: location.x, y: location.y)
+        let pointerEvent: PointerEvent
         switch event.type {
         case .leftMouseDown:
-            ptrEvent = .down(point, time: event.timestamp)
+            pointerEvent = .down(point, time: event.timestamp)
         case .mouseMoved, .leftMouseDragged:
-            ptrEvent = .move(point, time: event.timestamp)
+            pointerEvent = .move(point, time: event.timestamp)
         case .leftMouseUp:
-            ptrEvent = .up(point, time: event.timestamp)
+            pointerEvent = .up(point, time: event.timestamp)
         default:
             return
         }
 
-        // Trigger interactive controls and run render pass
-        if case .up = ptrEvent {
-            dispatchActionAt(point: point)
-        }
-    }
-
-    /// Evaluates interactive targets at `point` and invokes their bound actions.
-    private func dispatchActionAt(point: LayoutPoint) {
-        // 1. Collect all actionable controls in the view hierarchy
-        var allButtons: [any _ButtonActionTrigger] = []
-        var allToggles: [any _ToggleActionTrigger] = []
-        var queue: [Any] = [rootView]
-
-        while !queue.isEmpty {
-            let item = queue.removeFirst()
-            if let button = item as? (any _ButtonActionTrigger) {
-                allButtons.append(button)
-            } else if let toggle = item as? (any _ToggleActionTrigger) {
-                allToggles.append(toggle)
-            }
-            let mirror = Mirror(reflecting: item)
-            for child in mirror.children {
-                queue.append(child.value)
-            }
-        }
-
-        // 2. Query DisplayList to perform spatial hit-testing against rendered items
-        var matchedButton: (any _ButtonActionTrigger)?
-        if let host = graphHost,
-           let weakDisplayList = currentDisplayListOutput,
-           let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) {
-            for item in displayList.items.reversed() {
-                let rect = CGRect(x: item.frame.x, y: item.frame.y, width: max(item.size.width, 100.0), height: max(item.size.height, 30.0))
-                if rect.contains(CGPoint(x: point.x, y: point.y)) {
-                    // Check if content matches text of a button
-                    if case let .text(text, _, _, _, _, _, _, _, _) = item.content {
-                        if let btn = allButtons.first(where: { $0._buttonLabelText == text }) {
-                            matchedButton = btn
-                            break
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. Fallback: if single button exists or direct match
-        let targetButton = matchedButton ?? (allButtons.count == 1 ? allButtons.first : nil)
-        var triggered = false
-
-        if let targetButton {
-            targetButton._triggerAction()
-            triggered = true
-        } else if let toggle = allToggles.first {
-            toggle._triggerToggle()
-            triggered = true
-        } else if let fallback = allButtons.first {
-            fallback._triggerAction()
-            triggered = true
-        }
-
-        if triggered {
+        renderPass()
+        if graphHost?.send(pointerEvent) == true {
             renderPass()
-            #if !canImport(Darwin)
-            self.needsDisplay = true
-            #endif
+            needsDisplay = true
         }
     }
 
@@ -381,6 +325,8 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
                     break
                 case .linearGradient:
                     break
+                case .hitRegion:
+                    break
                 case .layer(let opacity, _):
                     cgContext.setAlpha(opacity)
                 }
@@ -448,6 +394,8 @@ open class NSHostingView<Content: View>: NSView, @unchecked Sendable {
                     cgContext.fill(itemRect)
                 case .linearGradient:
                     cgContext.fill(itemRect)
+                case .hitRegion:
+                    break
                 case .layer(let opacity, _):
                     cgContext.setAlpha(opacity)
                 }
