@@ -2,28 +2,28 @@
 import PackageDescription
 
 let package = Package(
-    name: "SAGUI",
+    name: "AtomicUI",
     platforms: [.macOS(.v13)],
     products: [
-        .library(name: "SAGUI", targets: ["SAGUI"]),
+        .library(name: "AtomicUI", targets: ["AtomicUI"]),
     ],
     dependencies: [
-        .package(path: "../AttributeGraph"),
-        .package(path: "../SwiftUICore"),
-        .package(path: "../AppKit"),
+        .package(path: "../AtomicGraph/bindings/swift"),
+        .package(path: "../AtomicCore"),
+        .package(path: "../../Frameworks Swift/AppKit"),
     ],
     targets: [
         .target(
-            name: "SAGUI",
+            name: "AtomicUI",
             dependencies: [
-                .product(name: "SwiftAttributeGraph", package: "AttributeGraph"),
-                .product(name: "SAGCore", package: "SwiftUICore"),
+                .product(name: "AtomicGraph", package: "swift"),
+                .product(name: "AtomicCore", package: "AtomicCore"),
                 .product(name: "WinAppKit", package: "AppKit"),
             ]
         ),
         .testTarget(
-            name: "SAGUITests",
-            dependencies: ["SAGUI"]
+            name: "AtomicUITests",
+            dependencies: ["AtomicUI"]
         ),
     ]
 )

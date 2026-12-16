@@ -7,4 +7,4 @@ Contendrá controles, escenas, ventanas e integración con la plataforma (Window
 
 Estado: carpeta creada, sin código todavía.
 
-Nombre provisional del módulo/paquete: `SAGUI` (se puede renombrar más adelante; la carpeta conserva el nombre SwiftUI).
+El paquete y módulo actuales se llaman `AtomicUI`.
