@@ -28,17 +28,97 @@ extension View {
     }
 }
 
+/// Asks the list that holds a row to show `actions` when the row is swiped from `edge` (`.swipeActions`). Outside a list
+/// it changes nothing.
+public struct _SwipeActionsModifier: ViewModifier {
+    let edge: HorizontalEdge
+    let allowsFullSwipe: Bool
+    let actions: [AnyView]
+
+    public func body(content: Content) -> some View { content }
+}
+
+extension View {
+    /// Sets the buttons shown when this row of a list is swiped: with two fingers to the left for the `.trailing` edge,
+    /// to the right for the `.leading` one.
+    public func swipeActions<Actions: View>(
+        edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> Actions
+    ) -> some View {
+        modifier(_SwipeActionsModifier(edge: edge, allowsFullSwipe: allowsFullSwipe,
+                                       actions: listedViews(of: content()).map { erased($0.view) }))
+    }
+}
+
+private func erased(_ view: any View) -> AnyView { AnyView(view) }
+
 /// What the modifiers of a row ask of its list. The innermost one wins, as in SwiftUI.
 struct _ListRowDecoration {
     var background: AnyView?
     var insets: EdgeInsets?
+    var leadingActions: [AnyView]?
+    var trailingActions: [AnyView]?
 
     init(of view: Any) {
         for modifier in modifiers(of: view).reversed() {
             if let row = modifier as? _ListRowBackgroundModifier, background == nil { background = row.background }
             if let row = modifier as? _ListRowInsetsModifier, insets == nil { insets = row.insets }
+            if let row = modifier as? _SwipeActionsModifier {
+                if row.edge == .leading, leadingActions == nil { leadingActions = row.actions }
+                if row.edge == .trailing, trailingActions == nil { trailingActions = row.actions }
+            }
         }
     }
 
-    var isEmpty: Bool { background == nil && insets == nil }
+    var isEmpty: Bool { background == nil && insets == nil && !hasSwipeActions }
+
+    var hasSwipeActions: Bool { leadingActions != nil || trailingActions != nil }
+}
+
+/// A row of a list that moves aside, as it is swiped, to show the buttons behind it.
+struct _SwipeRow<Content: View>: View {
+    static var actionWidth: Double { 72 }
+
+    let content: Content
+    let leading: [AnyView]
+    let trailing: [AnyView]
+    /// How far the row has moved: to the right while it shows the leading actions, to the left for the trailing ones.
+    @State private var offset = 0.0
+
+    var body: some View {
+        let leadingWidth = Double(leading.count) * Self.actionWidth
+        let trailingWidth = Double(trailing.count) * Self.actionWidth
+        let shown = min(max(offset, -trailingWidth), leadingWidth)
+        let binding = $offset
+        // The buttons go over the row, in the room it leaves as it moves aside, so that they take the clicks there.
+        return ZStack {
+            content.offset(x: shown)
+            if shown > 0 {
+                HStack(spacing: 0) {
+                    actions(leading)
+                    Spacer(minLength: 0)
+                }
+            }
+            if shown < 0 {
+                HStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    actions(trailing)
+                }
+            }
+        }
+        ._onScrollWheel { deltaX, deltaY in
+            // Up and down belong to the list.
+            guard abs(deltaX) > abs(deltaY) else { return false }
+            binding.wrappedValue = min(max(binding.wrappedValue + deltaX, -trailingWidth), leadingWidth)
+            return true
+        }
+    }
+
+    private func actions(_ views: [AnyView]) -> some View {
+        ForEach(Array(views.enumerated()), id: \.offset) { _, action in
+            action
+                .buttonStyle(.borderless)
+                .frame(width: Self.actionWidth)
+                .frame(maxHeight: .infinity)
+        }
+    }
 }

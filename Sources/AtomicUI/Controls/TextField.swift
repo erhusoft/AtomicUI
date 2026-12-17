@@ -25,6 +25,15 @@ public struct TextField<Label: View>: View {
         self.label = label()
     }
 
+    /// Creates a text field with `prompt` while it is empty, labelled by `label` (`SwiftUI.TextField(text:prompt:label:)`).
+    public init(
+        text: Binding<String>,
+        prompt: Text? = nil,
+        @ViewBuilder label: () -> Label
+    ) {
+        self.init(label: label, text: text, prompt: prompt)
+    }
+
     public init(
         _ titleKey: String,
         text: Binding<String>,

@@ -47,15 +47,38 @@ public struct PushWindowAction: Sendable {
 }
 
 /// An action that initiates a refresh operation (`SwiftUI.RefreshAction`).
+///
+/// `.refreshable` puts one in the environment, as `\.refresh`, for the views within to run when their content should be
+/// loaded again.
 public struct RefreshAction: Sendable {
-    private let action: @Sendable () -> Void
+    private let action: @Sendable () async -> Void
 
-    public init(action: @escaping @Sendable () -> Void = {}) {
+    public init(action: @escaping @Sendable () async -> Void = {}) {
         self.action = action
     }
 
-    public func callAsFunction() {
-        action()
+    /// Runs the refresh and returns when it is done.
+    public func callAsFunction() async {
+        await action()
+    }
+}
+
+private struct RefreshKey: EnvironmentKey {
+    static let defaultValue: RefreshAction? = nil
+}
+
+extension EnvironmentValues {
+    /// The refresh action that `.refreshable` gave the views within, or `nil` (`SwiftUI.EnvironmentValues.refresh`).
+    public var refresh: RefreshAction? {
+        get { self[RefreshKey.self] }
+        set { self[RefreshKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Gives the views within a refresh action that runs `action` (`SwiftUI.View.refreshable(action:)`).
+    public func refreshable(action: @escaping @Sendable () async -> Void) -> some View {
+        environment(\.refresh, RefreshAction(action: action))
     }
 }
 

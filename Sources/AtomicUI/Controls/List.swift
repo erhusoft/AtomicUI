@@ -232,8 +232,20 @@ public struct _ListRows<Content: View>: View {
                             }
                         }
                         ._scrollTarget(row.id.tag)
+                        .swipeable(row.decoration)
                 }
             }
+        }
+    }
+}
+
+private extension View {
+    /// The row inside a `_SwipeRow` when its modifiers gave it swipe actions.
+    @ViewBuilder func swipeable(_ decoration: _ListRowDecoration) -> some View {
+        if decoration.hasSwipeActions {
+            _SwipeRow(content: self, leading: decoration.leadingActions ?? [], trailing: decoration.trailingActions ?? [])
+        } else {
+            self
         }
     }
 }

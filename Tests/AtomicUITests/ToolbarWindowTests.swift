@@ -28,6 +28,25 @@ private struct StatePage: View {
     }
 }
 
+private struct SearchPage: View {
+    @State private var query: String
+    let prompt: String?
+
+    init(query: String, prompt: String? = nil) {
+        _query = State(initialValue: query)
+        self.prompt = prompt
+    }
+
+    var body: some View {
+        let page = Text("buscando \(query.isEmpty ? "nada" : query)")
+        if let prompt {
+            page.searchable(text: $query, prompt: prompt)
+        } else {
+            page.searchable(text: $query)
+        }
+    }
+}
+
 @MainActor
 private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Double)] {
     guard let output = hosting.currentDisplayListOutput,
@@ -110,6 +129,26 @@ private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Dou
         hosting.layout()
         hosting.layout()
         #expect(texts(hosting).map(\.0).contains("apagado"))
+    }
+
+    @Test func searchablePutsASearchFieldAtTheTrailingEndOfTheToolbar() throws {
+        for (page, shown) in [(SearchPage(query: ""), "Search"), (SearchPage(query: "", prompt: "Find pages"), "Find pages"),
+                              (SearchPage(query: "rojo"), "rojo")] {
+            let hosting = NSHostingView(rootView: page)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 500, height: 300),
+                                  styleMask: [.titled], backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = hosting
+            hosting.layout()
+            let items = try #require(window.toolbar?.items)
+            // The field comes after the flexible space, at the trailing end.
+            #expect(items.first?.itemIdentifier == .flexibleSpace)
+            let field = try #require(items.last?.view as? NSHostingView<AnyView>)
+            field.layout()
+            #expect(texts(field).map(\.0).contains(shown), "\(shown)")
+            #expect(field.frame.width >= 160)
+        }
     }
 
     @Test func aViewWithoutAToolbarLeavesTheWindowWithoutOne() {

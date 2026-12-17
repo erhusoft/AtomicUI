@@ -15,7 +15,7 @@ struct WindowActionsAndPencilPresentationTests {
 
     @Test("OpenSettingsAction, OpenWindowAction, PushWindowAction, and RefreshAction")
     @MainActor
-    func testWindowActions() {
+    func testWindowActions() async {
         let openedSettings = Box(false)
         let settingsAction = OpenSettingsAction {
             openedSettings.value = true
@@ -41,7 +41,7 @@ struct WindowActionsAndPencilPresentationTests {
         let refreshAction = RefreshAction {
             refreshed.value = true
         }
-        refreshAction()
+        await refreshAction()
         #expect(refreshed.value == true)
     }
 
