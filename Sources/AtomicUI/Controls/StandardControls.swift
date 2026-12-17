@@ -43,12 +43,84 @@ public struct ColorPicker<Label: View>: View {
         self.supportsOpacity = supportsOpacity
     }
 
+    @State private var showsPanel = false
+
     public var body: AnyView {
-        AnyView(
-            HStack {
+        let selection = selection
+        let supportsOpacity = supportsOpacity
+        let showsPanel = $showsPanel
+        return AnyView(
+            HStack(spacing: 8) {
                 label
+                Spacer(minLength: 8)
+                Button {
+                    showsPanel.wrappedValue = true
+                } label: {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(selection.wrappedValue)
+                        .frame(width: 44, height: 20)
+                }
+                .buttonStyle(.plain)
+                .popover(isPresented: showsPanel) {
+                    _ColorPickerPanel(selection: selection, supportsOpacity: supportsOpacity)
+                }
             }
         )
+    }
+}
+
+/// The colors of the palette in a color picker.
+private let colorPickerPalette: [Color] = [
+    Color(red: 1, green: 0.23, blue: 0.19), Color(red: 1, green: 0.58, blue: 0),
+    Color(red: 1, green: 0.8, blue: 0), Color(red: 0.2, green: 0.78, blue: 0.35),
+    Color(red: 0, green: 0.48, blue: 1), Color(red: 0.69, green: 0.32, blue: 0.87),
+    Color(red: 1, green: 0.18, blue: 0.33), Color(red: 0.64, green: 0.52, blue: 0.37),
+    Color(red: 0, green: 0, blue: 0), Color(red: 0.56, green: 0.56, blue: 0.58),
+    Color(red: 1, green: 1, blue: 1), Color(red: 0.35, green: 0.78, blue: 0.98),
+]
+
+/// A palette and a slider for each component of the selection.
+struct _ColorPickerPanel: View {
+    let selection: Binding<Color>
+    let supportsOpacity: Bool
+
+    var body: some View {
+        let selection = selection
+        func component(_ title: String, _ path: WritableKeyPath<Color, Double>) -> some View {
+            HStack(spacing: 8) {
+                Text(title)
+                    .frame(width: 56, alignment: .leading)
+                Slider(value: Binding(
+                    get: { selection.wrappedValue[keyPath: path] },
+                    set: { value in
+                        var color = selection.wrappedValue
+                        color[keyPath: path] = min(1, max(0, value))
+                        selection.wrappedValue = color
+                    }))
+            }
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 6), count: 6), spacing: 6) {
+                ForEach(Array(colorPickerPalette.enumerated()), id: \.offset) { _, color in
+                    Button {
+                        var chosen = color
+                        if supportsOpacity { chosen.opacity = selection.wrappedValue.opacity }
+                        selection.wrappedValue = chosen
+                    } label: {
+                        Circle().fill(color).frame(width: 22, height: 22)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            component("Red", \.red)
+            component("Green", \.green)
+            component("Blue", \.blue)
+            if supportsOpacity {
+                component("Opacity", \.opacity)
+            }
+        }
+        .padding(10)
+        .frame(width: 240)
     }
 }
 
