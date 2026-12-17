@@ -17,6 +17,30 @@ private struct Shouting: ButtonStyle {
     }
 }
 
+private struct Telling: ButtonStyle {
+    func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        VStack {
+            Text(configuration.isPressed ? "down" : "up")
+            configuration.label
+        }
+    }
+}
+
+private struct Held: View {
+    let log: Log
+    @State private var removed = false
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Button("hold") { log.events.append("hold") }
+                .buttonStyle(Telling())
+            Button("off") { log.events.append("off") }
+                .buttonStyle(Telling())
+                .disabled(true)
+        }
+    }
+}
+
 private struct Styles: View {
     let log: Log
 
@@ -49,6 +73,55 @@ private struct Styles: View {
                 return isAround ? box : nil
             }
         }
+    }
+
+    private func send(_ event: PointerEvent, to screen: Screen<Held>) {
+        _ = screen.hosting.graphHost?.send(event)
+        screen.settle()
+    }
+
+    private func point(of string: String, in screen: Screen<Held>) throws -> LayoutPoint {
+        let text = try #require(screen.texts.first { $0.string == string })
+        return LayoutPoint(x: text.x + 1, y: text.y + 1)
+    }
+
+    @Test func aButtonIsPressedWhileThePointerIsHeldOverIt() throws {
+        let log = Log()
+        let screen = Screen(Held(log: log), width: 240, height: 240)
+        let inside = try point(of: "hold", in: screen)
+        let outside = LayoutPoint(x: 1, y: 1)
+
+        send(.down(inside, time: 0), to: screen)
+        #expect(screen.strings.contains("down"))
+        send(.move(outside, time: 0.1), to: screen)
+        #expect(!screen.strings.contains("down"))
+        send(.move(inside, time: 0.2), to: screen)
+        #expect(screen.strings.contains("down"))
+        send(.up(inside, time: 0.3), to: screen)
+        #expect(!screen.strings.contains("down"))
+        #expect(log.events == ["hold"])
+    }
+
+    @Test func releasingOutsideLeavesTheButtonAsItWas() throws {
+        let log = Log()
+        let screen = Screen(Held(log: log), width: 240, height: 240)
+        send(.down(try point(of: "hold", in: screen), time: 0), to: screen)
+        send(.up(LayoutPoint(x: 1, y: 1), time: 0.1), to: screen)
+        #expect(!screen.strings.contains("down"))
+        #expect(log.events.isEmpty)
+    }
+
+    @Test func aPressThatLosesItsReleaseEndsWithTheNextOne() throws {
+        let screen = Screen(Held(log: Log()), width: 240, height: 240)
+        send(.down(try point(of: "hold", in: screen), time: 0), to: screen)
+        send(.down(LayoutPoint(x: 1, y: 1), time: 1), to: screen)
+        #expect(!screen.strings.contains("down"))
+    }
+
+    @Test func aDisabledButtonIsNotPressed() throws {
+        let screen = Screen(Held(log: Log()), width: 240, height: 240)
+        send(.down(try point(of: "off", in: screen), time: 0), to: screen)
+        #expect(!screen.strings.contains("down"))
     }
 
     @Test func aButtonHasAFrameUnlessItsStyleSaysOtherwise() throws {

@@ -13,6 +13,7 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
     public let _buttonLabelText: String?
     private var role: ButtonRole?
     @Environment(\.buttonStyle) private var style
+    @State private var isPressed = false
 
     public init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
         self.action = action
@@ -42,11 +43,12 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
 
     public var body: some View {
         let config = ButtonStyleConfiguration(
-            isPressed: false,
+            isPressed: isPressed,
             label: ButtonStyleConfiguration.Label(label)
         )
         // The press area takes all that the style draws.
-        return Self.styled(style, config)._onPress(isCancel: role == .cancel, perform: action)
+        return Self.styled(style, config)
+            ._onPress(isCancel: role == .cancel, pressing: { isPressed = $0 }, perform: action)
     }
 
     private static func styled<S: ButtonStyle>(_ style: S, _ configuration: ButtonStyleConfiguration) -> AnyView {
