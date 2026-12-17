@@ -515,7 +515,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         guard let nsContext = NSGraphicsContext.current else { return }
         let cgContext = nsContext.cgContext
         
-        let renderer = NativeMacRenderer(textColorResolver: { color in
+        let renderer = NativeMacRenderer(imageResolver: { source in
+            if case .encoded(let data) = source { return DecodedImages.image(for: data) }
+            return nil
+        }, textColorResolver: { color in
             guard color.red == 0, color.green == 0, color.blue == 0,
                   let label = NSColor.labelColor.usingColorSpace(.sRGB) else { return color }
             return RenderColor(red: label.redComponent, green: label.greenComponent,
