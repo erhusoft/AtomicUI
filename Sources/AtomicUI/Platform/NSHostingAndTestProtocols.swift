@@ -118,6 +118,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 self?.presentMenu(titles, selected: selected, choose: choose)
             }
         }
+        host.data.environment.value._actionMenuPresenter = { [weak self] entries in
+            MainActor.assumeIsolated {
+                self?.presentEntries(entries)
+            }
+        }
         #endif
 
         host.onInstantiateOutputs = { [weak self] h in
@@ -168,6 +173,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
     }
     #endif
+
+    /// Shows menus of actions in place of the native menu. Tests replace it.
+    var actionMenuPresenter: _ActionMenuPresenter?
 
     /// The last native conversion/execution failure, cleared after a successful frame.
     @_spi(Host) public private(set) var renderingError: String?
@@ -363,31 +371,27 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private func openContextMenu(_ event: NSEvent) -> Bool {
         let location = convert(event.locationInWindow, from: nil)
         renderPass()
-        guard let host = graphHost, let present = host.data.environment.value._optionMenuPresenter,
+        guard let host = graphHost,
               let click = host.secondaryClick(at: LayoutPoint(x: location.x, y: location.y)) else { return false }
-        let items: [(title: String, action: () -> Void)]
+        let entries: [_MenuEntry]
         switch click {
         case .menu(let menu):
-            items = menu
+            entries = menu
         case .textInput:
             renderPass()
             needsDisplay = true
-            var editing: [(title: String, action: () -> Void)] = []
+            var editing: [_MenuEntry] = []
             if selectedText() != nil {
-                editing.append(("Cut", { [weak self] in self?.cut(nil) }))
-                editing.append(("Copy", { [weak self] in self?.copy(nil) }))
+                editing.append(.action(title: "Cut", action: { [weak self] in self?.cut(nil) }))
+                editing.append(.action(title: "Copy", action: { [weak self] in self?.copy(nil) }))
             }
             if pasteboard.string(forType: .string) != nil {
-                editing.append(("Paste", { [weak self] in self?.paste(nil) }))
+                editing.append(.action(title: "Paste", action: { [weak self] in self?.paste(nil) }))
             }
-            editing.append(("Select All", { [weak self] in self?.selectAll(nil) }))
-            items = editing
+            editing.append(.action(title: "Select All", action: { [weak self] in self?.selectAll(nil) }))
+            entries = editing
         }
-        present(items.map(\.title), nil) { index in
-            if items.indices.contains(index) {
-                items[index].action()
-            }
-        }
+        presentEntries(entries)
         return true
     }
 
@@ -422,6 +426,62 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         // It runs on the main thread, where it was made.
         nonisolated(unsafe) let open = { self.openMenu(titles, selected: selected, choose: choose) }
         RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+    }
+
+    /// Shows a menu of actions: through the presenter a test set, as plain titles to one that only takes titles, or as
+    /// a native menu with its separators, headers, disabled items and submenus.
+    fileprivate func presentEntries(_ entries: [_MenuEntry]) {
+        if let custom = actionMenuPresenter {
+            custom(entries)
+            return
+        }
+        if let titlesOnly = optionMenuPresenter {
+            let items = _MenuEntry.actions(in: entries)
+            titlesOnly(items.map(\.title), nil) { index in
+                if items.indices.contains(index) { items[index].action() }
+            }
+            return
+        }
+        nonisolated(unsafe) let open = { self.openMenu(entries) }
+        RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+    }
+
+    private func openMenu(_ entries: [_MenuEntry]) {
+        var targets: [MenuChoice] = []
+        func build(_ entries: [_MenuEntry]) -> NSMenu {
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            for entry in entries {
+                switch entry {
+                case let .action(title, action):
+                    let target = MenuChoice(choose: { _ in action() })
+                    targets.append(target)
+                    let item = NSMenuItem(title: title, action: #selector(MenuChoice.pick(_:)), keyEquivalent: "")
+                    item.target = target
+                    menu.addItem(item)
+                case let .disabled(title):
+                    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                    item.isEnabled = false
+                    menu.addItem(item)
+                case .separator:
+                    menu.addItem(.separator())
+                case let .header(title):
+                    menu.addItem(.sectionHeader(title: title))
+                case let .submenu(title, children):
+                    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                    item.submenu = build(children)
+                    menu.addItem(item)
+                }
+            }
+            return menu
+        }
+        let menu = build(entries)
+        let location = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) } ?? .zero
+        withExtendedLifetime(targets) {
+            _ = menu.popUp(positioning: nil, at: location, in: self)
+        }
+        needsLayout = true
+        needsDisplay = true
     }
 
     private func openMenu(_ titles: [String], selected: Int?, choose: @escaping (Int) -> Void) {

@@ -2,7 +2,7 @@ import AtomicCore
 
 /// A control for presenting a menu of actions (`SwiftUI.Menu`).
 public struct Menu<Label: View, Content: View>: View {
-    @Environment(\._optionMenuPresenter) private var presenter: _OptionMenuPresenter?
+    @Environment(\._actionMenuPresenter) private var presenter: _ActionMenuPresenter?
     @State private var source = _MenuSource()
     public let label: Label
     public let content: Content
@@ -40,13 +40,9 @@ public struct Menu<Label: View, Content: View>: View {
                         .fill(palette.subtle)
                 }
             )
-            ._onPress {
-                let items = source.items()
-                presenter?(items.map(\.title), nil) { index in
-                    if items.indices.contains(index) {
-                        items[index].action()
-                    }
-                }
+            // Inside another menu, this button is read as a submenu of these entries.
+            ._menuButton(source) {
+                presenter?(source.entries())
             }
             // The buttons live here, unseen, so that they keep their state and their actions.
             VStack {
