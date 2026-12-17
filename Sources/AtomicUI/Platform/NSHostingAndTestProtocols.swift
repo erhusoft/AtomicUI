@@ -257,6 +257,44 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         handlePointerEvent(event)
     }
 
+    open override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas where area.owner === self {
+            removeTrackingArea(area)
+        }
+        addTrackingArea(NSTrackingArea(
+            rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
+            owner: self))
+    }
+
+    open override func mouseEntered(with event: NSEvent) {
+        super.mouseEntered(with: event)
+        hover(at: event)
+    }
+
+    open override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        hover(at: event)
+    }
+
+    open override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        hover(at: nil)
+    }
+
+    /// Tells the views where the pointer is, or with `nil` that it has left.
+    private func hover(at event: NSEvent?) {
+        let point = event.map { event in
+            let location = convert(event.locationInWindow, from: nil)
+            return LayoutPoint(x: location.x, y: location.y)
+        }
+        renderPass()
+        if graphHost?.send(hoverAt: point) == true {
+            renderPass()
+            needsDisplay = true
+        }
+    }
+
     open override func rightMouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         if !openContextMenu(event) { super.rightMouseDown(with: event) }
@@ -302,6 +340,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     open override func mouseDragged(with event: NSEvent) {
         super.mouseDragged(with: event)
         handlePointerEvent(event)
+        hover(at: event)
     }
 
     open override func scrollWheel(with event: NSEvent) {
@@ -448,7 +487,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             guard let host = graphHost else { break }
             let ran = host.processLifecycle()
             let moved = host.reconcileFocus()
-            guard ran || moved else { break }
+            let hovered = host.reconcileHover()
+            guard ran || moved || hovered else { break }
             renderer.render(at: Time(seconds: 0)) { _ in }
         }
         advanceAnimations()

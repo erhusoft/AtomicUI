@@ -101,9 +101,19 @@ extension EnvironmentValues {
 }
 
 extension View {
-    /// Applies a continuous hover action to this view.
+    /// Runs `action` with whether the pointer is over this view, when that changes.
+    public func onHover(perform action: @escaping (Bool) -> Void) -> some View {
+        _onHover { place, changed in
+            if changed { action(place != nil) }
+        }
+    }
+
+    /// Applies a continuous hover action to this view. Places are given within the view, whatever
+    /// `coordinateSpace` asks for.
     public func onContinuousHover(coordinateSpace: CoordinateSpace = .local, perform action: @escaping (HoverPhase) -> Void) -> some View {
-        modifier(_ContinuousHoverModifier(coordinateSpace: coordinateSpace, action: action))
+        _onHover { place, _ in
+            action(place.map { .active(CGPoint(x: $0.x, y: $0.y)) } ?? .ended)
+        }
     }
 
     /// Sets the size of sidebar rows for this view hierarchy.
@@ -114,15 +124,6 @@ extension View {
     /// Configures transition effects as this view scrolls in and out of the visible area.
     public func scrollTransition(transition: @escaping (EmptyView, ScrollTransitionPhase) -> some View) -> some View {
         modifier(_ScrollTransitionModifier())
-    }
-}
-
-private struct _ContinuousHoverModifier: ViewModifier {
-    let coordinateSpace: CoordinateSpace
-    let action: (HoverPhase) -> Void
-
-    func body(content: Content) -> some View {
-        content
     }
 }
 
