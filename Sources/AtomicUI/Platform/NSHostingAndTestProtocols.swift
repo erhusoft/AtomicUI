@@ -374,7 +374,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     fileprivate func presentMenu(_ titles: [String], selected: Int?, choose: @escaping (Int) -> Void) {
         // A menu runs its own event loop, so it opens after the event that asked for it has been handled.
-        let open = { self.openMenu(titles, selected: selected, choose: choose) }
+        // It runs on the main thread, where it was made.
+        nonisolated(unsafe) let open = { self.openMenu(titles, selected: selected, choose: choose) }
         RunLoop.main.perform { MainActor.assumeIsolated { open() } }
     }
 

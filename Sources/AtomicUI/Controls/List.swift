@@ -19,7 +19,7 @@ public struct List<Content: View>: View {
         @ViewBuilder content: () -> Content
     ) {
         self.content = content()
-        self.selection = selection.map(_ListSelection.init(one:))
+        self.selection = selection.map { _ListSelection(one: $0) }
     }
 
     /// A list where several rows can be chosen: Command adds or removes one, Shift takes all up to it.
@@ -28,7 +28,7 @@ public struct List<Content: View>: View {
         @ViewBuilder content: () -> Content
     ) {
         self.content = content()
-        self.selection = selection.map(_ListSelection.init(several:))
+        self.selection = selection.map { _ListSelection(several: $0) }
     }
 
     /// A scrolling column of rows from the top, aligned to the leading edge.
