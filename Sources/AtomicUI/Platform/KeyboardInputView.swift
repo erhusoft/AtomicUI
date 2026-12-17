@@ -36,8 +36,12 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
              #selector(NSResponder.moveToBeginningOfLineAndModifySelection(_:)), .start),
             (#selector(NSResponder.moveToEndOfLine(_:)),
              #selector(NSResponder.moveToEndOfLineAndModifySelection(_:)), .end),
-            (#selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveUpAndModifySelection(_:)), .start),
-            (#selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveDownAndModifySelection(_:)), .end),
+            (#selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveUpAndModifySelection(_:)), .up),
+            (#selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveDownAndModifySelection(_:)), .down),
+            (#selector(NSResponder.moveToBeginningOfDocument(_:)),
+             #selector(NSResponder.moveToBeginningOfDocumentAndModifySelection(_:)), .documentStart),
+            (#selector(NSResponder.moveToEndOfDocument(_:)),
+             #selector(NSResponder.moveToEndOfDocumentAndModifySelection(_:)), .documentEnd),
         ]
         if let found = movements.first(where: { $0.0 == selector || $0.1 == selector }) {
             deliver(.move(found.2, extending: found.1 == selector))
@@ -51,7 +55,8 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
         case #selector(NSResponder.deleteToBeginningOfLine(_:)): deliver(.delete(.start))
         case #selector(NSResponder.deleteToEndOfLine(_:)): deliver(.delete(.end))
         case #selector(NSResponder.selectAll(_:)): deliver(.selectAll)
-        case #selector(NSResponder.insertNewline(_:)): deliver(.submit)
+        case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
+            deliver(.submit)
         case #selector(NSResponder.insertTab(_:)): deliver(.focusNext)
         case #selector(NSResponder.insertBacktab(_:)): deliver(.focusPrevious)
         default: break
