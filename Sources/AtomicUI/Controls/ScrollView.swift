@@ -2,8 +2,6 @@ import AtomicCore
 
 /// A scrollable view (`SwiftUI.ScrollView`).
 public struct ScrollView<Content: View>: View {
-    public typealias Body = Content
-
     public let axes: Axis.Set
     public let showsIndicators: Bool
     public let content: Content
@@ -18,7 +16,19 @@ public struct ScrollView<Content: View>: View {
         self.content = content()
     }
 
-    public var body: Content {
-        content
+    /// How far the content has been scrolled.
+    @State private var offset = LayoutPoint(x: 0, y: 0)
+
+    public var body: some View {
+        stacked._scrollable(axes, showsIndicators: showsIndicators, offset: offset) { offset = $0 }
+    }
+
+    /// Several views side by side are laid out along the axis that scrolls.
+    @ViewBuilder private var stacked: some View {
+        if axes == .horizontal {
+            HStack { content }
+        } else {
+            VStack { content }
+        }
     }
 }

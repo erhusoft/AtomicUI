@@ -78,23 +78,11 @@ public struct MenuPickerStyle: PickerStyle {
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
         HStack(spacing: 8) {
             configuration.label
-            HStack(spacing: 4) {
-                Text(configuration.selectedTitle.isEmpty ? "Select" : configuration.selectedTitle)
-                    .font(.body)
-                Text("⌵")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(Color(white: 0.4))
+            // The titles come from the options themselves.
+            VStack {
+                configuration.content
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(Color(white: 0.94))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 5)
-                    .stroke(Color(white: 0.78), lineWidth: 1)
-            )
+            ._optionMenu()
         }
     }
 }
@@ -109,6 +97,7 @@ public struct SegmentedPickerStyle: PickerStyle {
             HStack(spacing: 2) {
                 configuration.content
             }
+            .environment(\._optionAppearance, .segmented)
             .padding(2)
             .background(
                 RoundedRectangle(cornerRadius: 6)
@@ -126,6 +115,7 @@ public struct RadioGroupPickerStyle: PickerStyle {
         VStack(alignment: .leading, spacing: 6) {
             configuration.label
             configuration.content
+                .environment(\._optionAppearance, .radio)
         }
     }
 }

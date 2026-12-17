@@ -34,7 +34,10 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
             content: PickerStyleConfiguration.Content(content),
             selectedTitle: title
         )
-        return AnyView(pickerStyle.makeBody(configuration: config))
+        let choices = _OptionSelection(selected: AnyHashable(selection)) { tag in
+            if let value = tag.base as? SelectionValue { selection = value }
+        }
+        return AnyView(pickerStyle.makeBody(configuration: config))._optionSelection(choices)
     }
 
     /// Selects a new value.

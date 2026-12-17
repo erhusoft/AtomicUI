@@ -50,6 +50,23 @@ import AtomicRender
 
 // Linux hosting and its AtomicRender executor are pending; do not alias another platform's host.
 #if os(macOS) || os(Windows)
+#if os(macOS)
+/// Receives the choice made in a menu.
+@MainActor private final class MenuChoice: NSObject {
+    let choose: (Int) -> Void
+
+    init(choose: @escaping (Int) -> Void) {
+        self.choose = choose
+    }
+
+    @objc func pick(_ item: NSMenuItem) {
+        Update.begin()
+        choose(item.tag)
+        Update.end()
+    }
+}
+#endif
+
 /// An AppKit view that hosts a SwiftUI view hierarchy (`SwiftUI.NSHostingView`).
 @MainActor
 open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable {
@@ -95,6 +112,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         // Lay text out with the fonts it is drawn with.
         host.data.environment.value.textMeasurer = AppKitTextMeasurer()
         host.data.environment.value.imageProvider = AppKitImages()
+        host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, choose in
+            MainActor.assumeIsolated {
+                self?.presentMenu(titles, selected: selected, choose: choose)
+            }
+        }
         #endif
 
         host.onInstantiateOutputs = { [weak self] h in
@@ -136,6 +158,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// What is drawn now: the display list, or a step on the way to it.
     private(set) var presentedItems: [DisplayListItem] = []
+
+    #if os(macOS)
+    /// Shows the menus of pickers. Tests replace it.
+    var optionMenuPresenter: _OptionMenuPresenter? {
+        didSet {
+            graphHost?.data.environment.value._optionMenuPresenter = optionMenuPresenter
+        }
+    }
+    #endif
 
     /// The last native conversion/execution failure, cleared after a successful frame.
     @_spi(Host) public private(set) var renderingError: String?
@@ -232,6 +263,43 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     open override func mouseDragged(with event: NSEvent) {
         super.mouseDragged(with: event)
         handlePointerEvent(event)
+    }
+
+    open override func scrollWheel(with event: NSEvent) {
+        let location = convert(event.locationInWindow, from: nil)
+        // A wheel counts in lines, a trackpad in points.
+        let step = event.hasPreciseScrollingDeltas ? 1.0 : 16.0
+        renderPass()
+        if graphHost?.send(
+            scrollAt: LayoutPoint(x: location.x, y: location.y),
+            deltaX: event.scrollingDeltaX * step, deltaY: event.scrollingDeltaY * step) == true {
+            renderPass()
+            needsDisplay = true
+        } else {
+            super.scrollWheel(with: event)
+        }
+    }
+
+    fileprivate func presentMenu(_ titles: [String], selected: Int?, choose: @escaping (Int) -> Void) {
+        // A menu runs its own event loop, so it opens after the event that asked for it has been handled.
+        let open = { self.openMenu(titles, selected: selected, choose: choose) }
+        RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+    }
+
+    private func openMenu(_ titles: [String], selected: Int?, choose: @escaping (Int) -> Void) {
+        let target = MenuChoice(choose: choose)
+        let menu = NSMenu()
+        for (index, title) in titles.enumerated() {
+            let item = NSMenuItem(title: title, action: #selector(MenuChoice.pick(_:)), keyEquivalent: "")
+            item.target = target
+            item.tag = index
+            item.state = index == selected ? .on : .off
+            menu.addItem(item)
+        }
+        let location = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) } ?? .zero
+        _ = menu.popUp(positioning: selected.flatMap { menu.item(at: $0) }, at: location, in: self)
+        needsLayout = true
+        needsDisplay = true
     }
 
     override func deliver(_ input: TextInputEvent) {
