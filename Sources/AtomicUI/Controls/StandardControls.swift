@@ -129,34 +129,80 @@ public struct ControlGroup<Content: View>: View {
 
 /// A view that shows or hides another content view (`SwiftUI.DisclosureGroup`).
 public struct DisclosureGroup<Label: View, Content: View>: View {
-    public let isExpanded: Binding<Bool>
     public let label: Label
     public let content: Content
+    private let external: Binding<Bool>?
+    /// Whether it is open, when nobody outside keeps it.
+    @State private var ownExpansion = false
+
+    public var isExpanded: Binding<Bool> { external ?? $ownExpansion }
+
+    private init(external: Binding<Bool>?, label: Label, content: Content) {
+        self.external = external
+        self.label = label
+        self.content = content
+    }
 
     public init(
         isExpanded: Binding<Bool>,
         @ViewBuilder content: () -> Content,
         @ViewBuilder label: () -> Label
     ) {
-        self.isExpanded = isExpanded
-        self.content = content()
-        self.label = label()
+        self.init(external: isExpanded, label: label(), content: content())
     }
 
     public init(
         @ViewBuilder content: () -> Content,
         @ViewBuilder label: () -> Label
     ) {
-        self.isExpanded = Binding(get: { false }, set: { _ in })
-        self.content = content()
-        self.label = label()
+        self.init(external: nil, label: label(), content: content())
+    }
+
+    public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) where Label == Text {
+        self.init(external: nil, label: Text(titleKey), content: content())
+    }
+
+    public init(
+        _ titleKey: LocalizedStringKey,
+        isExpanded: Binding<Bool>,
+        @ViewBuilder content: () -> Content
+    ) where Label == Text {
+        self.init(external: isExpanded, label: Text(titleKey), content: content())
+    }
+
+    public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Label == Text {
+        self.init(external: nil, label: Text(title), content: content())
+    }
+
+    public init<S: StringProtocol>(
+        _ title: S,
+        isExpanded: Binding<Bool>,
+        @ViewBuilder content: () -> Content
+    ) where Label == Text {
+        self.init(external: isExpanded, label: Text(title), content: content())
     }
 
     public var body: AnyView {
-        AnyView(
-            VStack {
-                label
-                content
+        let expanded = isExpanded
+        return AnyView(
+            VStack(alignment: .leading) {
+                Button {
+                    expanded.wrappedValue.toggle()
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: expanded.wrappedValue ? "chevron.down" : "chevron.right")
+                            .frame(width: 12)
+                        label
+                        Spacer(minLength: 0)
+                    }
+                }
+                .buttonStyle(.plain)
+                if expanded.wrappedValue {
+                    VStack(alignment: .leading) {
+                        content
+                    }
+                    .padding(.leading, 18)
+                }
             }
         )
     }
