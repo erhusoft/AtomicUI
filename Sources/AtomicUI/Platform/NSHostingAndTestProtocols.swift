@@ -619,8 +619,33 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         advanceAnimations()
         #if os(macOS)
         scheduleLongPress()
+        updateWindowToolbar()
         #endif
     }
+
+    #if os(macOS)
+    /// The items the view asks its window's toolbar to show.
+    var toolbarEntries: [_ToolbarEntry] {
+        graphHost?.readRootPreference(ToolbarItemsKey.self) ?? []
+    }
+
+    private var toolbarController: _WindowToolbarController?
+
+    /// Shows the toolbar items in the window, when this view is the window's content. The views of the toolbar's own
+    /// items, and views inside other views, leave the window's toolbar alone.
+    private func updateWindowToolbar() {
+        guard let window, window.contentView === self else { return }
+        let entries = toolbarEntries
+        if entries.isEmpty {
+            if let controller = toolbarController, window.toolbar === controller.toolbar { window.toolbar = nil }
+            toolbarController = nil
+            return
+        }
+        let controller = toolbarController ?? _WindowToolbarController()
+        toolbarController = controller
+        controller.update(entries, in: window)
+    }
+    #endif
 
     open override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
@@ -725,7 +750,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         return CGSize(width: measured.width, height: measured.height)
     }
 
-    private func calculateFittingSize(proposal: ProposedLayoutSize) -> NSSize {
+    func calculateFittingSize(proposal: ProposedLayoutSize) -> NSSize {
         renderPass()
         guard let host = graphHost,
               let weakLayout = currentLayoutOutput,

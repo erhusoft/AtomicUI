@@ -1,0 +1,83 @@
+import Testing
+import AppKit
+@_spi(Host) @testable import AtomicCore
+@_spi(Host) @testable import AtomicUI
+
+private final class ToolbarLog: @unchecked Sendable { var ran: [String] = [] }
+
+private struct Page: View {
+    let log: ToolbarLog
+    var body: some View {
+        Text("contenido")
+            .toolbar {
+                ToolbarItem(placement: .navigation) {
+                    Button("Atrás") { log.ran.append("Atrás") }
+                }
+                Button("Compartir") { log.ran.append("Compartir") }
+            }
+    }
+}
+
+@MainActor
+private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Double)] {
+    guard let output = hosting.currentDisplayListOutput,
+          let list = hosting.graphHost?.readWeakRootOutput(output) else { return [] }
+    return list.items.compactMap {
+        if case let .text(string, _, _, _, _, _, _, _, _)? = $0.content { return (string, $0.frame.x, $0.frame.y) }
+        return nil
+    }
+}
+
+@MainActor @Suite(.serialized) struct ToolbarWindowTests {
+    private func window(_ log: ToolbarLog) -> (NSWindow, NSHostingView<Page>) {
+        let hosting = NSHostingView(rootView: Page(log: log))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        hosting.layout()
+        hosting.layout()
+        return (window, hosting)
+    }
+
+    @Test func theToolbarItemsAreGatheredWithTheirPlacementsAndNotDrawnInTheView() {
+        let (window, hosting) = window(ToolbarLog())
+        defer { window.close() }
+        #expect(hosting.toolbarEntries.map(\.placement) == [.navigation, .automatic])
+        #expect(texts(hosting).map(\.0) == ["contenido"])
+    }
+
+    @Test func theWindowShowsANativeToolbarWithNavigationItemsFirst() throws {
+        let (window, _) = window(ToolbarLog())
+        defer { window.close() }
+        let toolbar = try #require(window.toolbar)
+        #expect(toolbar.items.map(\.itemIdentifier.rawValue)
+                == ["atomic.toolbar.0", NSToolbarItem.Identifier.flexibleSpace.rawValue, "atomic.toolbar.1"])
+    }
+
+    @Test func clickingAToolbarItemRunsItsAction() throws {
+        let log = ToolbarLog()
+        let (window, _) = window(log)
+        defer { window.close() }
+        let toolbar = try #require(window.toolbar)
+        let item = try #require(toolbar.items.last)
+        let view = try #require(item.view as? NSHostingView<AnyView>)
+        view.layout()
+        let title = try #require(texts(view).first { $0.0 == "Compartir" })
+        let point = LayoutPoint(x: title.1 + 2, y: title.2 + 2)
+        _ = view.graphHost?.send(.down(point, time: 0))
+        _ = view.graphHost?.send(.up(point, time: 0.05))
+        #expect(log.ran == ["Compartir"])
+    }
+
+    @Test func aViewWithoutAToolbarLeavesTheWindowWithoutOne() {
+        let hosting = NSHostingView(rootView: Text("sin barra"))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
+                              styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = hosting
+        hosting.layout()
+        #expect(window.toolbar == nil)
+    }
+}

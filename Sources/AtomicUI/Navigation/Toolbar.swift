@@ -61,6 +61,11 @@ public struct ToolbarItem<ID: Sendable, Content: View>: View, ToolbarContent {
     }
 }
 
+extension ToolbarItem: _ToolbarItemRepresentable {
+    var _toolbarPlacement: ToolbarItemPlacement { placement }
+    var _toolbarView: AnyView { AnyView(content) }
+}
+
 /// A group of toolbar items (`SwiftUI.ToolbarItemGroup`).
 public struct ToolbarItemGroup<Content: View>: View, ToolbarContent {
     public let placement: ToolbarItemPlacement
@@ -85,14 +90,67 @@ public struct ToolbarItemGroup<Content: View>: View, ToolbarContent {
     }
 }
 
+extension ToolbarItemGroup: _ToolbarItemRepresentable {
+    var _toolbarPlacement: ToolbarItemPlacement { placement }
+    var _toolbarView: AnyView { AnyView(HStack(spacing: 8) { content }) }
+}
+
+/// A toolbar item or group, whose placement can be read without knowing its types.
+protocol _ToolbarItemRepresentable {
+    var _toolbarPlacement: ToolbarItemPlacement { get }
+    var _toolbarView: AnyView { get }
+}
+
+/// One item of a window's toolbar: where it goes and what it shows.
+public struct _ToolbarEntry {
+    public let placement: ToolbarItemPlacement
+    public let view: AnyView
+}
+
+/// The items that views ask their window's toolbar to show, in the order the views appear.
+public struct ToolbarItemsKey: PreferenceKey {
+    public static var defaultValue: [_ToolbarEntry] { [] }
+
+    public static func reduce(value: inout [_ToolbarEntry], nextValue: () -> [_ToolbarEntry]) {
+        value += nextValue()
+    }
+}
+
+/// Splits the content of a `toolbar` into its items: each `ToolbarItem` or `ToolbarItemGroup` with its placement, and
+/// any other view as an item of its own with the automatic placement.
+func toolbarEntries(in content: Any) -> [_ToolbarEntry] {
+    if let item = content as? _ToolbarItemRepresentable {
+        return [_ToolbarEntry(placement: item._toolbarPlacement, view: AnyView(
+            item._toolbarView.controlSize(.small).buttonStyle(.borderless)))]
+    }
+    if let tuple = content as? _TupleViewChildren {
+        return tuple._children.flatMap(toolbarEntries(in:))
+    }
+    if content is EmptyView { return [] }
+    if let view = content as? any View {
+        return [_ToolbarEntry(placement: .automatic, view: AnyView(
+            AnyView(view).controlSize(.small).buttonStyle(.borderless)))]
+    }
+    return []
+}
+
+/// The views a `TupleView` holds, in order.
+protocol _TupleViewChildren {
+    var _children: [Any] { get }
+}
+
+extension TupleView: _TupleViewChildren {
+    var _children: [Any] { Mirror(reflecting: value).children.map(\.value) }
+}
+
 extension View {
-    /// Populates the toolbar with the specified content.
+    /// Populates the window's toolbar with the specified content (`SwiftUI.View.toolbar(content:)`).
+    ///
+    /// On macOS the items go to the native toolbar of the window that hosts the view: items placed as `.navigation`
+    /// at the leading edge, the others at the trailing edge.
     public func toolbar<Content: View>(
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(spacing: 0) {
-            content()
-            self
-        }
+        preference(key: ToolbarItemsKey.self, value: toolbarEntries(in: content()))
     }
 }
