@@ -45,7 +45,9 @@ public struct TextEditor: View {
                     var value = text.wrappedValue
                     var selection = editor.wrappedValue.selection(in: value)
                     if !box.move(&selection, for: event) {
-                        selection.apply(event == .submit ? .insert("\n") : event, to: &value, multiline: true)
+                        editor.wrappedValue.history.apply(
+                            event == .submit ? .insert("\n") : event, to: &value, selection: &selection,
+                            multiline: true)
                         if value != text.wrappedValue { text.wrappedValue = value }
                     }
                     editor.wrappedValue.select(selection, in: value)

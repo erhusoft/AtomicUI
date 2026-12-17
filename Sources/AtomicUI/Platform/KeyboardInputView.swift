@@ -85,11 +85,28 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
         deliver(.selectAll)
     }
 
+    @objc public func undo(_ sender: Any?) {
+        deliver(.undo)
+    }
+
+    @objc public func redo(_ sender: Any?) {
+        deliver(.redo)
+    }
+
     /// The editing shortcuts, which otherwise only arrive through the Edit menu of an app that has one.
     open override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        guard event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
-              hasKeyboard else { return super.performKeyEquivalent(with: event) }
-        switch event.charactersIgnoringModifiers {
+        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        guard modifiers.subtracting(.shift) == .command, hasKeyboard else {
+            return super.performKeyEquivalent(with: event)
+        }
+        let key = event.charactersIgnoringModifiers?.lowercased()
+        if modifiers.contains(.shift) {
+            guard key == "z" else { return super.performKeyEquivalent(with: event) }
+            redo(nil)
+            return true
+        }
+        switch key {
+        case "z": undo(nil)
         case "a": selectAll(nil)
         case "c": copy(nil)
         case "x": cut(nil)

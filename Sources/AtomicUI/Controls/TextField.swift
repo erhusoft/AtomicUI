@@ -55,6 +55,7 @@ struct _LineEditorState {
     /// `nil` while the cursor is at the end, so that it stays there when the text changes from outside.
     var selection: _TextSelection?
     let scroll = _LineScroll()
+    let history = _TextHistory()
 
     func selection(in text: String) -> _TextSelection {
         (selection ?? _TextSelection(anchor: text.count, head: text.count)).clamped(to: text.count)
@@ -107,7 +108,7 @@ struct _LineEditor<Label: View>: View {
             input: { event in
                 var value = text.wrappedValue
                 var selection = state.wrappedValue.selection(in: value)
-                selection.apply(event, to: &value)
+                state.wrappedValue.history.apply(event, to: &value, selection: &selection)
                 if value != text.wrappedValue { text.wrappedValue = value }
                 state.wrappedValue.select(selection, in: value)
             },
