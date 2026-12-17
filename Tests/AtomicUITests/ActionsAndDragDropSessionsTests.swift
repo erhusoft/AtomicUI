@@ -65,7 +65,7 @@ struct ActionsAndDragDropSessionsTests {
         #expect(allActions.contains(.move))
 
         let editBtn = EditButton()
-        #expect(type(of: editBtn.body) != nil)
+        _ = type(of: editBtn.body)
 
         let editableContent = EditableCollectionContent()
         #expect(type(of: editableContent) == EditableCollectionContent.self)
@@ -82,12 +82,12 @@ struct ActionsAndDragDropSessionsTests {
         }
 
         let eqView = EquatableView(content: NumberView(number: 42))
-        #expect(type(of: eqView.body) != nil)
+        _ = type(of: eqView.body)
 
         let displayProxy = DisplayProxy()
         #expect(type(of: displayProxy) == DisplayProxy.self)
 
         let launchScene = DocumentGroupLaunchScene()
-        #expect(type(of: launchScene.body) != nil)
+        _ = type(of: launchScene.body)
     }
 }

@@ -33,7 +33,7 @@ struct AccessibilityRotorAndHostingTests {
     @Test("Test protocols: _AnimatableView, _PerformanceTest, _ViewTest")
     func testProtocolsBasics() {
         let animView = MyAnimatableView()
-        #expect(type(of: animView.body) != nil)
+        _ = type(of: animView.body)
 
         let perfTest = MyPerformanceTest()
         perfTest.run()

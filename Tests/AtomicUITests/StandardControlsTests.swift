@@ -10,10 +10,10 @@ struct StandardControlsTests {
     func colorPickerBasics() {
         var selectedColor = Color.red
         let picker = ColorPicker("Choose Color", selection: Binding(get: { selectedColor }, set: { selectedColor = $0 }))
-        #expect(type(of: picker.body) != nil)
+        _ = type(of: picker.body)
 
         let pickerWithAlpha = ColorPicker("Choose with Opacity", selection: Binding(get: { selectedColor }, set: { selectedColor = $0 }), supportsOpacity: true)
-        #expect(type(of: pickerWithAlpha.body) != nil)
+        _ = type(of: pickerWithAlpha.body)
     }
 
     @Test("ControlGroup and ControlGroupStyles")
@@ -22,7 +22,7 @@ struct StandardControlsTests {
             Button("Action 1") {}
             Button("Action 2") {}
         }
-        #expect(type(of: group.body) != nil)
+        _ = type(of: group.body)
 
         let compactStyle = CompactMenuControlGroupStyle()
         let menuStyle = MenuControlGroupStyle()
@@ -38,7 +38,7 @@ struct StandardControlsTests {
         #expect(config.content != nil)
 
         let labeledContent = LabeledControlGroupContent(label: Text("Label"), content: Text("Content"))
-        #expect(type(of: labeledContent.body) != nil)
+        _ = type(of: labeledContent.body)
     }
 
     @Test("DisclosureGroup and DisclosureGroupStyleConfiguration")
@@ -49,7 +49,7 @@ struct StandardControlsTests {
         } label: {
             Text("Options")
         }
-        #expect(type(of: disclosure.body) != nil)
+        _ = type(of: disclosure.body)
 
         let config = DisclosureGroupStyleConfiguration(
             isExpanded: true,
@@ -64,10 +64,10 @@ struct StandardControlsTests {
     @Test("ContentUnavailableView basics")
     func contentUnavailableViewBasics() {
         let view = ContentUnavailableView("No Content", systemImage: "tray", description: Text("Please check back later"))
-        #expect(type(of: view.body) != nil)
+        _ = type(of: view.body)
 
         let searchView = ContentUnavailableView.search(text: "Query")
-        #expect(type(of: searchView.body) != nil)
+        _ = type(of: searchView.body)
     }
 
     @Test("ContextMenu and ActionSheet basics")

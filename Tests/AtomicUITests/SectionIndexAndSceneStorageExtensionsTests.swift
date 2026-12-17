@@ -48,6 +48,6 @@ struct SectionIndexAndSceneStorageExtensionsTests {
         #expect(ShouldExpandAllTraitKey.defaultValue == false)
 
         let view = Text("Preview Test").previewDisplayName("Component")
-        #expect(type(of: view) != nil)
+        _ = type(of: view)
     }
 }

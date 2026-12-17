@@ -17,17 +17,17 @@ struct TableTextTimelineAndWindowTests {
         let forEachContent = TableForEachContent(data: [RowItem(id: 1, title: "Row1")]) { item in
             TableRow(item)
         }
-        #expect(type(of: forEachContent) != nil)
+        _ = type(of: forEachContent)
 
         let headerRow = TableHeaderRowContent {
             Text("Header")
         }
-        #expect(type(of: headerRow) != nil)
+        _ = type(of: headerRow)
 
         let outlineContent = TableOutlineGroupContent(data: [RowItem(id: 1, title: "Node")]) { item in
             TableRow(item)
         }
-        #expect(type(of: outlineContent) != nil)
+        _ = type(of: outlineContent)
     }
 
     @Test("TextEditorStyleConfiguration, TextFieldLink, TextInputDictation, TextSelection")

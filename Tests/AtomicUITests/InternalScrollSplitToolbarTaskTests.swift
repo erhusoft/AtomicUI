@@ -9,17 +9,17 @@ struct InternalScrollSplitToolbarTaskTests {
     @Test("Test _ScrollViewRoot, _ShadowView, _SizeFittingRoot, _SplitViewContainer")
     func testRootsAndContainers() {
         let scrollRoot = _ScrollViewRoot(content: Text("Scroll Content"))
-        #expect(type(of: scrollRoot.body) != nil)
+        _ = type(of: scrollRoot.body)
 
         let shadowView = _ShadowView(content: Text("Shadow Content"), radius: 5.0)
         #expect(shadowView.radius == 5.0)
-        #expect(type(of: shadowView.body) != nil)
+        _ = type(of: shadowView.body)
 
         let sizeFitting = _SizeFittingRoot(content: Text("Fitted Content"))
-        #expect(type(of: sizeFitting.body) != nil)
+        _ = type(of: sizeFitting.body)
 
         let splitContainer = _SplitViewContainer(leading: Text("Leading"), trailing: Text("Trailing"))
-        #expect(type(of: splitContainer.body) != nil)
+        _ = type(of: splitContainer.body)
     }
 
     @Test("Test _SymbolEffectsRemovedModifier, _SymmetricallyScaledText, _SystemShapeStyle")
@@ -29,7 +29,7 @@ struct InternalScrollSplitToolbarTaskTests {
 
         let scaledText = _SymmetricallyScaledText(text: "Scaled", scale: 1.5)
         #expect(scaledText.scale == 1.5)
-        #expect(type(of: scaledText.body) != nil)
+        _ = type(of: scaledText.body)
 
         let systemShape = _SystemShapeStyle.tint
         #expect(systemShape.isDefaultTint == true)
@@ -38,7 +38,7 @@ struct InternalScrollSplitToolbarTaskTests {
     @Test("Test _TabContentBodyAdaptor, _TabViewValue")
     func testTabInfrastructure() {
         let tabAdaptor = _TabContentBodyAdaptor(content: Text("Tab Content"))
-        #expect(type(of: tabAdaptor.body) != nil)
+        _ = type(of: tabAdaptor.body)
 
         let tabValue = _TabViewValue(index: 2, title: "Tab 2")
         #expect(tabValue.index == 2)
@@ -85,7 +85,7 @@ struct InternalScrollSplitToolbarTaskTests {
     @Test("Test _TextFieldStyleLabel, _ToolbarInputs, _ToolbarItemList, _ToolbarOutputs, _TouchBarModifier")
     func testToolbarAndControlsInfrastructure() {
         let textLabel = _TextFieldStyleLabel(title: "Username")
-        #expect(type(of: textLabel.body) != nil)
+        _ = type(of: textLabel.body)
 
         var toolbarInputs = _ToolbarInputs()
         #expect(toolbarInputs.placement == .automatic)
@@ -109,7 +109,7 @@ struct InternalScrollSplitToolbarTaskTests {
 
         let wkContent = _WKStoryboardContent(storyboardName: "MainStoryboard")
         #expect(wkContent.storyboardName == "MainStoryboard")
-        #expect(type(of: wkContent.body) != nil)
+        _ = type(of: wkContent.body)
 
         let designTimeID = __DesignTimeSelectionIdentifier(id: "UUID-XYZ-123")
         #expect(designTimeID.id == "UUID-XYZ-123")

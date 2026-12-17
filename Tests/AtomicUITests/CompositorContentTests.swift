@@ -41,7 +41,7 @@ struct CompositorContentTests {
         #expect(type(of: anyContent) == AnyCompositorContent.self)
 
         let composite = CompositeCompositorContent()
-        #expect(type(of: composite.compositorBody) != nil)
+        _ = type(of: composite.compositorBody)
 
         let adaptor = _CompositorContentBodyAdaptor(content: content)
         #expect(type(of: adaptor) == _CompositorContentBodyAdaptor<MyCompositorContent>.self)
@@ -56,6 +56,6 @@ struct CompositorContentTests {
         #expect(type(of: content) == MyImmersiveContent.self)
 
         let composite = CompositeImmersiveContent()
-        #expect(type(of: composite.immersiveSpaceBody) != nil)
+        _ = type(of: composite.immersiveSpaceBody)
     }
 }

@@ -9,22 +9,22 @@ struct DefaultLabelsAndPlacementsTests {
     @Test("Default Label structs and views")
     func defaultLabelsBasics() {
         let buttonLabel = DefaultButtonLabel()
-        #expect(type(of: buttonLabel.body) != nil)
+        _ = type(of: buttonLabel.body)
 
         let dateProgressLabel = DefaultDateProgressLabel()
-        #expect(type(of: dateProgressLabel.body) != nil)
+        _ = type(of: dateProgressLabel.body)
 
         let settingsLabel = DefaultSettingsLinkLabel()
-        #expect(type(of: settingsLabel.body) != nil)
+        _ = type(of: settingsLabel.body)
 
         let shareLabel = DefaultShareLinkLabel()
-        #expect(type(of: shareLabel.body) != nil)
+        _ = type(of: shareLabel.body)
 
         let tabLabel = DefaultTabLabel()
-        #expect(type(of: tabLabel.body) != nil)
+        _ = type(of: tabLabel.body)
 
         let windowToggleLabel = DefaultWindowVisibilityToggleLabel()
-        #expect(type(of: windowToggleLabel.body) != nil)
+        _ = type(of: windowToggleLabel.body)
     }
 
     @Test("Placements and severity structs")

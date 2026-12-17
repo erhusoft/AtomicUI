@@ -65,6 +65,6 @@ struct TableRowContentAndScrollableTests {
         let layoutView = _ScrollableLayoutView {
             Text("Scrollable Content")
         }
-        #expect(type(of: layoutView.body) != nil)
+        _ = type(of: layoutView.body)
     }
 }

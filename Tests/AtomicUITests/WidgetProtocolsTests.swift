@@ -45,7 +45,7 @@ struct WidgetProtocolsTests {
         #expect(type(of: bundle.body) == MySingleWidget.self)
 
         let multiBundle = MultiWidgetBundle()
-        #expect(type(of: multiBundle.body) != nil)
+        _ = type(of: multiBundle.body)
 
         let markerTest = _LimitedAvailabilityWidgetMarkerTest()
         #expect(markerTest.isMarker)

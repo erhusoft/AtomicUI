@@ -31,10 +31,10 @@ struct WindowStyleAndSceneModifierTests {
         let styledPlain = scene.windowStyle(.plain)
         let styledTitleBar = scene.windowStyle(.titleBar)
 
-        #expect(type(of: styledDefault) != nil)
-        #expect(type(of: styledHidden) != nil)
-        #expect(type(of: styledPlain) != nil)
-        #expect(type(of: styledTitleBar) != nil)
+        _ = type(of: styledDefault)
+        _ = type(of: styledHidden)
+        _ = type(of: styledPlain)
+        _ = type(of: styledTitleBar)
     }
 
     // Custom SceneModifier
@@ -53,7 +53,7 @@ struct WindowStyleAndSceneModifierTests {
         }
 
         let modified = scene.modifier(modifier)
-        #expect(type(of: modified) != nil)
+        _ = type(of: modified)
 
         let markerTest = _LimitedAvailabilitySceneMarkerTest()
         #expect(markerTest.isMarker)

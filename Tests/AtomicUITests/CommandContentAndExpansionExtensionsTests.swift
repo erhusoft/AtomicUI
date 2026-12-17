@@ -19,7 +19,7 @@ struct CommandContentAndExpansionExtensionsTests {
     func testLimitedAvailabilityCommandContent() {
         let storage = LimitedAvailabilityCommandContentStorageBase()
         let commandContent = LimitedAvailabilityCommandContent(storage: storage)
-        #expect(type(of: commandContent.body) != nil)
+        _ = type(of: commandContent.body)
     }
 
     @Test("Test SpatialEventCollection Nested Types: ID, Kind, InputDevicePose")

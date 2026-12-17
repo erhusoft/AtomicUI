@@ -28,7 +28,7 @@ struct ButtonStylesAndScenesTests {
             label: AnyView(Text("Battery"))
         )
         let body = style.makeBody(configuration: config)
-        #expect(type(of: body) != nil)
+        _ = type(of: body)
     }
 
     @Test("WindowPlacement and WindowPlacementContext")

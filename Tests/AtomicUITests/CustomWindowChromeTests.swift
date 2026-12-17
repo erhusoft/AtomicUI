@@ -9,7 +9,7 @@ struct CustomWindowChromeTests {
     func testWindowTitleBarHiddenModifier() {
         let view = Text("Hello Custom Chrome")
             .windowTitleBarHidden(true)
-        #expect(type(of: view) != nil)
+        _ = type(of: view)
     }
 
     @Test
@@ -18,12 +18,12 @@ struct CustomWindowChromeTests {
             Text("Title Area")
         }
         .windowDragHandle()
-        #expect(type(of: view) != nil)
+        _ = type(of: view)
     }
 
     @Test
     func testWindowControlButtonsComposition() {
         let buttons = WindowControlButtons()
-        #expect(type(of: buttons) != nil)
+        _ = type(of: buttons)
     }
 }

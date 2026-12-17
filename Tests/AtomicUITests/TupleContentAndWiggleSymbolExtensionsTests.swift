@@ -10,19 +10,19 @@ struct TupleContentAndWiggleSymbolExtensionsTests {
     @MainActor
     func testTupleContainers() {
         let cmd = TupleCommandContent("Commands Tuple")
-        #expect(type(of: cmd.body) != nil)
+        _ = type(of: cmd.body)
 
         let tb = TupleToolbarContent("Toolbar Tuple")
-        #expect(type(of: tb.toolbarBody) != nil)
+        _ = type(of: tb.toolbarBody)
 
         let widget = TupleWidget("Widget Tuple")
-        #expect(type(of: widget.body) != nil)
+        _ = type(of: widget.body)
 
         let widgetConfig = TupleWidgetConfiguration("Widget Config Tuple")
-        #expect(type(of: widgetConfig.configurationBody) != nil)
+        _ = type(of: widgetConfig.configurationBody)
 
         let scene = _TupleScene("Scene Tuple")
-        #expect(type(of: scene.body) != nil)
+        _ = type(of: scene.body)
 
         let tabContent = _TupleTabContent("Tab Tuple")
         #expect(tabContent.value == "Tab Tuple")

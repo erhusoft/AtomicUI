@@ -117,7 +117,7 @@ struct FeedbackTabsTablesAndShareTests {
         let tab2 = Tab("Settings", systemImage: "gear") { Text("Settings") }
 
         let group = TabContentBuilder.buildBlock(tab1, tab2)
-        #expect(type(of: group) != nil)
+        _ = type(of: group)
 
         let behavior = TabCustomizationBehavior.automatic
         #expect(behavior == .automatic)

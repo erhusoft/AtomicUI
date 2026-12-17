@@ -107,6 +107,6 @@ struct DocumentProtocolsTests {
         let launchView = DocumentLaunchView { _ in
             Text("Launch Screen")
         }
-        #expect(type(of: launchView.body) != nil)
+        _ = type(of: launchView.body)
     }
 }

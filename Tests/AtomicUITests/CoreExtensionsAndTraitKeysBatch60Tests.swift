@@ -93,7 +93,7 @@ struct CoreExtensionsAndTraitKeysBatch60Tests {
     @Test("Test CurrentValueLabel, Description, Direction, and Element")
     func testRemainingBatch60Types() {
         let label = CurrentValueLabel(title: "50%")
-        #expect(type(of: label.body) != nil)
+        _ = type(of: label.body)
 
         let desc = Description(text: "Description Text")
         #expect(desc.text == "Description Text")

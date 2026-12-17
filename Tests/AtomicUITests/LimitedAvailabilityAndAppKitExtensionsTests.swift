@@ -33,7 +33,7 @@ struct LimitedAvailabilityAndAppKitExtensionsTests {
 
         let sceneStorage = LimitedAvailabilitySceneStorageBase()
         let scene = LimitedAvailabilityScene(storage: sceneStorage)
-        #expect(type(of: scene.body) != nil)
+        _ = type(of: scene.body)
 
         let colStorage = LimitedAvailabilityTableColumnContentStorageBase<RowItem, ItemComparator>()
         let col = LimitedAvailabilityTableColumnContent<RowItem, ItemComparator>(storage: colStorage)
@@ -41,10 +41,10 @@ struct LimitedAvailabilityAndAppKitExtensionsTests {
 
         let toolbarStorage = LimitedAvailabilityToolbarContentStorageBase()
         let toolbar = LimitedAvailabilityToolbarContent(storage: toolbarStorage)
-        #expect(type(of: toolbar.toolbarBody) != nil)
+        _ = type(of: toolbar.toolbarBody)
 
         let widget = LimitedAvailabilityWidget()
-        #expect(type(of: widget.body) != nil)
+        _ = type(of: widget.body)
     }
 
     @Test("Test LineStyle, ListItemReuseIdentifierTrait, and LocalSession")
@@ -61,13 +61,13 @@ struct LimitedAvailabilityAndAppKitExtensionsTests {
     @Test("Test Gauge Value Labels")
     func testGaugeValueLabels() {
         let marked = MarkedValueLabel(title: "50")
-        #expect(type(of: marked.body) != nil)
+        _ = type(of: marked.body)
 
         let minLabel = MinimumValueLabel(title: "0")
-        #expect(type(of: minLabel.body) != nil)
+        _ = type(of: minLabel.body)
 
         let maxLabel = MaximumValueLabel(title: "100")
-        #expect(type(of: maxLabel.body) != nil)
+        _ = type(of: maxLabel.body)
     }
 
     #if canImport(AppKit)
