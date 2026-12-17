@@ -318,6 +318,7 @@ public struct SectionedFetchResults<SectionIdentifier: Hashable & Sendable, Resu
 public struct SecureField<Label: View>: View {
     public var label: Label
     public var text: Binding<String>
+    @State private var editor = _LineEditorState()
 
     public init(@ViewBuilder label: () -> Label, text: Binding<String>) {
         self.label = label()
@@ -325,9 +326,7 @@ public struct SecureField<Label: View>: View {
     }
 
     public var body: some View {
-        HStack {
-            label
-        }
+        _LineEditor(label: label, text: text, prompt: "", isSecure: true, state: $editor)
     }
 }
 

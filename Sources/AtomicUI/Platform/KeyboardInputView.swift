@@ -16,15 +16,86 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
         interpretKeyEvents([event])
     }
 
+    /// Where cut and copy leave text, and paste takes it from.
+    var pasteboard = NSPasteboard.general
+
+    /// The characters selected where the keyboard is.
+    func selectedText() -> String? { nil }
+
     open override func doCommand(by selector: Selector) {
+        let movements: [(Selector, Selector, TextMovement)] = [
+            (#selector(NSResponder.moveLeft(_:)), #selector(NSResponder.moveLeftAndModifySelection(_:)), .left),
+            (#selector(NSResponder.moveRight(_:)), #selector(NSResponder.moveRightAndModifySelection(_:)), .right),
+            (#selector(NSResponder.moveWordLeft(_:)), #selector(NSResponder.moveWordLeftAndModifySelection(_:)), .wordLeft),
+            (#selector(NSResponder.moveWordRight(_:)), #selector(NSResponder.moveWordRightAndModifySelection(_:)), .wordRight),
+            (#selector(NSResponder.moveToLeftEndOfLine(_:)),
+             #selector(NSResponder.moveToLeftEndOfLineAndModifySelection(_:)), .start),
+            (#selector(NSResponder.moveToRightEndOfLine(_:)),
+             #selector(NSResponder.moveToRightEndOfLineAndModifySelection(_:)), .end),
+            (#selector(NSResponder.moveToBeginningOfLine(_:)),
+             #selector(NSResponder.moveToBeginningOfLineAndModifySelection(_:)), .start),
+            (#selector(NSResponder.moveToEndOfLine(_:)),
+             #selector(NSResponder.moveToEndOfLineAndModifySelection(_:)), .end),
+            (#selector(NSResponder.moveUp(_:)), #selector(NSResponder.moveUpAndModifySelection(_:)), .start),
+            (#selector(NSResponder.moveDown(_:)), #selector(NSResponder.moveDownAndModifySelection(_:)), .end),
+        ]
+        if let found = movements.first(where: { $0.0 == selector || $0.1 == selector }) {
+            deliver(.move(found.2, extending: found.1 == selector))
+            return
+        }
         switch selector {
         case #selector(NSResponder.deleteBackward(_:)): deliver(.deleteBackward)
+        case #selector(NSResponder.deleteForward(_:)): deliver(.delete(.right))
+        case #selector(NSResponder.deleteWordBackward(_:)): deliver(.delete(.wordLeft))
+        case #selector(NSResponder.deleteWordForward(_:)): deliver(.delete(.wordRight))
+        case #selector(NSResponder.deleteToBeginningOfLine(_:)): deliver(.delete(.start))
+        case #selector(NSResponder.deleteToEndOfLine(_:)): deliver(.delete(.end))
+        case #selector(NSResponder.selectAll(_:)): deliver(.selectAll)
         case #selector(NSResponder.insertNewline(_:)): deliver(.submit)
         case #selector(NSResponder.insertTab(_:)): deliver(.focusNext)
         case #selector(NSResponder.insertBacktab(_:)): deliver(.focusPrevious)
         default: break
         }
     }
+
+    @objc public func copy(_ sender: Any?) {
+        guard let selected = selectedText() else { return }
+        pasteboard.clearContents()
+        pasteboard.setString(selected, forType: .string)
+    }
+
+    @objc public func cut(_ sender: Any?) {
+        guard selectedText() != nil else { return }
+        copy(sender)
+        deliver(.deleteBackward)
+    }
+
+    @objc public func paste(_ sender: Any?) {
+        if let string = pasteboard.string(forType: .string) {
+            deliver(.insert(string))
+        }
+    }
+
+    public override func selectAll(_ sender: Any?) {
+        deliver(.selectAll)
+    }
+
+    /// The editing shortcuts, which otherwise only arrive through the Edit menu of an app that has one.
+    open override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        guard event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
+              hasKeyboard else { return super.performKeyEquivalent(with: event) }
+        switch event.charactersIgnoringModifiers {
+        case "a": selectAll(nil)
+        case "c": copy(nil)
+        case "x": cut(nil)
+        case "v": paste(nil)
+        default: return super.performKeyEquivalent(with: event)
+        }
+        return true
+    }
+
+    /// Whether a text input has the keyboard.
+    var hasKeyboard: Bool { false }
 
     public func insertText(_ string: Any, replacementRange: NSRange) {
         markedText = ""

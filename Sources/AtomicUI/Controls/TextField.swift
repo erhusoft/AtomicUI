@@ -11,7 +11,7 @@ public struct TextField<Label: View>: View {
     @Binding private var text: String
     private let prompt: Text?
     private let label: Label
-    @State private var isFocused = false
+    @State private var editor = _LineEditorState()
 
     public init(
         @ViewBuilder label: () -> Label,
@@ -34,48 +34,8 @@ public struct TextField<Label: View>: View {
     }
 
     public var body: some View {
-        let binding = _text
-        let isFocused = _isFocused
-        return HStack(spacing: 8) {
-            label
-            HStack(spacing: 0) {
-                if text.isEmpty {
-                    Text(prompt?.storage.description ?? "")
-                        .opacity(0.45)
-                } else {
-                    Text(text)
-                }
-                // Cursor blinking representation
-                Rectangle()
-                    .fill(Color.accentColor)
-                    .frame(width: 1.5, height: 14)
-                    .opacity(isFocused.wrappedValue ? 0.85 : 0)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color(white: 0.98))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 6)
-                .stroke(Color(white: 0.82), lineWidth: 1)
-        )
-        ._onTextInput(focus: { isFocused.wrappedValue = $0 }) { event in
-            switch event {
-            case .insert(let typed):
-                // A single line: no control characters or line breaks.
-                let printable = String(typed.unicodeScalars.filter { $0.properties.generalCategory != .control })
-                binding.wrappedValue += printable
-            case .deleteBackward:
-                if !binding.wrappedValue.isEmpty { binding.wrappedValue.removeLast() }
-            case .submit, .focusNext, .focusPrevious:
-                // Handled before reaching the field.
-                break
-            }
-        }
+        _LineEditor(label: label, text: $text, prompt: prompt?.storage.description ?? "", isSecure: false,
+                    state: $editor)
     }
 
     #if os(macOS) || os(Windows)
@@ -87,6 +47,74 @@ public struct TextField<Label: View>: View {
         }
     }
     #endif
+}
+
+/// What a text input remembers: whether it has the keyboard and where its cursor is.
+struct _LineEditorState {
+    var isFocused = false
+    /// `nil` while the cursor is at the end, so that it stays there when the text changes from outside.
+    var selection: _TextSelection?
+    let scroll = _LineScroll()
+
+    func selection(in text: String) -> _TextSelection {
+        (selection ?? _TextSelection(anchor: text.count, head: text.count)).clamped(to: text.count)
+    }
+
+    mutating func select(_ new: _TextSelection, in text: String) {
+        selection = new.isEmpty && new.head >= text.count ? nil : new
+    }
+}
+
+/// The box of a text input, shared by the fields.
+struct _LineEditor<Label: View>: View {
+    let label: Label
+    let text: Binding<String>
+    let prompt: String
+    let isSecure: Bool
+    let state: Binding<_LineEditorState>
+
+    var body: some View {
+        let text = text
+        let state = state
+        let isSecure = isSecure
+        return HStack(spacing: 8) {
+            label
+            _EditableLine(
+                text: text.wrappedValue, prompt: prompt, isSecure: isSecure,
+                selection: state.wrappedValue.selection(in: text.wrappedValue),
+                isFocused: state.wrappedValue.isFocused, scroll: state.wrappedValue.scroll,
+                onSelect: { new, isDragging in
+                    var new = new
+                    if isDragging {
+                        new.anchor = state.wrappedValue.selection(in: text.wrappedValue).anchor
+                    }
+                    state.wrappedValue.select(new, in: text.wrappedValue)
+                })
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color(white: 0.98))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6)
+                .stroke(Color(white: 0.82), lineWidth: 1)
+        )
+        ._onTextInput(
+            focus: { state.wrappedValue.isFocused = $0 },
+            input: { event in
+                var value = text.wrappedValue
+                var selection = state.wrappedValue.selection(in: value)
+                selection.apply(event, to: &value)
+                if value != text.wrappedValue { text.wrappedValue = value }
+                state.wrappedValue.select(selection, in: value)
+            },
+            selection: {
+                isSecure ? nil : state.wrappedValue.selection(in: text.wrappedValue).selected(in: text.wrappedValue)
+            })
+    }
 }
 
 extension Text.Storage: @retroactive CustomStringConvertible {

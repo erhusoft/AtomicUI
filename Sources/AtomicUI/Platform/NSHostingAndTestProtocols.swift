@@ -302,6 +302,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         needsDisplay = true
     }
 
+    override func selectedText() -> String? {
+        graphHost?.selectedText()
+    }
+
+    override var hasKeyboard: Bool {
+        graphHost?.hasKeyboardFocus ?? false
+    }
+
     override func deliver(_ input: TextInputEvent) {
         renderPass()
         if graphHost?.send(input) == true {
