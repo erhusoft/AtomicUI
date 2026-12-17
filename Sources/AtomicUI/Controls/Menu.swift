@@ -35,8 +35,10 @@ public struct Menu<Label: View, Content: View>: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(Color(white: 0.94))
+                _WithControlPalette { palette in
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(palette.subtle)
+                }
             )
             ._onPress {
                 let items = source.items()

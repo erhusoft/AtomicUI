@@ -62,9 +62,11 @@ public struct LinearProgressViewStyle: ProgressViewStyle {
             }
             // Track bar
             ZStack(alignment: .leading) {
-                Capsule()
-                    .fill(Color(white: 0.88))
-                    .frame(height: 4)
+                _WithControlPalette { palette in
+                    Capsule()
+                        .fill(palette.track)
+                }
+                .frame(height: 4)
                 if let fraction = configuration.fractionCompleted {
                     GeometryReader { geo in
                         Capsule()
@@ -92,8 +94,10 @@ public struct CircularProgressViewStyle: ProgressViewStyle {
     public func makeBody(configuration: ProgressViewStyleConfiguration) -> some View {
         VStack(spacing: 6) {
             ZStack {
-                Circle()
-                    .stroke(Color(white: 0.85), lineWidth: 3)
+                _WithControlPalette { palette in
+                    Circle()
+                        .stroke(palette.separator, lineWidth: 3)
+                }
                     .frame(width: 20, height: 20)
                 if let fraction = configuration.fractionCompleted {
                     Circle()

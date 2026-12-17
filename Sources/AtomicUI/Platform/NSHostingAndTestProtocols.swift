@@ -111,6 +111,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         #if os(macOS)
         // Lay text out with the fonts it is drawn with.
         host.data.environment.value.textMeasurer = AppKitTextMeasurer()
+        host.data.environment.value.colorScheme = systemColorScheme
         host.data.environment.value.imageProvider = AppKitImages()
         host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, choose in
             MainActor.assumeIsolated {
@@ -255,6 +256,19 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         if event.modifierFlags.contains(.control) && openContextMenu(event) { return }
         super.mouseDown(with: event)
         handlePointerEvent(event)
+    }
+
+    open override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        let scheme = systemColorScheme
+        guard let host = graphHost, host.data.environment.value.colorScheme != scheme else { return }
+        host.data.environment.value.colorScheme = scheme
+        needsLayout = true
+        needsDisplay = true
+    }
+
+    private var systemColorScheme: ColorScheme {
+        effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
     }
 
     open override func updateTrackingAreas() {

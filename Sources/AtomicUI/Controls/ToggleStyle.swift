@@ -55,8 +55,10 @@ public struct SwitchToggleStyle: ToggleStyle {
         HStack(spacing: 8) {
             configuration.label
             ZStack(alignment: isOn.wrappedValue ? .trailing : .leading) {
-                Capsule()
-                    .fill(isOn.wrappedValue ? Color(red: 0, green: 0.48, blue: 1) : Color(white: 0.82))
+                _WithControlPalette { palette in
+                    Capsule()
+                        .fill(isOn.wrappedValue ? Color(red: 0, green: 0.48, blue: 1) : palette.emptyTrack)
+                }
                     .frame(width: 38, height: 22)
                 Circle()
                     .fill(Color.white)
@@ -77,16 +79,20 @@ public struct CheckboxToggleStyle: ToggleStyle {
         let isOn = configuration.$isOn
         HStack(spacing: 6) {
             ZStack {
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(isOn.wrappedValue ? Color(red: 0, green: 0.48, blue: 1) : Color.white)
+                _WithControlPalette { palette in
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(isOn.wrappedValue ? Color(red: 0, green: 0.48, blue: 1) : palette.button)
+                }
                     .frame(width: 14, height: 14)
                 if isOn.wrappedValue {
                     Text("✓")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundColor(Color.white)
                 } else {
-                    RoundedRectangle(cornerRadius: 3)
-                        .stroke(Color(white: 0.7), lineWidth: 1)
+                    _WithControlPalette { palette in
+                        RoundedRectangle(cornerRadius: 3)
+                            .stroke(palette.buttonBorder, lineWidth: 1)
+                    }
                         .frame(width: 14, height: 14)
                 }
             }
@@ -109,8 +115,10 @@ public struct ButtonToggleStyle: ToggleStyle {
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(isOn.wrappedValue ? Color(red: 0, green: 0.48, blue: 1) : Color(white: 0.94))
+                _WithControlPalette { palette in
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(isOn.wrappedValue ? Color(red: 0, green: 0.48, blue: 1) : palette.subtle)
+                }
             )
             ._onPress { isOn.wrappedValue.toggle() }
     }

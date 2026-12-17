@@ -7,7 +7,8 @@ public struct Divider: View {
     public init() {}
 
     public var body: ModifiedContent<Color, _FrameLayout> {
-        Color(white: 0.85)
+        // Translucent, so that it shows on light and dark alike.
+        Color(white: 0.5, opacity: 0.3)
             .frame(height: 1)
     }
 }

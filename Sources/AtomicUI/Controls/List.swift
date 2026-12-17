@@ -182,6 +182,7 @@ private func listRows(of content: Any) -> (rows: [ListRow], hasSections: Bool) {
 public struct _ListRows<Content: View>: View {
     let content: Content
     let selection: _ListSelection?
+    @Environment(\.colorScheme) private var scheme
     /// The last row chosen without Shift, where a range starts.
     @State private var anchor: AnyHashable?
 
@@ -207,7 +208,7 @@ public struct _ListRows<Content: View>: View {
                 if row.id.kind != .row {
                     row.view
                         .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(Color(white: 0.45))
+                        .foregroundColor(_ControlPalette(scheme).secondaryText)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
                 } else {
@@ -217,7 +218,7 @@ public struct _ListRows<Content: View>: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
                             RoundedRectangle(cornerRadius: 5)
-                                .fill(Color(red: 0.8, green: 0.88, blue: 1, opacity:
+                                .fill(_ControlPalette(scheme).rowSelection.opacity(
                                     row.id.tag.map { selection?.isSelected($0) ?? false } == true ? 1 : 0))
                         )
                         ._onPress {

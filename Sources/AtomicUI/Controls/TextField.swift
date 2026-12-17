@@ -96,12 +96,16 @@ struct _LineEditor<Label: View>: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 5)
         .background(
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color(white: 0.98))
+            _WithControlPalette { palette in
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(palette.field)
+            }
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 6)
-                .stroke(Color(white: 0.82), lineWidth: 1)
+            _WithControlPalette { palette in
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(palette.fieldBorder, lineWidth: 1)
+            }
         )
         ._onTextInput(
             focus: { state.wrappedValue.isFocused = $0 },

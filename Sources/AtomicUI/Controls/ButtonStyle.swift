@@ -51,12 +51,16 @@ public struct BorderedButtonStyle: ButtonStyle {
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(Color(white: configuration.isPressed ? 0.90 : 1.0))
+                _WithControlPalette { palette in
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(configuration.isPressed ? palette.pressedButton : palette.button)
+                }
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 5)
-                    .stroke(Color(white: 0.80), lineWidth: 1)
+                _WithControlPalette { palette in
+                    RoundedRectangle(cornerRadius: 5)
+                        .stroke(palette.buttonBorder, lineWidth: 1)
+                }
             )
             .opacity(configuration.isPressed ? 0.8 : 1.0)
     }

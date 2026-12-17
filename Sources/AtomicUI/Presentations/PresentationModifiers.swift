@@ -31,7 +31,7 @@ private struct PresentationChrome<Content: View>: View {
             content
                 .padding(16)
                 .frame(width: width)
-                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
+                .background(_WithControlPalette { RoundedRectangle(cornerRadius: 10).fill($0.card) })
                 // A click on the card itself goes nowhere.
                 ._onPress {}
                 .padding(16)
@@ -123,7 +123,7 @@ extension View {
                                     ? Color(red: 0.85, green: 0.1, blue: 0.1) : Color(red: 0, green: 0.48, blue: 1))
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 4)
-                                .background(RoundedRectangle(cornerRadius: 5).fill(Color(white: 0.94)))
+                                .background(_WithControlPalette { RoundedRectangle(cornerRadius: 5).fill($0.subtle) })
                         }
                         .buttonStyle(.plain)
                         .keyboardShortcut(index == accepting ? .defaultAction : nil)

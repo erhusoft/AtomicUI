@@ -61,7 +61,7 @@ struct AtomicUIScenesAndControlsTests {
         let _ = label.body
 
         let divider = Divider()
-        #expect(divider.body == Color(white: 0.85).frame(height: 1))
+        #expect(divider.body == Color(white: 0.5, opacity: 0.3).frame(height: 1))
     }
 
     @MainActor

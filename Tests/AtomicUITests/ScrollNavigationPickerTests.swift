@@ -10,6 +10,8 @@ import Testing
 
     init(_ view: Content, width: Double = 240, height: Double = 200) {
         hosting = NSHostingView(rootView: view)
+        hosting.appearance = NSAppearance(named: .aqua)
+        hosting.viewDidChangeEffectiveAppearance()
         hosting.frame = NSRect(x: 0, y: 0, width: width, height: height)
         settle()
     }

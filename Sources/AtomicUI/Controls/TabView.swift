@@ -36,8 +36,10 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                         .padding(.horizontal, 10)
                         .padding(.vertical, 3)
                         .background(
-                            RoundedRectangle(cornerRadius: 5)
-                                .fill(Color(white: 1, opacity: page.isSelected ? 1 : 0))
+                            _WithControlPalette { palette in
+                                RoundedRectangle(cornerRadius: 5)
+                                    .fill(palette.segment.opacity(page.isSelected ? 1 : 0))
+                            }
                         )
                         ._onPress {
                             chosen = page.id
@@ -49,8 +51,10 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
             }
             .padding(2)
             .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color(white: 0.90))
+                _WithControlPalette { palette in
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(palette.track)
+                }
             )
             // Every page stays, so that it keeps its state.
             ZStack {

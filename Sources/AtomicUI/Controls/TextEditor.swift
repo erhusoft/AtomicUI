@@ -32,12 +32,16 @@ public struct TextEditor: View {
             onScroll: { revision.wrappedValue += 1 })
             .padding(8)
             .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color(white: 0.98))
+                _WithControlPalette { palette in
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(palette.field)
+                }
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(Color(white: 0.82), lineWidth: 1)
+                _WithControlPalette { palette in
+                    RoundedRectangle(cornerRadius: 6)
+                        .stroke(palette.fieldBorder, lineWidth: 1)
+                }
             )
             ._onTextInput(
                 focus: { editor.wrappedValue.isFocused = $0 },

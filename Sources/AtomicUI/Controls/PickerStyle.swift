@@ -100,8 +100,10 @@ public struct SegmentedPickerStyle: PickerStyle {
             .environment(\._optionAppearance, .segmented)
             .padding(2)
             .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color(white: 0.90))
+                _WithControlPalette { palette in
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(palette.track)
+                }
             )
         }
     }
