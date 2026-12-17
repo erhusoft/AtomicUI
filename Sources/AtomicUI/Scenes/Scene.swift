@@ -1,9 +1,9 @@
 import AtomicCore
 
-#if os(Windows)
-import AtomicKit
-#else
+#if os(macOS)
 import AppKit
+#elseif os(Windows)
+import AtomicKit
 #endif
 
 /// A part of an app's user interface with a lifecycle managed by the system (`SwiftUI.Scene`).
@@ -19,9 +19,12 @@ public protocol Scene {
 /// Internal scene protocol capable of presenting native window instances.
 @MainActor
 public protocol _SceneInternal {
+    #if os(macOS) || os(Windows)
     func _makeAndPresentNativeWindows() -> [NSWindow]
+    #endif
 }
 
+#if os(macOS) || os(Windows)
 extension Scene {
     @MainActor
     public func _makeAndPresentNativeWindows() -> [NSWindow] {
@@ -34,6 +37,7 @@ extension Scene {
         return body._makeAndPresentNativeWindows()
     }
 }
+#endif // Linux window presentation is pending.
 
 extension Never: Scene {
     public typealias Body = Never

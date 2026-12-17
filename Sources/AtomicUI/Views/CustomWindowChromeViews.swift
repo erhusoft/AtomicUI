@@ -1,8 +1,8 @@
 import AtomicCore
-#if os(Windows)
-import AtomicKit
-#else
+#if os(macOS)
 import AppKit
+#elseif os(Windows)
+import AtomicKit
 #endif
 
 // MARK: - Window Custom Chrome Modifiers
@@ -49,6 +49,8 @@ public struct _WindowDragHandlePreferenceKey: PreferenceKey {
     }
 }
 
+// Linux window controls are pending alongside native window hosting.
+#if os(macOS) || os(Windows)
 // MARK: - Window Control Buttons (Minimize, Maximize, Close)
 
 /// Custom controls for minimize, maximize/restore, and close that blend with SwiftUI design.
@@ -64,7 +66,7 @@ public struct WindowControlButtons: View {
             WindowControlButton(type: .minimize)
             WindowControlButton(type: .maximize)
             WindowControlButton(type: .close)
-            #else
+            #elseif os(macOS)
             // macOS style: Close, Minimize, Zoom placed on the leading side
             WindowControlButton(type: .close)
             WindowControlButton(type: .minimize)
@@ -92,7 +94,7 @@ public struct WindowControlButton: View {
     public var body: some View {
         let btnType = self.type
         return Button(action: {
-            #if canImport(Darwin)
+            #if os(macOS)
             Task { @MainActor in
                 guard let window = NSApplication.shared.keyWindow ?? NSApplication.shared.windows.first else { return }
                 switch btnType {
@@ -128,3 +130,5 @@ public struct WindowControlButton: View {
         }
     }
 }
+
+#endif // macOS / legacy Windows window controls

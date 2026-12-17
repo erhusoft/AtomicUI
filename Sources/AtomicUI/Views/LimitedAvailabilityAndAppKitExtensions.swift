@@ -1,6 +1,6 @@
 import Foundation
 import AtomicCore
-#if canImport(AppKit)
+#if os(macOS)
 import AppKit
 #endif
 
@@ -160,7 +160,7 @@ public struct MinimumValueLabel: View, Sendable {
 
 // MARK: - AppKit Interop Extensions & Types
 
-#if canImport(AppKit)
+#if os(macOS)
 extension Color {
     public init(nsColor: NSColor) {
         self.init(.sRGB, red: 0, green: 0, blue: 0, opacity: 1)

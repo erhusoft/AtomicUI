@@ -1,7 +1,7 @@
 import AtomicCore
-#if canImport(AppKit) && !targetEnvironment(macCatalyst)
+#if os(macOS)
 import AppKit
-#else
+#elseif os(Windows)
 import AtomicKit
 #endif
 
@@ -78,13 +78,15 @@ public struct TextField<Label: View>: View {
         }
     }
 
-    /// Pastes text from the system clipboard into this textfield.
+    #if os(macOS) || os(Windows)
+    /// Pastes text from the system clipboard into this textfield. Linux clipboard integration is pending.
     @MainActor
     public func pasteFromClipboard() {
         if let clipboardString = NSPasteboard.general.string(forType: .string) {
             text.append(clipboardString)
         }
     }
+    #endif
 }
 
 extension Text.Storage: @retroactive CustomStringConvertible {

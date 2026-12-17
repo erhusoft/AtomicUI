@@ -39,14 +39,17 @@ public enum __App: Sendable, Equatable, Hashable {
 
 // MARK: - NSHosting Family (Classes)
 
-#if os(Windows)
-import AtomicKit
-#else
+#if os(macOS)
 import AppKit
+#elseif os(Windows)
+import AtomicKit
 #endif
 import AtomicGraph
+import AtomicRender
 @_spi(Host) import AtomicCore
 
+// Linux hosting and its AtomicRender executor are pending; do not alias another platform's host.
+#if os(macOS) || os(Windows)
 /// An AppKit view that hosts a SwiftUI view hierarchy (`SwiftUI.NSHostingView`).
 @MainActor
 open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable {
@@ -56,7 +59,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 input.value = rootView
             }
             rendererHost?.invalidateProperties(.rootView, mayDeferUpdate: false)
-            #if canImport(Darwin)
+            #if os(macOS)
             needsLayout = true
             #endif
         }
@@ -74,7 +77,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         setupHost()
     }
 
-    #if canImport(Darwin)
+    #if os(macOS)
     public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
@@ -88,7 +91,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let host = GraphHost()
         self.graphHost = host
         self.rendererHost = HeadlessViewRenderer(host: host)
-        #if canImport(Darwin)
+        #if os(macOS)
         // Lay text out with the fonts it is drawn with.
         host.data.environment.value.textMeasurer = AppKitTextMeasurer()
         host.data.environment.value.imageProvider = AppKitImages()
@@ -110,9 +113,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
         host.onUpdateCallback = { [weak self] in
             guard let self else { return }
-            #if canImport(Darwin)
+            #if os(macOS)
             self.needsLayout = true
-            #else
+            #elseif os(Windows)
             self.needsDisplay = true
             self.renderPass()
             #endif
@@ -133,6 +136,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// What is drawn now: the display list, or a step on the way to it.
     private(set) var presentedItems: [DisplayListItem] = []
+
+    /// The last native conversion/execution failure, cleared after a successful frame.
+    @_spi(Host) public private(set) var renderingError: String?
 
     private var animator = DisplayListAnimator()
     private var animationTimer: Foundation.Timer?
@@ -184,7 +190,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         MainActor.assumeIsolated { redrawScheduled = true }
     }
 
-    #if canImport(Darwin)
+    #if os(macOS)
     open override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil {
@@ -235,7 +241,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             needsDisplay = true
         }
     }
-    #else
+    #elseif os(Windows)
     open override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil {
@@ -277,9 +283,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// Sends a pointer event to the views under it and draws what their actions changed.
     private func handlePointerEvent(_ event: NSEvent) {
-        #if canImport(Darwin)
+        #if os(macOS)
         let location = convert(event.locationInWindow, from: nil)
-        #else
+        #elseif os(Windows)
         let location = event.locationInWindow
         #endif
         let point = LayoutPoint(x: location.x, y: location.y)
@@ -324,149 +330,25 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     open override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
         renderPass()
-        #if canImport(Darwin)
+        #if os(macOS)
         guard let nsContext = NSGraphicsContext.current else { return }
         let cgContext = nsContext.cgContext
         
-        // Whether each open effect draws in a layer of its own.
-        var layered: [Bool] = []
-        // Images are not drawn with the alpha of the context, so it is kept here to hand it to them.
-        var opacities: [Double] = [1]
-        for item in presentedItems {
-            let itemRect = CGRect(x: item.frame.x, y: item.frame.y, width: item.size.width, height: item.size.height)
-            if let content = item.content {
-                switch content {
-                case .fillRect(let r, let g, let b, let a):
-                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    cgContext.fill(itemRect)
-                case .strokeRect(let r, let g, let b, let a, let width):
-                    cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    cgContext.setLineWidth(width)
-                    cgContext.stroke(itemRect)
-                case .roundedRect(let cornerRadius, let r, let g, let b, let a):
-                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    let path = CGPath(roundedRect: itemRect, cornerWidth: cornerRadius, cornerHeight: cornerRadius, transform: nil)
-                    cgContext.addPath(path)
-                    cgContext.fillPath()
-                case .strokeRoundedRect(let cornerRadius, let r, let g, let b, let a, let width):
-                    cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    cgContext.setLineWidth(width)
-                    let radius = max(0, min(cornerRadius, min(itemRect.size.width, itemRect.size.height) / 2))
-                    cgContext.addPath(CGPath(roundedRect: itemRect, cornerWidth: radius, cornerHeight: radius, transform: nil))
-                    cgContext.strokePath()
-                case .strokeEllipse(let r, let g, let b, let a, let width):
-                    cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    cgContext.setLineWidth(width)
-                    cgContext.strokeEllipse(in: itemRect)
-                case .ellipse(let r, let g, let b, let a):
-                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    cgContext.fillEllipse(in: itemRect)
-                case .capsule(let r, let g, let b, let a):
-                    let radius = min(itemRect.size.width, itemRect.size.height) / 2
-                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    let path = CGPath(roundedRect: itemRect, cornerWidth: radius, cornerHeight: radius, transform: nil)
-                    cgContext.addPath(path)
-                    cgContext.fillPath()
-                case .path(_, let r, let g, let b, let a, let isStroke, let lineWidth):
-                    if isStroke {
-                        cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                        cgContext.setLineWidth(lineWidth)
-                        cgContext.stroke(itemRect)
-                    } else {
-                        cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                        cgContext.fill(itemRect)
-                    }
-                case .text(let string, let fontName, let fontSize, let isBold, let isItalic, let r, let g, let b, let a):
-                    let font = platformFont(name: fontName, size: fontSize, isBold: isBold, isItalic: isItalic)
-                    // If color is pure black on dark appearance, use labelColor
-                    let isBlack = (r == 0.0 && g == 0.0 && b == 0.0)
-                    let color = isBlack
-                        ? NSColor.labelColor.withAlphaComponent(NSColor.labelColor.alphaComponent * a)
-                        : NSColor(red: r, green: g, blue: b, alpha: a)
-                    let attrs: [NSAttributedString.Key: Any] = [
-                        .font: font,
-                        .foregroundColor: color
-                    ]
-                    if itemRect.size.height > fontSize * 1.5 {
-                        // Several lines: let the text wrap at the width layout gave it, with room to spare below.
-                        var area = itemRect
-                        area.size.height *= 2
-                        string.draw(in: area, withAttributes: attrs)
-                    } else {
-                        string.draw(at: NSPoint(x: itemRect.origin.x, y: itemRect.origin.y), withAttributes: attrs)
-                    }
-                case .image(let name, let bundle, _):
-                    platformImage(named: name, bundle: bundle)?.draw(
-                        in: itemRect, from: .zero, operation: .sourceOver, fraction: opacities.last ?? 1,
-                        respectFlipped: true, hints: nil)
-                case .symbol(let name, let pointSize, let r, let g, let b, let a):
-                    // Black stands for the text color, as for text.
-                    let color = r == 0 && g == 0 && b == 0
-                        ? NSColor.labelColor.withAlphaComponent(NSColor.labelColor.alphaComponent * a)
-                        : NSColor(red: r, green: g, blue: b, alpha: a)
-                    platformSymbol(named: name, pointSize: pointSize, color: color)?.draw(
-                        in: itemRect, from: .zero, operation: .sourceOver, fraction: opacities.last ?? 1,
-                        respectFlipped: true, hints: nil)
-                case .linearGradient:
-                    break
-                case .beginClip(let cornerRadius, let isEllipse):
-                    opacities.append(opacities.last ?? 1)
-                    layered.append(false)
-                    cgContext.saveGState()
-                    let radius = max(0, min(cornerRadius, min(itemRect.width, itemRect.height) / 2))
-                    cgContext.addPath(isEllipse
-                        ? CGPath(ellipseIn: itemRect, transform: nil)
-                        : CGPath(roundedRect: itemRect, cornerWidth: radius, cornerHeight: radius, transform: nil))
-                    cgContext.clip()
-                case .beginShadow(let radius, let x, let y, let r, let g, let b, let a):
-                    opacities.append(opacities.last ?? 1)
-                    cgContext.saveGState()
-                    // Shadows are not transformed with the drawing, so give them in the units of the context. Which way
-                    // is down for them was measured: it points down only when a view in a window is captured into a
-                    // bitmap, and up both on screen, which records a display list, and in a view with no window.
-                    let ctm = cgContext.ctm
-                    let capturingWindow = window != nil && cgContext.data != nil
-                    cgContext.setShadow(
-                        offset: CGSize(width: x * abs(ctm.a), height: (capturingWindow ? y : -y) * abs(ctm.d)),
-                        blur: radius * 2 * abs(ctm.a),
-                        color: CGColor(red: r, green: g, blue: b, alpha: a))
-                    // The content casts one shadow as a whole, which clipping inside it does not cut off.
-                    cgContext.beginTransparencyLayer(auxiliaryInfo: nil)
-                    layered.append(true)
-                case .beginOpacity(let opacity):
-                    layered.append(false)
-                    opacities.append(opacity)
-                    cgContext.saveGState()
-                    cgContext.setAlpha(opacity)
-                case .beginScale(let scale):
-                    opacities.append(opacities.last ?? 1)
-                    layered.append(false)
-                    cgContext.saveGState()
-                    cgContext.translateBy(x: itemRect.midX, y: itemRect.midY)
-                    // A scale of zero cannot be drawn into.
-                    cgContext.scaleBy(x: max(scale, 0.001), y: max(scale, 0.001))
-                    cgContext.translateBy(x: -itemRect.midX, y: -itemRect.midY)
-                case .beginAnimation, .beginTransition:
-                    opacities.append(opacities.last ?? 1)
-                    layered.append(false)
-                    cgContext.saveGState()
-                case .endEffect:
-                    if opacities.count > 1 { opacities.removeLast() }
-                    if layered.popLast() == true {
-                        cgContext.endTransparencyLayer()
-                    }
-                    cgContext.restoreGState()
-                case .hitRegion, .lifecycle:
-                    break
-                case .layer(let opacity, _):
-                    cgContext.setAlpha(opacity)
-                }
-            } else {
-                cgContext.fill(itemRect)
-            }
+        let renderer = NativeMacRenderer(textColorResolver: { color in
+            guard color.red == 0, color.green == 0, color.blue == 0,
+                  let label = NSColor.labelColor.usingColorSpace(.sRGB) else { return color }
+            return RenderColor(red: label.redComponent, green: label.greenComponent,
+                               blue: label.blueComponent, alpha: label.alphaComponent * color.alpha)
+        }, shadowOffsetYSign: window != nil && cgContext.data != nil ? 1 : -1)
+        do {
+            let list = try DisplayList(items: presentedItems).renderDisplayList()
+            try renderer.render(list, in: cgContext)
+            renderingError = nil
+        } catch {
+            renderingError = String(describing: error)
         }
-        #else
-        // Direct2D / DirectWrite drawing pipeline
+        #elseif os(Windows)
+        // Legacy Direct2D / DirectWrite path. The AtomicRender Windows executor is pending.
         let targetBackend = window?.renderTarget
         let cgContext = CGContext(bounds: CGRect(x: dirtyRect.origin.x, y: dirtyRect.origin.y, width: dirtyRect.size.width, height: dirtyRect.size.height), renderTarget: targetBackend)
         
@@ -508,7 +390,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     let radius = min(itemRect.size.width, itemRect.size.height) / 2
                     cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
                     cgContext.fillRoundedRect(in: itemRect, cornerRadius: radius)
-                case .path(_, let r, let g, let b, let a, let isStroke, let lineWidth):
+                case .path(_, let r, let g, let b, let a, let isStroke, let lineWidth, _):
                     if isStroke {
                         cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
                         cgContext.setLineWidth(lineWidth)
@@ -523,7 +405,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     line.draw(in: cgContext, at: CGPoint(x: itemRect.origin.x, y: itemRect.origin.y))
                 case .image, .symbol:
                     cgContext.fill(itemRect)
-                case .linearGradient:
+                case .linearGradient, .radialGradient:
                     cgContext.fill(itemRect)
                 case .hitRegion, .lifecycle, .beginClip, .beginShadow, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .endEffect:
                     break
@@ -583,3 +465,5 @@ open class NSHostingMenu<Content: View>: @unchecked Sendable {
 open class NSHostingSceneRepresentation: @unchecked Sendable {
     public init() {}
 }
+
+#endif // macOS native host / legacy Windows host; Linux pending

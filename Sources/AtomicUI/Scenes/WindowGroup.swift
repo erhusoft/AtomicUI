@@ -1,8 +1,8 @@
 import AtomicCore
-#if os(Windows)
-import AtomicKit
-#else
+#if os(macOS)
 import AppKit
+#elseif os(Windows)
+import AtomicKit
 #endif
 
 /// A scene that presents a group of identically structured windows (`SwiftUI.WindowGroup`).
@@ -35,11 +35,12 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         fatalError("WindowGroup.body cannot be evaluated directly")
     }
 
-    /// Instantiates a native window hosting this content scene.
+    #if os(macOS) || os(Windows)
+    /// Instantiates a native window hosting this content scene. Linux hosting is pending.
     @MainActor
     public func makeNativeWindow() -> NSWindow {
         let hostingView = NSHostingView(rootView: content)
-        #if canImport(Darwin)
+        #if os(macOS)
         let window = NSWindow(
             contentRect: NSRect(x: 100, y: 100, width: 1050, height: 650),
             styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
@@ -48,7 +49,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         )
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        #else
+        #elseif os(Windows)
         let window = NSWindow(
             contentRect: NSRect(x: 100, y: 100, width: 1050, height: 650),
             styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
@@ -71,8 +72,10 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         window.makeKeyAndOrderFront(nil)
         return [window]
     }
+    #endif
 }
 
+#if os(macOS) || os(Windows)
 /// Internal wrapper that automatically injects the titlebar and window controls in environments requiring custom chrome.
 public struct _WindowChromeRootView<Content: View>: View {
     public let title: Text?
@@ -94,7 +97,7 @@ public struct _WindowChromeRootView<Content: View>: View {
                     .padding(.leading, 12)
                 Spacer()
                 WindowControlButtons()
-                #else
+                #elseif os(macOS)
                 WindowControlButtons()
                 Spacer()
                 (title ?? Text(""))
@@ -115,3 +118,5 @@ public struct _WindowChromeRootView<Content: View>: View {
         }
     }
 }
+
+#endif // Linux window chrome is pending.

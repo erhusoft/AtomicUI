@@ -1,4 +1,4 @@
-#if canImport(Darwin)
+#if os(macOS)
 import AppKit
 @_spi(Host) import AtomicCore
 
@@ -73,9 +73,9 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
         NSNotFound
     }
 }
-#else
+#elseif os(Windows)
 import AtomicKit
 
-/// Keyboard input is not connected on this platform yet.
+/// Legacy Windows view. Native keyboard integration and the AtomicRender backend remain pending.
 public typealias _KeyboardInputView = NSView
 #endif

@@ -1,8 +1,8 @@
 import AtomicCore
-#if os(Windows)
-import AtomicKit
-#else
+#if os(macOS)
 import AppKit
+#elseif os(Windows)
+import AtomicKit
 #endif
 
 /// A type that represents the structure and behavior of an app (`SwiftUI.App`).
@@ -26,7 +26,7 @@ extension App {
         #if os(Windows)
         let _ = scene._makeAndPresentNativeWindows()
         NSApp.run()
-        #else
+        #elseif os(macOS)
         let appInstance = NSApplication.shared
         appInstance.setActivationPolicy(.regular)
         let windows = scene._makeAndPresentNativeWindows()
@@ -36,6 +36,8 @@ extension App {
         }
         appInstance.activate(ignoringOtherApps: true)
         appInstance.run()
+        #else
+        fatalError("AtomicUI application hosting is not implemented on this platform; the Linux backend is pending.")
         #endif
     }
 }
