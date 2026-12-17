@@ -161,7 +161,7 @@ public struct LinkButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
         configuration.label
-            .foregroundColor(.accentColor)
+            ._accentForeground()
             .opacity(configuration.isPressed ? 0.6 : 1.0)
     }
 }

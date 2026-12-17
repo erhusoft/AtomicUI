@@ -360,7 +360,7 @@ struct _DatePickerCalendar: View {
                             Text("\(number)")
                                 .foregroundColor(isSelected ? .white : (allowed ? nil : faint))
                                 .frame(width: 28, height: 22)
-                                .background(isSelected ? Color.accentColor : Color.clear)
+                                .background(_WithControlPalette { isSelected ? $0.accent : Color.clear })
                                 .cornerRadius(11)
                         }
                         .buttonStyle(.plain)

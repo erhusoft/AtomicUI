@@ -66,10 +66,10 @@ public struct LinearProgressViewStyle: ProgressViewStyle {
             }
             _WithControlPalette { palette in
                 if let fraction = configuration.fractionCompleted {
-                    _LinearProgressBar(track: palette.track, fraction: fraction, phase: nil)
+                    _LinearProgressBar(track: palette.track, accent: palette.accent, fraction: fraction, phase: nil)
                 } else {
                     TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-                        _LinearProgressBar(track: palette.track, fraction: 0.25,
+                        _LinearProgressBar(track: palette.track, accent: palette.accent, fraction: 0.25,
                                            phase: _progressPhase(context.date, period: 1.2))
                     }
                 }
@@ -91,16 +91,17 @@ func _progressPhase(_ date: Date, period: Double) -> Double {
 /// A track and its filled part; with a phase, the filled part slides from the leading edge to the trailing one.
 private struct _LinearProgressBar: View {
     let track: Color
+    let accent: Color
     let fraction: Double
     let phase: Double?
 
     var body: some View {
-        Canvas { [track, fraction, phase] context, size in
+        Canvas { [track, accent, fraction, phase] context, size in
             context.fill(Path(LayoutRect(origin: .zero, size: size)), with: .color(track))
             let width = size.width * fraction
             let x = phase.map { $0 * (size.width - width) } ?? 0
             guard width > 0 else { return }
-            context.fill(Path(LayoutRect(x: x, y: 0, width: width, height: size.height)), with: .color(.accentColor))
+            context.fill(Path(LayoutRect(x: x, y: 0, width: width, height: size.height)), with: .color(accent))
         }
     }
 }
@@ -120,15 +121,19 @@ public struct CircularProgressViewStyle: ProgressViewStyle {
                 }
                     .frame(width: 20, height: 20)
                 if let fraction = configuration.fractionCompleted {
-                    Circle()
-                        .trim(from: 0, to: CGFloat(fraction))
-                        .stroke(Color.accentColor, lineWidth: 3)
+                    _WithControlPalette { palette in
+                        Circle()
+                            .trim(from: 0, to: CGFloat(fraction))
+                            .stroke(palette.accent, lineWidth: 3)
+                    }
                         .frame(width: 20, height: 20)
                 } else {
                     TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-                        Circle()
-                            .trim(from: 0, to: 0.75)
-                            .stroke(Color.accentColor, lineWidth: 3)
+                        _WithControlPalette { palette in
+                            Circle()
+                                .trim(from: 0, to: 0.75)
+                                .stroke(palette.accent, lineWidth: 3)
+                        }
                             .frame(width: 20, height: 20)
                             .rotationEffect(.degrees(_progressPhase(context.date, period: 1) * 360))
                     }

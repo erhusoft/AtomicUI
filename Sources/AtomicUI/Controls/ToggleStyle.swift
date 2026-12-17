@@ -57,7 +57,7 @@ public struct SwitchToggleStyle: ToggleStyle {
             ZStack(alignment: isOn.wrappedValue ? .trailing : .leading) {
                 _WithControlPalette { palette in
                     Capsule()
-                        .fill(isOn.wrappedValue ? Color(red: 0, green: 0.48, blue: 1) : palette.emptyTrack)
+                        .fill(isOn.wrappedValue ? palette.accent : palette.emptyTrack)
                 }
                     .frame(width: 38, height: 22)
                 Circle()
@@ -81,7 +81,7 @@ public struct CheckboxToggleStyle: ToggleStyle {
             ZStack {
                 _WithControlPalette { palette in
                     RoundedRectangle(cornerRadius: 3)
-                        .fill(isOn.wrappedValue ? Color(red: 0, green: 0.48, blue: 1) : palette.button)
+                        .fill(isOn.wrappedValue ? palette.accent : palette.button)
                 }
                     .frame(width: 14, height: 14)
                 if isOn.wrappedValue {
@@ -117,7 +117,7 @@ public struct ButtonToggleStyle: ToggleStyle {
             .background(
                 _WithControlPalette { palette in
                     RoundedRectangle(cornerRadius: 5)
-                        .fill(isOn.wrappedValue ? Color(red: 0, green: 0.48, blue: 1) : palette.subtle)
+                        .fill(isOn.wrappedValue ? palette.accent : palette.subtle)
                 }
             )
             ._onPress { isOn.wrappedValue.toggle() }
@@ -140,4 +140,25 @@ extension View {
     public func toggleStyle<S: ToggleStyle>(_ style: S) -> some View {
         environment(\.toggleStyle, style)
     }
+}
+
+/// Colors the text and symbols inside with the tint, or the system blue.
+struct _AccentForeground: ViewModifier {
+    func body(content: Content) -> some View {
+        _WithControlPalette { palette in content.foregroundColor(palette.accent) }
+    }
+}
+
+extension View {
+    func _accentForeground() -> some View { modifier(_AccentForeground()) }
+}
+
+extension ToggleStyle where Self == SwitchToggleStyle {
+    /// A toggle drawn as a switch (`SwiftUI.ToggleStyle.switch`).
+    public static var `switch`: SwitchToggleStyle { SwitchToggleStyle() }
+}
+
+extension ToggleStyle where Self == CheckboxToggleStyle {
+    /// A toggle drawn as a box to tick (`SwiftUI.ToggleStyle.checkbox`).
+    public static var checkbox: CheckboxToggleStyle { CheckboxToggleStyle() }
 }

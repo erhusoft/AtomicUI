@@ -121,7 +121,7 @@ extension View {
                             _WithControlPalette { palette in
                                 buttons[index].label
                                     .foregroundColor(buttons[index].style == .destructive
-                                        ? palette.destructive : Color(red: 0, green: 0.48, blue: 1))
+                                        ? palette.destructive : palette.accent)
                             }
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 4)
@@ -157,7 +157,7 @@ extension View {
                         actions
                     }
                 }
-                .foregroundColor(Color(red: 0, green: 0.48, blue: 1))
+                ._accentForeground()
                 .buttonStyle(_DialogButtonStyle())
                 ._afterPress { isPresented.wrappedValue = false }
             }

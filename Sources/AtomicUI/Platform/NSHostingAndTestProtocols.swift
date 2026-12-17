@@ -730,7 +730,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     cgContext.fill(itemRect)
                 case .linearGradient, .radialGradient:
                     cgContext.fill(itemRect)
-                case .hitRegion, .lifecycle, .beginClip, .beginShadow, .beginBlur, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .beginTransform, .endEffect, .overlay:
+                case .hitRegion, .lifecycle, .beginClip, .beginShadow, .beginBlur, .beginColorMatrix, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .beginTransform, .endEffect, .overlay:
                     break
                 case .layer(let opacity, _):
                     cgContext.setAlpha(opacity)
