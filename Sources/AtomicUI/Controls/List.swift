@@ -227,6 +227,7 @@ public struct _ListRows<Content: View>: View {
                                 anchor.wrappedValue = tag
                             }
                         }
+                        ._scrollTarget(row.id.tag)
                 }
             }
         }

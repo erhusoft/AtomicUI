@@ -220,12 +220,30 @@ public struct ScrollTransitionConfiguration: Sendable, Hashable {
 
 // MARK: - ScrollViewProxy and ScrollViewReader
 /// A proxy value that supports programmatic scrolling of scroll views (`SwiftUI.ScrollViewProxy`).
-public struct ScrollViewProxy: Sendable {
-    public init() {}
+public struct ScrollViewProxy: @unchecked Sendable {
+    private let request: Binding<_ScrollRequest?>?
 
-    public func scrollTo<ID: Hashable>(_ id: ID, anchor: UnitPoint? = nil) {
-        // Programmatic scrolling handler dispatched to scroll host
+    public init() {
+        request = nil
     }
+
+    fileprivate init(request: Binding<_ScrollRequest?>) {
+        self.request = request
+    }
+
+    /// Scrolls to the view with `id` once what has changed with it is drawn.
+    public func scrollTo<ID: Hashable>(_ id: ID, anchor: UnitPoint? = nil) {
+        guard let request else { return }
+        let serial = (request.wrappedValue?.serial ?? 0) + 1
+        request.wrappedValue = _ScrollRequest(id: AnyHashable(id), anchor: anchor, serial: serial)
+    }
+}
+
+/// What was last asked of a `ScrollViewReader`.
+private struct _ScrollRequest: @unchecked Sendable {
+    let id: AnyHashable
+    let anchor: UnitPoint?
+    let serial: Int
 }
 
 /// A view whose child views can be programmatically scrolled using a proxy (`SwiftUI.ScrollViewReader`).
@@ -236,8 +254,21 @@ public struct ScrollViewReader<Content: View>: View {
         self.content = content
     }
 
+    @State private var request: _ScrollRequest?
+    @State private var targets = _ScrollTargets()
+
     public var body: some View {
-        content(ScrollViewProxy())
+        let request = $request
+        let targets = self.targets
+        return content(ScrollViewProxy(request: request))
+            .environment(\._marksScrollTargets, true)
+            ._scrollReader(targets)
+            // Heard after drawing, when rows added along with the request are in place.
+            .onChange(of: request.wrappedValue?.serial) {
+                if let wanted = request.wrappedValue {
+                    targets.scroll(to: wanted.id, anchor: wanted.anchor)
+                }
+            }
     }
 }
 
