@@ -91,7 +91,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     public init(rootView: Content) {
         self.rootView = rootView
         super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
-        setupHost()
+        setupHost(sharedGraph: Graph())
+    }
+
+    /// A view whose graph shares `graph` with another hosting view, so that its content can read the other's state,
+    /// as the items of a window's toolbar read the state of the window's view.
+    init(rootView: Content, sharing graph: Graph) {
+        self.rootView = rootView
+        super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
+        setupHost(sharedGraph: graph)
     }
 
     #if os(macOS)
@@ -104,8 +112,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         fatalError("init(frame:) has not been implemented. Use init(rootView:)")
     }
 
-    private func setupHost() {
-        let host = GraphHost()
+    private func setupHost(sharedGraph: Graph) {
+        let host = GraphHost(sharedGraph: sharedGraph)
         self.graphHost = host
         self.rendererHost = HeadlessViewRenderer(host: host)
         #if os(macOS)
@@ -641,7 +649,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             toolbarController = nil
             return
         }
-        let controller = toolbarController ?? _WindowToolbarController()
+        guard let graph = graphHost?.data.graph else { return }
+        let controller = toolbarController ?? _WindowToolbarController(graph: graph)
         toolbarController = controller
         controller.update(entries, in: window)
     }

@@ -18,6 +18,16 @@ private struct Page: View {
     }
 }
 
+private struct StatePage: View {
+    @State private var on = false
+    var body: some View {
+        Text(on ? "encendido" : "apagado")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) { Toggle("Modo", isOn: $on) }
+            }
+    }
+}
+
 @MainActor
 private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Double)] {
     guard let output = hosting.currentDisplayListOutput,
@@ -68,6 +78,28 @@ private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Dou
         _ = view.graphHost?.send(.down(point, time: 0))
         _ = view.graphHost?.send(.up(point, time: 0.05))
         #expect(log.ran == ["Compartir"])
+    }
+
+    @Test func aToolbarItemBoundToTheViewsStateChangesIt() throws {
+        let hosting = NSHostingView(rootView: StatePage())
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+                              styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = hosting
+        hosting.layout()
+        hosting.layout()
+        #expect(texts(hosting).map(\.0).contains("apagado"))
+        let item = try #require(window.toolbar?.items.last)
+        let view = try #require(item.view as? NSHostingView<AnyView>)
+        view.layout()
+        let label = try #require(texts(view).first { $0.0 == "Modo" })
+        let point = LayoutPoint(x: label.1 + 2, y: label.2 + 2)
+        _ = view.graphHost?.send(.down(point, time: 0))
+        _ = view.graphHost?.send(.up(point, time: 0.05))
+        hosting.layout()
+        hosting.layout()
+        #expect(texts(hosting).map(\.0).contains("encendido"))
     }
 
     @Test func aViewWithoutAToolbarLeavesTheWindowWithoutOne() {

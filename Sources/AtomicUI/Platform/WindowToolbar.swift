@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import AtomicCore
+import AtomicGraph
 
 /// Shows the toolbar items of a window's root view in the window's native toolbar.
 ///
@@ -15,7 +16,11 @@ import AtomicCore
     private var identifiers: [NSToolbarItem.Identifier] = []
     private var placements: [ToolbarItemPlacement] = []
 
-    override init() {
+    /// The graph of the window's view, which the items share to read its state.
+    private let graph: Graph
+
+    init(graph: Graph) {
+        self.graph = graph
         super.init()
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
@@ -33,7 +38,7 @@ import AtomicCore
         }
         placements = newPlacements
         hosts = entries.map { entry in
-            let host = NSHostingView(rootView: entry.view)
+            let host = NSHostingView(rootView: entry.view, sharing: graph)
             fit(host)
             return host
         }
