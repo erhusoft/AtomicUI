@@ -15,6 +15,22 @@ public enum TableColumnAlignment: Sendable, Equatable, Hashable {
 /// Content representing a column in a table (`SwiftUI.TableColumnContent`).
 public protocol TableColumnContent<RowValue> {
     associatedtype RowValue
+
+    /// The columns this content stands for, in order.
+    func _tableColumns() -> [_TableColumnSpec<RowValue>]
+}
+
+extension TableColumnContent {
+    public func _tableColumns() -> [_TableColumnSpec<RowValue>] { [] }
+}
+
+/// What a table needs to draw one column.
+public struct _TableColumnSpec<RowValue> {
+    public let title: Text
+    public let alignment: TableColumnAlignment
+    /// The width it keeps, or `nil` to share what the fixed columns leave.
+    public let width: Double?
+    public let cell: (RowValue) -> AnyView
 }
 
 /// A column in a table view (`SwiftUI.TableColumn`).
@@ -22,6 +38,24 @@ public struct TableColumn<RowValue, Content: View>: TableColumnContent {
     public let title: Text
     public let alignment: TableColumnAlignment
     public let content: (RowValue) -> Content
+    private var fixedWidth: Double?
+
+    public func _tableColumns() -> [_TableColumnSpec<RowValue>] {
+        let content = content
+        return [_TableColumnSpec(title: title, alignment: alignment, width: fixedWidth, cell: { AnyView(content($0)) })]
+    }
+
+    /// Keeps the column `width` points wide, or lets it share the room with `nil`.
+    public func width(_ width: Double?) -> TableColumn {
+        var column = self
+        column.fixedWidth = width
+        return column
+    }
+
+    /// Keeps the column at its ideal width, or the smallest one given (`SwiftUI.TableColumn.width(min:ideal:max:)`).
+    public func width(min: Double? = nil, ideal: Double? = nil, max: Double? = nil) -> TableColumn {
+        width(ideal ?? min ?? max)
+    }
 
     public init<S: StringProtocol>(
         _ title: S,
@@ -44,6 +78,17 @@ public struct TableColumn<RowValue, Content: View>: TableColumnContent {
     }
 }
 
+extension TableColumn where Content == Text {
+    /// A column that shows the text at `value` of each row.
+    public init<S: StringProtocol>(
+        _ title: S,
+        value: KeyPath<RowValue, String>,
+        alignment: TableColumnAlignment = .leading
+    ) {
+        self.init(title, alignment: alignment) { Text($0[keyPath: value]) }
+    }
+}
+
 // MARK: - TableColumnBuilder
 
 public struct TupleTableColumnContent<RowValue, C0: TableColumnContent<RowValue>, C1: TableColumnContent<RowValue>>: TableColumnContent {
@@ -54,10 +99,41 @@ public struct TupleTableColumnContent<RowValue, C0: TableColumnContent<RowValue>
         self.c0 = c0
         self.c1 = c1
     }
+
+    public func _tableColumns() -> [_TableColumnSpec<RowValue>] {
+        c0._tableColumns() + c1._tableColumns()
+    }
 }
 
 @resultBuilder
 public struct TableColumnBuilder<RowValue> {
+    public static func buildExpression<C: TableColumnContent<RowValue>>(_ column: C) -> C {
+        column
+    }
+
+    public static func buildBlock<C0: TableColumnContent<RowValue>, C1: TableColumnContent<RowValue>,
+                                  C2: TableColumnContent<RowValue>>(_ c0: C0, _ c1: C1, _ c2: C2)
+        -> TupleTableColumnContent<RowValue, TupleTableColumnContent<RowValue, C0, C1>, C2> {
+        TupleTableColumnContent(TupleTableColumnContent(c0, c1), c2)
+    }
+
+    public static func buildBlock<C0: TableColumnContent<RowValue>, C1: TableColumnContent<RowValue>,
+                                  C2: TableColumnContent<RowValue>, C3: TableColumnContent<RowValue>>(
+        _ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3
+    ) -> TupleTableColumnContent<RowValue, TupleTableColumnContent<RowValue, C0, C1>,
+                                 TupleTableColumnContent<RowValue, C2, C3>> {
+        TupleTableColumnContent(TupleTableColumnContent(c0, c1), TupleTableColumnContent(c2, c3))
+    }
+
+    public static func buildBlock<C0: TableColumnContent<RowValue>, C1: TableColumnContent<RowValue>,
+                                  C2: TableColumnContent<RowValue>, C3: TableColumnContent<RowValue>,
+                                  C4: TableColumnContent<RowValue>>(
+        _ c0: C0, _ c1: C1, _ c2: C2, _ c3: C3, _ c4: C4
+    ) -> TupleTableColumnContent<RowValue, TupleTableColumnContent<RowValue, TupleTableColumnContent<RowValue, C0, C1>,
+                                 TupleTableColumnContent<RowValue, C2, C3>>, C4> {
+        TupleTableColumnContent(TupleTableColumnContent(TupleTableColumnContent(c0, c1), TupleTableColumnContent(c2, c3)), c4)
+    }
+
     public static func buildBlock<C: TableColumnContent<RowValue>>(_ column: C) -> C {
         column
     }
@@ -182,10 +258,12 @@ public protocol _TableRowContentModifier {
     func body(content: Content) -> Body
 }
 
-/// A container that presents rows of data arranged in columns (`SwiftUI.Table`).
+/// A container that presents rows of data arranged in columns (`SwiftUI.Table`). A click on a row selects it.
 public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue>>: View {
     public let data: [RowValue]
     public let columns: Columns
+    private let selection: _TableSelection<RowValue.ID>?
+    @Environment(\.colorScheme) private var scheme
 
     public init(
         _ data: [RowValue],
@@ -193,13 +271,82 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
     ) {
         self.data = data
         self.columns = columns()
+        self.selection = nil
+    }
+
+    public init(
+        _ data: [RowValue],
+        selection: Binding<RowValue.ID?>,
+        @TableColumnBuilder<RowValue> columns: () -> Columns
+    ) {
+        self.data = data
+        self.columns = columns()
+        self.selection = _TableSelection(
+            contains: { selection.wrappedValue == $0 }, choose: { selection.wrappedValue = $0 })
+    }
+
+    public init(
+        _ data: [RowValue],
+        selection: Binding<Set<RowValue.ID>>,
+        @TableColumnBuilder<RowValue> columns: () -> Columns
+    ) {
+        self.data = data
+        self.columns = columns()
+        self.selection = _TableSelection(
+            contains: { selection.wrappedValue.contains($0) }, choose: { selection.wrappedValue = [$0] })
     }
 
     public var body: AnyView {
-        AnyView(
-            VStack {
-                Text("Table with \(data.count) rows")
+        let specs = columns._tableColumns()
+        let palette = _ControlPalette(scheme)
+        let selection = selection
+        func cell<V: View>(_ view: V, _ spec: _TableColumnSpec<RowValue>) -> AnyView {
+            let alignment: Alignment = switch spec.alignment {
+            case .leading: .leading
+            case .center: .center
+            case .trailing: .trailing
+            }
+            if let width = spec.width {
+                return AnyView(view.frame(width: width, alignment: alignment))
+            }
+            return AnyView(view.frame(maxWidth: .infinity, alignment: alignment))
+        }
+        return AnyView(
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 0) {
+                    ForEach(Array(specs.enumerated()), id: \.offset) { _, spec in
+                        cell(spec.title.bold(), spec)
+                    }
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(data.enumerated()), id: \.offset) { index, row in
+                            let chosen = selection?.contains(row.id) ?? false
+                            let stripe = index % 2 == 1 ? palette.subtle : Color.clear
+                            HStack(spacing: 0) {
+                                ForEach(Array(specs.enumerated()), id: \.offset) { _, spec in
+                                    cell(spec.cell(row), spec)
+                                }
+                            }
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(chosen ? palette.rowSelection : stripe)
+                            ._onPress {
+                                selection?.choose(row.id)
+                            }
+                        }
+                    }
+                }
             }
         )
     }
+}
+
+/// How a table reads and changes the rows chosen.
+struct _TableSelection<ID> {
+    let contains: (ID) -> Bool
+    let choose: (ID) -> Void
 }
