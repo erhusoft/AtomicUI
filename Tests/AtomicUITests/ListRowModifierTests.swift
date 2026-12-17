@@ -45,8 +45,24 @@ private func redFills<V: View>(_ screen: Screen<V>) -> [(x: Double, y: Double, w
         #expect(wide.x - plain.x == 40 - 6)
     }
 
+    @Test func aBadgeShowsAtTheTrailingEndOfItsRow() throws {
+        let list = List {
+            Text("Inbox").badge(3)
+            Text("Sent").badge(0)
+            Text("Drafts").badge("new")
+        }
+        let screen = Screen(list, width: 300, height: 200)
+        let inbox = try #require(screen.texts.first { $0.string == "Inbox" })
+        let count = try #require(screen.texts.first { $0.string == "3" })
+        #expect(count.x > 200 && abs(count.y - inbox.y) < 4, "\(count) \(inbox)")
+        // A badge of zero shows nothing.
+        #expect(!screen.strings.contains("0"))
+        #expect(screen.strings.contains("new"))
+    }
+
     @Test func outsideAListTheyChangeNothing() {
-        let screen = Screen(Text("alone").listRowBackground(Color(red: 1, green: 0, blue: 0)).listRowInsets(EdgeInsets()))
+        let screen = Screen(Text("alone").listRowBackground(Color(red: 1, green: 0, blue: 0)).listRowInsets(EdgeInsets())
+            .badge(5))
         #expect(redFills(screen).isEmpty)
         #expect(screen.strings == ["alone"])
     }

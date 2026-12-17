@@ -51,17 +51,44 @@ extension View {
 
 private func erased(_ view: any View) -> AnyView { AnyView(view) }
 
+/// Asks the list that holds a row to show `label` at the row's trailing end (`.badge`). Outside a list it changes
+/// nothing.
+public struct _BadgeModifier: ViewModifier {
+    let label: Text?
+
+    public func body(content: Content) -> some View { content }
+}
+
+extension View {
+    /// Shows `count` at the trailing end of this row of a list; zero shows nothing (`SwiftUI.View.badge(_:)`).
+    public func badge(_ count: Int) -> some View {
+        modifier(_BadgeModifier(label: count == 0 ? nil : Text("\(count)")))
+    }
+
+    /// Shows `label` at the trailing end of this row of a list; `nil` shows nothing.
+    public func badge(_ label: Text?) -> some View {
+        modifier(_BadgeModifier(label: label))
+    }
+
+    /// Shows `label` at the trailing end of this row of a list; `nil` shows nothing.
+    public func badge<S: StringProtocol>(_ label: S?) -> some View {
+        modifier(_BadgeModifier(label: label.map { Text(String($0)) }))
+    }
+}
+
 /// What the modifiers of a row ask of its list. The innermost one wins, as in SwiftUI.
 struct _ListRowDecoration {
     var background: AnyView?
     var insets: EdgeInsets?
     var leadingActions: [AnyView]?
     var trailingActions: [AnyView]?
+    var badge: Text?
 
     init(of view: Any) {
         for modifier in modifiers(of: view).reversed() {
             if let row = modifier as? _ListRowBackgroundModifier, background == nil { background = row.background }
             if let row = modifier as? _ListRowInsetsModifier, insets == nil { insets = row.insets }
+            if let row = modifier as? _BadgeModifier, badge == nil { badge = row.label }
             if let row = modifier as? _SwipeActionsModifier {
                 if row.edge == .leading, leadingActions == nil { leadingActions = row.actions }
                 if row.edge == .trailing, trailingActions == nil { trailingActions = row.actions }
@@ -69,7 +96,7 @@ struct _ListRowDecoration {
         }
     }
 
-    var isEmpty: Bool { background == nil && insets == nil && !hasSwipeActions }
+    var isEmpty: Bool { background == nil && insets == nil && !hasSwipeActions && badge == nil }
 
     var hasSwipeActions: Bool { leadingActions != nil || trailingActions != nil }
 }

@@ -215,7 +215,12 @@ public struct _ListRows<Content: View>: View {
                         .padding(.horizontal, 6)
                         .padding(.vertical, 3)
                 } else {
-                    row.view
+                    HStack(spacing: 6) {
+                        row.view.frame(maxWidth: .infinity, alignment: .leading)
+                        if let badge = row.decoration.badge {
+                            badge.foregroundColor(_ControlPalette(scheme).secondaryText)
+                        }
+                    }
                         .padding(row.decoration.insets ?? EdgeInsets(top: 3, leading: 6, bottom: 3, trailing: 6))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
