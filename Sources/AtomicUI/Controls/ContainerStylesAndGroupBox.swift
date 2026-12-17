@@ -93,10 +93,17 @@ extension View {
 public struct GroupBoxStyleConfiguration: @unchecked Sendable {
     public let label: AnyView
     public let content: AnyView
+    /// False when the group box was made without a label, so that a style leaves no room for one.
+    let hasLabel: Bool
 
     public init(label: AnyView, content: AnyView) {
+        self.init(label: label, content: content, hasLabel: true)
+    }
+
+    init(label: AnyView, content: AnyView, hasLabel: Bool) {
         self.label = label
         self.content = content
+        self.hasLabel = hasLabel
     }
 }
 
@@ -109,11 +116,23 @@ public protocol GroupBoxStyle: Sendable {
 public struct DefaultGroupBoxStyle: GroupBoxStyle {
     public init() {}
 
+    /// The label above, and the content in a rounded box that fills the width, as on macOS.
     public func makeBody(configuration: GroupBoxStyleConfiguration) -> AnyView {
         AnyView(
-            VStack(alignment: .leading, spacing: 8) {
-                configuration.label
-                configuration.content
+            VStack(alignment: .leading, spacing: 6) {
+                if configuration.hasLabel {
+                    configuration.label
+                }
+                VStack(alignment: .leading) {
+                    configuration.content
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    _WithControlPalette { palette in
+                        RoundedRectangle(cornerRadius: 6).fill(palette.subtle)
+                    }
+                )
             }
         )
     }
@@ -140,32 +159,56 @@ extension View {
     }
 }
 
+/// A box that groups related content under an optional label (`SwiftUI.GroupBox`).
+///
+/// The group box is drawn by the `groupBoxStyle` of its environment.
 public struct GroupBox<LabelContent: View, Content: View>: View {
+    @Environment(\.groupBoxStyle) private var style: any GroupBoxStyle
     public let label: LabelContent
     public let content: Content
+    private let hasLabel: Bool
 
     public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> LabelContent) {
         self.content = content()
         self.label = label()
+        self.hasLabel = true
+    }
+
+    /// A group box with a label view (`GroupBox(label:content:)`).
+    public init(label: LabelContent, @ViewBuilder content: () -> Content) {
+        self.content = content()
+        self.label = label
+        self.hasLabel = true
     }
 
     public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) where LabelContent == Text {
         self.label = Text(titleKey)
         self.content = content()
+        self.hasLabel = true
     }
 
     public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where LabelContent == Text {
         self.label = Text(title)
         self.content = content()
+        self.hasLabel = true
     }
 
     public var body: AnyView {
-        AnyView(
-            VStack(alignment: .leading) {
-                label
-                content
-            }
-        )
+        let configuration = GroupBoxStyleConfiguration(
+            label: AnyView(label), content: AnyView(content), hasLabel: hasLabel)
+        func open<S: GroupBoxStyle>(_ style: S) -> AnyView {
+            AnyView(style.makeBody(configuration: configuration))
+        }
+        return _openExistential(style, do: open)
+    }
+}
+
+extension GroupBox where LabelContent == EmptyView {
+    /// A group box with no label.
+    public init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+        self.label = EmptyView()
+        self.hasLabel = false
     }
 }
 
