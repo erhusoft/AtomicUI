@@ -143,6 +143,8 @@ private struct ListRow: Identifiable {
 
     let id: ID
     let view: AnyView
+    /// What the row's own modifiers ask of the list.
+    let decoration: _ListRowDecoration
 }
 
 private protocol _SectionView {
@@ -162,7 +164,8 @@ private func listRows(of content: Any) -> (rows: [ListRow], hasSections: Bool) {
         let key = ListRow.ID(kind: kind, tag: tag, occurrence: 0)
         let occurrence = seen[key, default: 0]
         seen[key] = occurrence + 1
-        rows.append(ListRow(id: ListRow.ID(kind: kind, tag: tag, occurrence: occurrence), view: AnyView(view)))
+        rows.append(ListRow(id: ListRow.ID(kind: kind, tag: tag, occurrence: occurrence), view: AnyView(view),
+                            decoration: _ListRowDecoration(of: view)))
     }
     for (view, tag) in listedViews(of: content) {
         guard let section = view as? any _SectionView else {
@@ -189,7 +192,7 @@ public struct _ListRows<Content: View>: View {
     public var body: some View {
         let listed = listRows(of: content)
         return VStack(alignment: .leading, spacing: 8) {
-            if selection == nil && !listed.hasSections {
+            if selection == nil && !listed.hasSections && listed.rows.allSatisfy(\.decoration.isEmpty) {
                 content
             } else {
                 rows(listed.rows)
@@ -213,14 +216,14 @@ public struct _ListRows<Content: View>: View {
                         .padding(.vertical, 3)
                 } else {
                     row.view
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
+                        .padding(row.decoration.insets ?? EdgeInsets(top: 3, leading: 6, bottom: 3, trailing: 6))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(
                             RoundedRectangle(cornerRadius: 5)
                                 .fill(_ControlPalette(scheme).rowSelection.opacity(
                                     row.id.tag.map { selection?.isSelected($0) ?? false } == true ? 1 : 0))
                         )
+                        .background(row.decoration.background ?? AnyView(EmptyView()))
                         ._onPress {
                             guard let selection, let tag = row.id.tag else { return }
                             selection.choose(tag, all, anchor.wrappedValue)
