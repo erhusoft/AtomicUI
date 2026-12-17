@@ -82,9 +82,9 @@ private struct Window<Content: View> {
         let log = Log()
         let window = Window(Panel(log: log))
         window.click(NSRect(x: 298, y: 2, width: 0, height: 0))
-        #expect(window.frames(of: "[OFF]").count == 1)
+        #expect(window.frames(of: "✓").isEmpty)
         window.click(try #require(window.frames(of: "Switch").first))
-        #expect(window.frames(of: "[ON]").count == 1)
+        #expect(window.frames(of: "✓").count == 1)
         #expect(log.taps.isEmpty)
     }
 }

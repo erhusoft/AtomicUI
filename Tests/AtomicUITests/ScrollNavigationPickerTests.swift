@@ -5,7 +5,7 @@ import Testing
 @_spi(Host) import AtomicCore
 
 /// A hosting view driven as a window drives it.
-@MainActor private final class Screen<Content: View> {
+@MainActor final class Screen<Content: View> {
     let hosting: NSHostingView<Content>
 
     init(_ view: Content, width: Double = 240, height: Double = 200) {

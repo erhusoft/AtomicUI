@@ -33,12 +33,16 @@ public protocol ToggleStyle: Sendable {
     @ViewBuilder func makeBody(configuration: ToggleStyleConfiguration) -> Self.Body
 }
 
-/// The default toggle style (`SwiftUI.DefaultToggleStyle`).
+/// The default toggle style (`SwiftUI.DefaultToggleStyle`): a checkbox on macOS, as there, and a switch elsewhere.
 public struct DefaultToggleStyle: ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
+        #if os(macOS)
+        CheckboxToggleStyle().makeBody(configuration: configuration)
+        #else
         SwitchToggleStyle().makeBody(configuration: configuration)
+        #endif
     }
 }
 
@@ -47,32 +51,20 @@ public struct SwitchToggleStyle: ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
+        let isOn = configuration.$isOn
         HStack(spacing: 8) {
             configuration.label
-            Spacer()
-            Button(action: {
-                let binding = configuration.$isOn
-                binding.wrappedValue.toggle()
-            }) {
-                HStack(spacing: 0) {
-                    if configuration.isOn {
-                        Spacer()
-                    }
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: 20, height: 20)
-                        .padding(.all, 2)
-                    if !configuration.isOn {
-                        Spacer()
-                    }
-                }
-                .frame(width: 44, height: 24)
-                .background(
-                    Capsule()
-                        .fill(configuration.isOn ? Color(red: 0.20, green: 0.78, blue: 0.35) : Color(white: 0.82))
-                )
+            ZStack(alignment: isOn.wrappedValue ? .trailing : .leading) {
+                Capsule()
+                    .fill(isOn.wrappedValue ? Color(red: 0, green: 0.48, blue: 1) : Color(white: 0.82))
+                    .frame(width: 38, height: 22)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 18, height: 18)
+                    .padding(.all, 2)
             }
-            .buttonStyle(.plain)
+            .frame(width: 38, height: 22)
+            ._onPress { isOn.wrappedValue.toggle() }
         }
     }
 }
@@ -82,15 +74,27 @@ public struct CheckboxToggleStyle: ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
+        let isOn = configuration.$isOn
         HStack(spacing: 6) {
-            Button(action: {
-                let binding = configuration.$isOn
-                binding.wrappedValue.toggle()
-            }) {
-                Text(configuration.isOn ? "[✓]" : "[ ]")
+            ZStack {
+                RoundedRectangle(cornerRadius: 3)
+                    .fill(isOn.wrappedValue ? Color(red: 0, green: 0.48, blue: 1) : Color.white)
+                    .frame(width: 14, height: 14)
+                if isOn.wrappedValue {
+                    Text("✓")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundColor(Color.white)
+                } else {
+                    RoundedRectangle(cornerRadius: 3)
+                        .stroke(Color(white: 0.7), lineWidth: 1)
+                        .frame(width: 14, height: 14)
+                }
             }
+            .frame(width: 14, height: 14)
             configuration.label
         }
+        // The box and the label both toggle.
+        ._onPress { isOn.wrappedValue.toggle() }
     }
 }
 
@@ -99,13 +103,16 @@ public struct ButtonToggleStyle: ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
-        Button(action: {
-            let binding = configuration.$isOn
-            binding.wrappedValue.toggle()
-        }) {
-            configuration.label
-                .opacity(configuration.isOn ? 1.0 : 0.6)
-        }
+        let isOn = configuration.$isOn
+        configuration.label
+            .foregroundColor(isOn.wrappedValue ? Color.white : Color(red: 0, green: 0, blue: 0))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(isOn.wrappedValue ? Color(red: 0, green: 0.48, blue: 1) : Color(white: 0.94))
+            )
+            ._onPress { isOn.wrappedValue.toggle() }
     }
 }
 
