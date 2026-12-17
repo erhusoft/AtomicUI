@@ -216,8 +216,9 @@ public struct _ListRows<Content: View>: View {
                         .padding(.vertical, 3)
                 } else {
                     HStack(spacing: 6) {
-                        row.view.frame(maxWidth: .infinity, alignment: .leading)
+                        row.view
                         if let badge = row.decoration.badge {
+                            Spacer(minLength: 0)
                             badge.foregroundColor(_ControlPalette(scheme).secondaryText)
                         }
                     }
