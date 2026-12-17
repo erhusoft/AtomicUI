@@ -18,7 +18,11 @@ public struct ButtonStyleConfiguration {
     /// A view representing the label of the button.
     public let label: Label
 
-    public init(isPressed: Bool, label: Label) {
+    /// What the button is for, when it was said.
+    public let role: ButtonRole?
+
+    public init(isPressed: Bool, label: Label, role: ButtonRole? = nil) {
+        self.role = role
         self.isPressed = isPressed
         self.label = label
     }
@@ -47,7 +51,7 @@ public struct BorderedButtonStyle: ButtonStyle {
     public init() {}
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        configuration.label
+        configuration._labelShowingRole
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(
@@ -71,7 +75,7 @@ public struct BorderlessButtonStyle: ButtonStyle {
     public init() {}
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        configuration.label
+        configuration._labelShowingRole
             .opacity(configuration.isPressed ? 0.6 : 1.0)
     }
 }
@@ -96,8 +100,11 @@ public struct BorderedProminentButtonStyle: ButtonStyle {
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(
-                RoundedRectangle(cornerRadius: 5)
-                    .fill(Color(red: 0.0, green: 0.48, blue: 1.0, opacity: configuration.isPressed ? 0.8 : 1.0))
+                _WithControlPalette { palette in
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(configuration.role == .destructive ? palette.destructive : Color(red: 0.0, green: 0.48, blue: 1.0))
+                        .opacity(configuration.isPressed ? 0.8 : 1.0)
+                }
             )
             .opacity(configuration.isPressed ? 0.85 : 1.0)
     }
@@ -146,5 +153,26 @@ extension View {
     /// Sets the style for buttons within this view hierarchy.
     public func buttonStyle<S: ButtonStyle>(_ style: S) -> some View {
         environment(\.buttonStyle, style)
+    }
+}
+
+extension ButtonStyleConfiguration {
+    /// The label, in red when the button destroys something.
+    @ViewBuilder var _labelShowingRole: some View {
+        if role == .destructive {
+            _WithControlPalette { palette in
+                label.foregroundColor(palette.destructive)
+            }
+        } else {
+            label
+        }
+    }
+}
+
+/// The choices of a dialog: only their text, which the dialog colors.
+struct _DialogButtonStyle: ButtonStyle {
+    func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        configuration._labelShowingRole
+            .opacity(configuration.isPressed ? 0.6 : 1.0)
     }
 }

@@ -118,9 +118,11 @@ extension View {
                             isPresented.wrappedValue = false
                             buttons[index].action?()
                         }) {
-                            buttons[index].label
-                                .foregroundColor(buttons[index].style == .destructive
-                                    ? Color(red: 0.85, green: 0.1, blue: 0.1) : Color(red: 0, green: 0.48, blue: 1))
+                            _WithControlPalette { palette in
+                                buttons[index].label
+                                    .foregroundColor(buttons[index].style == .destructive
+                                        ? palette.destructive : Color(red: 0, green: 0.48, blue: 1))
+                            }
                                 .padding(.horizontal, 12)
                                 .padding(.vertical, 4)
                                 .background(_WithControlPalette { RoundedRectangle(cornerRadius: 5).fill($0.subtle) })
@@ -156,7 +158,7 @@ extension View {
                     }
                 }
                 .foregroundColor(Color(red: 0, green: 0.48, blue: 1))
-                .buttonStyle(.plain)
+                .buttonStyle(_DialogButtonStyle())
                 ._afterPress { isPresented.wrappedValue = false }
             }
         }

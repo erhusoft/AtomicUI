@@ -44,7 +44,8 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
     public var body: some View {
         let config = ButtonStyleConfiguration(
             isPressed: isPressed,
-            label: ButtonStyleConfiguration.Label(label)
+            label: ButtonStyleConfiguration.Label(label),
+            role: role
         )
         // The press area takes all that the style draws.
         return Self.styled(style, config)
