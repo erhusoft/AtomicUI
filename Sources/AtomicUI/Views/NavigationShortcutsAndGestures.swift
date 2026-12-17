@@ -1,5 +1,8 @@
 import Foundation
 import AtomicCore
+#if os(macOS)
+import AppKit
+#endif
 
 // MARK: - KeyPress and KeyboardShortcut
 /// The phase of a key press event (`SwiftUI.KeyPress.Phase`).
@@ -102,7 +105,11 @@ public struct LimitedAvailabilityConfiguration: Sendable, Hashable {
 
 // MARK: - Link, LinkButtonStyle, and LinkShapeStyle
 /// A control for navigating to a URL (`SwiftUI.Link`).
+///
+/// A click hands the destination to the `openURL` action of the environment. When the action answers
+/// `.systemAction`, the system opens the URL (or the one the answer names) in the default app.
 public struct Link<Label: View>: View {
+    @Environment(\.openURL) private var openURL: OpenURLAction
     public var destination: URL
     public var label: Label
 
@@ -112,7 +119,14 @@ public struct Link<Label: View>: View {
     }
 
     public var body: some View {
-        Button(action: {}) {
+        let openURL = openURL
+        let destination = destination
+        return Button(action: {
+            if let url = openURL(destination).urlForSystem(opening: destination) {
+                // Button actions run on the main thread.
+                MainActor.assumeIsolated { _SystemURLOpener.open(url) }
+            }
+        }) {
             label
         }
         .buttonStyle(.link)
@@ -120,18 +134,34 @@ public struct Link<Label: View>: View {
 }
 
 public extension Link where Label == Text {
-    init(_ titleKey: String, destination: URL) {
+    init(_ titleKey: LocalizedStringKey, destination: URL) {
         self.destination = destination
         self.label = Text(titleKey)
     }
+
+    init<S: StringProtocol>(_ title: S, destination: URL) {
+        self.destination = destination
+        self.label = Text(title)
+    }
 }
 
-/// A button style that styles a button as a hyperlink (`SwiftUI.LinkButtonStyle`).
+/// Opens URLs in their default app. Tests replace it.
+public enum _SystemURLOpener {
+    @MainActor public static var open: (URL) -> Void = { url in
+        #if os(macOS)
+        NSWorkspace.shared.open(url)
+        #endif
+    }
+}
+
+/// A button style that styles a button as a hyperlink (`SwiftUI.LinkButtonStyle`): the label in the link color, dimmed
+/// while pressed.
 public struct LinkButtonStyle: ButtonStyle {
     public init() {}
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
         configuration.label
+            .foregroundColor(.accentColor)
             .opacity(configuration.isPressed ? 0.6 : 1.0)
     }
 }
