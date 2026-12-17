@@ -111,72 +111,8 @@ private struct TabPage: Identifiable {
 
 /// The views of `content` that are one tab each, with what their modifiers say of them.
 private func tabEntries(of content: Any) -> [TabEntry] {
-    var entries: [TabEntry] = []
-    // Walked without recursion, keeping the order of the tabs.
-    var pending: [(value: Any, tag: AnyHashable?)] = [(content, nil)]
-    while let (value, tag) = pending.popLast() {
-        if let many = value as? any _TabSequence {
-            pending.append(contentsOf: many._tabViews().reversed().map { ($0.view, $0.id) })
-            continue
-        }
-        let mirror = Mirror(reflecting: value)
-        if mirror.displayStyle == .optional {
-            if let wrapped = mirror.children.first?.value {
-                pending.append((wrapped, tag))
-            }
-            continue
-        }
-        guard let view = value as? any View else { continue }
-        // The modifiers around the view, from the outside in.
-        var label: AnyView?
-        var own: AnyHashable?
-        var current: Any = view
-        while let modified = current as? any _ModifiedView {
-            if let item = modified._modifier as? _TabItemModifier {
-                label = label ?? item.label
-            }
-            if let tagged = modified._modifier as? any _TagProviding {
-                own = own ?? tagged._tagValue
-            }
-            current = modified._content
-        }
-        entries.append(TabEntry(
-            label: label ?? AnyView(Text("Tab \(entries.count + 1)")), tag: own ?? tag, view: AnyView(view)))
+    listedViews(of: content).enumerated().map { index, listed in
+        let label = modifiers(of: listed.view).lazy.compactMap { ($0 as? _TabItemModifier)?.label }.first
+        return TabEntry(label: label ?? AnyView(Text("Tab \(index + 1)")), tag: listed.tag, view: AnyView(listed.view))
     }
-    return entries
-}
-
-/// Content that stands for several tabs.
-private protocol _TabSequence {
-    func _tabViews() -> [(view: Any, id: AnyHashable?)]
-}
-
-extension TupleView: _TabSequence {
-    fileprivate func _tabViews() -> [(view: Any, id: AnyHashable?)] {
-        Mirror(reflecting: value).children.map { ($0.value, nil) }
-    }
-}
-
-extension ForEach: _TabSequence {
-    fileprivate func _tabViews() -> [(view: Any, id: AnyHashable?)] {
-        data.map { element in (content(element), idGenerator.map { AnyHashable(element[keyPath: $0]) }) }
-    }
-}
-
-private protocol _ModifiedView {
-    var _modifier: Any { get }
-    var _content: Any { get }
-}
-
-extension ModifiedContent: _ModifiedView {
-    fileprivate var _modifier: Any { modifier }
-    fileprivate var _content: Any { content }
-}
-
-private protocol _TagProviding {
-    var _tagValue: AnyHashable { get }
-}
-
-extension _TagTraitWritingModifier: _TagProviding {
-    fileprivate var _tagValue: AnyHashable { AnyHashable(tag) }
 }

@@ -1,30 +1,234 @@
 import AtomicCore
 
 /// A container that presents rows of data arranged in a single column (`SwiftUI.List`).
+///
+/// With a selection, the rows are the views written in its content, one by one, with `ForEach` or in a `Section`; a
+/// row is chosen by the value of its `tag`, or else by the identifier its `ForEach` gave it.
 public struct List<Content: View>: View {
     public let content: Content
+    let selection: _ListSelection?
 
     public init(@ViewBuilder content: () -> Content) {
         self.content = content()
+        self.selection = nil
+    }
+
+    /// A list where one row can be chosen.
+    public init<SelectionValue: Hashable>(
+        selection: Binding<SelectionValue?>?,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.content = content()
+        self.selection = selection.map(_ListSelection.init(one:))
+    }
+
+    /// A list where several rows can be chosen: Command adds or removes one, Shift takes all up to it.
+    public init<SelectionValue: Hashable>(
+        selection: Binding<Set<SelectionValue>>?,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.content = content()
+        self.selection = selection.map(_ListSelection.init(several:))
     }
 
     /// A scrolling column of rows from the top, aligned to the leading edge.
     public var body: ScrollView<_ListRows<Content>> {
         ScrollView(.vertical) {
-            _ListRows(content: content)
+            _ListRows(content: content, selection: selection)
         }
     }
+}
+
+extension List {
+    public init<Data: RandomAccessCollection, ID: Hashable, RowContent: View>(
+        _ data: Data,
+        id: KeyPath<Data.Element, ID>,
+        @ViewBuilder rowContent: @escaping (Data.Element) -> RowContent
+    ) where Content == ForEach<Data, ID, RowContent> {
+        self.init { ForEach(data, id: id, content: rowContent) }
+    }
+
+    public init<Data: RandomAccessCollection, ID: Hashable, RowContent: View, SelectionValue: Hashable>(
+        _ data: Data,
+        id: KeyPath<Data.Element, ID>,
+        selection: Binding<SelectionValue?>?,
+        @ViewBuilder rowContent: @escaping (Data.Element) -> RowContent
+    ) where Content == ForEach<Data, ID, RowContent> {
+        self.init(selection: selection) { ForEach(data, id: id, content: rowContent) }
+    }
+
+    public init<Data: RandomAccessCollection, ID: Hashable, RowContent: View, SelectionValue: Hashable>(
+        _ data: Data,
+        id: KeyPath<Data.Element, ID>,
+        selection: Binding<Set<SelectionValue>>?,
+        @ViewBuilder rowContent: @escaping (Data.Element) -> RowContent
+    ) where Content == ForEach<Data, ID, RowContent> {
+        self.init(selection: selection) { ForEach(data, id: id, content: rowContent) }
+    }
+
+    public init<Data: RandomAccessCollection, RowContent: View>(
+        _ data: Data,
+        @ViewBuilder rowContent: @escaping (Data.Element) -> RowContent
+    ) where Data.Element: Identifiable, Content == ForEach<Data, Data.Element.ID, RowContent> {
+        self.init(data, id: \Data.Element.id, rowContent: rowContent)
+    }
+
+    public init<Data: RandomAccessCollection, RowContent: View, SelectionValue: Hashable>(
+        _ data: Data,
+        selection: Binding<SelectionValue?>?,
+        @ViewBuilder rowContent: @escaping (Data.Element) -> RowContent
+    ) where Data.Element: Identifiable, Content == ForEach<Data, Data.Element.ID, RowContent> {
+        self.init(data, id: \Data.Element.id, selection: selection, rowContent: rowContent)
+    }
+
+    public init<Data: RandomAccessCollection, RowContent: View, SelectionValue: Hashable>(
+        _ data: Data,
+        selection: Binding<Set<SelectionValue>>?,
+        @ViewBuilder rowContent: @escaping (Data.Element) -> RowContent
+    ) where Data.Element: Identifiable, Content == ForEach<Data, Data.Element.ID, RowContent> {
+        self.init(data, id: \Data.Element.id, selection: selection, rowContent: rowContent)
+    }
+}
+
+/// The modifier keys held during the last pointer event, which a selection reads.
+@MainActor enum PointerModifiers {
+    static var command = false
+    static var shift = false
+}
+
+/// What a list does with its selection, whatever the type of the values.
+struct _ListSelection {
+    let isSelected: (AnyHashable) -> Bool
+    /// Chooses a row. The values of all rows, in order, serve to take a range; the anchor is where it starts.
+    let choose: (_ value: AnyHashable, _ all: [AnyHashable], _ anchor: AnyHashable?) -> Void
+
+    init<Value: Hashable>(one: Binding<Value?>) {
+        isSelected = { tag in
+            (tag.base as? Value).map { one.wrappedValue == $0 } ?? false
+        }
+        choose = { tag, _, _ in
+            if let value = tag.base as? Value {
+                one.wrappedValue = value
+            }
+        }
+    }
+
+    init<Value: Hashable>(several: Binding<Set<Value>>) {
+        isSelected = { tag in
+            (tag.base as? Value).map { several.wrappedValue.contains($0) } ?? false
+        }
+        choose = { tag, all, anchor in
+            guard let value = tag.base as? Value else { return }
+            let modifiers = MainActor.assumeIsolated { (PointerModifiers.command, PointerModifiers.shift) }
+            if modifiers.0 {
+                several.wrappedValue.formSymmetricDifference([value])
+            } else if modifiers.1, let from = anchor.flatMap({ all.firstIndex(of: $0) }), let to = all.firstIndex(of: tag) {
+                several.wrappedValue = Set(all[min(from, to)...max(from, to)].compactMap { $0.base as? Value })
+            } else {
+                several.wrappedValue = [value]
+            }
+        }
+    }
+}
+
+private struct ListRow: Identifiable {
+    enum Kind: Hashable { case row, header, footer }
+
+    struct ID: Hashable {
+        let kind: Kind
+        let tag: AnyHashable?
+        /// Tells apart the rows that have no tag or share one.
+        let occurrence: Int
+    }
+
+    let id: ID
+    let view: AnyView
+}
+
+private protocol _SectionView {
+    var _parts: (header: Any, content: Any, footer: Any) { get }
+}
+
+extension Section: _SectionView {
+    fileprivate var _parts: (header: Any, content: Any, footer: Any) { (header, content, footer) }
+}
+
+/// The rows of `content`, with the headers and footers of its sections.
+private func listRows(of content: Any) -> (rows: [ListRow], hasSections: Bool) {
+    var rows: [ListRow] = []
+    var seen: [ListRow.ID: Int] = [:]
+    var hasSections = false
+    func add(_ view: any View, tag: AnyHashable?, as kind: ListRow.Kind) {
+        let key = ListRow.ID(kind: kind, tag: tag, occurrence: 0)
+        let occurrence = seen[key, default: 0]
+        seen[key] = occurrence + 1
+        rows.append(ListRow(id: ListRow.ID(kind: kind, tag: tag, occurrence: occurrence), view: AnyView(view)))
+    }
+    for (view, tag) in listedViews(of: content) {
+        guard let section = view as? any _SectionView else {
+            add(view, tag: tag, as: .row)
+            continue
+        }
+        hasSections = true
+        let parts = section._parts
+        for header in listedViews(of: parts.header) { add(header.view, tag: nil, as: .header) }
+        for row in listedViews(of: parts.content) { add(row.view, tag: row.tag, as: .row) }
+        for footer in listedViews(of: parts.footer) { add(footer.view, tag: nil, as: .footer) }
+    }
+    return (rows, hasSections)
 }
 
 /// The rows of a list, which take its whole width.
 public struct _ListRows<Content: View>: View {
     let content: Content
+    let selection: _ListSelection?
+    /// The last row chosen without Shift, where a range starts.
+    @State private var anchor: AnyHashable?
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            content
+        let listed = listRows(of: content)
+        return VStack(alignment: .leading, spacing: 8) {
+            if selection == nil && !listed.hasSections {
+                content
+            } else {
+                rows(listed.rows)
+            }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func rows(_ rows: [ListRow]) -> some View {
+        let all = rows.filter { $0.id.kind == .row }.compactMap(\.id.tag)
+        let selection = selection
+        let anchor = $anchor
+        return VStack(alignment: .leading, spacing: 2) {
+            ForEach(rows) { row in
+                if row.id.kind != .row {
+                    row.view
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundColor(Color(white: 0.45))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                } else {
+                    row.view
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5)
+                                .fill(Color(red: 0.8, green: 0.88, blue: 1, opacity:
+                                    row.id.tag.map { selection?.isSelected($0) ?? false } == true ? 1 : 0))
+                        )
+                        ._onPress {
+                            guard let selection, let tag = row.id.tag else { return }
+                            selection.choose(tag, all, anchor.wrappedValue)
+                            if !MainActor.assumeIsolated({ PointerModifiers.shift }) {
+                                anchor.wrappedValue = tag
+                            }
+                        }
+                }
+            }
+        }
     }
 }

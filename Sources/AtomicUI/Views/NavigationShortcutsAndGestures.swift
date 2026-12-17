@@ -336,6 +336,13 @@ public struct NavigationPath: Equatable, @unchecked Sendable {
         elements.count
     }
 
+    /// The values, for the stack that shows them.
+    var values: [AnyHashable] { elements }
+
+    mutating func append(anyValue value: AnyHashable) {
+        elements.append(value)
+    }
+
     public var isEmpty: Bool {
         elements.isEmpty
     }

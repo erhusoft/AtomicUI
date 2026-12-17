@@ -365,6 +365,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let location = event.locationInWindow
         #endif
         let point = LayoutPoint(x: location.x, y: location.y)
+        #if os(macOS)
+        PointerModifiers.command = event.modifierFlags.contains(.command)
+        PointerModifiers.shift = event.modifierFlags.contains(.shift)
+        #endif
         let pointerEvent: PointerEvent
         switch event.type {
         case .leftMouseDown:
