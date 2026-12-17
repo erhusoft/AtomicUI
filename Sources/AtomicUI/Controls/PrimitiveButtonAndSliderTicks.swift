@@ -5,11 +5,19 @@ import AtomicCore
 /// The properties of a primitive button instance being styled (`SwiftUI.PrimitiveButtonStyleConfiguration`).
 public struct PrimitiveButtonStyleConfiguration: @unchecked Sendable {
     public let label: AnyView
-    public let trigger: @Sendable () -> Void
+    /// The role of the button, such as `.destructive`.
+    public let role: ButtonRole?
+    private let action: () -> Void
 
-    public init(label: AnyView, trigger: @escaping @Sendable () -> Void) {
+    public init(label: AnyView, role: ButtonRole? = nil, trigger: @escaping () -> Void) {
         self.label = label
-        self.trigger = trigger
+        self.role = role
+        self.action = trigger
+    }
+
+    /// Runs the button's action. The style decides when: a primitive style handles the interaction itself.
+    public func trigger() {
+        action()
     }
 }
 
@@ -32,6 +40,8 @@ extension EnvironmentValues {
 }
 
 extension View {
+    /// Sets a style that draws the buttons within this view and decides when their actions run. It takes the place of
+    /// any style set further out, and a style set further in takes its place.
     public func buttonStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View {
         environment(\.primitiveButtonStyle, style)
     }

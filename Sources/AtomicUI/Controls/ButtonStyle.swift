@@ -152,7 +152,9 @@ extension EnvironmentValues {
 extension View {
     /// Sets the style for buttons within this view hierarchy.
     public func buttonStyle<S: ButtonStyle>(_ style: S) -> some View {
+        // A primitive style set further out no longer applies.
         environment(\.buttonStyle, style)
+            .environment(\.primitiveButtonStyle, nil)
     }
 }
 

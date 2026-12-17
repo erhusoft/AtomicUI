@@ -13,6 +13,7 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
     public let _buttonLabelText: String?
     private var role: ButtonRole?
     @Environment(\.buttonStyle) private var style
+    @Environment(\.primitiveButtonStyle) private var primitiveStyle
     @State private var isPressed = false
 
     public init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
@@ -42,14 +43,23 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
     }
 
     public var body: some View {
+        // A primitive style draws the button and handles the interaction itself.
+        if let primitiveStyle {
+            return AnyView(Self.styled(primitiveStyle, PrimitiveButtonStyleConfiguration(
+                label: AnyView(label), role: role, trigger: action)))
+        }
         let config = ButtonStyleConfiguration(
             isPressed: isPressed,
             label: ButtonStyleConfiguration.Label(label),
             role: role
         )
         // The press area takes all that the style draws.
-        return Self.styled(style, config)
-            ._onPress(isCancel: role == .cancel, pressing: { isPressed = $0 }, perform: action)
+        return AnyView(Self.styled(style, config)
+            ._onPress(isCancel: role == .cancel, pressing: { isPressed = $0 }, perform: action))
+    }
+
+    private static func styled<S: PrimitiveButtonStyle>(_ style: S, _ configuration: PrimitiveButtonStyleConfiguration) -> AnyView {
+        AnyView(style.makeBody(configuration: configuration))
     }
 
     private static func styled<S: ButtonStyle>(_ style: S, _ configuration: ButtonStyleConfiguration) -> AnyView {
