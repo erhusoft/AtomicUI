@@ -175,6 +175,31 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var animator = DisplayListAnimator()
     private var animationTimer: Foundation.Timer?
 
+    #if os(macOS)
+    private var longPressTimer: Foundation.Timer?
+    private var scheduledLongPressDeadline: Double?
+
+    private func scheduleLongPress() {
+        let deadline = graphHost?.longPressDeadline
+        guard deadline != scheduledLongPressDeadline else { return }
+        longPressTimer?.invalidate()
+        longPressTimer = nil
+        scheduledLongPressDeadline = deadline
+        guard let deadline else { return }
+        let timer = Foundation.Timer(timeInterval: max(0.001, deadline - animationClock()), repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.scheduledLongPressDeadline = nil
+                self.longPressTimer = nil
+                self.renderPass()
+                self.needsDisplay = true
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        longPressTimer = timer
+    }
+    #endif
+
     /// Whether frames are being asked for.
     var isAnimationRunning: Bool {
         animationTimer != nil
@@ -225,9 +250,29 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     #if os(macOS)
     open override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSApplication.didResignActiveNotification, object: nil)
+        if let window {
+            NotificationCenter.default.addObserver(self, selector: #selector(cancelPendingLongPress),
+                name: NSWindow.didResignKeyNotification, object: window)
+            NotificationCenter.default.addObserver(self, selector: #selector(cancelPendingLongPress),
+                name: NSApplication.didResignActiveNotification, object: nil)
+        }
+        if window == nil {
+            graphHost?.cancelLongPress()
+            scheduleLongPress()
+        }
         if window != nil {
             layout()
         }
+    }
+
+    @objc private func cancelPendingLongPress(_ notification: Notification) {
+        if graphHost?.cancelLongPress() == true {
+            renderPass()
+            needsDisplay = true
+        }
+        scheduleLongPress()
     }
 
     open override func layout() {
@@ -503,10 +548,18 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             let ran = host.processLifecycle()
             let moved = host.reconcileFocus()
             let hovered = host.reconcileHover()
-            guard ran || moved || hovered else { break }
+            #if os(macOS)
+            let pressed = host.advanceLongPress(at: animationClock())
+            #else
+            let pressed = false
+            #endif
+            guard ran || moved || hovered || pressed else { break }
             renderer.render(at: Time(seconds: 0)) { _ in }
         }
         advanceAnimations()
+        #if os(macOS)
+        scheduleLongPress()
+        #endif
     }
 
     open override func draw(_ dirtyRect: NSRect) {
