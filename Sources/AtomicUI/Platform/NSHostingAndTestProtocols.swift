@@ -438,7 +438,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     opacities.append(opacity)
                     cgContext.saveGState()
                     cgContext.setAlpha(opacity)
-                case .beginAnimation:
+                case .beginScale(let scale):
+                    opacities.append(opacities.last ?? 1)
+                    layered.append(false)
+                    cgContext.saveGState()
+                    cgContext.translateBy(x: itemRect.midX, y: itemRect.midY)
+                    // A scale of zero cannot be drawn into.
+                    cgContext.scaleBy(x: max(scale, 0.001), y: max(scale, 0.001))
+                    cgContext.translateBy(x: -itemRect.midX, y: -itemRect.midY)
+                case .beginAnimation, .beginTransition:
                     opacities.append(opacities.last ?? 1)
                     layered.append(false)
                     cgContext.saveGState()
@@ -517,7 +525,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     cgContext.fill(itemRect)
                 case .linearGradient:
                     cgContext.fill(itemRect)
-                case .hitRegion, .lifecycle, .beginClip, .beginShadow, .beginOpacity, .beginAnimation, .endEffect:
+                case .hitRegion, .lifecycle, .beginClip, .beginShadow, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .endEffect:
                     break
                 case .layer(let opacity, _):
                     cgContext.setAlpha(opacity)
