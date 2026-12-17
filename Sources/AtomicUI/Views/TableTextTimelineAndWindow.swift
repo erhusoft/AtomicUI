@@ -116,23 +116,27 @@ public struct TextSelection: Sendable, Hashable {
 }
 
 // MARK: - TimelineView
+/// The context a `TimelineView` gives its content (`SwiftUI.TimelineViewDefaultContext`).
+public struct TimelineViewDefaultContext: Sendable {
+    public var date: Date
+    public var cadence: Cadence
+
+    public enum Cadence: Sendable, Hashable {
+        case live
+        case seconds
+        case minutes
+    }
+
+    public init(date: Date = Date(), cadence: Cadence = .seconds) {
+        self.date = date
+        self.cadence = cadence
+    }
+}
+
 /// A view that updates according to a timeline schedule (`SwiftUI.TimelineView`).
 public struct TimelineView<Schedule: TimelineSchedule, Content: View>: View {
-    public struct Context: Sendable {
-        public var date: Date
-        public var cadence: Cadence
-
-        public enum Cadence: Sendable, Hashable {
-            case live
-            case seconds
-            case minutes
-        }
-
-        public init(date: Date = Date(), cadence: Cadence = .seconds) {
-            self.date = date
-            self.cadence = cadence
-        }
-    }
+    /// The date and cadence handed to the content (`SwiftUI.TimelineView.Context`).
+    public typealias Context = TimelineViewDefaultContext
 
     public var schedule: Schedule
     public var content: (Context) -> Content
@@ -143,7 +147,35 @@ public struct TimelineView<Schedule: TimelineSchedule, Content: View>: View {
     }
 
     public var body: some View {
-        content(Context())
+        _TimelineRunner(schedule: schedule, content: content)
+    }
+
+    /// How often a schedule updates, judged by the gap between its next two dates.
+    static func cadence(of schedule: Schedule, at date: Date) -> Context.Cadence {
+        var dates = schedule.entries(from: date, mode: .normal).makeIterator()
+        guard let first = dates.next(), let second = dates.next() else { return .seconds }
+        let gap = second.timeIntervalSince(first)
+        return gap < 1 ? (schedule is AnimationTimelineSchedule ? .live : .seconds) : gap < 60 ? .seconds : .minutes
+    }
+}
+
+/// Holds the current date of a `TimelineView` and sleeps until the next one in its schedule.
+private struct _TimelineRunner<Schedule: TimelineSchedule, Content: View>: View {
+    let schedule: Schedule
+    let content: (TimelineView<Schedule, Content>.Context) -> Content
+    @State private var date = Date()
+
+    var body: some View {
+        content(TimelineView<Schedule, Content>.Context(
+            date: date, cadence: TimelineView<Schedule, Content>.cadence(of: schedule, at: date)))
+            .task(id: date) {
+                // The first date after the current one; a schedule that has none stops here.
+                guard let next = schedule.entries(from: date, mode: .normal).lazy.first(where: { $0 > date })
+                else { return }
+                let wait = max(0, next.timeIntervalSinceNow)
+                try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+                if !Task.isCancelled { date = next }
+            }
     }
 }
 

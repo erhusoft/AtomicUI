@@ -67,6 +67,30 @@ public struct AccessibilityZoomGestureAction: Equatable, Sendable {
 // MARK: - AnimationTimelineSchedule
 
 /// A timeline schedule driven by ongoing animations (`SwiftUI.AnimationTimelineSchedule`).
-public struct AnimationTimelineSchedule: Sendable, Equatable {
-    public init() {}
+///
+/// Its entries are spaced by `minimumInterval` (1/60 s when nil); a paused schedule gives only its first date.
+public struct AnimationTimelineSchedule: TimelineSchedule, Sendable, Equatable {
+    public var minimumInterval: Double?
+    public var paused: Bool
+
+    public init(minimumInterval: Double? = nil, paused: Bool = false) {
+        self.minimumInterval = minimumInterval
+        self.paused = paused
+    }
+
+    public func entries(from startDate: Date, mode: TimelineScheduleMode = .normal) -> AnySequence<Date> {
+        if paused { return AnySequence(CollectionOfOne(startDate)) }
+        let step = max(0.001, minimumInterval ?? 1.0 / 60)
+        return AnySequence(sequence(first: startDate) { $0.addingTimeInterval(step) })
+    }
+}
+
+extension TimelineSchedule where Self == AnimationTimelineSchedule {
+    /// A schedule that updates as often as frames are drawn.
+    public static var animation: AnimationTimelineSchedule { AnimationTimelineSchedule() }
+
+    /// A schedule that updates at most once per `minimumInterval`.
+    public static func animation(minimumInterval: Double? = nil, paused: Bool = false) -> AnimationTimelineSchedule {
+        AnimationTimelineSchedule(minimumInterval: minimumInterval, paused: paused)
+    }
 }
