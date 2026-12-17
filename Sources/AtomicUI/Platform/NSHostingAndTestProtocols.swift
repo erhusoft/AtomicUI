@@ -126,6 +126,50 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         host.instantiateIfNeeded()
     }
 
+    // MARK: - Animation
+
+    /// The time animations are measured with, in seconds.
+    var animationClock: () -> Double = { ProcessInfo.processInfo.systemUptime }
+
+    /// What is drawn now: the display list, or a step on the way to it.
+    private(set) var presentedItems: [DisplayListItem] = []
+
+    private var animator = DisplayListAnimator()
+    private var animationTimer: Foundation.Timer?
+
+    /// Whether frames are being asked for.
+    var isAnimationRunning: Bool {
+        animationTimer != nil
+    }
+
+    /// Brings `presentedItems` up to date, and keeps a clock running while they move.
+    private func advanceAnimations() {
+        guard let host = graphHost,
+              let weakDisplayList = currentDisplayListOutput,
+              let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) else {
+            return
+        }
+        presentedItems = animator.items(
+            for: displayList.items, animation: host.takeChangeAnimation(), at: animationClock())
+
+        if animator.isAnimating {
+            guard animationTimer == nil else { return }
+            let timer = Foundation.Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.advanceAnimations()
+                    self.needsDisplay = true
+                }
+            }
+            // Keep moving while menus are open or the window is being resized.
+            RunLoop.main.add(timer, forMode: .common)
+            animationTimer = timer
+        } else {
+            animationTimer?.invalidate()
+            animationTimer = nil
+        }
+    }
+
     private var redrawScheduled = false
 
     nonisolated private func scheduleRedraw() {
@@ -274,6 +318,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             guard ran || moved else { break }
             renderer.render(at: Time(seconds: 0)) { _ in }
         }
+        advanceAnimations()
     }
 
     open override func draw(_ dirtyRect: NSRect) {
@@ -283,15 +328,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         guard let nsContext = NSGraphicsContext.current else { return }
         let cgContext = nsContext.cgContext
         
-        guard let host = graphHost,
-              let weakDisplayList = currentDisplayListOutput,
-              let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) else {
-            return
-        }
-        
         // Whether each open effect draws in a layer of its own.
         var layered: [Bool] = []
-        for item in displayList.items {
+        // Images are not drawn with the alpha of the context, so it is kept here to hand it to them.
+        var opacities: [Double] = [1]
+        for item in presentedItems {
             let itemRect = CGRect(x: item.frame.x, y: item.frame.y, width: item.size.width, height: item.size.height)
             if let content = item.content {
                 switch content {
@@ -356,7 +397,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     }
                 case .image(let name, let bundle, _):
                     platformImage(named: name, bundle: bundle)?.draw(
-                        in: itemRect, from: .zero, operation: .sourceOver, fraction: 1,
+                        in: itemRect, from: .zero, operation: .sourceOver, fraction: opacities.last ?? 1,
                         respectFlipped: true, hints: nil)
                 case .symbol(let name, let pointSize, let r, let g, let b, let a):
                     // Black stands for the text color, as for text.
@@ -364,11 +405,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                         ? NSColor.labelColor.withAlphaComponent(NSColor.labelColor.alphaComponent * a)
                         : NSColor(red: r, green: g, blue: b, alpha: a)
                     platformSymbol(named: name, pointSize: pointSize, color: color)?.draw(
-                        in: itemRect, from: .zero, operation: .sourceOver, fraction: 1,
+                        in: itemRect, from: .zero, operation: .sourceOver, fraction: opacities.last ?? 1,
                         respectFlipped: true, hints: nil)
                 case .linearGradient:
                     break
                 case .beginClip(let cornerRadius, let isEllipse):
+                    opacities.append(opacities.last ?? 1)
                     layered.append(false)
                     cgContext.saveGState()
                     let radius = max(0, min(cornerRadius, min(itemRect.width, itemRect.height) / 2))
@@ -377,6 +419,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                         : CGPath(roundedRect: itemRect, cornerWidth: radius, cornerHeight: radius, transform: nil))
                     cgContext.clip()
                 case .beginShadow(let radius, let x, let y, let r, let g, let b, let a):
+                    opacities.append(opacities.last ?? 1)
                     cgContext.saveGState()
                     // Shadows are not transformed with the drawing, so give them in the units of the context. Which way
                     // is down for them was measured: it points down only when a view in a window is captured into a
@@ -390,7 +433,17 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     // The content casts one shadow as a whole, which clipping inside it does not cut off.
                     cgContext.beginTransparencyLayer(auxiliaryInfo: nil)
                     layered.append(true)
+                case .beginOpacity(let opacity):
+                    layered.append(false)
+                    opacities.append(opacity)
+                    cgContext.saveGState()
+                    cgContext.setAlpha(opacity)
+                case .beginAnimation:
+                    opacities.append(opacities.last ?? 1)
+                    layered.append(false)
+                    cgContext.saveGState()
                 case .endEffect:
+                    if opacities.count > 1 { opacities.removeLast() }
                     if layered.popLast() == true {
                         cgContext.endTransparencyLayer()
                     }
@@ -464,7 +517,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     cgContext.fill(itemRect)
                 case .linearGradient:
                     cgContext.fill(itemRect)
-                case .hitRegion, .lifecycle, .beginClip, .beginShadow, .endEffect:
+                case .hitRegion, .lifecycle, .beginClip, .beginShadow, .beginOpacity, .beginAnimation, .endEffect:
                     break
                 case .layer(let opacity, _):
                     cgContext.setAlpha(opacity)
