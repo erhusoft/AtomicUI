@@ -1,3 +1,4 @@
+import Foundation
 import AtomicCore
 
 /// Properties of a progress view being created (`SwiftUI.ProgressViewStyleConfiguration`).
@@ -52,6 +53,9 @@ public protocol ProgressViewStyle: Sendable {
 }
 
 /// A progress view style that displays progress along a horizontal track (`SwiftUI.LinearProgressViewStyle`).
+///
+/// The bar is drawn with a `Canvas`, so it fills exactly the width it is given. Without a fraction, a
+/// segment slides across the track once every 1.2 seconds.
 public struct LinearProgressViewStyle: ProgressViewStyle {
     public init() {}
 
@@ -60,26 +64,17 @@ public struct LinearProgressViewStyle: ProgressViewStyle {
             if let label = configuration.label {
                 label
             }
-            // Track bar
-            ZStack(alignment: .leading) {
-                _WithControlPalette { palette in
-                    Capsule()
-                        .fill(palette.track)
-                }
-                .frame(height: 4)
+            _WithControlPalette { palette in
                 if let fraction = configuration.fractionCompleted {
-                    GeometryReader { geo in
-                        Capsule()
-                            .fill(Color.accentColor)
-                            .frame(width: max(geo.size.width * CGFloat(fraction), 4), height: 4)
-                    }
-                    .frame(height: 4)
+                    _LinearProgressBar(track: palette.track, fraction: fraction, phase: nil)
                 } else {
-                    Capsule()
-                        .fill(Color.accentColor)
-                        .frame(width: 40, height: 4)
+                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                        _LinearProgressBar(track: palette.track, fraction: 0.25,
+                                           phase: _progressPhase(context.date, period: 1.2))
+                    }
                 }
             }
+            .frame(height: 4)
             if let valueLabel = configuration.currentValueLabel {
                 valueLabel
             }
@@ -87,7 +82,32 @@ public struct LinearProgressViewStyle: ProgressViewStyle {
     }
 }
 
+/// Where a repeating motion is, from 0 to 1, at a date.
+func _progressPhase(_ date: Date, period: Double) -> Double {
+    let time = date.timeIntervalSinceReferenceDate
+    return (time - (time / period).rounded(.down) * period) / period
+}
+
+/// A track and its filled part; with a phase, the filled part slides from the leading edge to the trailing one.
+private struct _LinearProgressBar: View {
+    let track: Color
+    let fraction: Double
+    let phase: Double?
+
+    var body: some View {
+        Canvas { [track, fraction, phase] context, size in
+            context.fill(Path(LayoutRect(origin: .zero, size: size)), with: .color(track))
+            let width = size.width * fraction
+            let x = phase.map { $0 * (size.width - width) } ?? 0
+            guard width > 0 else { return }
+            context.fill(Path(LayoutRect(x: x, y: 0, width: width, height: size.height)), with: .color(.accentColor))
+        }
+    }
+}
+
 /// A progress view style that displays progress in a circle or spinner (`SwiftUI.CircularProgressViewStyle`).
+///
+/// Without a fraction, a three-quarter arc turns once a second.
 public struct CircularProgressViewStyle: ProgressViewStyle {
     public init() {}
 
@@ -105,10 +125,13 @@ public struct CircularProgressViewStyle: ProgressViewStyle {
                         .stroke(Color.accentColor, lineWidth: 3)
                         .frame(width: 20, height: 20)
                 } else {
-                    Circle()
-                        .trim(from: 0, to: 0.75)
-                        .stroke(Color.accentColor, lineWidth: 3)
-                        .frame(width: 20, height: 20)
+                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+                        Circle()
+                            .trim(from: 0, to: 0.75)
+                            .stroke(Color.accentColor, lineWidth: 3)
+                            .frame(width: 20, height: 20)
+                            .rotationEffect(.degrees(_progressPhase(context.date, period: 1) * 360))
+                    }
                 }
             }
             if let label = configuration.label {
@@ -134,8 +157,13 @@ extension ProgressViewStyle where Self == DefaultProgressViewStyle {
 public struct DefaultProgressViewStyle: ProgressViewStyle {
     public init() {}
 
+    /// A spinner while the amount of work is unknown, as on macOS, and a bar once it is known.
     public func makeBody(configuration: ProgressViewStyleConfiguration) -> some View {
-        LinearProgressViewStyle().makeBody(configuration: configuration)
+        if configuration.fractionCompleted == nil {
+            CircularProgressViewStyle().makeBody(configuration: configuration)
+        } else {
+            LinearProgressViewStyle().makeBody(configuration: configuration)
+        }
     }
 }
 
