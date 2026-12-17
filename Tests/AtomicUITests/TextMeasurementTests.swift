@@ -41,6 +41,17 @@ import AppKit
     }
 
     @MainActor
+    @Test func aTextWithAMinimumScaleFactorShrinksToFitItsWidth() throws {
+        let long = "una frase larga en poco sitio"
+        let plain = try #require(texts(Text(long).font(.system(size: 20)).lineLimit(1).frame(width: 120)).first).1
+        let shrunk = try #require(texts(Text(long).font(.system(size: 20)).lineLimit(1).minimumScaleFactor(0.4)
+            .frame(width: 120)).first).1
+        #expect(plain.width <= 120 && shrunk.width <= 120)
+        // Smaller letters take a shorter line.
+        #expect(shrunk.height < plain.height - 3)
+    }
+
+    @MainActor
     @Test func aLineLimitKeepsATextToItsLines() throws {
         let long = "una frase bastante larga que ocupa varias lineas cuando es estrecha"
         let free = try #require(texts(Text(long).frame(width: 80)).first).1
