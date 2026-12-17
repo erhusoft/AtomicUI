@@ -13,19 +13,77 @@ public struct PresentationMode: Sendable {
     }
 }
 
+/// What a presentation looks like over the window: the window dimmed, and a card in the middle.
+private struct PresentationChrome<Content: View>: View {
+    let width: Double?
+    let dismissesOutside: Bool
+    let dismiss: () -> Void
+    let content: Content
+
+    var body: some View {
+        ZStack {
+            Color(white: 0, opacity: 0.25)
+                ._barrier {
+                    if dismissesOutside { dismiss() }
+                }
+            content
+                .padding(16)
+                .frame(width: width)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white))
+                // A click on the card itself goes nowhere.
+                ._onPress {}
+                .padding(16)
+        }
+    }
+}
+
 extension View {
+    /// Shows `content` over the window while `isPresented` is true.
+    private func presentation<Content: View>(
+        isPresented: Binding<Bool>,
+        width: Double? = nil,
+        dismissesOutside: Bool = false,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
+        // The binding is only used on the main thread, where presentations are dismissed.
+        nonisolated(unsafe) let presented = isPresented
+        return overlay {
+            if isPresented.wrappedValue {
+                PresentationChrome(
+                    width: width,
+                    dismissesOutside: dismissesOutside,
+                    dismiss: { isPresented.wrappedValue = false },
+                    content: content()
+                        .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
+                )
+                .onDisappear { onDismiss?() }
+                ._windowOverlay()
+            }
+        }
+    }
+
     /// Presents a sheet when a binding to a Boolean value is true.
     public func sheet<Content: View>(
         isPresented: Binding<Bool>,
         onDismiss: (() -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
-        ZStack {
-            self
-            if isPresented.wrappedValue {
-                content()
-            } else {
-                EmptyView()
+        presentation(isPresented: isPresented, onDismiss: onDismiss, content: content)
+    }
+
+    /// Presents a sheet for the item of a binding, while there is one.
+    public func sheet<Item: Identifiable, Content: View>(
+        item: Binding<Item?>,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping (Item) -> Content
+    ) -> some View {
+        let isPresented = Binding<Bool>(
+            get: { item.wrappedValue != nil },
+            set: { if !$0 { item.wrappedValue = nil } })
+        return presentation(isPresented: isPresented, onDismiss: onDismiss) {
+            if let value = item.wrappedValue {
+                content(value)
             }
         }
     }
@@ -35,44 +93,90 @@ extension View {
         isPresented: Binding<Bool>,
         content: () -> Alert
     ) -> some View {
-        ZStack {
-            self
-            if isPresented.wrappedValue {
-                let alert = content()
-                VStack(spacing: 8) {
-                    alert.title
-                    if let msg = alert.message {
-                        msg
-                    } else {
-                        EmptyView()
-                    }
-                    Button(action: {
-                        isPresented.wrappedValue = false
-                        alert.primaryButton.action?()
-                    }) {
-                        alert.primaryButton.label
+        let alert = content()
+        // A button that cancels comes first.
+        let buttons = [alert.primaryButton, alert.secondaryButton].compactMap { $0 }
+            .enumerated()
+            .sorted { ($0.element.style != .cancel ? 1 : 0, $0.offset) < ($1.element.style != .cancel ? 1 : 0, $1.offset) }
+            .map(\.element)
+        return presentation(isPresented: isPresented, width: 260) {
+            VStack(spacing: 10) {
+                alert.title.font(.system(size: 13, weight: .bold))
+                if let message = alert.message {
+                    message
+                }
+                HStack(spacing: 8) {
+                    ForEach(Array(buttons.indices), id: \.self) { index in
+                        Button(action: {
+                            isPresented.wrappedValue = false
+                            buttons[index].action?()
+                        }) {
+                            buttons[index].label
+                                .foregroundColor(buttons[index].style == .destructive
+                                    ? Color(red: 0.85, green: 0.1, blue: 0.1) : Color(red: 0, green: 0.48, blue: 1))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 4)
+                                .background(RoundedRectangle(cornerRadius: 5).fill(Color(white: 0.94)))
+                        }
                     }
                 }
-            } else {
-                EmptyView()
             }
         }
     }
 
-    /// Presents a popover when a binding to a Boolean value is true.
+    /// The title, message and buttons of an alert or a dialog. Any button closes it.
+    private func choices<Actions: View, Message: View>(
+        _ title: Text,
+        isPresented: Binding<Bool>,
+        dismissesOutside: Bool,
+        actions: Actions,
+        message: Message
+    ) -> some View {
+        presentation(isPresented: isPresented, width: 260, dismissesOutside: dismissesOutside) {
+            VStack(spacing: 10) {
+                title.font(.system(size: 13, weight: .bold))
+                message
+                VStack(spacing: 8) {
+                    if Actions.self == EmptyView.self {
+                        Button("OK") {}
+                    } else {
+                        actions
+                    }
+                }
+                .foregroundColor(Color(red: 0, green: 0.48, blue: 1))
+                ._afterPress { isPresented.wrappedValue = false }
+            }
+        }
+    }
+
+    /// Presents an alert with buttons and a message.
+    public func alert<Actions: View, Message: View>(
+        _ titleKey: String,
+        isPresented: Binding<Bool>,
+        @ViewBuilder actions: () -> Actions,
+        @ViewBuilder message: () -> Message
+    ) -> some View {
+        choices(Text(titleKey), isPresented: isPresented, dismissesOutside: false,
+                actions: actions(), message: message())
+    }
+
+    /// Presents an alert with buttons.
+    public func alert<Actions: View>(
+        _ titleKey: String,
+        isPresented: Binding<Bool>,
+        @ViewBuilder actions: () -> Actions
+    ) -> some View {
+        choices(Text(titleKey), isPresented: isPresented, dismissesOutside: false,
+                actions: actions(), message: EmptyView())
+    }
+
+    /// Presents a popover when a binding to a Boolean value is true. It is shown in the middle of the window.
     public func popover<Content: View>(
         isPresented: Binding<Bool>,
         attachmentAnchor: PopoverAttachmentAnchor = .rect(.zero),
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
-        ZStack {
-            self
-            if isPresented.wrappedValue {
-                content()
-            } else {
-                EmptyView()
-            }
-        }
+        presentation(isPresented: isPresented, dismissesOutside: true, content: content)
     }
 
     /// Presents a confirmation dialog when a binding to a Boolean value is true.
@@ -81,16 +185,15 @@ extension View {
         isPresented: Binding<Bool>,
         @ViewBuilder actions: () -> Actions
     ) -> some View {
-        ZStack {
-            self
-            if isPresented.wrappedValue {
-                VStack(spacing: 6) {
-                    title
-                    actions()
-                }
-            } else {
-                EmptyView()
-            }
-        }
+        choices(title, isPresented: isPresented, dismissesOutside: true, actions: actions(), message: EmptyView())
+    }
+
+    /// Presents a confirmation dialog with a plain title.
+    public func confirmationDialog<Actions: View>(
+        _ titleKey: String,
+        isPresented: Binding<Bool>,
+        @ViewBuilder actions: () -> Actions
+    ) -> some View {
+        confirmationDialog(Text(titleKey), isPresented: isPresented, actions: actions)
     }
 }
