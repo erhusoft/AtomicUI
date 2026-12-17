@@ -289,6 +289,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             return
         }
         
+        // Whether each open effect draws in a layer of its own.
+        var layered: [Bool] = []
         for item in displayList.items {
             let itemRect = CGRect(x: item.frame.x, y: item.frame.y, width: item.size.width, height: item.size.height)
             if let content = item.content {
@@ -366,6 +368,33 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                         respectFlipped: true, hints: nil)
                 case .linearGradient:
                     break
+                case .beginClip(let cornerRadius, let isEllipse):
+                    layered.append(false)
+                    cgContext.saveGState()
+                    let radius = max(0, min(cornerRadius, min(itemRect.width, itemRect.height) / 2))
+                    cgContext.addPath(isEllipse
+                        ? CGPath(ellipseIn: itemRect, transform: nil)
+                        : CGPath(roundedRect: itemRect, cornerWidth: radius, cornerHeight: radius, transform: nil))
+                    cgContext.clip()
+                case .beginShadow(let radius, let x, let y, let r, let g, let b, let a):
+                    cgContext.saveGState()
+                    // Shadows are not transformed with the drawing, so give them in the units of the context. Which way
+                    // is down for them was measured: it points down only when a view in a window is captured into a
+                    // bitmap, and up both on screen, which records a display list, and in a view with no window.
+                    let ctm = cgContext.ctm
+                    let capturingWindow = window != nil && cgContext.data != nil
+                    cgContext.setShadow(
+                        offset: CGSize(width: x * abs(ctm.a), height: (capturingWindow ? y : -y) * abs(ctm.d)),
+                        blur: radius * 2 * abs(ctm.a),
+                        color: CGColor(red: r, green: g, blue: b, alpha: a))
+                    // The content casts one shadow as a whole, which clipping inside it does not cut off.
+                    cgContext.beginTransparencyLayer(auxiliaryInfo: nil)
+                    layered.append(true)
+                case .endEffect:
+                    if layered.popLast() == true {
+                        cgContext.endTransparencyLayer()
+                    }
+                    cgContext.restoreGState()
                 case .hitRegion, .lifecycle:
                     break
                 case .layer(let opacity, _):
@@ -435,7 +464,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     cgContext.fill(itemRect)
                 case .linearGradient:
                     cgContext.fill(itemRect)
-                case .hitRegion, .lifecycle:
+                case .hitRegion, .lifecycle, .beginClip, .beginShadow, .endEffect:
                     break
                 case .layer(let opacity, _):
                     cgContext.setAlpha(opacity)
