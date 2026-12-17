@@ -54,3 +54,23 @@ public struct Menu<Label: View, Content: View>: View {
         }
     }
 }
+
+/// Keeps the items of a context menu with their view.
+private struct _ContextMenu<Items: View>: ViewModifier {
+    @State private var source = _MenuSource()
+    let items: Items
+
+    func body(content: Content) -> some View {
+        content
+            // The buttons live here, unseen, as those of a `Menu` do.
+            .background(VStack { items }._menuSource(source))
+            ._contextMenu(source)
+    }
+}
+
+extension View {
+    /// Opens a menu of actions on a secondary click on this view.
+    public func contextMenu<MenuItems: View>(@ViewBuilder menuItems: () -> MenuItems) -> some View {
+        modifier(_ContextMenu(items: menuItems()))
+    }
+}

@@ -250,9 +250,48 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     open override func mouseDown(with event: NSEvent) {
-        super.mouseDown(with: event)
         window?.makeFirstResponder(self)
+        // A click with Control is a secondary click.
+        if event.modifierFlags.contains(.control) && openContextMenu(event) { return }
+        super.mouseDown(with: event)
         handlePointerEvent(event)
+    }
+
+    open override func rightMouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        if !openContextMenu(event) { super.rightMouseDown(with: event) }
+    }
+
+    /// Opens the menu of what was clicked, and returns whether it had one.
+    private func openContextMenu(_ event: NSEvent) -> Bool {
+        let location = convert(event.locationInWindow, from: nil)
+        renderPass()
+        guard let host = graphHost, let present = host.data.environment.value._optionMenuPresenter,
+              let click = host.secondaryClick(at: LayoutPoint(x: location.x, y: location.y)) else { return false }
+        let items: [(title: String, action: () -> Void)]
+        switch click {
+        case .menu(let menu):
+            items = menu
+        case .textInput:
+            renderPass()
+            needsDisplay = true
+            var editing: [(title: String, action: () -> Void)] = []
+            if selectedText() != nil {
+                editing.append(("Cut", { [weak self] in self?.cut(nil) }))
+                editing.append(("Copy", { [weak self] in self?.copy(nil) }))
+            }
+            if pasteboard.string(forType: .string) != nil {
+                editing.append(("Paste", { [weak self] in self?.paste(nil) }))
+            }
+            editing.append(("Select All", { [weak self] in self?.selectAll(nil) }))
+            items = editing
+        }
+        present(items.map(\.title), nil) { index in
+            if items.indices.contains(index) {
+                items[index].action()
+            }
+        }
+        return true
     }
 
     open override func mouseUp(with event: NSEvent) {
