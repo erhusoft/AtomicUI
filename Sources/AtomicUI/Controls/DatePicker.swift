@@ -150,20 +150,97 @@ public struct _DatePickerStyleLabel: View {
 
 // MARK: - DatePicker
 
-/// A control for selecting an absolute date and time (`SwiftUI.DatePicker`).
-public struct DatePicker: View {
-    public let title: Text
+/// A control for choosing a date and a time (`SwiftUI.DatePicker`). The date opens a month calendar and the time
+/// opens steppers for its hours and minutes.
+public struct DatePicker<Label: View>: View {
+    public let label: Label
     public let selection: Binding<Date>
     public let displayedComponents: DatePickerComponents
+    private let bounds: _DateBounds
+    @State private var showsCalendar = false
+    @State private var showsTime = false
 
+    private init(label: Label, selection: Binding<Date>, bounds: _DateBounds, components: DatePickerComponents) {
+        self.label = label
+        self.selection = selection
+        self.bounds = bounds
+        self.displayedComponents = components
+    }
+
+    public init(
+        selection: Binding<Date>,
+        displayedComponents: DatePickerComponents = [.date, .hourAndMinute],
+        @ViewBuilder label: () -> Label
+    ) {
+        self.init(label: label(), selection: selection, bounds: _DateBounds(), components: displayedComponents)
+    }
+
+    public init(
+        selection: Binding<Date>,
+        in range: ClosedRange<Date>,
+        displayedComponents: DatePickerComponents = [.date, .hourAndMinute],
+        @ViewBuilder label: () -> Label
+    ) {
+        self.init(label: label(), selection: selection,
+                  bounds: _DateBounds(lower: range.lowerBound, upper: range.upperBound), components: displayedComponents)
+    }
+
+    public init(
+        selection: Binding<Date>,
+        in range: PartialRangeFrom<Date>,
+        displayedComponents: DatePickerComponents = [.date, .hourAndMinute],
+        @ViewBuilder label: () -> Label
+    ) {
+        self.init(label: label(), selection: selection, bounds: _DateBounds(lower: range.lowerBound),
+                  components: displayedComponents)
+    }
+
+    public init(
+        selection: Binding<Date>,
+        in range: PartialRangeThrough<Date>,
+        displayedComponents: DatePickerComponents = [.date, .hourAndMinute],
+        @ViewBuilder label: () -> Label
+    ) {
+        self.init(label: label(), selection: selection, bounds: _DateBounds(upper: range.upperBound),
+                  components: displayedComponents)
+    }
+
+    public var body: AnyView {
+        let selection = selection
+        let bounds = bounds
+        let showsCalendar = $showsCalendar
+        let showsTime = $showsTime
+        let date = selection.wrappedValue
+        return AnyView(
+            HStack(spacing: 6) {
+                label
+                Spacer(minLength: 8)
+                if displayedComponents.contains(.date) {
+                    Button(date.formatted(date: .numeric, time: .omitted)) { showsCalendar.wrappedValue = true }
+                        .popover(isPresented: showsCalendar) {
+                            _DatePickerCalendar(selection: selection, bounds: bounds) {
+                                showsCalendar.wrappedValue = false
+                            }
+                        }
+                }
+                if displayedComponents.contains(.hourAndMinute) {
+                    Button(date.formatted(date: .omitted, time: .shortened)) { showsTime.wrappedValue = true }
+                        .popover(isPresented: showsTime) {
+                            _DatePickerTime(selection: selection, bounds: bounds)
+                        }
+                }
+            }
+        )
+    }
+}
+
+extension DatePicker where Label == Text {
     public init(
         _ titleKey: LocalizedStringKey,
         selection: Binding<Date>,
         displayedComponents: DatePickerComponents = [.date, .hourAndMinute]
     ) {
-        self.title = Text(titleKey)
-        self.selection = selection
-        self.displayedComponents = displayedComponents
+        self.init(selection: selection, displayedComponents: displayedComponents) { Text(titleKey) }
     }
 
     public init<S: StringProtocol>(
@@ -171,19 +248,165 @@ public struct DatePicker: View {
         selection: Binding<Date>,
         displayedComponents: DatePickerComponents = [.date, .hourAndMinute]
     ) {
-        self.title = Text(title)
-        self.selection = selection
-        self.displayedComponents = displayedComponents
+        self.init(selection: selection, displayedComponents: displayedComponents) { Text(title) }
     }
 
-    public var body: AnyView {
-        AnyView(
+    public init<S: StringProtocol>(
+        _ title: S,
+        selection: Binding<Date>,
+        in range: ClosedRange<Date>,
+        displayedComponents: DatePickerComponents = [.date, .hourAndMinute]
+    ) {
+        self.init(selection: selection, in: range, displayedComponents: displayedComponents) { Text(title) }
+    }
+
+    public init<S: StringProtocol>(
+        _ title: S,
+        selection: Binding<Date>,
+        in range: PartialRangeFrom<Date>,
+        displayedComponents: DatePickerComponents = [.date, .hourAndMinute]
+    ) {
+        self.init(selection: selection, in: range, displayedComponents: displayedComponents) { Text(title) }
+    }
+
+    public init<S: StringProtocol>(
+        _ title: S,
+        selection: Binding<Date>,
+        in range: PartialRangeThrough<Date>,
+        displayedComponents: DatePickerComponents = [.date, .hourAndMinute]
+    ) {
+        self.init(selection: selection, in: range, displayedComponents: displayedComponents) { Text(title) }
+    }
+}
+
+/// The dates a picker may choose, either end open.
+struct _DateBounds {
+    var lower: Date?
+    var upper: Date?
+
+    func contains(_ date: Date) -> Bool {
+        (lower.map { date >= $0 } ?? true) && (upper.map { date <= $0 } ?? true)
+    }
+
+    func clamped(_ date: Date) -> Date {
+        var date = date
+        if let lower, date < lower { date = lower }
+        if let upper, date > upper { date = upper }
+        return date
+    }
+
+    /// Whether some moment of the day that starts at `start` may be chosen.
+    func allows(dayStarting start: Date, calendar: Calendar) -> Bool {
+        let end = calendar.date(byAdding: .day, value: 1, to: start) ?? start
+        return (lower.map { end > $0 } ?? true) && (upper.map { start <= $0 } ?? true)
+    }
+}
+
+/// The month around the selection, a day of which can be chosen.
+struct _DatePickerCalendar: View {
+    let selection: Binding<Date>
+    let bounds: _DateBounds
+    let dismiss: () -> Void
+    /// How many months the calendar was turned from the one of the selection.
+    @State private var turned = 0
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let calendar = Calendar.current
+        let faint = _ControlPalette(scheme).secondaryText
+        let selected = selection.wrappedValue
+        let shown = calendar.date(byAdding: .month, value: turned, to: selected) ?? selected
+        let first = calendar.date(from: calendar.dateComponents([.year, .month], from: shown)) ?? shown
+        let length = calendar.range(of: .day, in: .month, for: first)?.count ?? 30
+        let blanks = (calendar.component(.weekday, from: first) - calendar.firstWeekday + 7) % 7
+        let cells = Array(repeating: 0, count: blanks) + Array(1...length)
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let weekdays = (0..<7).map { symbols[($0 + calendar.firstWeekday - 1) % 7] }
+        let column = GridItem(.fixed(28), spacing: 2)
+        let turned = $turned
+        let isSelectedMonth = calendar.isDate(selected, equalTo: first, toGranularity: .month)
+        let today = calendar.component(.day, from: selected)
+        return VStack(spacing: 6) {
             HStack {
-                title
-                Spacer()
-                Text(selection.wrappedValue.description)
+                Button("‹") { turned.wrappedValue -= 1 }
+                    .buttonStyle(.plain)
+                Spacer(minLength: 4)
+                Text(first.formatted(.dateTime.month(.wide).year()))
+                    .bold()
+                Spacer(minLength: 4)
+                Button("›") { turned.wrappedValue += 1 }
+                    .buttonStyle(.plain)
             }
-        )
+            LazyVGrid(columns: Array(repeating: column, count: 7), spacing: 2) {
+                ForEach(Array(weekdays.enumerated()), id: \.offset) { _, symbol in
+                    Text(symbol).foregroundColor(faint)
+                }
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, number in
+                    if number == 0 {
+                        Color.clear.frame(width: 28, height: 22)
+                    } else {
+                        let start = calendar.date(byAdding: .day, value: number - 1, to: first) ?? first
+                        let allowed = bounds.allows(dayStarting: start, calendar: calendar)
+                        let isSelected = isSelectedMonth && number == today
+                        Button {
+                            var parts = calendar.dateComponents([.year, .month, .day], from: start)
+                            let time = calendar.dateComponents([.hour, .minute, .second], from: selected)
+                            parts.hour = time.hour
+                            parts.minute = time.minute
+                            parts.second = time.second
+                            selection.wrappedValue = bounds.clamped(calendar.date(from: parts) ?? start)
+                            dismiss()
+                        } label: {
+                            Text("\(number)")
+                                .foregroundColor(isSelected ? .white : (allowed ? nil : faint))
+                                .frame(width: 28, height: 22)
+                                .background(isSelected ? Color.accentColor : Color.clear)
+                                .cornerRadius(11)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(!allowed)
+                    }
+                }
+            }
+        }
+        .padding(10)
+        .frame(width: 230)
+    }
+}
+
+/// Steppers for the hours and minutes of the selection. Each goes round without changing the rest of the date.
+struct _DatePickerTime: View {
+    let selection: Binding<Date>
+    let bounds: _DateBounds
+
+    var body: some View {
+        let calendar = Calendar.current
+        let date = selection.wrappedValue
+        let hour = calendar.component(.hour, from: date)
+        let minute = calendar.component(.minute, from: date)
+        func row(_ value: Int, _ component: Calendar.Component, _ count: Int) -> some View {
+            func move(_ step: Int) {
+                let current = selection.wrappedValue
+                let now = calendar.component(component, from: current)
+                let next = ((now + step) % count + count) % count
+                var parts = calendar.dateComponents([.year, .month, .day, .hour, .minute, .second], from: current)
+                if component == .hour { parts.hour = next } else { parts.minute = next }
+                if let moved = calendar.date(from: parts) {
+                    selection.wrappedValue = bounds.clamped(moved)
+                }
+            }
+            return HStack(spacing: 6) {
+                Text(String(format: "%02d", value))
+                    .frame(width: 28)
+                Button("-") { move(-1) }
+                Button("+") { move(1) }
+            }
+        }
+        return VStack(alignment: .leading, spacing: 6) {
+            row(hour, .hour, 24)
+            row(minute, .minute, 60)
+        }
+        .padding(10)
     }
 }
 
