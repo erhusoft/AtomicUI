@@ -52,8 +52,17 @@ import AppKit
     }
 
     @MainActor
+    @Test func aTitleWithoutPromptIsShownInsideTheEmptyField() throws {
+        let drawn = texts(TextField("Search components…", text: .constant("")).frame(width: 150))
+        let titles = drawn.filter { $0.0 == "Search components…" }
+        #expect(titles.count == 1)
+        let title = try #require(titles.first).1
+        #expect(title.height < 24)
+    }
+
+    @MainActor
     @Test func theLabelOfATextFieldDoesNotCoverWhatIsTyped() throws {
-        let drawn = texts(TextField("Name", text: .constant("Ana")))
+        let drawn = texts(TextField("Name", text: .constant("Ana"), prompt: Text("Your name")))
         let label = try #require(drawn.first { $0.0 == "Name" }).1
         let typed = try #require(drawn.first { $0.0 == "Ana" }).1
         let width = ("Name" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 16)]).width

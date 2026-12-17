@@ -27,6 +27,12 @@ private struct Fields: View {
         screen.hosting.pasteboard = pasteboard
     }
 
+    /// Focuses the field with a click right of its text, which leaves the cursor at the end.
+    private func clickAfterTheText() throws {
+        let text = try #require(screen.texts.last { $0.string == "hello world" })
+        screen.click(x: text.x + width("hello world") + 6, y: text.y + 2)
+    }
+
     private var value: String? {
         screen.strings.first { $0.hasPrefix("name=") }.map { String($0.dropFirst(5)) }
     }
@@ -83,7 +89,7 @@ private struct Fields: View {
     }
 
     @Test func theArrowsMoveAndSelect() throws {
-        try screen.click("Name")
+        try clickAfterTheText()
         left()
         left()
         type("-")
@@ -138,7 +144,7 @@ private struct Fields: View {
     }
 
     @Test func aLongTextKeepsTheCursorInSight() throws {
-        try screen.click("Name")
+        try clickAfterTheText()
         type(String(repeating: " and more", count: 8))
         let text = try line()
         // It starts left of the field, and what is outside is clipped.

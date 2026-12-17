@@ -100,6 +100,16 @@ private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Dou
         hosting.layout()
         hosting.layout()
         #expect(texts(hosting).map(\.0).contains("encendido"))
+        let again = try #require(window.toolbar?.items.last?.view as? NSHostingView<AnyView>)
+        again.layout()
+        let label2 = try #require(texts(again).first { $0.0 == "Modo" })
+        let point2 = LayoutPoint(x: label2.1 + 2, y: label2.2 + 2)
+        _ = again.graphHost?.send(.down(point2, time: 1))
+        _ = again.graphHost?.send(.up(point2, time: 1.05))
+        again.layout()
+        hosting.layout()
+        hosting.layout()
+        #expect(texts(hosting).map(\.0).contains("apagado"))
     }
 
     @Test func aViewWithoutAToolbarLeavesTheWindowWithoutOne() {

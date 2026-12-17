@@ -11,6 +11,8 @@ public struct TextField<Label: View>: View {
     @Binding private var text: String
     private let prompt: Text?
     private let label: Label
+    /// Whether the label is drawn beside the box; a title given without a prompt is shown inside the empty box instead.
+    private var showsLabel = true
     @State private var editor = _LineEditorState()
 
     public init(
@@ -29,12 +31,13 @@ public struct TextField<Label: View>: View {
         prompt: Text? = nil
     ) where Label == Text {
         self._text = text
-        self.prompt = prompt
+        self.prompt = prompt ?? Text(titleKey)
         self.label = Text(titleKey)
+        self.showsLabel = prompt != nil
     }
 
     public var body: some View {
-        _LineEditor(label: label, text: $text, prompt: prompt?.storage.description ?? "", isSecure: false,
+        _LineEditor(label: label, showsLabel: showsLabel, text: $text, prompt: prompt?.storage.description ?? "", isSecure: false,
                     state: $editor)
     }
 
@@ -69,6 +72,7 @@ struct _LineEditorState {
 /// The box of a text input, shared by the fields.
 struct _LineEditor<Label: View>: View {
     let label: Label
+    var showsLabel = true
     let text: Binding<String>
     let prompt: String
     let isSecure: Bool
@@ -79,7 +83,7 @@ struct _LineEditor<Label: View>: View {
         let state = state
         let isSecure = isSecure
         return HStack(spacing: 8) {
-            label
+            if showsLabel { label }
             _EditableLine(
                 text: text.wrappedValue, prompt: prompt, isSecure: isSecure,
                 selection: state.wrappedValue.selection(in: text.wrappedValue),
