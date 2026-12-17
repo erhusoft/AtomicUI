@@ -13,6 +13,7 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
     private let action: () -> Void
     private let label: Label
     public let _buttonLabelText: String?
+    private var role: ButtonRole?
 
     public init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
         self.action = action
@@ -27,12 +28,14 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
     }
 
     public init(_ titleKey: String, role: ButtonRole?, action: @escaping () -> Void) where Label == Text {
+        self.role = role
         self.action = action
         self.label = Text(titleKey)
         self._buttonLabelText = titleKey
     }
 
     public init(role: ButtonRole?, action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
+        self.role = role
         self.action = action
         self.label = label()
         self._buttonLabelText = nil
@@ -47,7 +50,7 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
         let defaultStyle = DefaultButtonStyle()
         let styled = defaultStyle.makeBody(configuration: config)
         // The press area goes inside the style's own modifier.
-        return ModifiedContent(content: styled.content._onPress(perform: action), modifier: styled.modifier)
+        return ModifiedContent(content: styled.content._onPress(isCancel: role == .cancel, perform: action), modifier: styled.modifier)
     }
 
     /// Invokes the button's action explicitly.

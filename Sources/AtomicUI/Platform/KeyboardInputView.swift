@@ -19,6 +19,9 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
     /// Where cut and copy leave text, and paste takes it from.
     var pasteboard = NSPasteboard.general
 
+    /// Presses what has this shortcut, and returns whether there was something.
+    func perform(_ shortcut: _KeyShortcut) -> Bool { false }
+
     /// The characters selected where the keyboard is.
     func selectedText() -> String? { nil }
 
@@ -57,6 +60,7 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
         case #selector(NSResponder.selectAll(_:)): deliver(.selectAll)
         case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
             deliver(.submit)
+        case #selector(NSResponder.cancelOperation(_:)): _ = perform(_KeyShortcut("\u{1b}", modifiers: []))
         case #selector(NSResponder.insertTab(_:)): deliver(.focusNext)
         case #selector(NSResponder.insertBacktab(_:)): deliver(.focusPrevious)
         default: break
@@ -93,25 +97,37 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
         deliver(.redo)
     }
 
-    /// The editing shortcuts, which otherwise only arrive through the Edit menu of an app that has one.
+    /// The editing shortcuts, which otherwise only arrive through the Edit menu of an app that has one, and then
+    /// those of the views.
     open override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        let modifiers = event.modifierFlags.intersection([.command, .option, .control, .shift])
-        guard modifiers.subtracting(.shift) == .command, hasKeyboard else {
-            return super.performKeyEquivalent(with: event)
-        }
-        let key = event.charactersIgnoringModifiers?.lowercased()
-        if modifiers.contains(.shift) {
-            guard key == "z" else { return super.performKeyEquivalent(with: event) }
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        guard let typed = event.charactersIgnoringModifiers?.first else { return super.performKeyEquivalent(with: event) }
+        if hasKeyboard && edit(typed.lowercased(), flags) { return true }
+        // Enter on the keypad is Return, and Shift turns Tab into another character.
+        let key: Character = typed == "\u{3}" ? "\r" : typed == "\u{19}" ? "\t" : typed
+        var modifiers: EventModifiers = []
+        if flags.contains(.command) { modifiers.insert(.command) }
+        if flags.contains(.shift) { modifiers.insert(.shift) }
+        if flags.contains(.option) { modifiers.insert(.option) }
+        if flags.contains(.control) { modifiers.insert(.control) }
+        // While an input method is composing, the keys are its own.
+        if !hasMarkedText() && perform(_KeyShortcut(key, modifiers: modifiers)) { return true }
+        return super.performKeyEquivalent(with: event)
+    }
+
+    private func edit(_ key: String, _ flags: NSEvent.ModifierFlags) -> Bool {
+        if flags == [.command, .shift] && key == "z" {
             redo(nil)
             return true
         }
+        guard flags == .command else { return false }
         switch key {
         case "z": undo(nil)
         case "a": selectAll(nil)
         case "c": copy(nil)
         case "x": cut(nil)
         case "v": paste(nil)
-        default: return super.performKeyEquivalent(with: event)
+        default: return false
         }
         return true
     }

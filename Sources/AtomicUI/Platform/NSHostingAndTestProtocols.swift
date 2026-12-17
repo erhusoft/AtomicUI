@@ -310,6 +310,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         graphHost?.hasKeyboardFocus ?? false
     }
 
+    override func perform(_ shortcut: _KeyShortcut) -> Bool {
+        renderPass()
+        guard graphHost?.perform(shortcut) == true else { return false }
+        renderPass()
+        needsDisplay = true
+        return true
+    }
+
     override func deliver(_ input: TextInputEvent) {
         renderPass()
         if graphHost?.send(input) == true {

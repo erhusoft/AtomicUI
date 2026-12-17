@@ -38,6 +38,19 @@ public struct KeyboardShortcut: Sendable, Hashable {
     public static let cancelAction = KeyboardShortcut(.escape, modifiers: [])
 }
 
+extension View {
+    /// Presses the button in this view with the given keys.
+    nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command)
+        -> some View {
+        _keyShortcut(_KeyShortcut(key.character, modifiers: modifiers))
+    }
+
+    /// Presses the button in this view with a shortcut, or with none when it is `nil`.
+    nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View {
+        _keyShortcut(shortcut.map { _KeyShortcut($0.key.character, modifiers: $0.modifiers) })
+    }
+}
+
 // MARK: - LabeledContent and LabeledToolbarItemGroupContent
 /// A container that presents content alongside a label (`SwiftUI.LabeledContent`).
 public struct LabeledContent<Label: View, Content: View>: View {

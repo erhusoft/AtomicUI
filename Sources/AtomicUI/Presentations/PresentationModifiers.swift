@@ -17,13 +17,15 @@ public struct PresentationMode: Sendable {
 private struct PresentationChrome<Content: View>: View {
     let width: Double?
     let dismissesOutside: Bool
+    /// Whether Escape closes it without pressing any of its buttons.
+    let dismissesOnEscape: Bool
     let dismiss: () -> Void
     let content: Content
 
     var body: some View {
         ZStack {
             Color(white: 0, opacity: 0.25)
-                ._barrier {
+                ._barrier(cancel: dismissesOnEscape ? dismiss : nil) {
                     if dismissesOutside { dismiss() }
                 }
             content
@@ -43,6 +45,7 @@ extension View {
         isPresented: Binding<Bool>,
         width: Double? = nil,
         dismissesOutside: Bool = false,
+        dismissesOnEscape: Bool = true,
         onDismiss: (() -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
@@ -53,6 +56,7 @@ extension View {
                 PresentationChrome(
                     width: width,
                     dismissesOutside: dismissesOutside,
+                    dismissesOnEscape: dismissesOnEscape,
                     dismiss: { isPresented.wrappedValue = false },
                     content: content()
                         .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
@@ -99,7 +103,9 @@ extension View {
             .enumerated()
             .sorted { ($0.element.style != .cancel ? 1 : 0, $0.offset) < ($1.element.style != .cancel ? 1 : 0, $1.offset) }
             .map(\.element)
-        return presentation(isPresented: isPresented, width: 260) {
+        // Return takes the choice that neither cancels nor destroys, or the only one there is.
+        let accepting = buttons.count == 1 ? 0 : buttons.firstIndex { $0.style == .default }
+        return presentation(isPresented: isPresented, width: 260, dismissesOnEscape: false) {
             VStack(spacing: 10) {
                 alert.title.font(.system(size: 13, weight: .bold))
                 if let message = alert.message {
@@ -107,7 +113,8 @@ extension View {
                 }
                 HStack(spacing: 8) {
                     ForEach(Array(buttons.indices), id: \.self) { index in
-                        Button(action: {
+                        let cancels = buttons.count == 1 || buttons[index].style == .cancel
+                        Button(role: cancels ? .cancel : nil, action: {
                             isPresented.wrappedValue = false
                             buttons[index].action?()
                         }) {
@@ -118,6 +125,7 @@ extension View {
                                 .padding(.vertical, 4)
                                 .background(RoundedRectangle(cornerRadius: 5).fill(Color(white: 0.94)))
                         }
+                        .keyboardShortcut(index == accepting ? .defaultAction : nil)
                     }
                 }
             }
@@ -132,13 +140,16 @@ extension View {
         actions: Actions,
         message: Message
     ) -> some View {
-        presentation(isPresented: isPresented, width: 260, dismissesOutside: dismissesOutside) {
+        // A dialog can be left without choosing; an alert asks for one of its buttons.
+        presentation(isPresented: isPresented, width: 260, dismissesOutside: dismissesOutside,
+                     dismissesOnEscape: dismissesOutside) {
             VStack(spacing: 10) {
                 title.font(.system(size: 13, weight: .bold))
                 message
                 VStack(spacing: 8) {
                     if Actions.self == EmptyView.self {
-                        Button("OK") {}
+                        Button("OK", role: .cancel) {}
+                            .keyboardShortcut(.defaultAction)
                     } else {
                         actions
                     }

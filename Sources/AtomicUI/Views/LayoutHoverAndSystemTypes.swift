@@ -246,8 +246,12 @@ public struct AnyIdentifiable: Identifiable, @unchecked Sendable {
 
 // MARK: - KeyEquivalent
 /// A key representation used in keyboard shortcuts (`SwiftUI.KeyEquivalent`).
-public struct KeyEquivalent: Sendable, Hashable {
+public struct KeyEquivalent: Sendable, Hashable, ExpressibleByExtendedGraphemeClusterLiteral {
     public var character: Character
+
+    public init(extendedGraphemeClusterLiteral: Character) {
+        self.character = extendedGraphemeClusterLiteral
+    }
 
     public init(_ character: Character) {
         self.character = character
