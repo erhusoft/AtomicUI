@@ -37,9 +37,8 @@ public protocol ButtonStyle: Sendable {
 public struct DefaultButtonStyle: ButtonStyle {
     public init() {}
 
-    public func makeBody(configuration: ButtonStyleConfiguration) -> ModifiedContent<ButtonStyleConfiguration.Label, _OpacityModifier> {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.6 : 1.0)
+    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        BorderedButtonStyle().makeBody(configuration: configuration)
     }
 }
 
@@ -53,7 +52,11 @@ public struct BorderedButtonStyle: ButtonStyle {
             .padding(.vertical, 4)
             .background(
                 RoundedRectangle(cornerRadius: 5)
-                    .fill(Color(white: configuration.isPressed ? 0.90 : 0.96))
+                    .fill(Color(white: configuration.isPressed ? 0.90 : 1.0))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 5)
+                    .stroke(Color(white: 0.80), lineWidth: 1)
             )
             .opacity(configuration.isPressed ? 0.8 : 1.0)
     }
@@ -85,6 +88,7 @@ public struct BorderedProminentButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
         configuration.label
+            .foregroundColor(Color.white)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(

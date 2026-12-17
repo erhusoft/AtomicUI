@@ -96,6 +96,7 @@ public struct NavigationStack<Root: View>: View {
                 HStack(spacing: 8) {
                     if !pages.isEmpty {
                         Button("‹ Back") { navigator.pop() }
+                            .buttonStyle(.borderless)
                     }
                     Text(title).bold()
                     Spacer()

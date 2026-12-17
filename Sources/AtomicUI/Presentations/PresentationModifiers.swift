@@ -125,6 +125,7 @@ extension View {
                                 .padding(.vertical, 4)
                                 .background(RoundedRectangle(cornerRadius: 5).fill(Color(white: 0.94)))
                         }
+                        .buttonStyle(.plain)
                         .keyboardShortcut(index == accepting ? .defaultAction : nil)
                     }
                 }
@@ -155,6 +156,7 @@ extension View {
                     }
                 }
                 .foregroundColor(Color(red: 0, green: 0.48, blue: 1))
+                .buttonStyle(.plain)
                 ._afterPress { isPresented.wrappedValue = false }
             }
         }

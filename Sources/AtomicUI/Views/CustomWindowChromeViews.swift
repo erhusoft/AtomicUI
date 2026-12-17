@@ -120,6 +120,7 @@ public struct WindowControlButton: View {
                     .frame(width: 14, height: 14)
             }
         }
+        .buttonStyle(.plain)
     }
 
     private var backgroundColor: Color {

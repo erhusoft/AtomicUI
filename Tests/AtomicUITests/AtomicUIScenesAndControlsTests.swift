@@ -37,9 +37,6 @@ struct AtomicUIScenesAndControlsTests {
         #expect(!tapped)
         button.performAction()
         #expect(tapped)
-
-        let body = button.body
-        #expect(body.modifier.opacity == 1.0)
     }
 
     @MainActor

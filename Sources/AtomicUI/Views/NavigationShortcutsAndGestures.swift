@@ -115,6 +115,7 @@ public struct Link<Label: View>: View {
         Button(action: {}) {
             label
         }
+        .buttonStyle(.link)
     }
 }
 
