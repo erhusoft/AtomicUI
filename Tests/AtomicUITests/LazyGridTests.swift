@@ -1,0 +1,121 @@
+#if os(macOS)
+import AppKit
+import Testing
+@_spi(Host) @testable import AtomicUI
+@_spi(Host) import AtomicCore
+
+private final class Log: @unchecked Sendable {
+    var events: [String] = []
+}
+
+private struct Vertical: View {
+    let columns: [GridItem]
+    var alignment = HorizontalAlignment.center
+    var count = 5
+
+    var body: some View {
+        LazyVGrid(columns: columns, alignment: alignment) {
+            ForEach(0..<count) { Text("c\($0)") }
+        }
+    }
+}
+
+private struct Mixed: View {
+    let log: Log
+    @State private var count = 2
+
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.fixed(60)), GridItem(.fixed(60))]) {
+                Button("more") { count += 1 }
+                ForEach(0..<count) { index in
+                    Button("b\(index)") { log.events.append("b\(index)") }
+                }
+                if count > 2 { Text("last") }
+            }
+        }
+    }
+}
+
+private struct Horizontal: View {
+    var body: some View {
+        ScrollView(.horizontal) {
+            LazyHGrid(rows: [GridItem(.fixed(30)), GridItem(.fixed(30))], spacing: 20) {
+                ForEach(0..<5) { Text("c\($0)") }
+            }
+        }
+    }
+}
+
+@MainActor @Suite(.serialized) struct LazyGridTests {
+    private func places<V: View>(_ screen: Screen<V>) -> [String: CGPoint] {
+        Dictionary(screen.texts.map { ($0.string, CGPoint(x: $0.x, y: $0.y)) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    private func grid(_ columns: [GridItem], alignment: HorizontalAlignment = .center) -> [String: CGPoint] {
+        places(Screen(Vertical(columns: columns, alignment: alignment), width: 200, height: 200))
+    }
+
+    @Test func cellsFillEachRowInOrder() throws {
+        let item = GridItem(.fixed(50), alignment: .leading)
+        let at = grid([item, item, item])
+        let first = try #require(at["c0"]), second = try #require(at["c1"])
+        let third = try #require(at["c2"]), fourth = try #require(at["c3"])
+        #expect(second.y == first.y && third.y == first.y)
+        // Three columns of 50 and two gaps of 8, centred in 200.
+        #expect(first.x == 17 && second.x == 75 && third.x == 133)
+        #expect(fourth.x == first.x && fourth.y > first.y + 8)
+    }
+
+    @Test func theGridAlignmentPlacesTheColumns() throws {
+        let item = GridItem(.fixed(50), alignment: .leading)
+        #expect(try #require(grid([item, item], alignment: .leading)["c0"]).x == 0)
+        #expect(try #require(grid([item, item], alignment: .trailing)["c0"]).x == 92)
+    }
+
+    @Test func flexibleColumnsShareTheWidth() throws {
+        let item = GridItem(.flexible(), alignment: .leading)
+        let at = grid([item, item])
+        #expect(try #require(at["c0"]).x == 0)
+        #expect(try #require(at["c1"]).x == 104)
+    }
+
+    @Test func aFlexibleColumnTakesWhatFixedOnesLeave() throws {
+        let at = grid([GridItem(.fixed(40), spacing: 20, alignment: .leading),
+                       GridItem(.flexible(), alignment: .leading)])
+        #expect(try #require(at["c0"]).x == 0)
+        #expect(try #require(at["c1"]).x == 60)
+        #expect(try #require(at["c2"]).x == 0)
+    }
+
+    @Test func anAdaptiveItemMakesAsManyColumnsAsFit() throws {
+        let at = grid([GridItem(.adaptive(minimum: 40), alignment: .leading)])
+        // Four columns of 44 in 200.
+        #expect(["c0", "c1", "c2", "c3", "c4"].compactMap { at[$0]?.x } == [0, 52, 104, 156, 0])
+        #expect(try #require(at["c4"]).y > (try #require(at["c0"]).y))
+    }
+
+    @Test func viewsFromEveryPartFlowTogetherAndChange() throws {
+        let log = Log()
+        let screen = Screen(Mixed(log: log), width: 200, height: 200)
+        var at = places(screen)
+        #expect(try #require(at["more"]).y == (try #require(at["b0"]).y))
+        #expect(try #require(at["b1"]).y > (try #require(at["b0"]).y))
+        try screen.click("b1")
+        #expect(log.events == ["b1"])
+        try screen.click("more")
+        screen.settle()
+        at = places(screen)
+        #expect(try #require(at["b2"]).y == (try #require(at["b1"]).y))
+        #expect(try #require(at["last"]).y > (try #require(at["b2"]).y))
+    }
+
+    @Test func aHorizontalGridFillsEachColumn() throws {
+        let at = places(Screen(Horizontal(), width: 200, height: 200))
+        let first = try #require(at["c0"]), second = try #require(at["c1"])
+        let third = try #require(at["c2"])
+        #expect(second.y == first.y + 38)
+        #expect(third.y == first.y && third.x > first.x + 20)
+    }
+}
+#endif
