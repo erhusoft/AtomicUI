@@ -18,9 +18,16 @@ public struct ScrollView<Content: View>: View {
 
     /// How far the content has been scrolled.
     @State private var offset = LayoutPoint(x: 0, y: 0)
+    @Environment(\.isScrollEnabled) private var isScrollEnabled
+    @Environment(\.verticalScrollIndicatorVisibility) private var verticalIndicator
+    @Environment(\.horizontalScrollIndicatorVisibility) private var horizontalIndicator
 
     public var body: some View {
-        stacked._scrollable(axes, showsIndicators: showsIndicators, offset: offset) { offset = $0 }
+        var indicatorAxes: Axis.Set = []
+        if verticalIndicator.isShown { indicatorAxes.insert(.vertical) }
+        if horizontalIndicator.isShown { indicatorAxes.insert(.horizontal) }
+        return stacked._scrollable(axes, showsIndicators: showsIndicators, offset: offset, isDisabled: !isScrollEnabled,
+                                   indicatorAxes: indicatorAxes) { offset = $0 }
     }
 
     /// Several views side by side are laid out along the axis that scrolls.
@@ -29,6 +36,65 @@ public struct ScrollView<Content: View>: View {
             HStack { content }
         } else {
             VStack { content }
+        }
+    }
+}
+
+extension ScrollIndicatorVisibility {
+    /// Whether an indicator with this visibility is drawn. `.hidden` and `.never` both hide it, since this backend draws
+    /// no indicators of its own that the system could bring back.
+    var isShown: Bool { self != .hidden && self != .never }
+}
+
+private struct ScrollEnabledKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+private struct VerticalScrollIndicatorKey: EnvironmentKey {
+    static let defaultValue = ScrollIndicatorVisibility.automatic
+}
+
+private struct HorizontalScrollIndicatorKey: EnvironmentKey {
+    static let defaultValue = ScrollIndicatorVisibility.automatic
+}
+
+extension EnvironmentValues {
+    /// Whether the scroll views within can be scrolled (`SwiftUI.EnvironmentValues.isScrollEnabled`).
+    public var isScrollEnabled: Bool {
+        get { self[ScrollEnabledKey.self] }
+        set { self[ScrollEnabledKey.self] = newValue }
+    }
+
+    /// The visibility of the vertical scroll indicators within.
+    public var verticalScrollIndicatorVisibility: ScrollIndicatorVisibility {
+        get { self[VerticalScrollIndicatorKey.self] }
+        set { self[VerticalScrollIndicatorKey.self] = newValue }
+    }
+
+    /// The visibility of the horizontal scroll indicators within.
+    public var horizontalScrollIndicatorVisibility: ScrollIndicatorVisibility {
+        get { self[HorizontalScrollIndicatorKey.self] }
+        set { self[HorizontalScrollIndicatorKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// Turns scrolling off for the scroll views within. A view that cannot scroll passes scrolling on to the views
+    /// around it.
+    public func scrollDisabled(_ disabled: Bool) -> some View {
+        transformEnvironment(\.isScrollEnabled) { enabled in
+            if disabled { enabled = false }
+        }
+    }
+
+    /// Sets whether the scroll views within draw their indicators along `axes`.
+    public func scrollIndicators(_ visibility: ScrollIndicatorVisibility, axes: Axis.Set = [.vertical, .horizontal])
+        -> some View {
+        transformEnvironment(\.verticalScrollIndicatorVisibility) { value in
+            if axes.contains(.vertical) { value = visibility }
+        }
+        .transformEnvironment(\.horizontalScrollIndicatorVisibility) { value in
+            if axes.contains(.horizontal) { value = visibility }
         }
     }
 }

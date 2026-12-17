@@ -51,7 +51,7 @@ public struct ColorPicker<Label: View>: View {
         let showsPanel = $showsPanel
         return AnyView(
             HStack(spacing: 8) {
-                label
+                _HideableLabel(label)
                 Spacer(minLength: 8)
                 Button {
                     showsPanel.wrappedValue = true

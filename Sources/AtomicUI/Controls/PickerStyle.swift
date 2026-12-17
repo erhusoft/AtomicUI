@@ -8,7 +8,7 @@ public struct PickerStyleConfiguration {
         public let body: AnyView
 
         public init<V: View>(_ view: V) {
-            self.body = AnyView(view)
+            self.body = AnyView(_HideableLabel(view))
         }
     }
 

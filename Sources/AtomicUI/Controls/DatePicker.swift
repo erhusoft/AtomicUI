@@ -213,7 +213,7 @@ public struct DatePicker<Label: View>: View {
         let date = selection.wrappedValue
         return AnyView(
             HStack(spacing: 6) {
-                label
+                _HideableLabel(label)
                 Spacer(minLength: 8)
                 if displayedComponents.contains(.date) {
                     Button(date.formatted(date: .numeric, time: .omitted)) { showsCalendar.wrappedValue = true }

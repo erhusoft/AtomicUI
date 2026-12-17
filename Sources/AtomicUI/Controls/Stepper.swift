@@ -2,7 +2,7 @@ import AtomicCore
 
 /// A control that performs increment and decrement actions (`SwiftUI.Stepper`).
 public struct Stepper<Label: View>: View {
-    public typealias Body = HStack<TupleView<(Label, Spacer, Button<Text>, Button<Text>)>>
+    public typealias Body = HStack<TupleView<(_HideableLabel<Label>, Spacer, Button<Text>, Button<Text>)>>
 
     @Binding private var value: Int
     private let bounds: ClosedRange<Int>
@@ -33,12 +33,12 @@ public struct Stepper<Label: View>: View {
         self.label = Text(titleKey)
     }
 
-    public var body: HStack<TupleView<(Label, Spacer, Button<Text>, Button<Text>)>> {
+    public var body: HStack<TupleView<(_HideableLabel<Label>, Spacer, Button<Text>, Button<Text>)>> {
         let valBinding = _value
         let b = bounds
         let s = step
         return HStack {
-            label
+            _HideableLabel(label)
             Spacer()
             Button("-") {
                 let prev = valBinding.wrappedValue - s

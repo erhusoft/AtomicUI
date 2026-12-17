@@ -8,7 +8,7 @@ public struct ToggleStyleConfiguration {
         public let body: AnyView
 
         public init<V: View>(_ view: V) {
-            self.body = AnyView(view)
+            self.body = AnyView(_HideableLabel(view))
         }
     }
 
@@ -110,7 +110,9 @@ public struct ButtonToggleStyle: ToggleStyle {
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
         let isOn = configuration.$isOn
+        // The label is what the button shows, so hiding labels leaves it.
         configuration.label
+            .environment(\.labelsHidden, false)
             .foregroundColor(isOn.wrappedValue ? Color.white : Color(red: 0, green: 0, blue: 0))
             .padding(.horizontal, 10)
             .padding(.vertical, 4)

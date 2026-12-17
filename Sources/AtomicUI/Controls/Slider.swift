@@ -32,7 +32,7 @@ public struct Slider<Label: View>: View {
 
     public var body: some View {
         HStack(spacing: 8) {
-            label
+            _HideableLabel(label)
             track
         }
     }
