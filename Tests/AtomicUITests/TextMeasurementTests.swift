@@ -32,6 +32,26 @@ import AppKit
     }
 
     @MainActor
+    @Test func kerningAndWeightWidenTheMeasuredText() throws {
+        let plain = try #require(texts(Text("hola mundo")).first).1.width
+        let kerned = try #require(texts(Text("hola mundo").kerning(2)).first).1.width
+        let heavy = try #require(texts(Text("hola mundo").fontWeight(.black)).first).1.width
+        #expect(kerned >= plain + 18)
+        #expect(heavy > plain)
+    }
+
+    @MainActor
+    @Test func aLineLimitKeepsATextToItsLines() throws {
+        let long = "una frase bastante larga que ocupa varias lineas cuando es estrecha"
+        let free = try #require(texts(Text(long).frame(width: 80)).first).1
+        let capped = try #require(texts(Text(long).lineLimit(1).frame(width: 80)).first).1
+        let spaced = try #require(texts(Text(long).lineSpacing(10).frame(width: 80)).first).1
+        #expect(free.height > capped.height * 2)
+        #expect(capped.width <= 80)
+        #expect(spaced.height > free.height + 10)
+    }
+
+    @MainActor
     @Test func theLabelOfATextFieldDoesNotCoverWhatIsTyped() throws {
         let drawn = texts(TextField("Name", text: .constant("Ana")))
         let label = try #require(drawn.first { $0.0 == "Name" }).1

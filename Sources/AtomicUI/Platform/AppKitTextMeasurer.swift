@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 @_spi(Host) import AtomicCore
+import AtomicRender
 
 /// The font text is both measured and drawn with: the named one, or the system font when it is not installed.
 func platformFont(name: String, size: Double, isBold: Bool, isItalic: Bool) -> NSFont {
@@ -11,20 +12,15 @@ func platformFont(name: String, size: Double, isBold: Bool, isItalic: Bool) -> N
     return NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(traits), size: size) ?? font
 }
 
-/// Measures text the way AppKit draws it.
+/// Measures text the way AtomicRender draws it: the same font, attributes, lines and ellipsis.
 struct AppKitTextMeasurer: PlatformTextMeasurer {
     func size(of text: Text, proposal: ProposedLayoutSize) -> LayoutSize {
-        let style = text.measuredStyle
-        let font = platformFont(name: style.fontName, size: style.size, isBold: style.isBold, isItalic: style.isItalic)
-        var available = Double.greatestFiniteMagnitude
-        if let width = proposal.width, width.isFinite {
-            available = max(1, width)
+        var width: Double?
+        if let proposed = proposal.width, proposed.isFinite {
+            width = max(1, proposed)
         }
-        let bounds = (text.rawString as NSString).boundingRect(
-            with: NSSize(width: available, height: .greatestFiniteMagnitude),
-            options: [.usesLineFragmentOrigin, .usesFontLeading],
-            attributes: [.font: font])
-        return LayoutSize(width: bounds.width.rounded(.up), height: bounds.height.rounded(.up))
+        let size = NativeMacRenderer.size(of: text.renderText, width: width)
+        return LayoutSize(width: Double(size.width), height: Double(size.height))
     }
 }
 #endif
