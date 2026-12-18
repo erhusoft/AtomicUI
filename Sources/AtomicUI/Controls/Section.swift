@@ -54,3 +54,9 @@ extension Section where Footer == EmptyView {
         self.footer = EmptyView()
     }
 }
+
+extension Section: _SectionProducing {
+    public var _sectionHeader: any View { header }
+    public var _sectionContent: any View { content }
+    public var _sectionFooter: any View { footer }
+}
