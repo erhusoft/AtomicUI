@@ -1,10 +1,8 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 /// A view modifier that associates accessibility information with a view.
 public struct AccessibilityAttachmentModifier: ViewModifier {
-    public typealias Body = Never
-
     public var label: Text?
     public var value: Text?
     public var hint: Text?
@@ -37,8 +35,8 @@ public struct AccessibilityAttachmentModifier: ViewModifier {
         self.respondsToUserInteraction = respondsToUserInteraction
     }
 
-    public func body(content: Content) -> Never {
-        fatalError("AccessibilityAttachmentModifier.body cannot be evaluated directly")
+    public func body(content: Content) -> some View {
+        content._accessibilityPresentation(label: label?.rawString, hidden: isHidden == true)
     }
 }
 

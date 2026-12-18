@@ -146,13 +146,13 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
     }
 
     @objc public func cut(_ sender: Any?) {
-        guard selectedText() != nil else { return }
+        guard canEditText, selectedText() != nil else { return }
         copy(sender)
         deliver(.deleteBackward)
     }
 
     @objc public func paste(_ sender: Any?) {
-        if let string = pasteboard.string(forType: .string) {
+        if canEditText, let string = pasteboard.string(forType: .string) {
             deliver(.insert(string))
         }
     }
@@ -202,6 +202,7 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
 
     /// Whether a text input has the keyboard.
     var hasKeyboard: Bool { false }
+    var canEditText: Bool { hasKeyboard }
 
     public func insertText(_ string: Any, replacementRange: NSRange) {
         markedText = ""

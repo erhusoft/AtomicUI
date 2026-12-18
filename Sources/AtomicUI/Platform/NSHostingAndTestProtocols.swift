@@ -174,6 +174,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private(set) var presentedItems: [DisplayListItem] = []
 
     #if os(macOS)
+    private let hostingAccessibility = HostingAccessibility()
+
+    open override func accessibilityChildren() -> [Any]? {
+        hostingAccessibility.children(of: self, items: presentedItems) { [weak self] in
+            self?.renderPass()
+            self?.needsDisplay = true
+        }
+    }
+
     /// Shows the menus of pickers. Tests replace it.
     var optionMenuPresenter: _OptionMenuPresenter? {
         didSet {
@@ -390,10 +399,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             needsDisplay = true
             var editing: [_MenuEntry] = []
             if selectedText() != nil {
-                editing.append(.action(title: "Cut", action: { [weak self] in self?.cut(nil) }))
+                if canEditText {
+                    editing.append(.action(title: "Cut", action: { [weak self] in self?.cut(nil) }))
+                }
                 editing.append(.action(title: "Copy", action: { [weak self] in self?.copy(nil) }))
             }
-            if pasteboard.string(forType: .string) != nil {
+            if canEditText, pasteboard.string(forType: .string) != nil {
                 editing.append(.action(title: "Paste", action: { [weak self] in self?.paste(nil) }))
             }
             editing.append(.action(title: "Select All", action: { [weak self] in self?.selectAll(nil) }))
@@ -514,6 +525,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         needsLayout = true
         needsDisplay = true
     }
+
+    override var canEditText: Bool { graphHost?.canEditFocusedText ?? false }
 
     override func selectedText() -> String? {
         graphHost?.selectedText()
