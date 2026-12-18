@@ -277,11 +277,18 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         super.viewDidMoveToWindow()
         NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
         NotificationCenter.default.removeObserver(self, name: NSApplication.didResignActiveNotification, object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: nil)
+        NotificationCenter.default.removeObserver(self, name: NSApplication.didBecomeActiveNotification, object: nil)
         if let window {
             NotificationCenter.default.addObserver(self, selector: #selector(cancelPendingLongPress),
                 name: NSWindow.didResignKeyNotification, object: window)
             NotificationCenter.default.addObserver(self, selector: #selector(cancelPendingLongPress),
                 name: NSApplication.didResignActiveNotification, object: nil)
+            NotificationCenter.default.addObserver(self, selector: #selector(windowActivationChanged),
+                name: NSWindow.didBecomeKeyNotification, object: window)
+            NotificationCenter.default.addObserver(self, selector: #selector(windowActivationChanged),
+                name: NSApplication.didBecomeActiveNotification, object: nil)
+            updateControlActiveState()
         }
         if window == nil {
             graphHost?.cancelLongPress()
@@ -292,7 +299,47 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
     }
 
+    /// Whether the window has the appearance of a scheme its views asked for.
+    private var setsWindowAppearance = false
+
+    @objc private func windowActivationChanged(_ notification: Notification) {
+        if updateControlActiveState() { needsLayout = true }
+    }
+
+    /// The state of the controls in a window: of the key window, of another window of the app that is in front, or of
+    /// a window of an app behind (`SwiftUI.ControlActiveState`).
+    static func controlActiveState(isKeyWindow: Bool, isAppActive: Bool) -> ControlActiveState {
+        isKeyWindow ? .key : isAppActive ? .active : .inactive
+    }
+
+    /// Tells the views whether their window is the key one.
+    @discardableResult
+    func updateControlActiveState() -> Bool {
+        guard let window, let host = graphHost else { return false }
+        let state = Self.controlActiveState(isKeyWindow: window.isKeyWindow, isAppActive: NSApp?.isActive ?? false)
+        guard host.data.environment.value.controlActiveState != state else { return false }
+        host.data.environment.value.controlActiveState = state
+        return true
+    }
+
+    /// Gives the window the color scheme its views ask for, when this view is the window's content. An appearance the
+    /// app gave the window itself is left alone until a view asks for a scheme.
+    private func updateWindowAppearance() -> Bool {
+        guard let window, window.contentView === self, let host = graphHost else { return false }
+        let wanted = (host.readRootPreference(PreferredColorSchemeKey.self) ?? nil).map {
+            NSAppearance(named: $0 == .dark ? .darkAqua : .aqua)
+        } ?? nil
+        guard wanted != nil || setsWindowAppearance, window.appearance?.name != wanted?.name else { return false }
+        setsWindowAppearance = wanted != nil
+        window.appearance = wanted
+        let scheme = systemColorScheme
+        guard host.data.environment.value.colorScheme != scheme else { return false }
+        host.data.environment.value.colorScheme = scheme
+        return true
+    }
+
     @objc private func cancelPendingLongPress(_ notification: Notification) {
+        if updateControlActiveState() { needsLayout = true }
         if graphHost?.cancelLongPress() == true {
             renderPass()
             needsDisplay = true
@@ -692,6 +739,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             guard ran || moved || hovered || pressed else { break }
             renderer.render(at: Time(seconds: 0)) { _ in }
         }
+        #if os(macOS)
+        // The scheme a view asks of the window changes what all the views draw.
+        if updateWindowAppearance() { renderer.render(at: Time(seconds: 0)) { _ in } }
+        #endif
         advanceAnimations()
         #if os(macOS)
         scheduleLongPress()
