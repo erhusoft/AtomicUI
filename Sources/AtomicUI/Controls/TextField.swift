@@ -86,11 +86,16 @@ struct _LineEditor<Label: View>: View {
     let prompt: String
     let isSecure: Bool
     let state: Binding<_LineEditorState>
+    @Environment(\.textFieldStyle) private var style
+    @Environment(\.controlSize) private var controlSize
 
     var body: some View {
         let text = text
         let state = state
         let isSecure = isSecure
+        let plain = style is PlainTextFieldStyle
+        let square = style is SquareBorderTextFieldStyle
+        let padding = controlSize.controlPadding
         return HStack(spacing: 8) {
             if showsLabel { label }
             _EditableLine(
@@ -106,18 +111,24 @@ struct _LineEditor<Label: View>: View {
                 })
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
+        .padding(.horizontal, plain ? 0 : padding.horizontal - 2)
+        .padding(.vertical, plain ? 0 : padding.vertical + 1)
         .background(
             _WithControlPalette { palette in
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(palette.field)
+                if square {
+                    Rectangle().fill(palette.field)
+                } else if !plain {
+                    RoundedRectangle(cornerRadius: 6).fill(palette.field)
+                }
             }
         )
         .overlay(
             _WithControlPalette { palette in
-                RoundedRectangle(cornerRadius: 6)
-                    .stroke(palette.fieldBorder, lineWidth: 1)
+                if square {
+                    Rectangle().stroke(palette.fieldBorder, lineWidth: 1)
+                } else if !plain {
+                    RoundedRectangle(cornerRadius: 6).stroke(palette.fieldBorder, lineWidth: 1)
+                }
             }
         )
         ._onTextInput(

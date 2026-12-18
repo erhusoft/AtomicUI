@@ -157,6 +157,7 @@ public struct DatePicker<Label: View>: View {
     public let selection: Binding<Date>
     public let displayedComponents: DatePickerComponents
     private let bounds: _DateBounds
+    @Environment(\.datePickerStyle) private var style
     @State private var showsCalendar = false
     @State private var showsTime = false
 
@@ -211,6 +212,24 @@ public struct DatePicker<Label: View>: View {
         let showsCalendar = $showsCalendar
         let showsTime = $showsTime
         let date = selection.wrappedValue
+        if style is GraphicalDatePickerStyle {
+            return AnyView(VStack(alignment: .leading, spacing: 6) {
+                _HideableLabel(label)
+                if displayedComponents.contains(.date) {
+                    _DatePickerCalendar(selection: selection, bounds: bounds, dismiss: {})
+                }
+                if displayedComponents.contains(.hourAndMinute) {
+                    _DatePickerTime(selection: selection, bounds: bounds)
+                }
+            })
+        }
+        if style is FieldDatePickerStyle || style is StepperFieldDatePickerStyle {
+            return AnyView(HStack(spacing: 6) {
+                _HideableLabel(label)
+                _DatePickerField(selection: selection, components: displayedComponents, bounds: bounds,
+                                 showsStepper: style is StepperFieldDatePickerStyle)
+            })
+        }
         return AnyView(
             HStack(spacing: 6) {
                 _HideableLabel(label)
@@ -276,6 +295,50 @@ extension DatePicker where Label == Text {
         displayedComponents: DatePickerComponents = [.date, .hourAndMinute]
     ) {
         self.init(selection: selection, in: range, displayedComponents: displayedComponents) { Text(title) }
+    }
+}
+
+/// A localized field commits a complete date, time or both while keeping the omitted components.
+private struct _DatePickerField: View {
+    let selection: Binding<Date>
+    let components: DatePickerComponents
+    let bounds: _DateBounds
+    let showsStepper: Bool
+    @State private var draft: String?
+
+    var body: some View {
+        let formatter = DateFormatter()
+        formatter.dateStyle = components.contains(.date) ? .short : .none
+        formatter.timeStyle = components.contains(.hourAndMinute) ? .short : .none
+        let input = Binding(
+            get: { draft ?? formatter.string(from: selection.wrappedValue) },
+            set: { draft = $0 })
+        return HStack(spacing: 4) {
+            TextField("Date", text: input).onSubmit {
+                defer { draft = nil }
+                guard let draft, let parsed = formatter.date(from: draft) else { return }
+                let calendar = formatter.calendar ?? .current
+                let date = components.contains(.date) ? parsed : selection.wrappedValue
+                let time = components.contains(.hourAndMinute) ? parsed : selection.wrappedValue
+                let clock = calendar.dateComponents([.hour, .minute, .second], from: time)
+                if let updated = calendar.date(bySettingHour: clock.hour ?? 0, minute: clock.minute ?? 0,
+                                               second: clock.second ?? 0, of: date) {
+                    selection.wrappedValue = bounds.clamped(updated)
+                }
+            }
+            if showsStepper {
+                Button("−") { step(-1) }
+                Button("+") { step(1) }
+            }
+        }
+    }
+
+    private func step(_ amount: Int) {
+        let component: Calendar.Component = components.contains(.date) ? .day : .minute
+        if let updated = Calendar.current.date(byAdding: component, value: amount, to: selection.wrappedValue) {
+            selection.wrappedValue = bounds.clamped(updated)
+            draft = nil
+        }
     }
 }
 

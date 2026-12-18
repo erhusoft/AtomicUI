@@ -51,9 +51,7 @@ public struct BorderedButtonStyle: ButtonStyle {
     public init() {}
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        configuration._labelShowingRole
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
+        _PaddedButtonLabel { configuration._labelShowingRole }
             .background(
                 _WithControlPalette { palette in
                     RoundedRectangle(cornerRadius: 5)
@@ -95,10 +93,7 @@ public struct BorderedProminentButtonStyle: ButtonStyle {
     public init() {}
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        configuration.label
-            .foregroundColor(Color.white)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
+        _PaddedButtonLabel { configuration.label.foregroundColor(Color.white) }
             .background(
                 _WithControlPalette { palette in
                     RoundedRectangle(cornerRadius: 5)
@@ -107,6 +102,30 @@ public struct BorderedProminentButtonStyle: ButtonStyle {
                 }
             )
             .opacity(configuration.isPressed ? 0.85 : 1.0)
+    }
+}
+
+private struct _PaddedButtonLabel<Label: View>: View {
+    @Environment(\.controlSize) private var controlSize
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        let padding = controlSize.controlPadding
+        label()
+            .padding(.horizontal, padding.horizontal)
+            .padding(.vertical, padding.vertical)
+    }
+}
+
+extension ControlSize {
+    var controlPadding: (horizontal: Double, vertical: Double) {
+        switch self {
+        case .mini: (5, 1)
+        case .small: (8, 2)
+        case .regular: (10, 4)
+        case .large: (14, 7)
+        case .extraLarge: (18, 10)
+        }
     }
 }
 

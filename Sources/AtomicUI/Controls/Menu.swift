@@ -3,6 +3,7 @@ import AtomicCore
 /// A control for presenting a menu of actions (`SwiftUI.Menu`).
 public struct Menu<Label: View, Content: View>: View {
     @Environment(\._actionMenuPresenter) private var presenter: _ActionMenuPresenter?
+    @Environment(\.menuStyle) private var style
     @State private var source = _MenuSource()
     public let label: Label
     public let content: Content
@@ -26,9 +27,12 @@ public struct Menu<Label: View, Content: View>: View {
     public var body: some View {
         let presenter = self.presenter
         let source = self.source
+        let configuration = MenuStyleConfiguration(label: AnyView(label), content: AnyView(content))
+        let styled = AnyView(style.makeBody(configuration: configuration))
+        let hasBackground = !(style is BorderlessButtonMenuStyle)
         return ZStack {
             HStack(spacing: 6) {
-                label
+                styled
                 Text("⌵")
                     .font(.system(size: 10, weight: .bold))
             }
@@ -36,8 +40,16 @@ public struct Menu<Label: View, Content: View>: View {
             .padding(.vertical, 4)
             .background(
                 _WithControlPalette { palette in
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(palette.subtle)
+                    if hasBackground {
+                        RoundedRectangle(cornerRadius: 5).fill(palette.subtle)
+                    }
+                }
+            )
+            .overlay(
+                _WithControlPalette { palette in
+                    if style is BorderedButtonMenuStyle {
+                        RoundedRectangle(cornerRadius: 5).stroke(palette.buttonBorder, lineWidth: 1)
+                    }
                 }
             )
             // Inside another menu, this button is read as a submenu of these entries.

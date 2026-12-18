@@ -186,11 +186,21 @@ public struct _ListRows<Content: View>: View {
     let content: Content
     let selection: _ListSelection?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.listStyle) private var style
     /// The last row chosen without Shift, where a range starts.
     @State private var anchor: AnyHashable?
 
     public var body: some View {
         let listed = listRows(of: content)
+        let insets: EdgeInsets
+        switch style {
+        case is PlainListStyle, is BorderedListStyle:
+            insets = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
+        case is SidebarListStyle:
+            insets = EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)
+        default:
+            insets = EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)
+        }
         return VStack(alignment: .leading, spacing: 8) {
             if selection == nil && !listed.hasSections && listed.rows.allSatisfy(\.decoration.isEmpty) {
                 content
@@ -198,8 +208,13 @@ public struct _ListRows<Content: View>: View {
                 rows(listed.rows)
             }
         }
-        .padding(10)
+        .padding(insets)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay {
+            if style is BorderedListStyle {
+                Rectangle().stroke(_ControlPalette(scheme).fieldBorder, lineWidth: 1)
+            }
+        }
     }
 
     private func rows(_ rows: [ListRow]) -> some View {

@@ -55,6 +55,15 @@ private struct Picker: View {
         #expect(!onlyTime.strings.contains(expected.date) && onlyTime.strings.contains(expected.time))
     }
 
+    @Test func graphicalDatePickerShowsTheCalendarInlineAndUpdatesTheSelection() throws {
+        let box = Box(day(2027, 1, 15))
+        let screen = Screen(Picker(box: box, components: .date).datePickerStyle(.graphical), width: 320, height: 360)
+        #expect(screen.strings.contains(box.date.formatted(.dateTime.month(.wide).year())))
+        try screen.click("20")
+        #expect(box.date == day(2027, 1, 20))
+        #expect(screen.strings.contains("21"))
+    }
+
     @Test func aDayChosenInTheCalendarKeepsTheTime() throws {
         let box = Box(day(2027, 1, 15))
         let screen = Screen(Picker(box: box), width: 320, height: 360)

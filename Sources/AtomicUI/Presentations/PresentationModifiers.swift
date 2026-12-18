@@ -1,4 +1,4 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 /// A view modifier that manages presentation state (`SwiftUI.PresentationMode`).
 public struct PresentationMode: Sendable {
@@ -185,13 +185,29 @@ extension View {
                 actions: actions(), message: EmptyView())
     }
 
-    /// Presents a popover when a binding to a Boolean value is true. It is shown in the middle of the window.
+    /// Presents a transient panel attached to this view while the binding is true.
     public func popover<Content: View>(
         isPresented: Binding<Bool>,
         attachmentAnchor: PopoverAttachmentAnchor = .rect(.zero),
+        arrowEdge: Edge? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
-        presentation(isPresented: isPresented, dismissesOutside: true, content: content)
+        modifier(AttachedPopover(isPresented: isPresented, anchor: attachmentAnchor, edge: arrowEdge, panel: content))
+    }
+
+    /// Presents an attached panel for the current item.
+    public func popover<Item: Identifiable, Content: View>(
+        item: Binding<Item?>,
+        attachmentAnchor: PopoverAttachmentAnchor = .rect(.zero),
+        arrowEdge: Edge? = nil,
+        @ViewBuilder content: @escaping (Item) -> Content
+    ) -> some View {
+        popover(isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } }),
+                attachmentAnchor: attachmentAnchor, arrowEdge: arrowEdge) {
+            if let value = item.wrappedValue {
+                content(value)
+            }
+        }
     }
 
     /// Presents a confirmation dialog when a binding to a Boolean value is true.
@@ -210,5 +226,52 @@ extension View {
         @ViewBuilder actions: () -> Actions
     ) -> some View {
         confirmationDialog(Text(titleKey), isPresented: isPresented, actions: actions)
+    }
+}
+
+private struct AttachedPopover<Panel: View>: ViewModifier {
+    let isPresented: Binding<Bool>
+    let anchor: PopoverAttachmentAnchor
+    let edge: Edge?
+    let panel: () -> Panel
+
+    func body(content: Content) -> some View {
+        nonisolated(unsafe) let presented = isPresented
+        let dismiss = { isPresented.wrappedValue = false }
+        let popup = isPresented.wrappedValue ? panel()
+            .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
+            .padding(12)
+            .background(_WithControlPalette { RoundedRectangle(cornerRadius: 10).fill($0.card) })
+            ._onPress {} : nil
+        return content._anchoredWindowOverlay(panel: popup,
+            backdrop: Color.clear._barrier(cancel: dismiss, perform: dismiss),
+            position: { frame, size, area in anchor.origin(in: frame, panel: size, window: area, edge: edge) })
+    }
+}
+
+private extension PopoverAttachmentAnchor {
+    func origin(in frame: LayoutRect, panel: LayoutSize, window: LayoutSize, edge: Edge?) -> LayoutPoint {
+        let anchor: LayoutRect
+        switch self {
+        case .rect(let rect):
+            anchor = rect == .zero ? frame : LayoutRect(
+                x: frame.origin.x + rect.origin.x, y: frame.origin.y + rect.origin.y,
+                width: rect.width, height: rect.height)
+        case .point(let point):
+            anchor = LayoutRect(x: frame.origin.x + frame.width * point.x,
+                                y: frame.origin.y + frame.height * point.y, width: 0, height: 0)
+        }
+        let gap = 5.0
+        let side = edge ?? (anchor.origin.y + anchor.height + gap + panel.height <= window.height ? .top : .bottom)
+        var x = anchor.origin.x + (anchor.width - panel.width) / 2
+        var y = anchor.origin.y + (anchor.height - panel.height) / 2
+        switch side {
+        case .top: y = anchor.origin.y + anchor.height + gap
+        case .bottom: y = anchor.origin.y - panel.height - gap
+        case .leading: x = anchor.origin.x + anchor.width + gap
+        case .trailing: x = anchor.origin.x - panel.width - gap
+        }
+        return LayoutPoint(x: max(0, min(x, window.width - panel.width)),
+                           y: max(0, min(y, window.height - panel.height)))
     }
 }
