@@ -1,4 +1,7 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
+#if os(macOS)
+import AtomicRender
+#endif
 
 /// Properties of a button being created (`SwiftUI.ButtonStyleConfiguration`).
 public struct ButtonStyleConfiguration {
@@ -51,6 +54,9 @@ public struct BorderedButtonStyle: ButtonStyle {
     public init() {}
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        #if os(macOS)
+        _PushButton(configuration: configuration, isProminent: false)
+        #else
         _PaddedButtonLabel { configuration._labelShowingRole }
             .background(
                 _WithControlPalette { palette in
@@ -65,6 +71,7 @@ public struct BorderedButtonStyle: ButtonStyle {
                 }
             )
             .opacity(configuration.isPressed ? 0.8 : 1.0)
+        #endif
     }
 }
 
@@ -93,6 +100,9 @@ public struct BorderedProminentButtonStyle: ButtonStyle {
     public init() {}
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        #if os(macOS)
+        _PushButton(configuration: configuration, isProminent: true)
+        #else
         _PaddedButtonLabel { configuration.label.foregroundColor(Color.white) }
             .background(
                 _WithControlPalette { palette in
@@ -102,8 +112,60 @@ public struct BorderedProminentButtonStyle: ButtonStyle {
                 }
             )
             .opacity(configuration.isPressed ? 0.85 : 1.0)
+        #endif
     }
 }
+
+#if os(macOS)
+/// A push button as the Mac draws it: the label in the system font of the control's size, with room around it, on the
+/// native bezel.
+private struct _PushButton: View {
+    let configuration: ButtonStyleConfiguration
+    let isProminent: Bool
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.font) private var font
+    @Environment(\.controlActiveState) private var activeState
+
+    var body: some View {
+        let metrics = controlSize.pushButtonMetrics
+        // The accent color shows only in the key window; elsewhere the button looks like any other. A destructive
+        // role does not color a push button's label on the Mac.
+        let isProminent = isProminent && activeState == .key
+        let label = isProminent
+            ? AnyView(configuration.label.foregroundColor(Color.white))
+            : AnyView(configuration.label)
+        label
+            .font(font ?? .system(size: metrics.fontSize))
+            .padding(.horizontal, metrics.horizontalPadding)
+            .frame(minHeight: metrics.height)
+            .background(_NativeControlBezel(RenderControl(
+                .pushButton, size: controlSize.renderSize, isPressed: configuration.isPressed,
+                isProminent: isProminent)))
+    }
+}
+
+extension ControlSize {
+    /// The font size, the room on each side of the label and the height of a push button, as SwiftUI sets them on the
+    /// Mac.
+    var pushButtonMetrics: (fontSize: Double, horizontalPadding: Double, height: Double) {
+        switch self {
+        case .mini: (9, 5, 13)
+        case .small: (11, 6, 16)
+        case .regular: (13, 8, 20)
+        case .large, .extraLarge: (13, 8, 28)
+        }
+    }
+
+    var renderSize: RenderControl.Size {
+        switch self {
+        case .mini: .mini
+        case .small: .small
+        case .regular: .regular
+        case .large, .extraLarge: .large
+        }
+    }
+}
+#endif
 
 private struct _PaddedButtonLabel<Label: View>: View {
     @Environment(\.controlSize) private var controlSize

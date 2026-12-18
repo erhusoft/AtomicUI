@@ -3,6 +3,7 @@ import AppKit
 import Testing
 @_spi(Host) @testable import AtomicUI
 @_spi(Host) import AtomicCore
+import AtomicRender
 
 private struct AskingTheRole: ButtonStyle {
     func makeBody(configuration: ButtonStyleConfiguration) -> some View {
@@ -53,23 +54,22 @@ private struct Question: View {
         return color.red > 0.7 && color.green < 0.5 && color.blue < 0.5
     }
 
-    @Test func aButtonThatDestroysSaysSoInRed() throws {
+    @Test func aButtonThatDestroysSaysSoInRedWithoutABezel() throws {
         let screen = Screen(Roles(), width: 240, height: 300)
-        #expect(try isRed("delete", in: screen))
         #expect(try isRed("delete quietly", in: screen))
         #expect(try !isRed("keep", in: screen))
+        // A push button keeps the label of any other, as on the Mac.
+        #expect(try !isRed("delete", in: screen))
+        #expect(try !isRed("delete loudly", in: screen))
     }
 
-    @Test func aProminentOneIsFilledWithRed() throws {
+    @Test func aProminentOneHasTheNativeProminentBezel() throws {
         let screen = Screen(Roles(), width: 240, height: 300)
-        let text = try color(of: "delete loudly", in: screen)
-        #expect(text == (1, 1, 1))
-        let fills = screen.hosting.presentedItems.compactMap { item -> Double? in
-            if case .path(_, let red, let green, _, _, _, _, _)? = item.content, green < 0.3 { return red }
-            if case .roundedRect(_, let red, let green, _, _)? = item.content, green < 0.3 { return red }
+        let bezels = screen.hosting.presentedItems.compactMap { item -> RenderControl? in
+            if case let .control(control)? = item.content { return control }
             return nil
         }
-        #expect(fills.contains { $0 > 0.7 })
+        #expect(bezels.count == 3)
     }
 
     @Test func aStyleOfItsOwnIsToldTheRole() {
@@ -79,11 +79,11 @@ private struct Question: View {
 
     @Test func theRedIsBrighterInTheDark() throws {
         let screen = Screen(Roles(), width: 240, height: 300)
-        let light = try color(of: "delete", in: screen)
+        let light = try color(of: "delete quietly", in: screen)
         screen.hosting.appearance = NSAppearance(named: .darkAqua)
         screen.hosting.viewDidChangeEffectiveAppearance()
         screen.settle()
-        let dark = try color(of: "delete", in: screen)
+        let dark = try color(of: "delete quietly", in: screen)
         #expect(dark.red + dark.green + dark.blue > light.red + light.green + light.blue)
     }
 

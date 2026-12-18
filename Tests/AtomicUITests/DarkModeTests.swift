@@ -44,18 +44,26 @@ private struct Controls: View {
         return screen
     }
 
-    /// The brightness of what is behind a text, and the brightness furthest from it, which is that of its letters.
+    /// The brightness of what is behind a text, and the brightness furthest from it, which is that of its letters, as
+    /// they show on the window's background: the native bezels of the dark appearance let it show through.
     private func contrast(of string: String, in screen: Screen<Controls>) throws -> (behind: Double, letters: Double) {
         let text = try #require(screen.texts.first { $0.string == string })
         let bitmap = try #require(screen.hosting.bitmapImageRepForCachingDisplay(in: screen.hosting.bounds))
         screen.hosting.cacheDisplay(in: screen.hosting.bounds, to: bitmap)
         let scale = Double(bitmap.pixelsWide) / screen.hosting.bounds.width
+        var background = 0.0
+        screen.hosting.effectiveAppearance.performAsCurrentDrawingAppearance {
+            let color = NSColor.windowBackgroundColor.usingColorSpace(.sRGB) ?? .gray
+            background = (color.redComponent + color.greenComponent + color.blueComponent) / 3
+        }
         var values: [Double] = []
         for y in Int((text.y + 2) * scale)..<Int((text.y + 13) * scale) {
             for x in Int((text.x - 3) * scale)..<Int((text.x + 36) * scale) {
                 guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
-                      color.alphaComponent > 0.9 else { continue }
-                values.append((color.redComponent + color.greenComponent + color.blueComponent) / 3)
+                      color.alphaComponent > 0.05 else { continue }
+                // What the color lets through comes from the background.
+                let own = (color.redComponent + color.greenComponent + color.blueComponent) / 3
+                values.append(own * color.alphaComponent + (1 - color.alphaComponent) * background)
             }
         }
         values.sort()

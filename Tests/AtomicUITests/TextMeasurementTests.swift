@@ -21,8 +21,8 @@ import AppKit
     @MainActor
     @Test func aTextIsAsWideAsItIsDrawn() throws {
         for (view, font) in [
-            (Text("Wide WWW iii"), NSFont.systemFont(ofSize: 16)),
-            (Text("Wide WWW iii").bold(), NSFont.systemFont(ofSize: 16, weight: .bold)),
+            (Text("Wide WWW iii"), NSFont.systemFont(ofSize: NSFont.systemFontSize)),
+            (Text("Wide WWW iii").bold(), NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .bold)),
             (Text("Wide WWW iii").font(.system(size: 30)), NSFont.systemFont(ofSize: 30)),
         ] {
             let width = try #require(texts(view).first).1.width
@@ -76,7 +76,7 @@ import AppKit
         let drawn = texts(TextField("Name", text: .constant("Ana"), prompt: Text("Your name")))
         let label = try #require(drawn.first { $0.0 == "Name" }).1
         let typed = try #require(drawn.first { $0.0 == "Ana" }).1
-        let width = ("Name" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 16)]).width
+        let width = ("Name" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).width
         #expect(typed.minX >= label.minX + width + 7)
     }
 }

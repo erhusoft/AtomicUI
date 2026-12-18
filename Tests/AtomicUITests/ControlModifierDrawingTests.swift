@@ -58,7 +58,7 @@ private struct PositionedPopover: View {
     @Test func controlSizeChangesTheDrawnButtonAndItsPressArea() throws {
         func heights<V: View>(of screen: Screen<V>) -> (paint: Double?, press: Double?) {
             let items = screen.hosting.presentedItems
-            let paint = items.first { if case .roundedRect? = $0.content { true } else { false } }?.size.height
+            let paint = items.first { if case .control? = $0.content { true } else { false } }?.size.height
             let press = items.first {
                 if case let .hitRegion(region)? = $0.content { return region.kind == .press }
                 return false
