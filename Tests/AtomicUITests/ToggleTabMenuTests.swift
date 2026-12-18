@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import Testing
+import AtomicRender
 @_spi(Host) @testable import AtomicUI
 @_spi(Host) import AtomicCore
 
@@ -86,10 +87,20 @@ private struct Menus: View {
 @MainActor @Suite(.serialized) struct ToggleTabMenuTests {
     @Test func aCheckboxTogglesByItsLabelAndShowsItsMark() throws {
         let screen = Screen(Switches(style: DefaultToggleStyle()))
-        #expect(screen.strings.contains("is off") && !screen.strings.contains("✓"))
+        func box() -> (isOn: Bool, frame: NSRect)? {
+            for item in screen.hosting.presentedItems {
+                if case let .control(control)? = item.content, control.kind == .checkbox {
+                    return (control.isOn, NSRect(x: item.frame.x, y: item.frame.y, width: item.size.width,
+                                                 height: item.size.height))
+                }
+            }
+            return nil
+        }
+        #expect(screen.strings.contains("is off") && box()?.isOn == false)
         try screen.click("Wifi")
-        #expect(screen.strings.contains("is on") && screen.strings.contains("✓"))
-        try screen.click("✓")
+        #expect(screen.strings.contains("is on") && box()?.isOn == true)
+        let frame = try #require(box()).frame
+        screen.click(x: frame.midX, y: frame.midY)
         #expect(screen.strings.contains("is off"))
     }
 

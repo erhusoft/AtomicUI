@@ -1,4 +1,7 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
+#if os(macOS)
+import AtomicRender
+#endif
 
 /// Properties of a toggle being created (`SwiftUI.ToggleStyleConfiguration`).
 public struct ToggleStyleConfiguration {
@@ -51,6 +54,9 @@ public struct SwitchToggleStyle: ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
+        #if os(macOS)
+        _NativeSwitch(configuration: configuration)
+        #else
         let isOn = configuration.$isOn
         HStack(spacing: 8) {
             configuration.label
@@ -68,6 +74,7 @@ public struct SwitchToggleStyle: ToggleStyle {
             .frame(width: 38, height: 22)
             ._onPress { isOn.wrappedValue.toggle() }
         }
+        #endif
     }
 }
 
@@ -76,6 +83,9 @@ public struct CheckboxToggleStyle: ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
+        #if os(macOS)
+        _NativeCheckbox(configuration: configuration)
+        #else
         let isOn = configuration.$isOn
         HStack(spacing: 6) {
             ZStack {
@@ -101,8 +111,71 @@ public struct CheckboxToggleStyle: ToggleStyle {
         }
         // The box and the label both toggle.
         ._onPress { isOn.wrappedValue.toggle() }
+        #endif
     }
 }
+
+#if os(macOS)
+/// A checkbox as the Mac draws it: the native box, then the label in the system font of the control's size. The box
+/// and the label both toggle.
+private struct _NativeCheckbox: View {
+    let configuration: ToggleStyleConfiguration
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.font) private var font
+    @Environment(\.labelsHidden) private var labelsHidden
+
+    var body: some View {
+        let isOn = configuration.$isOn
+        let metrics = controlSize.checkboxMetrics
+        HStack(spacing: labelsHidden ? 0 : metrics.spacing) {
+            _NativeControlBezel(RenderControl(.checkbox, size: controlSize.renderSize, isOn: isOn.wrappedValue))
+                .frame(width: metrics.box, height: metrics.box)
+            configuration.label
+                .font(font ?? .system(size: metrics.fontSize))
+        }
+        ._onPress { isOn.wrappedValue.toggle() }
+    }
+}
+
+/// A switch as the Mac draws it: the label, then the native switch, which alone toggles.
+private struct _NativeSwitch: View {
+    let configuration: ToggleStyleConfiguration
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.labelsHidden) private var labelsHidden
+
+    var body: some View {
+        let isOn = configuration.$isOn
+        let size = controlSize.switchSize
+        HStack(spacing: labelsHidden ? 0 : 9) {
+            configuration.label
+            _NativeControlBezel(RenderControl(.switch, size: controlSize.renderSize, isOn: isOn.wrappedValue))
+                .frame(width: size.width, height: size.height)
+                ._onPress { isOn.wrappedValue.toggle() }
+        }
+    }
+}
+
+extension ControlSize {
+    /// The side of a checkbox's box, the room between it and the label, and the label's font size, as on the Mac.
+    var checkboxMetrics: (box: Double, spacing: Double, fontSize: Double) {
+        switch self {
+        case .mini: (10, 1.3, 9)
+        case .small: (12, 4.5, 11)
+        case .regular: (14, 6, 13)
+        case .large, .extraLarge: (16, 6, 13)
+        }
+    }
+
+    /// The size of a switch, as on the Mac. Its label keeps the body font at every size.
+    var switchSize: (width: Double, height: Double) {
+        switch self {
+        case .mini: (26, 15)
+        case .small: (32, 18)
+        case .regular, .large, .extraLarge: (38, 22)
+        }
+    }
+}
+#endif
 
 /// A toggle style that displays as a button (`SwiftUI.ButtonToggleStyle`).
 public struct ButtonToggleStyle: ToggleStyle {

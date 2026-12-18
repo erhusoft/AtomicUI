@@ -1,4 +1,5 @@
 import Testing
+import AtomicRender
 import AtomicGraph
 import AppKit
 @_spi(Host) @testable import AtomicCore
@@ -49,6 +50,16 @@ private struct Window<Content: View> {
         }.sorted { $0.minY < $1.minY }
     }
 
+    /// Where ticked checkboxes are drawn.
+    func ticked() -> [NSRect] {
+        guard let output = hosting.currentDisplayListOutput,
+              let list = hosting.graphHost?.readWeakRootOutput(output) else { return [] }
+        return list.items.compactMap {
+            guard case let .control(control)? = $0.content, control.kind == .checkbox, control.isOn else { return nil }
+            return NSRect(x: $0.frame.x, y: $0.frame.y, width: $0.size.width, height: $0.size.height)
+        }
+    }
+
     func click(_ frame: NSRect) {
         let location = hosting.convert(NSPoint(x: frame.midX, y: frame.midY), to: nil)
         for (type, time) in [(NSEvent.EventType.leftMouseDown, 0.0), (.leftMouseUp, 0.1)] {
@@ -82,9 +93,9 @@ private struct Window<Content: View> {
         let log = Log()
         let window = Window(Panel(log: log))
         window.click(NSRect(x: 298, y: 2, width: 0, height: 0))
-        #expect(window.frames(of: "✓").isEmpty)
+        #expect(window.ticked().isEmpty)
         window.click(try #require(window.frames(of: "Switch").first))
-        #expect(window.frames(of: "✓").count == 1)
+        #expect(window.ticked().count == 1)
         #expect(log.taps.isEmpty)
     }
 }

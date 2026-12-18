@@ -1,5 +1,6 @@
 import Testing
 import AppKit
+import AtomicRender
 @_spi(Host) @testable import AtomicCore
 @_spi(Host) @testable import AtomicUI
 
@@ -14,6 +15,10 @@ import AppKit
             return [r, g, b]
         case let .text(_, _, _, _, _, r, g, b, _)?, let .path(_, r, g, b, _, _, _, _)?:
             return [r, g, b]
+        case let .control(control)? where control.isOn || control.isProminent:
+            // A native control in the accent shows the tint, or else the system blue.
+            guard let tint = control.tint else { return systemBlue }
+            return [tint.red, tint.green, tint.blue]
         default:
             return nil
         }
