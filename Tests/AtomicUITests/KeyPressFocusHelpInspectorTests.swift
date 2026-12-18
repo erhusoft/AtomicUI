@@ -263,3 +263,21 @@ private struct Inspected: View {
         #expect(view.fills(red: 0, blue: 1).first?.width == 270)
     }
 }
+
+@MainActor @Suite(.serialized) struct LabelStyleDrawingTests {
+    @Test func labelStyleSelectsTheVisiblePartsOfEachLabel() {
+        let view = Mounted(VStack {
+            Label { Text("Title only") } icon: { Text("Hidden icon") }
+                .labelStyle(.titleOnly)
+            Label { Text("Hidden title") } icon: { Text("Icon only") }
+            Label { Text("Restored title") } icon: { Text("Restored icon") }
+                .labelStyle(.titleAndIcon)
+        }.labelStyle(.iconOnly))
+        #expect(view.text("Title only") == "Title only")
+        #expect(view.text("Hidden icon") == nil)
+        #expect(view.text("Hidden title") == nil)
+        #expect(view.text("Icon only") == "Icon only")
+        #expect(view.text("Restored title") == "Restored title")
+        #expect(view.text("Restored icon") == "Restored icon")
+    }
+}

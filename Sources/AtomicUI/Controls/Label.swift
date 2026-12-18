@@ -2,7 +2,7 @@ import AtomicCore
 
 /// A standard label for user interface items, consisting of an icon with a title (`SwiftUI.Label`).
 public struct Label<Title: View, Icon: View>: View {
-    public typealias Body = HStack<TupleView<(Icon, Title)>>
+    @Environment(\.labelStyle) private var style
 
     private let title: Title
     private let icon: Icon
@@ -17,10 +17,7 @@ public struct Label<Title: View, Icon: View>: View {
         self.icon = Image(systemName: name)
     }
 
-    public var body: HStack<TupleView<(Icon, Title)>> {
-        HStack {
-            icon
-            title
-        }
+    public var body: AnyView {
+        AnyView(style.makeBody(configuration: LabelStyleConfiguration(title: AnyView(title), icon: AnyView(icon))))
     }
 }
