@@ -146,7 +146,7 @@ private struct _NativeSwitch: View {
     var body: some View {
         let isOn = configuration.$isOn
         let size = controlSize.switchSize
-        HStack(spacing: labelsHidden ? 0 : 9) {
+        HStack(spacing: labelsHidden ? 0 : 8) {
             configuration.label
             _NativeControlBezel(RenderControl(.switch, size: controlSize.renderSize, isOn: isOn.wrappedValue))
                 .frame(width: size.width, height: size.height)
@@ -159,10 +159,10 @@ extension ControlSize {
     /// The side of a checkbox's box, the room between it and the label, and the label's font size, as on the Mac.
     var checkboxMetrics: (box: Double, spacing: Double, fontSize: Double) {
         switch self {
-        case .mini: (10, 1.3, 9)
-        case .small: (12, 4.5, 11)
-        case .regular: (14, 6, 13)
-        case .large, .extraLarge: (16, 6, 13)
+        case .mini: (10, 1, 9)
+        case .small: (12, 4, 11)
+        case .regular: (14, 5, 13)
+        case .large, .extraLarge: (16, 5, 13)
         }
     }
 

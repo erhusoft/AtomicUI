@@ -290,6 +290,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 name: NSApplication.didBecomeActiveNotification, object: nil)
             updateControlActiveState()
         }
+        updateDisplayScale()
         if window == nil {
             graphHost?.cancelLongPress()
             scheduleLongPress()
@@ -310,6 +311,21 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// a window of an app behind (`SwiftUI.ControlActiveState`).
     static func controlActiveState(isKeyWindow: Bool, isAppActive: Bool) -> ControlActiveState {
         isKeyWindow ? .key : isAppActive ? .active : .inactive
+    }
+
+    open override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        if updateDisplayScale() { needsLayout = true; needsDisplay = true }
+    }
+
+    /// Tells the views how many pixels a point of their screen has, so that they lay out and draw on whole pixels.
+    @discardableResult
+    func updateDisplayScale() -> Bool {
+        guard let host = graphHost else { return false }
+        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+        guard host.data.environment.value.displayScale != scale else { return false }
+        host.data.environment.value.displayScale = scale
+        return true
     }
 
     /// Tells the views whether their window is the key one.
@@ -794,7 +810,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                                blue: label.blueComponent, alpha: label.alphaComponent * color.alpha)
         }, shadowOffsetYSign: window != nil && cgContext.data != nil ? 1 : -1)
         do {
-            let list = try DisplayList(items: presentedItems).renderDisplayList()
+            let list = try DisplayList(items: presentedItems)
+                .renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
             try renderer.render(list, in: cgContext)
             renderingError = nil
         } catch {

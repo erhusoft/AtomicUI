@@ -136,6 +136,7 @@ private struct _PushButton: View {
             : AnyView(configuration.label)
         label
             .font(font ?? .system(size: metrics.fontSize))
+            .offset(y: metrics.labelOffset)
             .padding(.horizontal, metrics.horizontalPadding)
             .frame(minHeight: metrics.height)
             .background(_NativeControlBezel(RenderControl(
@@ -145,14 +146,14 @@ private struct _PushButton: View {
 }
 
 extension ControlSize {
-    /// The font size, the room on each side of the label and the height of a push button, as SwiftUI sets them on the
-    /// Mac.
-    var pushButtonMetrics: (fontSize: Double, horizontalPadding: Double, height: Double) {
+    /// The font size, the room on each side of the label, the height of a push button and how far its label sits from
+    /// the middle, as SwiftUI sets them on the Mac.
+    var pushButtonMetrics: (fontSize: Double, horizontalPadding: Double, height: Double, labelOffset: Double) {
         switch self {
-        case .mini: (9, 5, 13)
-        case .small: (11, 6, 16)
-        case .regular: (13, 8, 20)
-        case .large, .extraLarge: (13, 8, 28)
+        case .mini: (9, 5, 13, -1)
+        case .small: (11, 6, 16, 0)
+        case .regular: (13, 8, 20, -1)
+        case .large, .extraLarge: (13, 8, 28, -1)
         }
     }
 
