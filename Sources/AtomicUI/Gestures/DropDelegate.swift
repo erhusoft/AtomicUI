@@ -1,5 +1,9 @@
 import Foundation
 import AtomicCore
+#if canImport(UniformTypeIdentifiers) && canImport(AppKit)
+import AppKit
+import UniformTypeIdentifiers
+#endif
 
 // MARK: - DropProposal
 
@@ -15,12 +19,36 @@ public struct DropProposal: Sendable, Equatable, Hashable {
 // MARK: - DropInfo
 
 /// Information about the current state of a drag and drop operation (`SwiftUI.DropInfo`).
-public struct DropInfo: Sendable {
+public struct DropInfo: @unchecked Sendable {
     public let location: AtomicCore.CGPoint
 
+    #if canImport(UniformTypeIdentifiers) && canImport(AppKit)
+    /// The item providers of what is dragged.
+    let providers: [NSItemProvider]
+
+    public init(location: AtomicCore.CGPoint) {
+        self.init(location: location, providers: [])
+    }
+
+    init(location: AtomicCore.CGPoint, providers: [NSItemProvider]) {
+        self.location = location
+        self.providers = providers
+    }
+
+    /// Whether what is dragged has an item of one of `contentTypes`.
+    public func hasItemsConforming(to contentTypes: [UTType]) -> Bool {
+        !itemProviders(for: contentTypes).isEmpty
+    }
+
+    /// The item providers of what is dragged that have an item of one of `contentTypes`.
+    public func itemProviders(for contentTypes: [UTType]) -> [NSItemProvider] {
+        providers.filter { provider in contentTypes.contains { provider.hasItemConformingToTypeIdentifier($0.identifier) } }
+    }
+    #else
     public init(location: AtomicCore.CGPoint) {
         self.location = location
     }
+    #endif
 }
 
 // MARK: - DropDelegate Protocol
@@ -39,13 +67,4 @@ extension DropDelegate {
     public func dropExited(info: DropInfo) {}
     public func dropUpdated(info: DropInfo) -> DropProposal? { nil }
     public func validateDrop(info: DropInfo) -> Bool { true }
-}
-
-// MARK: - View onDrop Extension
-
-extension View {
-    /// Defines the destination of a drop operation with a custom delegate (`SwiftUI.View.onDrop`).
-    public func onDrop(of supportedContentTypes: [String], isTargeted: Binding<Bool>?, delegate: any DropDelegate) -> some View {
-        self
-    }
 }

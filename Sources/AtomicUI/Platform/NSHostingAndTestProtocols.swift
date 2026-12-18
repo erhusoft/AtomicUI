@@ -532,6 +532,26 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         return true
     }
 
+    override func sendDrag(_ event: _DragEvent) -> Bool {
+        renderPass()
+        let taken = graphHost?.send(drag: event) ?? false
+        renderPass()
+        needsDisplay = true
+        return taken
+    }
+
+    /// The types of what other apps drag that a view here takes.
+    private var dropTypes: [String] = []
+
+    /// Tells AppKit which types the views here take from other apps, when they changed.
+    private func updateDropTypes() {
+        let types = graphHost?.acceptedDropTypes() ?? []
+        guard types != dropTypes else { return }
+        dropTypes = types
+        unregisterDraggedTypes()
+        if !types.isEmpty { registerForDraggedTypes(types.map { NSPasteboard.PasteboardType($0) }) }
+    }
+
     /// The help texts shown as tooltips, with where their views are.
     private(set) var helpTags: [(rect: NSRect, text: String)] = []
     /// AppKit keeps the owners of tooltips without retaining them.
@@ -657,6 +677,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         scheduleLongPress()
         updateWindowToolbar()
         updateHelpTags()
+        updateDropTypes()
         #endif
     }
 

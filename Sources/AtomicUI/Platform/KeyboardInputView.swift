@@ -40,6 +40,39 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
     /// Lets the views hear a key, and returns whether one took it.
     func sendKey(_ input: _KeyInput) -> Bool { false }
 
+    /// Offers a drag from another app to the views, and returns whether one takes it.
+    func sendDrag(_ event: _DragEvent) -> Bool { false }
+
+    /// What the drag in progress carries, read once for each drag.
+    private var dragFromOutside: (sequence: Int, payload: _DragPayload)?
+
+    private func dragEvent(_ sender: NSDraggingInfo, dropped: Bool) -> _DragEvent {
+        if dragFromOutside?.sequence != sender.draggingSequenceNumber {
+            dragFromOutside = (sender.draggingSequenceNumber, dragPayload(from: sender.draggingPasteboard))
+        }
+        let point = convert(sender.draggingLocation, from: nil)
+        let location = LayoutPoint(x: point.x, y: point.y)
+        let payload = dragFromOutside?.payload ?? _DragPayload(items: [])
+        return dropped ? .dropped(payload, location) : .moved(payload, location)
+    }
+
+    open override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        sendDrag(dragEvent(sender, dropped: false)) ? .copy : []
+    }
+
+    open override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+        sendDrag(dragEvent(sender, dropped: false)) ? .copy : []
+    }
+
+    open override func draggingExited(_ sender: NSDraggingInfo?) {
+        _ = sendDrag(.exited)
+    }
+
+    open override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        defer { dragFromOutside = nil }
+        return sendDrag(dragEvent(sender, dropped: true))
+    }
+
     private func keyInput(_ event: NSEvent, _ phase: _KeyInput.Phase) -> _KeyInput? {
         guard let key = event.charactersIgnoringModifiers?.lowercased().first else { return nil }
         return _KeyInput(key: key, characters: event.characters ?? "", modifiers: modifiers(of: event), phase: phase)
