@@ -30,7 +30,7 @@ import Testing
             let rect = CGRect(x: item.frame.x, y: item.frame.y, width: item.size.width, height: item.size.height)
             switch item.content {
             case .beginClip?: clips.append(clips.last!.intersection(rect))
-            case .beginShadow?, .beginBlur?, .beginColorMatrix?, .beginOpacity?, .beginScale?, .beginTransform?, .beginAnimation?, .beginTransition?: clips.append(clips.last!)
+            case .beginMask?, .beginBlend?, .beginShadow?, .beginBlur?, .beginColorMatrix?, .beginOpacity?, .beginScale?, .beginTransform?, .beginAnimation?, .beginTransition?: clips.append(clips.last!)
             case .endEffect?: clips.removeLast()
             case .text(let string, _, _, _, _, _, _, _, _)?:
                 if clips.last!.intersects(rect) { found.append((string, item.frame.x, item.frame.y)) }
