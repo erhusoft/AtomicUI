@@ -524,6 +524,34 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         return true
     }
 
+    override func sendKey(_ input: _KeyInput) -> Bool {
+        renderPass()
+        guard graphHost?.send(key: input) == true else { return false }
+        renderPass()
+        needsDisplay = true
+        return true
+    }
+
+    /// The help texts shown as tooltips, with where their views are.
+    private(set) var helpTags: [(rect: NSRect, text: String)] = []
+    /// AppKit keeps the owners of tooltips without retaining them.
+    private var helpOwners: [HelpTagOwner] = []
+
+    /// Puts a tooltip over each view with a help text, when they changed.
+    private func updateHelpTags() {
+        let tags = (graphHost?.helpTags() ?? []).map {
+            (rect: NSRect(x: $0.rect.origin.x, y: $0.rect.origin.y, width: $0.rect.width, height: $0.rect.height),
+             text: $0.text)
+        }
+        guard !tags.elementsEqual(helpTags, by: { $0.rect == $1.rect && $0.text == $1.text }) else { return }
+        removeAllToolTips()
+        helpOwners = tags.map { HelpTagOwner($0.text) }
+        for (tag, owner) in zip(tags, helpOwners) {
+            addToolTip(tag.rect, owner: owner, userData: nil)
+        }
+        helpTags = tags
+    }
+
     override func deliver(_ input: TextInputEvent) {
         renderPass()
         if graphHost?.send(input) == true {
@@ -628,6 +656,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         #if os(macOS)
         scheduleLongPress()
         updateWindowToolbar()
+        updateHelpTags()
         #endif
     }
 

@@ -2,6 +2,20 @@
 import AppKit
 @_spi(Host) import AtomicCore
 
+/// Gives the text of one help tag to AppKit when it shows the tooltip.
+final class HelpTagOwner: NSObject, NSViewToolTipOwner {
+    let text: String
+
+    init(_ text: String) {
+        self.text = text
+    }
+
+    func view(_ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint,
+              userData data: UnsafeMutableRawPointer?) -> String {
+        text
+    }
+}
+
 /// The keyboard side of a hosting view. Keys go through the text input system, so that dead keys and input methods
 /// compose characters before they arrive. Objective-C members cannot be declared by a generic class, hence this one.
 open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
@@ -13,7 +27,32 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
     open override var acceptsFirstResponder: Bool { true }
 
     open override func keyDown(with event: NSEvent) {
+        // The views around the one with the keyboard hear the key first, unless an input method is composing.
+        if !hasMarkedText(), let input = keyInput(event, event.isARepeat ? .repeat : .down), sendKey(input) { return }
         interpretKeyEvents([event])
+    }
+
+    open override func keyUp(with event: NSEvent) {
+        if let input = keyInput(event, .up), sendKey(input) { return }
+        super.keyUp(with: event)
+    }
+
+    /// Lets the views hear a key, and returns whether one took it.
+    func sendKey(_ input: _KeyInput) -> Bool { false }
+
+    private func keyInput(_ event: NSEvent, _ phase: _KeyInput.Phase) -> _KeyInput? {
+        guard let key = event.charactersIgnoringModifiers?.lowercased().first else { return nil }
+        return _KeyInput(key: key, characters: event.characters ?? "", modifiers: modifiers(of: event), phase: phase)
+    }
+
+    private func modifiers(of event: NSEvent) -> EventModifiers {
+        let flags = event.modifierFlags
+        var modifiers: EventModifiers = []
+        if flags.contains(.command) { modifiers.insert(.command) }
+        if flags.contains(.shift) { modifiers.insert(.shift) }
+        if flags.contains(.option) { modifiers.insert(.option) }
+        if flags.contains(.control) { modifiers.insert(.control) }
+        return modifiers
     }
 
     /// Where cut and copy leave text, and paste takes it from.
@@ -105,11 +144,7 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
         if hasKeyboard && edit(typed.lowercased(), flags) { return true }
         // Enter on the keypad is Return, and Shift turns Tab into another character.
         let key: Character = typed == "\u{3}" ? "\r" : typed == "\u{19}" ? "\t" : typed
-        var modifiers: EventModifiers = []
-        if flags.contains(.command) { modifiers.insert(.command) }
-        if flags.contains(.shift) { modifiers.insert(.shift) }
-        if flags.contains(.option) { modifiers.insert(.option) }
-        if flags.contains(.control) { modifiers.insert(.control) }
+        let modifiers = modifiers(of: event)
         // While an input method is composing, the keys are its own.
         if !hasMarkedText() && perform(_KeyShortcut(key, modifiers: modifiers)) { return true }
         return super.performKeyEquivalent(with: event)

@@ -5,25 +5,40 @@ import AppKit
 #endif
 
 // MARK: - KeyPress and KeyboardShortcut
-/// The phase of a key press event (`SwiftUI.KeyPress.Phase`).
-public extension KeyPress {
-    enum Phase: Sendable, Hashable {
-        case down
-        case repeatKey
-        case up
-    }
-}
-
-/// A representation of a single physical key press event (`SwiftUI.KeyPress`).
+/// A key pressed, held or released while a view inside the one that hears it has the keyboard (`SwiftUI.KeyPress`).
 public struct KeyPress: Sendable, Hashable {
-    public var key: KeyEquivalent
-    public var modifiers: EventModifiers
-    public var phase: Phase
+    /// The moments of a key press that a view can hear (`SwiftUI.KeyPress.Phases`).
+    public struct Phases: OptionSet, Sendable, Hashable {
+        public let rawValue: Int
 
-    public init(key: KeyEquivalent, modifiers: EventModifiers = [], phase: Phase = .down) {
-        self.key = key
-        self.modifiers = modifiers
+        public init(rawValue: Int) {
+            self.rawValue = rawValue
+        }
+
+        public static let down = Phases(rawValue: 1 << 0)
+        public static let `repeat` = Phases(rawValue: 1 << 1)
+        public static let up = Phases(rawValue: 1 << 2)
+        public static let all: Phases = [.down, .repeat, .up]
+    }
+
+    /// Whether the view took the key, or lets the views around it hear it (`SwiftUI.KeyPress.Result`).
+    public enum Result: Sendable, Hashable {
+        case handled
+        case ignored
+    }
+
+    public var phase: Phases
+    /// The key, as on a keyboard without modifiers.
+    public var key: KeyEquivalent
+    /// What the key types with the modifiers held.
+    public var characters: String
+    public var modifiers: EventModifiers
+
+    public init(phase: Phases, key: KeyEquivalent, characters: String, modifiers: EventModifiers) {
         self.phase = phase
+        self.key = key
+        self.characters = characters
+        self.modifiers = modifiers
     }
 }
 

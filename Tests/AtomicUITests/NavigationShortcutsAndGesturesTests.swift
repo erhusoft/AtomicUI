@@ -19,7 +19,7 @@ struct NavigationShortcutsAndGesturesTests {
         let cancelShortcut = KeyboardShortcut.cancelAction
         #expect(cancelShortcut.key == .escape)
 
-        let press = KeyPress(key: KeyEquivalent("a"), modifiers: .command, phase: .down)
+        let press = KeyPress(phase: .down, key: KeyEquivalent("a"), characters: "a", modifiers: .command)
         #expect(press.key == KeyEquivalent("a"))
         #expect(press.phase == .down)
     }

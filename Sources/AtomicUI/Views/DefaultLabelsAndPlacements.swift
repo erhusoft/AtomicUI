@@ -104,7 +104,20 @@ public struct DefaultToolbarItem: Sendable {
 
 /// Priority evaluation for default focus items (`SwiftUI.DefaultFocusEvaluationPriority`).
 public struct DefaultFocusEvaluationPriority: Sendable, Equatable, Hashable {
-    public init() {}
+    private let rawValue: Int
+
+    public init() {
+        rawValue = 0
+    }
+
+    private init(rawValue: Int) {
+        self.rawValue = rawValue
+    }
+
+    /// The default focus applies when the view appears with nothing focused.
+    public static let automatic = DefaultFocusEvaluationPriority(rawValue: 0)
+    /// Also when the user moves the focus into the scope; here it behaves as `automatic`.
+    public static let userInitiated = DefaultFocusEvaluationPriority(rawValue: 1)
 }
 
 /// An event triggered by rotation of the digital crown (`SwiftUI.DigitalCrownEvent`).

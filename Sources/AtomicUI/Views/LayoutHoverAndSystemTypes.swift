@@ -266,4 +266,10 @@ public struct KeyEquivalent: Sendable, Hashable, ExpressibleByExtendedGraphemeCl
     public static let rightArrow = KeyEquivalent("\u{f703}")
     public static let upArrow = KeyEquivalent("\u{f700}")
     public static let downArrow = KeyEquivalent("\u{f701}")
+    public static let deleteForward = KeyEquivalent("\u{f728}")
+    public static let home = KeyEquivalent("\u{f729}")
+    public static let end = KeyEquivalent("\u{f72b}")
+    public static let pageUp = KeyEquivalent("\u{f72c}")
+    public static let pageDown = KeyEquivalent("\u{f72d}")
+    public static let clear = KeyEquivalent("\u{f739}")
 }
