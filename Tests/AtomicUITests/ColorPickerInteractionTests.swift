@@ -1,6 +1,7 @@
 #if os(macOS)
 import AppKit
 import Testing
+import AtomicRender
 @_spi(Host) @testable import AtomicUI
 @_spi(Host) import AtomicCore
 
@@ -73,16 +74,10 @@ private struct Picker: View {
         let label = try #require(screen.texts.last { $0.string == "Blue" })
         // The far end of the slider beside the label.
         let track = try #require(screen.hosting.presentedItems.last { item in
-            if case .capsule? = item.content { return abs(item.frame.y + 2 - (label.y + 8)) < 10 && item.frame.x > label.x }
-            return false
+            guard case let .control(control)? = item.content, control.kind == .slider else { return false }
+            return abs(item.frame.y + item.size.height / 2 - (label.y + 8)) < 10 && item.frame.x > label.x
         })
-        _ = track
-        let ends = screen.hosting.presentedItems.filter { item in
-            if case .capsule? = item.content { return abs(item.frame.y - track.frame.y) < 1 }
-            return false
-        }
-        let right = ends.map { $0.frame.x + $0.size.width }.max() ?? 0
-        screen.click(x: right - 1, y: track.frame.y + 2)
+        screen.click(x: track.frame.x + track.size.width - 1, y: track.frame.y + track.size.height / 2)
         #expect(box.color.blue > 0.95)
         #expect(abs(box.color.red - 0.2) < 0.01 && abs(box.color.green - 0.6) < 0.01)
     }

@@ -1,4 +1,7 @@
 import AtomicCore
+#if os(macOS)
+import AtomicRender
+#endif
 
 /// A control for selecting a value from a bounded linear range of values (`SwiftUI.Slider`).
 public struct Slider<Label: View>: View {
@@ -6,6 +9,7 @@ public struct Slider<Label: View>: View {
     private let bounds: ClosedRange<Double>
     private let step: Double?
     private let label: Label
+    @Environment(\.controlSize) private var controlSize
 
     public init(
         value: Binding<Double>,
@@ -41,10 +45,25 @@ public struct Slider<Label: View>: View {
         let value = _value
         let bounds = bounds
         let step = step
-        return _SliderTrack(fraction: fraction) { fraction in
+        let change: (Double) -> Void = { fraction in
             let pointed = bounds.lowerBound + fraction * (bounds.upperBound - bounds.lowerBound)
             value.wrappedValue = Self.fitted(pointed, to: bounds, step: step)
         }
+        #if os(macOS)
+        let metrics = controlSize.sliderMetrics
+        return _SliderTrack(fraction: fraction, native: RenderControl(.slider, size: controlSize.renderSize,
+                                                                      tickMarks: tickMarks),
+                            height: metrics.height, thumb: metrics.thumb, onChange: change)
+        #else
+        return _SliderTrack(fraction: fraction, onChange: change)
+        #endif
+    }
+
+    /// The tick marks of a slider with a step, one for each value it stops on, as on the Mac.
+    private var tickMarks: Int {
+        guard let step, step > 0 else { return 0 }
+        let count = ((bounds.upperBound - bounds.lowerBound) / step).rounded(.down) + 1
+        return count.isFinite && count <= 1000 ? Int(count) : 0
     }
 
     /// Where the value is between the bounds, from 0 to 1.
@@ -66,3 +85,16 @@ public struct Slider<Label: View>: View {
         return min(bounds.lowerBound + steps * step, bounds.upperBound)
     }
 }
+
+#if os(macOS)
+extension ControlSize {
+    /// The height of a slider and the width of its knob, as on the Mac.
+    var sliderMetrics: (height: Double, thumb: Double) {
+        switch self {
+        case .mini: (13, 12)
+        case .small: (16, 16)
+        case .regular, .large, .extraLarge: (20, 20)
+        }
+    }
+}
+#endif
