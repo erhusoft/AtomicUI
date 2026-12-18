@@ -54,13 +54,15 @@ private struct Question: View {
         return color.red > 0.7 && color.green < 0.5 && color.blue < 0.5
     }
 
-    @Test func aButtonThatDestroysSaysSoInRedWithoutABezel() throws {
+    @Test func onTheMacARoleDoesNotColorAButton() throws {
         let screen = Screen(Roles(), width: 240, height: 300)
-        #expect(try isRed("delete quietly", in: screen))
-        #expect(try !isRed("keep", in: screen))
-        // A push button keeps the label of any other, as on the Mac.
-        #expect(try !isRed("delete", in: screen))
-        #expect(try !isRed("delete loudly", in: screen))
+        // SwiftUI on the Mac leaves the label of a push or borderless button as for any other role.
+        for label in ["keep", "delete", "delete quietly", "delete loudly"] {
+            #expect(try !isRed(label, in: screen), "\(label)")
+        }
+        // A borderless one is in the secondary color.
+        let quiet = try color(of: "delete quietly", in: screen)
+        #expect(quiet == (0, 0, 0) || quiet.red == quiet.green)
     }
 
     @Test func aProminentOneHasTheNativeProminentBezel() throws {
@@ -78,12 +80,12 @@ private struct Question: View {
     }
 
     @Test func theRedIsBrighterInTheDark() throws {
-        let screen = Screen(Roles(), width: 240, height: 300)
-        let light = try color(of: "delete quietly", in: screen)
+        let screen = Screen(Question(), width: 300, height: 300)
+        let light = try color(of: "Delete", in: screen)
         screen.hosting.appearance = NSAppearance(named: .darkAqua)
         screen.hosting.viewDidChangeEffectiveAppearance()
         screen.settle()
-        let dark = try color(of: "delete quietly", in: screen)
+        let dark = try color(of: "Delete", in: screen)
         #expect(dark.red + dark.green + dark.blue > light.red + light.green + light.blue)
     }
 

@@ -80,8 +80,15 @@ public struct BorderlessButtonStyle: ButtonStyle {
     public init() {}
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        #if os(macOS)
+        // On the Mac its label is secondary text, whatever the role.
+        configuration.label
+            .foregroundStyle(.secondary)
+            .opacity(configuration.isPressed ? 0.6 : 1.0)
+        #else
         configuration._labelShowingRole
             .opacity(configuration.isPressed ? 0.6 : 1.0)
+        #endif
     }
 }
 

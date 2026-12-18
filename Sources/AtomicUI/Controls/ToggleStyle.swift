@@ -130,6 +130,8 @@ private struct _NativeCheckbox: View {
         HStack(spacing: labelsHidden ? 0 : metrics.spacing) {
             _NativeControlBezel(RenderControl(.checkbox, size: controlSize.renderSize, isOn: isOn.wrappedValue))
                 .frame(width: metrics.box, height: metrics.box)
+                // A checkbox keeps the system accent whatever the tint, as on the Mac.
+                .tint(nil)
             configuration.label
                 .font(font ?? .system(size: metrics.fontSize))
         }
