@@ -238,7 +238,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             return
         }
         presentedItems = animator.items(
-            for: displayList.items, animation: host.takeChangeAnimation(), at: animationClock())
+            for: displayList.items, transaction: host.takeChangeTransaction(), at: animationClock())
 
         if animator.isAnimating {
             guard animationTimer == nil else { return }
