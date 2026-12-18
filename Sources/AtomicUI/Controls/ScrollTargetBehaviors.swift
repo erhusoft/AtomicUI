@@ -44,6 +44,7 @@ public struct ScrollTargetBehaviorContext {
     public var containerSize: CGSize
     public var axes: Axis.Set
     private var environment: EnvironmentValues
+    var layoutTargets: [LayoutRect]
 
     public init(
         originalTarget: ScrollTarget = ScrollTarget(),
@@ -51,7 +52,8 @@ public struct ScrollTargetBehaviorContext {
         contentSize: CGSize = .zero,
         containerSize: CGSize = .zero,
         axes: Axis.Set = [.vertical],
-        environment: EnvironmentValues = EnvironmentValues()
+        environment: EnvironmentValues = EnvironmentValues(),
+        layoutTargets: [LayoutRect] = []
     ) {
         self.originalTarget = originalTarget
         self.velocity = velocity
@@ -59,6 +61,7 @@ public struct ScrollTargetBehaviorContext {
         self.containerSize = containerSize
         self.axes = axes
         self.environment = environment
+        self.layoutTargets = layoutTargets
     }
 
     public subscript<T>(dynamicMember keyPath: KeyPath<EnvironmentValues, T>) -> T {
@@ -151,7 +154,28 @@ public struct ViewAlignedScrollTargetBehavior: ScrollTargetBehavior {
     }
 
     public func updateTarget(_ target: inout ScrollTarget, context: ScrollTargetBehaviorContext) {
-        // In view aligned scrolling, target retains alignment or clamps according to limits
+        func aligned(_ proposed: Double, from current: Double, starts: [Double]) -> Double {
+            let ordered = Array(Set(starts)).sorted()
+            guard let proposedIndex = ordered.indices.min(by: {
+                abs(ordered[$0] - proposed) < abs(ordered[$1] - proposed)
+            }) else { return proposed }
+            let limit: Int
+            switch limitBehavior {
+            case .always, .alwaysByOne: limit = 1
+            case .alwaysByFew: limit = 3
+            default: return ordered[proposedIndex]
+            }
+            let from = ordered.indices.min { abs(ordered[$0] - current) < abs(ordered[$1] - current) }!
+            return ordered[max(from - limit, min(from + limit, proposedIndex))]
+        }
+        if context.axes.contains(.horizontal) {
+            target.rect.origin.x = aligned(target.rect.origin.x, from: context.originalTarget.rect.origin.x,
+                                           starts: context.layoutTargets.map(\.origin.x))
+        }
+        if context.axes.contains(.vertical) {
+            target.rect.origin.y = aligned(target.rect.origin.y, from: context.originalTarget.rect.origin.y,
+                                           starts: context.layoutTargets.map(\.origin.y))
+        }
     }
 }
 
@@ -206,6 +230,11 @@ extension EnvironmentValues {
 }
 
 extension View {
+    /// Marks the identified children of this layout as scroll targets.
+    public func scrollTargetLayout(isEnabled: Bool = true) -> some View {
+        environment(\._marksScrollTargets, isEnabled)
+    }
+
     /// Sets the scroll target behavior for scroll views within this hierarchy.
     public func scrollTargetBehavior(_ behavior: some ScrollTargetBehavior) -> some View {
         environment(\.scrollTargetBehavior, AnyScrollTargetBehavior(behavior))

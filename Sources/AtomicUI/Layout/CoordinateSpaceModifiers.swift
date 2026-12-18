@@ -1,18 +1,16 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 /// A view modifier that assigns a coordinate space name to a view.
 public struct _CoordinateSpaceModifier<T: Hashable>: ViewModifier {
-    public typealias Body = Never
-
     public var name: T
 
     public init(name: T) {
         self.name = name
     }
 
-    public func body(content: Content) -> Never {
-        fatalError("_CoordinateSpaceModifier.body cannot be evaluated directly")
+    public func body(content: Content) -> some View {
+        content._assignCoordinateSpace(name: AnyHashable(name))
     }
 }
 

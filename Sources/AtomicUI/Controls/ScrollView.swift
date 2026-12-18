@@ -1,4 +1,5 @@
-import AtomicCore
+import Foundation
+@_spi(Host) import AtomicCore
 
 /// A scrollable view (`SwiftUI.ScrollView`).
 public struct ScrollView<Content: View>: View {
@@ -19,6 +20,8 @@ public struct ScrollView<Content: View>: View {
     /// How far the content has been scrolled.
     @State private var offset = LayoutPoint(x: 0, y: 0)
     @Environment(\.isScrollEnabled) private var isScrollEnabled
+    @Environment(\.scrollTargetBehavior) private var targetBehavior
+    @Environment(\.self) private var environment
     @Environment(\.verticalScrollIndicatorVisibility) private var verticalIndicator
     @Environment(\.horizontalScrollIndicatorVisibility) private var horizontalIndicator
 
@@ -26,8 +29,23 @@ public struct ScrollView<Content: View>: View {
         var indicatorAxes: Axis.Set = []
         if verticalIndicator.isShown { indicatorAxes.insert(.vertical) }
         if horizontalIndicator.isShown { indicatorAxes.insert(.horizontal) }
-        return stacked._scrollable(axes, showsIndicators: showsIndicators, offset: offset, isDisabled: !isScrollEnabled,
-                                   indicatorAxes: indicatorAxes) { offset = $0 }
+        let settle: _ScrollTargetResolver? = targetBehavior.map { behavior in
+            { proposed, movement, geometry, targets in
+                let velocity = CGVector(dx: movement.x, dy: movement.y)
+                let initial = ScrollTarget(rect: CGRect(origin: geometry.contentOffset, size: geometry.containerSize))
+                var target = ScrollTarget(
+                    rect: CGRect(origin: CGPoint(x: proposed.x, y: proposed.y), size: geometry.containerSize),
+                    velocity: velocity)
+                behavior.updateTarget(&target, context: ScrollTargetBehaviorContext(
+                    originalTarget: initial, velocity: velocity, contentSize: geometry.contentSize,
+                    containerSize: geometry.containerSize, axes: axes, environment: environment,
+                    layoutTargets: targets))
+                return LayoutPoint(x: target.rect.origin.x, y: target.rect.origin.y)
+            }
+        }
+        return stacked.environment(\._scrollPositionRequest, nil).environment(\._scrollGeometryObservers, [])
+            ._scrollable(axes, showsIndicators: showsIndicators, offset: offset, isDisabled: !isScrollEnabled,
+                         indicatorAxes: indicatorAxes, settle: settle) { offset = $0 }
     }
 
     /// Several views side by side are laid out along the axis that scrolls.

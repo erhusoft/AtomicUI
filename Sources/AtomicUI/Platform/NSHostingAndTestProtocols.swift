@@ -418,10 +418,17 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let location = convert(event.locationInWindow, from: nil)
         // A wheel counts in lines, a trackpad in points.
         let step = event.hasPreciseScrollingDeltas ? 1.0 : 16.0
+        let phase = event.momentumPhase.isEmpty ? event.phase : event.momentumPhase
+        let scrollPhase: _ScrollWheelPhase
+        if phase.contains(.ended) || phase.contains(.cancelled) {
+            scrollPhase = .ended
+        } else {
+            scrollPhase = phase.isEmpty ? .discrete : .active
+        }
         renderPass()
         if graphHost?.send(
             scrollAt: LayoutPoint(x: location.x, y: location.y),
-            deltaX: event.scrollingDeltaX * step, deltaY: event.scrollingDeltaY * step) == true {
+            deltaX: event.scrollingDeltaX * step, deltaY: event.scrollingDeltaY * step, phase: scrollPhase) == true {
             renderPass()
             needsDisplay = true
         } else {
