@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Accessibility
 @_spi(Host) import AtomicCore
 
 /// Supplies stable AppKit elements for the accessible contents of the current display list.
@@ -11,6 +12,30 @@ import AppKit
         var rect: CGRect
         var role: NSAccessibility.Role
         var action: (() -> Bool)?
+        var details: _AccessibilityDetails?
+    }
+
+    /// The traits an element has of itself, by what it is.
+    private static func ownTraits(_ role: NSAccessibility.Role) -> AccessibilityTraits {
+        switch role {
+        case .button: .isButton
+        case .staticText: .isStaticText
+        case .image: .isImage
+        default: []
+        }
+    }
+
+    /// How an element with `traits` and `heading` level is presented.
+    private static func role(_ traits: AccessibilityTraits, heading: AccessibilityHeadingLevel?)
+        -> (NSAccessibility.Role, NSAccessibility.Subrole?) {
+        if traits.contains(.isHeader) || heading != nil { return (NSAccessibility.Role(rawValue: "AXHeading"), nil) }
+        if traits.contains(.isSearchField) { return (.textField, .searchField) }
+        if traits.contains(.isToggle) { return (.checkBox, nil) }
+        if traits.contains(.isLink) { return (.link, nil) }
+        if traits.contains(.isButton) { return (.button, nil) }
+        if traits.contains(.isImage) { return (.image, nil) }
+        if traits.contains(.isStaticText) { return (.staticText, nil) }
+        return (.group, nil)
     }
 
     private var elements: [Key: HostingAccessibilityElement] = [:]
@@ -29,7 +54,8 @@ import AppKit
             if let prior = records[key] {
                 let label = prior.label.isEmpty ? record.label : prior.label
                 records[key] = Record(label: label, rect: prior.rect.union(record.rect),
-                    role: prior.action == nil ? record.role : prior.role, action: prior.action ?? record.action)
+                    role: prior.action == nil ? record.role : prior.role, action: prior.action ?? record.action,
+                    details: prior.details ?? record.details)
             } else {
                 records[key] = record
                 order.append(key)
@@ -40,19 +66,22 @@ import AppKit
             case let .hitRegion(region)? where region.kind == .press || region.kind == .option:
                 let key = item.accessibilityName.map { Key.named($0.identity) } ?? .press(item.identity)
                 save(key, record: Record(label: item.accessibilityName?.label ?? "", rect: frame, role: .button,
-                                         action: { region._activateFromAccessibility() }))
+                                         action: { region._activateFromAccessibility() },
+                                         details: item.accessibilityDetails))
             case let .text(text, _, _, _, _, _, _, _, _)?:
                 let owner = presses.last { press, area, _ in
                     item.accessibilityName == press.accessibilityName && area.contains(CGPoint(x: frame.midX, y: frame.midY))
                 }
                 let key = item.accessibilityName.map { Key.named($0.identity) }
                     ?? owner.map { Key.press($0.0.identity) } ?? .text(item.identity)
-                save(key, record: Record(label: item.accessibilityName?.label ?? text, rect: frame, role: .staticText))
+                save(key, record: Record(label: item.accessibilityName?.label ?? text, rect: frame, role: .staticText,
+                                         details: item.accessibilityDetails))
             case .hitRegion?, .lifecycle?, .overlay?:
                 break
             default:
                 if let name = item.accessibilityName, item.content != nil {
-                    save(.named(name.identity), record: Record(label: name.label, rect: frame, role: .image))
+                    save(.named(name.identity), record: Record(label: name.label, rect: frame, role: .image,
+                                                               details: item.accessibilityDetails))
                 }
             }
         }
@@ -61,8 +90,24 @@ import AppKit
             guard let record = records[key], !record.label.isEmpty else { return nil }
             let element = elements[key] ?? HostingAccessibilityElement()
             element.setAccessibilityElement(true)
-            element.setAccessibilityRole(record.role)
+            let details = record.details ?? _AccessibilityDetails()
+            let traits = Self.ownTraits(record.role).union(details.traits).subtracting(details.removedTraits)
+            let (role, subrole) = Self.role(traits, heading: details.headingLevel)
+            element.setAccessibilityRole(role)
+            element.setAccessibilitySubrole(subrole)
             element.setAccessibilityLabel(record.label)
+            let level = details.headingLevel.map { NSNumber(value: $0.rawValue) }
+            element.setAccessibilityValue(details.value ?? (role.rawValue == "AXHeading" ? level : nil))
+            element.setAccessibilityHelp(details.hint)
+            element.setAccessibilityIdentifier(details.identifier)
+            element.setAccessibilitySelected(traits.contains(.isSelected))
+            element.setAccessibilityModal(traits.contains(.isModal))
+            element.accessibilityCustomContent = details.customContent.map { content in
+                let custom = AXCustomContent(label: content.key.label?.rawString ?? content.key.id, value: content.value)
+                custom.importance = content.isHighImportance ? .high : .default
+                return custom
+            }
+            element.setChart(details.chart)
             element.setAccessibilityParent(host)
             let frame = host.convert(record.rect, to: nil)
             element.setAccessibilityFrame(host.window?.convertToScreen(frame) ?? frame)
@@ -104,8 +149,28 @@ import AppKit
     }
 }
 
-@MainActor private final class HostingAccessibilityElement: NSAccessibilityElement {
+@MainActor private final class HostingAccessibilityElement: NSAccessibilityElement, @preconcurrency AXCustomContentProvider, @preconcurrency AXChart {
     var activate: (() -> Bool)?
+    var accessibilityCustomContent: [AXCustomContent]! = []
+    /// The chart whose description the element keeps: the first one, brought up to date by the next.
+    private var chart: _AccessibilityChart?
+
+    var accessibilityChartDescriptor: AXChartDescriptor? {
+        get { chart?.makeDescriptor() }
+        set {}
+    }
+
+    func setChart(_ latest: _AccessibilityChart?) {
+        guard let latest else {
+            chart = nil
+            return
+        }
+        if let chart, chart.hasDescriptor {
+            _ = chart.makeDescriptor(updatingFrom: latest)
+        } else {
+            chart = latest
+        }
+    }
 
     override func accessibilityPerformPress() -> Bool { activate?() ?? false }
 }

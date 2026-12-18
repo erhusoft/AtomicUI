@@ -12,6 +12,12 @@ public struct AccessibilityAttachmentModifier: ViewModifier {
     public var headingLevel: AccessibilityHeadingLevel?
     public var childBehavior: AccessibilityChildBehavior?
     public var respondsToUserInteraction: Bool?
+    var removedTraits: AccessibilityTraits = []
+    var textContentType: AccessibilityTextContentType?
+    var customContent: [_AccessibilityCustomContent] = []
+    #if canImport(Accessibility)
+    var chart: _AccessibilityChart?
+    #endif
 
     public init(
         label: Text? = nil,
@@ -36,7 +42,24 @@ public struct AccessibilityAttachmentModifier: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content._accessibilityPresentation(label: label?.rawString, hidden: isHidden == true)
+        content._accessibilityPresentation(label: label?.rawString, hidden: isHidden == true, details: details)
+    }
+
+    /// What this modifier tells besides the label.
+    var details: _AccessibilityDetails {
+        var details = _AccessibilityDetails()
+        details.value = value?.rawString
+        details.hint = hint?.rawString
+        details.identifier = identifier
+        details.traits = traits
+        details.removedTraits = removedTraits
+        details.headingLevel = headingLevel
+        details.textContentType = textContentType
+        details.customContent = customContent
+        #if canImport(Accessibility)
+        details.chart = chart
+        #endif
+        return details
     }
 }
 

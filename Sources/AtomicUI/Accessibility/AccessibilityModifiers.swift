@@ -131,6 +131,7 @@ extension ModifiedContent where Modifier == AccessibilityAttachmentModifier {
     public func accessibilityAddTraits(_ traits: AccessibilityTraits) -> ModifiedContent<Content, AccessibilityAttachmentModifier> {
         var mod = self.modifier
         mod.traits.formUnion(traits)
+        mod.removedTraits.subtract(traits)
         return ModifiedContent(content: self.content, modifier: mod)
     }
 
