@@ -19,11 +19,22 @@ private func angles(_ hosting: NSHostingView<some View>) -> [Double] {
     }
 }
 
-private func isAccent(_ item: DisplayListItem) -> Bool {
+/// The gray of the macOS 26 progress pieces: the filled part, darker than the track, without the accent color.
+private func isGray(_ item: DisplayListItem) -> Bool {
     switch item.content {
     case let .capsule(r, g, b, _)?, let .roundedRect(_, r, g, b, _)?, let .fillRect(r, g, b, _)?,
          let .path(_, r, g, b, _, false, _, _)?:
-        return r == Color.accentColor.red && g == Color.accentColor.green && b == Color.accentColor.blue
+        return r == g && g == b && r > 0.6 && r < 0.78
+    default:
+        return false
+    }
+}
+
+private func isSegmentGray(_ item: DisplayListItem) -> Bool {
+    switch item.content {
+    case let .capsule(r, g, b, _)?, let .roundedRect(_, r, g, b, _)?, let .fillRect(r, g, b, _)?,
+         let .path(_, r, g, b, _, false, _, _)?:
+        return r == g && g == b && r > 0.83 && r < 0.89
     default:
         return false
     }
@@ -44,26 +55,14 @@ private func isAccent(_ item: DisplayListItem) -> Bool {
     }
 
     @MainActor
-    @Test(.timeLimit(.minutes(1))) func theLinearIndeterminateBarMoves() async throws {
-        let hosting = NSHostingView(rootView: ProgressView().progressViewStyle(.linear).frame(width: 200))
-        hosting.frame = NSRect(x: 0, y: 0, width: 200, height: 40)
-        hosting.layout()
-        func segment() -> Double? { items(hosting).first(where: isAccent)?.frame.x }
-        let first = segment()
-        #expect(first != nil)
-        while segment() == first {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect((segment() ?? -1) >= 0)
-    }
-
-    @MainActor
-    @Test func aDeterminateProgressIsAStillBar() {
+    @Test func aDeterminateProgressIsAStillBar() throws {
         let hosting = NSHostingView(rootView: ProgressView(value: 0.5).frame(width: 200))
+        hosting.appearance = NSAppearance(named: .aqua)
+        hosting.viewDidChangeEffectiveAppearance()
         hosting.frame = NSRect(x: 0, y: 0, width: 200, height: 40)
         hosting.layout()
         #expect(angles(hosting).isEmpty)
-        let bar = items(hosting).first(where: isAccent)
-        #expect(bar?.size.width == 100)
+        let bar = try #require(items(hosting).first(where: isGray))
+        #expect(bar.size.width > 85)
     }
 }

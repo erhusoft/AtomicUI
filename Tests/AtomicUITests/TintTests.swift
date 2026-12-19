@@ -40,11 +40,14 @@ private func has(_ colors: [[Double]], _ color: [Double]) -> Bool {
         #expect(has(fills(Toggle("x", isOn: .constant(true)).toggleStyle(.switch)), systemBlue))
     }
 
-    @Test func aCheckboxAndAProgressBarUseTheTint() {
-        // A checkbox keeps the system accent whatever the tint, as SwiftUI on the Mac.
+    @Test func aCheckboxKeepsTheAccentAndAProgressIsGray() {
+        // A checkbox keeps the system accent whatever the tint, as SwiftUI on the Mac; the determinate
+        // progress bar of macOS 26 is gray and takes no tint at all.
         let checkbox = fills(Toggle("x", isOn: .constant(true)).toggleStyle(.checkbox).tint(.red))
         #expect(has(checkbox, systemBlue) && !has(checkbox, red))
-        #expect(has(fills(ProgressView(value: 0.5).progressViewStyle(.linear).frame(width: 100).tint(.red)), red))
+        let gray = [0.7255, 0.7255, 0.7255]
+        let progress = fills(ProgressView(value: 0.5).progressViewStyle(.linear).frame(width: 100).tint(.red))
+        #expect(has(progress, gray) && !has(progress, red))
     }
 
     @Test func theInnermostTintWinsAndNilGoesBackToTheDefault() {
