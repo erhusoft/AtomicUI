@@ -72,11 +72,11 @@ import AppKit
     }
 
     @MainActor
-    @Test func theLabelOfATextFieldDoesNotCoverWhatIsTyped() throws {
+    @Test func theLabelOfATextFieldNeverShowsBesideItOnTheMac() throws {
         let drawn = texts(TextField("Name", text: .constant("Ana"), prompt: Text("Your name")))
-        let label = try #require(drawn.first { $0.0 == "Name" }).1
-        let typed = try #require(drawn.first { $0.0 == "Ana" }).1
-        let width = ("Name" as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: NSFont.systemFontSize)]).width
-        #expect(typed.minX >= label.minX + width + 7)
+        // The label is only for accessibility: the field takes the whole width and shows just what is typed.
+        #expect(drawn.map { $0.0 } == ["Ana"])
+        let typed = try #require(drawn.first).1
+        #expect(typed.minX >= 4 && typed.minX < 10)
     }
 }

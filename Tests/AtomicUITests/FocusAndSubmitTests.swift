@@ -99,8 +99,9 @@ private struct Mounted {
         #expect(log.submitted == 1)
         view.click("Next")
         #expect(view.status == "in secret a/b")
+        // The keyboard focus selects what the field holds, so the typing replaces it.
         view.key("c", code: 8)
-        #expect(view.status == "in secret a/bc")
+        #expect(view.status == "in secret a/c")
         view.click("Off")
         #expect(log.pressed == 0)
     }

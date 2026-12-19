@@ -1,6 +1,7 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
 #if os(macOS)
 import AppKit
+import AtomicRender
 #elseif os(Windows)
 import AtomicKit
 #endif
@@ -88,16 +89,26 @@ struct _LineEditor<Label: View>: View {
     let state: Binding<_LineEditorState>
     @Environment(\.textFieldStyle) private var style
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.font) private var font
 
     var body: some View {
         let text = text
         let state = state
         let isSecure = isSecure
         let plain = style is PlainTextFieldStyle
-        let square = style is SquareBorderTextFieldStyle
-        let padding = controlSize.controlPadding
+        let rounded = style is RoundedBorderTextFieldStyle
+        let metrics = controlSize.textFieldMetrics(inDark: colorScheme == .dark)
+        // The rounded border style draws a point taller than the sunken bezel.
+        let height = metrics.height + (rounded ? 1 : 0)
+        let bezel = metrics.bezelHeight + (rounded ? 1 : 0)
         return HStack(spacing: 8) {
+            #if os(macOS)
+            // The label of a field is only read by accessibility on the Mac: the title without a prompt is
+            // the placeholder of the empty box.
+            #else
             if showsLabel { label }
+            #endif
             _EditableLine(
                 text: text.wrappedValue, prompt: prompt, isSecure: isSecure,
                 selection: state.wrappedValue.selection(in: text.wrappedValue),
@@ -109,28 +120,22 @@ struct _LineEditor<Label: View>: View {
                     }
                     state.wrappedValue.select(new, in: text.wrappedValue)
                 })
+                .font(font ?? .system(size: metrics.fontSize))
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, plain ? 0 : rounded ? 11 : metrics.horizontalPadding)
+                .frame(minHeight: plain ? 0 : height)
+                .background {
+                    // The bezel is drawn by the platform: the sunken one of the default and square
+                    // styles, the rounded one of the rounded border style. The plain style has none.
+                    // A mini or small field keeps room above its bezel, which sits at the bottom.
+                    if !plain {
+                        _NativeControlBezel(RenderControl(
+                            rounded ? .textFieldRounded : .textField, size: controlSize.renderSize))
+                            .frame(height: bezel)
+                            .offset(y: height - bezel)
+                    }
+                }
         }
-        .padding(.horizontal, plain ? 0 : padding.horizontal - 2)
-        .padding(.vertical, plain ? 0 : padding.vertical + 1)
-        .background(
-            _WithControlPalette { palette in
-                if square {
-                    Rectangle().fill(palette.field)
-                } else if !plain {
-                    RoundedRectangle(cornerRadius: 6).fill(palette.field)
-                }
-            }
-        )
-        .overlay(
-            _WithControlPalette { palette in
-                if square {
-                    Rectangle().stroke(palette.fieldBorder, lineWidth: 1)
-                } else if !plain {
-                    RoundedRectangle(cornerRadius: 6).stroke(palette.fieldBorder, lineWidth: 1)
-                }
-            }
-        )
         ._onTextInput(
             focus: { state.wrappedValue.isFocused = $0 },
             input: { event in
@@ -142,7 +147,27 @@ struct _LineEditor<Label: View>: View {
             },
             selection: {
                 isSecure ? nil : state.wrappedValue.selection(in: text.wrappedValue).selected(in: text.wrappedValue)
+            },
+            selectsAll: {
+                guard !text.wrappedValue.isEmpty else { return }
+                state.wrappedValue.select(_TextSelection(anchor: 0, head: text.wrappedValue.count),
+                                          in: text.wrappedValue)
             })
+    }
+}
+
+extension ControlSize {
+    /// The font size, the room at each side of the text, the height of a field's frame and the height of its
+    /// bezel, as SwiftUI sets them on the Mac; a mini or small field keeps room above its bezel, and a field
+    /// of the dark appearance draws two points shorter.
+    func textFieldMetrics(inDark dark: Bool)
+        -> (fontSize: Double, horizontalPadding: Double, height: Double, bezelHeight: Double) {
+        switch self {
+        case .mini: (9, 4, dark ? 13 : 15, dark ? 11 : 13)
+        case .small: (11, 4, dark ? 16 : 18, dark ? 15 : 17)
+        case .regular: (13, 4, dark ? 19 : 21, dark ? 19 : 21)
+        case .large, .extraLarge: (13, 4, dark ? 19 : 21, dark ? 19 : 21)
+        }
     }
 }
 

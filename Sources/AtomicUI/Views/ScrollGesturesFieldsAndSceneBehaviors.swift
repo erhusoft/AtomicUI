@@ -349,21 +349,27 @@ public struct SectionedFetchResults<SectionIdentifier: Hashable & Sendable, Resu
 public struct SecureField<Label: View>: View {
     public var label: Label
     public var text: Binding<String>
+    private var prompt: Text?
+    private var showsLabel = false
     @State private var editor = _LineEditorState()
 
-    public init(@ViewBuilder label: () -> Label, text: Binding<String>) {
+    public init(@ViewBuilder label: () -> Label, text: Binding<String>, prompt: Text? = nil) {
         self.label = label()
         self.text = text
+        self.prompt = prompt
+        self.showsLabel = prompt != nil
     }
 
     public var body: some View {
-        _LineEditor(label: label, text: text, prompt: "", isSecure: true, state: $editor)
+        _LineEditor(label: label, showsLabel: showsLabel, text: text,
+                    prompt: prompt?.storage.description ?? "", isSecure: true, state: $editor)
     }
 }
 
 public extension SecureField where Label == Text {
-    init(_ titleKey: String, text: Binding<String>) {
-        self.label = Text(titleKey)
-        self.text = text
+    init(_ titleKey: String, text: Binding<String>, prompt: Text? = nil) {
+        self.init(label: { Text(titleKey) }, text: text, prompt: prompt)
+        // Without a prompt the title is the placeholder of the empty box.
+        if prompt == nil { self.prompt = Text(titleKey) }
     }
 }

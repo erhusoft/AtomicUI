@@ -40,8 +40,12 @@ private struct PositionedPopover: View {
             .textFieldStyle(PlainTextFieldStyle()))
         #expect(bordered.strings == ["Value"])
         #expect(plain.strings == ["Value"])
-        #expect(bordered.hosting.presentedItems.contains { if case .strokeRoundedRect? = $0.content { true } else { false } })
-        #expect(!plain.hosting.presentedItems.contains { if case .strokeRoundedRect? = $0.content { true } else { false } })
+        // The bordered style is drawn by the platform's rounded bezel; the plain style draws none.
+        #expect(bordered.hosting.presentedItems.contains { item in
+            if case let .control(control)? = item.content { return control.kind == .textFieldRounded }
+            return false
+        })
+        #expect(!plain.hosting.presentedItems.contains { if case .control? = $0.content { true } else { false } })
     }
 
     @Test func menuStyleDrawsItsLabelAndStillOpensTheMenu() throws {
