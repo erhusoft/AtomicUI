@@ -1,0 +1,128 @@
+#if os(macOS)
+import Testing
+import AppKit
+import AtomicRender
+@_spi(Host) @testable import AtomicCore
+@_spi(Host) @testable import AtomicUI
+
+@MainActor @Suite(.serialized) struct NativePickerTests {
+    private func control<V: View>(_ kind: RenderControl.Kind, in screen: Screen<V>) throws -> (RenderControl, NSRect) {
+        let item = try #require(screen.hosting.presentedItems.first { item in
+            if case let .control(control)? = item.content { return control.kind == kind }
+            return false
+        })
+        guard case let .control(control)? = item.content else { throw CancellationError() }
+        return (control, NSRect(x: item.frame.x, y: item.frame.y, width: item.size.width, height: item.size.height))
+    }
+
+    @Test func theSegmentedControlFillsTheRestAtTheHeightOfItsControlSize() throws {
+        for (size, height) in [(ControlSize.mini, 15.0), (.small, 18.0), (.regular, 22.0), (.large, 30.0)] {
+            let screen = Screen(Picker("Vista", selection: .constant(1)) {
+                Text("Lista").tag(0)
+                Text("Iconos").tag(1)
+            }.pickerStyle(.segmented).frame(width: 180).controlSize(size))
+            let (_, track) = try control(.segmentedPicker, in: screen)
+            #expect(abs(track.height - height) <= 2, "\(size) lays a \(height) point picker")
+        }
+    }
+
+    @Test func theSegmentsGetTheWidthsSwiftUILaysThemAt() {
+        // The regular picker of the shots: Lista, Iconos and Galería in 153 points inside, the second selected.
+        let widths = _SegmentedLayout.segmentWidths(textWidths: [27, 39, 42], selected: 1, inside: 153,
+                                                    size: .regular)
+        #expect(abs(widths[0] - 46) < 1 && abs(widths[1] - 54) < 1 && abs(widths[2] - 53) < 1)
+        // When there is room to spare the segments share it equally.
+        let equal = _SegmentedLayout.segmentWidths(textWidths: [26, 33], selected: 1, inside: 137, size: .small)
+        #expect(abs(equal[0] - 68.5) < 1 && abs(equal[1] - 68.5) < 1)
+    }
+
+    @Test func theLabelSitsLeftOfTheControlAndVanishesWhenHidden() throws {
+        let screen = Screen(Picker("Vista", selection: .constant(1)) {
+            Text("Lista").tag(0)
+            Text("Iconos").tag(1)
+        }.pickerStyle(.segmented).frame(width: 200))
+        let (_, track) = try control(.segmentedPicker, in: screen)
+        let label = try #require(screen.texts.last { $0.string == "Vista" })
+        #expect(label.x + 30 < track.minX && track.width > 100)
+        let hidden = Screen(Picker("Vista", selection: .constant(1)) {
+            Text("Lista").tag(0)
+            Text("Iconos").tag(1)
+        }.pickerStyle(.segmented).labelsHidden().frame(width: 200))
+        #expect(!hidden.strings.contains("Vista"))
+        let (_, bare) = try control(.segmentedPicker, in: hidden)
+        #expect(bare.width > track.width)
+    }
+
+    @Test func aDisabledPickerDisablesItsControl() throws {
+        let screen = Screen(Picker("Vista", selection: .constant(1)) {
+            Text("Lista").tag(0)
+            Text("Iconos").tag(1)
+        }.pickerStyle(.segmented).disabled(true).frame(width: 200))
+        let (track, _) = try control(.segmentedPicker, in: screen)
+        #expect(track.isEnabled == false)
+    }
+
+    @Test func clickingASegmentSelectsIt() throws {
+        struct Choices: View {
+            @State private var choice = 0
+            var body: some View {
+                VStack(alignment: .leading, spacing: 20) {
+                    Picker("Vista", selection: $choice) {
+                        Text("Lista").tag(0)
+                        Text("Iconos").tag(1)
+                    }.pickerStyle(.segmented).frame(width: 200)
+                    Text("choice \(choice)")
+                }
+            }
+        }
+        let screen = Screen(Choices())
+        let (_, track) = try control(.segmentedPicker, in: screen)
+        #expect(screen.strings.contains("choice 0"))
+        screen.click(x: track.maxX - track.width / 4, y: track.midY)
+        #expect(screen.strings.contains("choice 1"))
+    }
+
+    @Test func theMenuStyleDrawsThePopupBezel() throws {
+        let screen = Screen(Picker("Vista", selection: .constant(1)) {
+            Text("Lista").tag(0)
+            Text("Iconos").tag(1)
+        }.frame(width: 200))
+        let (_, bezel) = try control(.popupButton, in: screen)
+        var dump = ""
+        for item in screen.hosting.presentedItems {
+            dump += "\(item.frame.x)-\(item.size.width)x\(item.size.height) "
+            if case .control? = item.content { dump += "[CTRL] " }
+        }
+        #expect(abs(bezel.height - 22) <= 2 && bezel.width > 100, "bezel is \(bezel) items: \(dump)")
+        let dark = Screen(Picker("Vista", selection: .constant(1)) {
+            Text("Lista").tag(0)
+            Text("Iconos").tag(1)
+        }.environment(\.colorScheme, .dark).frame(width: 200))
+        let (_, darkBezel) = try control(.popupButton, in: dark)
+        #expect(abs(darkBezel.height - 22) <= 2)
+    }
+
+    @Test func theMenuStyleOpensItsOptionsWhenPressed() throws {
+        var menus: [[String]] = []
+        let screen = Screen(Picker("Vista", selection: .constant(1)) {
+            Text("Lista").tag(0)
+            Text("Iconos").tag(1)
+        }.frame(width: 200))
+        screen.hosting.optionMenuPresenter = { titles, _, _ in menus.append(titles) }
+        screen.settle()
+        let (_, bezel) = try control(.popupButton, in: screen)
+        screen.click(x: bezel.midX, y: bezel.midY)
+        #expect(menus == [["Lista", "Iconos"]])
+    }
+
+    @Test func theTintReachesTheSegmentedControl() throws {
+        let screen = Screen(Picker("Vista", selection: .constant(1)) {
+            Text("Lista").tag(0)
+            Text("Iconos").tag(1)
+        }.pickerStyle(.segmented).tint(.red).frame(width: 200))
+        let (track, _) = try control(.segmentedPicker, in: screen)
+        let tint = try #require(track.tint)
+        #expect(tint.red > tint.blue)
+    }
+}
+#endif

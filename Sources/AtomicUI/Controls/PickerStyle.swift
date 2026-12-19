@@ -76,6 +76,14 @@ public struct MenuPickerStyle: PickerStyle {
     public init() {}
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
+        #if os(macOS)
+        HStack(spacing: 8) {
+            configuration.label
+            // The titles come from the options themselves; the pop up button takes the width that is left.
+            configuration.content
+                ._optionMenu()
+        }
+        #else
         HStack(spacing: 8) {
             configuration.label
             // The titles come from the options themselves.
@@ -84,6 +92,7 @@ public struct MenuPickerStyle: PickerStyle {
             }
             ._optionMenu()
         }
+        #endif
     }
 }
 
@@ -92,6 +101,13 @@ public struct SegmentedPickerStyle: PickerStyle {
     public init() {}
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
+        #if os(macOS)
+        HStack(spacing: 8) {
+            configuration.label
+            configuration.content
+                ._segmentedChrome()
+        }
+        #else
         VStack(alignment: .leading, spacing: 4) {
             configuration.label
             HStack(spacing: 2) {
@@ -106,6 +122,7 @@ public struct SegmentedPickerStyle: PickerStyle {
                 }
             )
         }
+        #endif
     }
 }
 
