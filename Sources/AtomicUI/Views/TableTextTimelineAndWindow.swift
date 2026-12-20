@@ -4,6 +4,9 @@ import CoreGraphics
 #elseif canImport(AtomicGraphics)
 import AtomicGraphics
 #endif
+#if os(macOS)
+import AppKit
+#endif
 import AtomicCore
 
 // MARK: - Table Row Contents
@@ -240,7 +243,7 @@ public struct TouchBar<Content: View>: View {
 
 // MARK: - UtilityWindow, VSplitView, ViewThatFits, Viewpoint3D, and Volume Strategy
 /// A scene presenting a floating utility window (`SwiftUI.UtilityWindow`).
-public struct UtilityWindow<Content: View>: Scene {
+public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
     public var title: Text
     public var id: String?
     public var content: Content
@@ -251,11 +254,53 @@ public struct UtilityWindow<Content: View>: Scene {
         self.content = content()
     }
 
+    public init<S: StringProtocol>(_ title: S, id: String? = nil, @ViewBuilder content: () -> Content) {
+        self.title = Text(title)
+        self.id = id
+        self.content = content()
+    }
+
     public var body: some Scene {
         WindowGroup(title, id: id) {
             content
         }
     }
+
+    #if os(macOS)
+    @MainActor public func makeUtilityPanel() -> NSPanel {
+        let hostingView = NSHostingView(rootView: content)
+        let panel = NSPanel(
+            contentRect: NSRect(x: 200, y: 200, width: 320, height: 420),
+            styleMask: [.titled, .closable, .resizable, .utilityWindow],
+            backing: .buffered,
+            defer: false
+        )
+        panel.title = Self.plainString(title)
+        panel.isFloatingPanel = true
+        panel.hidesOnDeactivate = true
+        panel.isReleasedWhenClosed = false
+        hostingView.frame = NSRect(x: 0, y: 0, width: 320, height: 420)
+        panel.contentView = hostingView
+        return panel
+    }
+
+    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        let panel = makeUtilityPanel()
+        panel.orderFront(nil)
+        return [panel]
+    }
+
+    private static func plainString(_ text: Text) -> String {
+        switch text.storage {
+        case .verbatim(let value): return value
+        case .combined(let lhs, let rhs): return plainString(lhs) + plainString(rhs)
+        }
+    }
+    #elseif os(Windows)
+    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        []
+    }
+    #endif
 }
 
 /// A view arranging children vertically with split dividers (`SwiftUI.VSplitView`).

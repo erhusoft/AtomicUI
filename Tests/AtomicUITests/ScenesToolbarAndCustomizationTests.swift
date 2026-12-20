@@ -86,5 +86,28 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
         #expect(!customization[tab: "inbox"].isHidden)
         #expect(!customization[section: "tools"].isHidden)
     }
+
+    @Test func utilityWindowCreatesFloatingUtilityPanel() {
+        let scene = UtilityWindow("Inspector", id: "inspector") {
+            Text("Tools")
+        }
+        let panel = scene.makeUtilityPanel()
+        #expect(panel.title == "Inspector")
+        #expect(panel.styleMask.contains(.utilityWindow))
+        #expect(panel.isFloatingPanel)
+        #expect(panel.hidesOnDeactivate)
+    }
+
+    @Test func appStoragePersistsAndReadsFromUserDefaultsSuite() throws {
+        let suiteName = "atomic.tests.appstorage.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let storage = AppStorage(wrappedValue: "light", "theme", store: defaults)
+        #expect(storage.wrappedValue == "light")
+        storage.wrappedValue = "dark"
+        #expect(storage.wrappedValue == "dark")
+        #expect(defaults.string(forKey: "theme") == "dark")
+    }
 }
 #endif
