@@ -213,11 +213,21 @@ private struct ListRow: Identifiable {
     let move: ListRowMove?
 }
 
-private struct ListRowMove {
-    let group: Int
-    let source: AnyHashable
+private final class ListMoveGroup {
+    let token: Int
     let indices: [AnyHashable: Int]
     let perform: (IndexSet, Int) -> Void
+
+    init(token: Int, indices: [AnyHashable: Int], perform: @escaping (IndexSet, Int) -> Void) {
+        self.token = token
+        self.indices = indices
+        self.perform = perform
+    }
+}
+
+private struct ListRowMove {
+    let group: ListMoveGroup
+    let source: AnyHashable
 }
 
 extension ForEach {
@@ -287,14 +297,16 @@ private func listRows(of content: Any) -> (rows: [ListRow], usesRowStyling: Bool
     func visit(_ value: Any, inheritedTag: AnyHashable? = nil, kind: ListRow.Kind = .row) {
         if let collection = value as? any _ListForEach, kind == .row, let sources = collection.listRowSources {
             let action = collection.listMoveAction
-            let indices = action == nil ? [:] : Dictionary(
-                sources.enumerated().map { ($0.element.key, $0.offset) }, uniquingKeysWith: { first, _ in first })
-            let token = group
+            let moveGroup: ListMoveGroup? = action.map { perform in
+                let indices = Dictionary(
+                    sources.enumerated().map { ($0.element.key, $0.offset) },
+                    uniquingKeysWith: { first, _ in first }
+                )
+                return ListMoveGroup(token: group, indices: indices, perform: perform)
+            }
             group += 1
             for source in sources {
-                let move = action.map {
-                    ListRowMove(group: token, source: source.key, indices: indices, perform: $0)
-                }
+                let move = moveGroup.map { ListRowMove(group: $0, source: source.key) }
                 add(source.makeView, tag: source.tag ?? inheritedTag, as: kind, move: move)
             }
         } else if let sequence = value as? any _ViewSequence {
@@ -395,7 +407,7 @@ public struct _ListRows<Content: View>: View {
                         .foregroundStyle(.secondary)
                         .frame(width: 26, height: 24)
                         .accessibilityLabel("Reorder row")
-                        ._onDragSource { _DragPayload(items: [ListDrag(list: listIdentity, group: move.group, source: move.source)]) }
+                        ._onDragSource { _DragPayload(items: [ListDrag(list: listIdentity, group: move.group.token, source: move.source)]) }
                         ._pointerCursor(.openHand)
                 }
             }
@@ -432,8 +444,8 @@ private struct ListDropZones: View {
     }
 
     private func destination(_ payload: _DragPayload, edge: Edge) -> (source: Int, offset: Int)? {
-        guard let drag = payload.items.first as? ListDrag, drag.list == list, drag.group == move.group,
-              let source = move.indices[drag.source], let target = move.indices[move.source] else { return nil }
+        guard let drag = payload.items.first as? ListDrag, drag.list == list, drag.group == move.group.token,
+              let source = move.group.indices[drag.source], let target = move.group.indices[move.source] else { return nil }
         let offset = target + (edge == .bottom ? 1 : 0)
         guard offset != source, offset != source + 1 else { return nil }
         return (source, offset)
@@ -460,7 +472,7 @@ private struct ListDropZones: View {
                 moved: { _ in },
                 perform: { payload, _ in
                     guard let result = destination(payload, edge: edge) else { return false }
-                    move.perform(IndexSet(integer: result.source), result.offset)
+                    move.group.perform(IndexSet(integer: result.source), result.offset)
                     return true
                 }))
     }
