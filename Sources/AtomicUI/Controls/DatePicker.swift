@@ -572,13 +572,19 @@ struct _DatePickerCalendar: View {
 struct _DatePickerTime: View {
     let selection: Binding<Date>
     let bounds: _DateBounds
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let calendar = Calendar.current
+        let palette = _ControlPalette(scheme)
+        let dark = scheme == .dark
+        let cardFill = Color(white: dark ? 1 : 0, opacity: dark ? 0.06 : 0.04)
+        let badgeBg = Color(white: dark ? 1 : 0, opacity: dark ? 0.10 : 0.08)
         let date = selection.wrappedValue
         let hour = calendar.component(.hour, from: date)
         let minute = calendar.component(.minute, from: date)
-        func row(_ value: Int, _ component: Calendar.Component, _ count: Int) -> some View {
+
+        func row(_ title: String, _ value: Int, _ component: Calendar.Component, _ count: Int) -> some View {
             func move(_ step: Int) {
                 let current = selection.wrappedValue
                 let now = calendar.component(component, from: current)
@@ -589,18 +595,50 @@ struct _DatePickerTime: View {
                     selection.wrappedValue = bounds.clamped(moved)
                 }
             }
-            return HStack(spacing: 6) {
+            return HStack(spacing: 8) {
+                Text(title)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(palette.secondaryText)
+                    .frame(width: 44, alignment: .leading)
                 Text(String(format: "%02d", value))
-                    .frame(width: 28)
-                Button("-") { move(-1) }
-                Button("+") { move(1) }
+                    .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                    .frame(width: 34, height: 24)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(badgeBg))
+                Spacer(minLength: 4)
+                HStack(spacing: 4) {
+                    Button("-") { move(-1) }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    Button("+") { move(1) }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                }
             }
         }
-        return VStack(alignment: .leading, spacing: 6) {
-            row(hour, .hour, 24)
-            row(minute, .minute, 60)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: "clock")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundColor(palette.accent)
+                Text(String(format: "%02d:%02d", hour, minute))
+                    .font(.system(size: 20, weight: .semibold, design: .monospaced))
+                Spacer()
+                Text(date.formatted(date: .omitted, time: .shortened))
+                    .font(.system(size: 11))
+                    .foregroundColor(palette.secondaryText)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(RoundedRectangle(cornerRadius: 8).fill(cardFill))
+
+            VStack(alignment: .leading, spacing: 8) {
+                row("Hour", hour, .hour, 24)
+                row("Minute", minute, .minute, 60)
+            }
         }
         .padding(10)
+        .frame(width: 210)
     }
 }
 
