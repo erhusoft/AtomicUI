@@ -1,6 +1,7 @@
 import Foundation
 @_spi(Host) import AtomicCore
 #if os(macOS)
+import AppKit
 import AtomicRender
 #endif
 
@@ -47,6 +48,7 @@ public struct ColorPicker<Label: View>: View {
     }
 
     @Environment(\.labelsHidden) private var labelsHidden
+    @Environment(\.colorScheme) private var colorScheme
     @State private var showsPanel = false
 
     public var body: AnyView {
@@ -54,6 +56,10 @@ public struct ColorPicker<Label: View>: View {
         let supportsOpacity = supportsOpacity
         let showsPanel = $showsPanel
         let chosen = selection.wrappedValue
+        let dark = colorScheme == .dark
+        let wellFill = dark ? Color(white: 0.25) : Color.white
+        let wellBorder = dark ? Color(white: 1, opacity: 0.18) : Color(white: 0, opacity: 0.16)
+        let swatchBorder = dark ? Color(white: 0, opacity: 0.45) : Color(white: 0, opacity: 0.35)
         return AnyView(
             HStack(spacing: labelsHidden ? 0 : 8) {
                 _HideableLabel(label)
@@ -62,17 +68,17 @@ public struct ColorPicker<Label: View>: View {
                 } label: {
                     ZStack {
                         RoundedRectangle(cornerRadius: 6)
-                            .fill(Color.white)
+                            .fill(wellFill)
                             .overlay(
                                 RoundedRectangle(cornerRadius: 5.5)
-                                    .stroke(Color(white: 0, opacity: 0.16), lineWidth: 1)
+                                    .stroke(wellBorder, lineWidth: 1)
                                     .padding(0.5)
                             )
-                        RoundedRectangle(cornerRadius: 1.5)
+                        RoundedRectangle(cornerRadius: 2.5)
                             .fill(chosen)
                             .overlay(
-                                RoundedRectangle(cornerRadius: 1.5)
-                                    .stroke(Color(white: 0, opacity: 0.35), lineWidth: 1)
+                                RoundedRectangle(cornerRadius: 2.5)
+                                    .stroke(swatchBorder, lineWidth: 1)
                                     .padding(0.5)
                             )
                             .padding(3)
@@ -137,11 +143,55 @@ struct _ColorPickerPanel: View {
             if supportsOpacity {
                 component("Opacity", \.opacity)
             }
+            #if os(macOS)
+            Divider()
+            Button("Show Colors…") {
+                let initialColor = selection.wrappedValue
+                let allowOpacity = supportsOpacity
+                nonisolated(unsafe) let targetBinding = selection
+                MainActor.assumeIsolated {
+                    _NativeColorPanelBridge.shared.present(
+                        initial: initialColor,
+                        supportsOpacity: allowOpacity
+                    ) { updated in
+                        targetBinding.wrappedValue = updated
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .center)
+            #endif
         }
         .padding(10)
         .frame(width: 240)
     }
 }
+
+#if os(macOS)
+@MainActor private final class _NativeColorPanelBridge: NSObject {
+    static let shared = _NativeColorPanelBridge()
+    private var onChange: ((Color) -> Void)?
+
+    func present(initial: Color, supportsOpacity: Bool, onChange: @escaping (Color) -> Void) {
+        self.onChange = onChange
+        let panel = NSColorPanel.shared
+        panel.showsAlpha = supportsOpacity
+        panel.color = NSColor(srgbRed: initial.red, green: initial.green, blue: initial.blue, alpha: initial.opacity)
+        panel.setTarget(self)
+        panel.setAction(#selector(colorDidChange(_:)))
+        panel.orderFront(nil)
+    }
+
+    @objc private func colorDidChange(_ sender: NSColorPanel) {
+        guard let rgb = sender.color.usingColorSpace(.sRGB) else { return }
+        onChange?(Color(
+            red: Double(rgb.redComponent),
+            green: Double(rgb.greenComponent),
+            blue: Double(rgb.blueComponent),
+            opacity: Double(rgb.alphaComponent)
+        ))
+    }
+}
+#endif
 
 // MARK: - ControlGroup Styles & Protocol
 

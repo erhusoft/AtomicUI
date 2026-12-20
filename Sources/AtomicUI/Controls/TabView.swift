@@ -70,10 +70,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
             .frame(height: tabHeight)
             .background(
                 ZStack {
-                    if !dark {
-                        RoundedRectangle(cornerRadius: 6)
-                            .fill(Color(white: 0.96))
-                    }
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(dark ? Color(white: 0.165) : Color(white: 0.96))
                     _NativeControlBezel(RenderControl(
                         .segmentedPicker, size: controlSize.renderSize,
                         segments: max(1, pages.count), selectedSegment: current))
