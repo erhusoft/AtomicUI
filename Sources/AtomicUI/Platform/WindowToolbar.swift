@@ -82,6 +82,7 @@ import AtomicGraph
         let size = host.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
         host.frame.size = NSSize(width: ceil(size.width), height: ceil(size.height))
         host.layout()
+        host.needsDisplay = true
     }
 
     func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,

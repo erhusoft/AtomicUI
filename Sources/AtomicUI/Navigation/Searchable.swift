@@ -20,6 +20,7 @@ struct _ToolbarSearchField: View {
             TextField(text: text, prompt: prompt) { EmptyView() }
                 .textFieldStyle(.plain)
                 .font(.system(size: 12))
+                .frame(maxWidth: .infinity)
             if !text.wrappedValue.isEmpty {
                 Button {
                     text.wrappedValue = ""

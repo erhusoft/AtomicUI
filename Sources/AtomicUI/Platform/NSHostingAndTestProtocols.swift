@@ -386,6 +386,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         true
     }
 
+    open override var mouseDownCanMoveWindow: Bool {
+        window?.contentView === self
+    }
+
     open override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         // A click with Control is a secondary click.
