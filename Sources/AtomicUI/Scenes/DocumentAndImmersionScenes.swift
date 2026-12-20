@@ -105,16 +105,36 @@ public struct DismissImmersiveSpaceAction: Sendable {
 
 /// An action that creates a new document (`SwiftUI.NewDocumentAction`).
 public struct NewDocumentAction: Sendable {
-    public init() {}
+    private let handler: (@Sendable () -> Void)?
 
-    public func callAsFunction() {}
+    public init() {
+        self.handler = nil
+    }
+
+    public init(action: @escaping @Sendable () -> Void) {
+        self.handler = action
+    }
+
+    public func callAsFunction() {
+        handler?()
+    }
 }
 
 /// An action that opens an existing document (`SwiftUI.OpenDocumentAction`).
 public struct OpenDocumentAction: Sendable {
-    public init() {}
+    private let handler: (@Sendable (URL) -> Void)?
 
-    public func callAsFunction(at url: URL) {}
+    public init() {
+        self.handler = nil
+    }
+
+    public init(action: @escaping @Sendable (URL) -> Void) {
+        self.handler = action
+    }
+
+    public func callAsFunction(at url: URL) {
+        handler?(url)
+    }
 }
 
 /// A button that creates a new document (`SwiftUI.NewDocumentButton`).

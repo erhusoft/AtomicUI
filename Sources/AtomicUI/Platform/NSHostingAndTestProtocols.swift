@@ -77,6 +77,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             }
             rendererHost?.invalidateProperties(.rootView, mayDeferUpdate: false)
             #if os(macOS)
+            renderPassFresh = false
             needsLayout = true
             #endif
         }
@@ -150,6 +151,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         host.onUpdateCallback = { [weak self] in
             guard let self else { return }
             #if os(macOS)
+            self.renderPassFresh = false
             self.needsLayout = true
             #elseif os(Windows)
             self.needsDisplay = true
@@ -172,6 +174,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// What is drawn now: the display list, or a step on the way to it.
     private(set) var presentedItems: [DisplayListItem] = []
+    private var renderPassFresh = false
 
     #if os(macOS)
     private let hostingAccessibility = HostingAccessibility()
@@ -767,6 +770,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         if updateWindowTitlebarHeight() { renderer.render(at: Time(seconds: 0)) { _ in } }
         updateHelpTags()
         updateDropTypes()
+        renderPassFresh = !animator.isAnimating
         #endif
     }
 
@@ -837,7 +841,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     open override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        renderPass()
+        if !renderPassFresh || needsLayout || presentedItems.isEmpty {
+            renderPass()
+        }
+        renderPassFresh = false
         #if os(macOS)
         guard let nsContext = NSGraphicsContext.current else { return }
         let cgContext = nsContext.cgContext

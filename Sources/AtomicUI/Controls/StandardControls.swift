@@ -149,7 +149,10 @@ struct _ColorPickerPanel: View {
 public struct CompactMenuControlGroupStyle: ControlGroupStyle {
     public init() {}
     public func makeBody(configuration: ControlGroupStyleConfiguration) -> some View {
-        configuration.content
+        HStack(spacing: 4) {
+            configuration.content
+        }
+        .controlSize(.small)
     }
 }
 
@@ -157,7 +160,9 @@ public struct CompactMenuControlGroupStyle: ControlGroupStyle {
 public struct MenuControlGroupStyle: ControlGroupStyle {
     public init() {}
     public func makeBody(configuration: ControlGroupStyleConfiguration) -> some View {
-        configuration.content
+        HStack(spacing: 6) {
+            configuration.content
+        }
     }
 }
 
@@ -165,7 +170,10 @@ public struct MenuControlGroupStyle: ControlGroupStyle {
 public struct NavigationControlGroupStyle: ControlGroupStyle {
     public init() {}
     public func makeBody(configuration: ControlGroupStyleConfiguration) -> some View {
-        configuration.content
+        HStack(spacing: 2) {
+            configuration.content
+        }
+        .buttonStyle(.borderless)
     }
 }
 
@@ -173,7 +181,12 @@ public struct NavigationControlGroupStyle: ControlGroupStyle {
 public struct PaletteControlGroupStyle: ControlGroupStyle {
     public init() {}
     public func makeBody(configuration: ControlGroupStyleConfiguration) -> some View {
-        configuration.content
+        HStack(spacing: 6) {
+            configuration.content
+        }
+        .padding(.horizontal, 6)
+        .padding(.vertical, 4)
+        .background(_WithControlPalette { RoundedRectangle(cornerRadius: 6).fill($0.subtle) })
     }
 }
 

@@ -7,7 +7,17 @@ import AtomicCore
 public struct AccessoryBarButtonStyle: ButtonStyle {
     public init() {}
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        configuration.label
+        _WithControlPalette { palette in
+            configuration.label
+                .font(.system(size: 12))
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(configuration.isPressed ? palette.pressedButton : Color.clear)
+                )
+        }
+        .opacity(configuration.isPressed ? 0.85 : 1.0)
     }
 }
 
@@ -15,7 +25,17 @@ public struct AccessoryBarButtonStyle: ButtonStyle {
 public struct AccessoryBarActionButtonStyle: ButtonStyle {
     public init() {}
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        configuration.label
+        _WithControlPalette { palette in
+            configuration.label
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(palette.accent)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 5)
+                        .fill(configuration.isPressed ? palette.subtle : Color.clear)
+                )
+        }
     }
 }
 
