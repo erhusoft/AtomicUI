@@ -4,6 +4,8 @@ import AtomicCore
 public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View {
     @Environment(\.pickerStyle) private var pickerStyle: any PickerStyle
     @Binding private var selection: SelectionValue
+    @State private var pressedOption: AnyHashable?
+    @State private var hoveredOption: AnyHashable?
     private let label: Label
     private let content: Content
 
@@ -34,8 +36,18 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
             content: PickerStyleConfiguration.Content(content),
             selectedTitle: title
         )
-        let choices = _OptionSelection(selected: AnyHashable(selection)) { tag in
+        var choices = _OptionSelection(selected: AnyHashable(selection)) { tag in
             if let value = tag.base as? SelectionValue { selection = value }
+        }
+        choices.pressed = pressedOption
+        choices.hovered = hoveredOption
+        choices.press = { tag, inside in
+            if inside { pressedOption = tag }
+            else if pressedOption == tag { pressedOption = nil }
+        }
+        choices.hover = { tag, inside in
+            if inside { hoveredOption = tag }
+            else if hoveredOption == tag { hoveredOption = nil }
         }
         return AnyView(pickerStyle.makeBody(configuration: config))._optionSelection(choices)
     }

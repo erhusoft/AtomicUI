@@ -689,6 +689,7 @@ public struct DisclosureGroup<Label: View, Content: View>: View {
                     }
                 }
                 .buttonStyle(.plain)
+                ._controlHoverHighlight()
                 if expanded.wrappedValue {
                     VStack {
                         content

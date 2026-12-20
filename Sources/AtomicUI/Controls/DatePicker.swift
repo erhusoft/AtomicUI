@@ -161,7 +161,6 @@ public struct DatePicker<Label: View>: View {
     public let displayedComponents: DatePickerComponents
     private let bounds: _DateBounds
     @Environment(\.datePickerStyle) private var style
-    @Environment(\.controlSize) private var controlSize
     @Environment(\.labelsHidden) private var labelsHidden
     @State private var showsCalendar = false
     @State private var showsTime = false
@@ -230,7 +229,6 @@ public struct DatePicker<Label: View>: View {
         }
         #if os(macOS)
         let showsStepper = !(style is FieldDatePickerStyle)
-        let stepperSize = controlSize.stepperSize
         let components = displayedComponents
         func step(_ amount: Int) {
             let component: Calendar.Component = components.contains(.date) ? .day : .minute
@@ -248,6 +246,7 @@ public struct DatePicker<Label: View>: View {
                                 showsCalendar.wrappedValue = true
                             }
                             .buttonStyle(.plain)
+                            ._controlHoverHighlight()
                             .popover(isPresented: showsCalendar) {
                                 _DatePickerCalendar(selection: selection, bounds: bounds) {
                                     showsCalendar.wrappedValue = false
@@ -262,6 +261,7 @@ public struct DatePicker<Label: View>: View {
                                 showsTime.wrappedValue = true
                             }
                             .buttonStyle(.plain)
+                            ._controlHoverHighlight()
                             .popover(isPresented: showsTime) {
                                 _DatePickerTime(selection: selection, bounds: bounds)
                             }
@@ -273,14 +273,7 @@ public struct DatePicker<Label: View>: View {
                     .frame(height: showsStepper ? 24 : 21)
                     .background(_NativeControlBezel(RenderControl(.textField)))
                     if showsStepper {
-                        _NativeControlBezel(RenderControl(
-                            .stepper,
-                            size: controlSize == .large || controlSize == .extraLarge ? .regular : controlSize.renderSize))
-                            .frame(width: stepperSize.width, height: stepperSize.height)
-                            .overlay(VStack(spacing: 0) {
-                                Color.clear._onPress { step(1) }
-                                Color.clear._onPress { step(-1) }
-                            })
+                        _InteractiveStepper(step: step)
                     }
                 }
             }
@@ -483,6 +476,7 @@ struct _DatePickerCalendar: View {
                     }
                 }
                 .buttonStyle(.plain)
+                ._controlHoverHighlight()
                 .layoutPriority(1)
 
                 Spacer(minLength: 8)
@@ -492,10 +486,12 @@ struct _DatePickerCalendar: View {
                         .font(.system(size: 18, weight: .regular))
                         .foregroundColor(palette.accent)
                         .buttonStyle(.plain)
+                        ._controlHoverHighlight()
                     Button("›") { turned.wrappedValue += stepMonths }
                         .font(.system(size: 18, weight: .regular))
                         .foregroundColor(palette.accent)
                         .buttonStyle(.plain)
+                        ._controlHoverHighlight()
                 }
             }
             .padding(.horizontal, 4)
@@ -519,6 +515,7 @@ struct _DatePickerCalendar: View {
                                 )
                         }
                         .buttonStyle(.plain)
+                        ._controlHoverHighlight()
                     }
                 }
                 .padding(.vertical, 6)
@@ -557,6 +554,7 @@ struct _DatePickerCalendar: View {
                                     .frame(width: 30, height: 30)
                             }
                             .buttonStyle(.plain)
+                            ._controlHoverHighlight()
                             .disabled(!allowed)
                         }
                     }
@@ -736,6 +734,7 @@ struct _MultiDatePickerCalendar: View {
                     }
                 }
                 .buttonStyle(.plain)
+                ._controlHoverHighlight()
                 .layoutPriority(1)
 
                 Spacer(minLength: 8)
@@ -745,10 +744,12 @@ struct _MultiDatePickerCalendar: View {
                         .font(.system(size: 18, weight: .regular))
                         .foregroundColor(palette.accent)
                         .buttonStyle(.plain)
+                        ._controlHoverHighlight()
                     Button("›") { turned.wrappedValue += stepMonths }
                         .font(.system(size: 18, weight: .regular))
                         .foregroundColor(palette.accent)
                         .buttonStyle(.plain)
+                        ._controlHoverHighlight()
                 }
             }
             .padding(.horizontal, 4)
@@ -772,6 +773,7 @@ struct _MultiDatePickerCalendar: View {
                                 )
                         }
                         .buttonStyle(.plain)
+                        ._controlHoverHighlight()
                     }
                 }
                 .padding(.vertical, 6)
@@ -811,6 +813,7 @@ struct _MultiDatePickerCalendar: View {
                                     .frame(width: 30, height: 30)
                             }
                             .buttonStyle(.plain)
+                            ._controlHoverHighlight()
                         }
                     }
                 }

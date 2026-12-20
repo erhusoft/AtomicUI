@@ -297,3 +297,25 @@ struct _DialogButtonStyle: ButtonStyle {
         .opacity(configuration.isPressed ? 0.85 : 1.0)
     }
 }
+
+private struct ControlHoverHighlight: ViewModifier {
+    @Environment(\.isEnabled) private var enabled
+    @Environment(\.colorScheme) private var scheme
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
+        content.background {
+            if enabled && hovered {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(Color(white: scheme == .dark ? 1 : 0, opacity: 0.07))
+            }
+        }
+        .onHover { hovered = $0 }
+    }
+}
+
+extension View {
+    func _controlHoverHighlight() -> some View {
+        modifier(ControlHoverHighlight())
+    }
+}

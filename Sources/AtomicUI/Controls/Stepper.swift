@@ -39,22 +39,15 @@ public struct Stepper<Label: View>: View {
     public var body: some View {
         #if os(macOS)
         // On the Mac the label is followed by the native pair of arrows, and the stepper takes no more room.
-        let size = controlSize.stepperSize
         let value = _value, bounds = bounds, step = step
         HStack(spacing: labelsHidden ? 0 : 8) {
             _HideableLabel(label)
-            // There is no large stepper: a large one is the regular one.
-            _NativeControlBezel(RenderControl(.stepper, size: controlSize == .large || controlSize == .extraLarge ? .regular : controlSize.renderSize))
-                .frame(width: size.width, height: size.height)
-                .overlay(VStack(spacing: 0) {
-                    // The upper arrow goes up a step, the lower one down, within the bounds.
-                    Color.clear._onPress {
-                        if value.wrappedValue <= bounds.upperBound - step { value.wrappedValue += step }
-                    }
-                    Color.clear._onPress {
-                        if value.wrappedValue >= bounds.lowerBound + step { value.wrappedValue -= step }
-                    }
-                })
+            _InteractiveStepper { direction in
+                let (next, overflow) = direction > 0
+                    ? value.wrappedValue.addingReportingOverflow(step)
+                    : value.wrappedValue.subtractingReportingOverflow(step)
+                if !overflow, bounds.contains(next) { value.wrappedValue = next }
+            }
         }
         #else
         portableBody
@@ -103,6 +96,30 @@ public struct Stepper<Label: View>: View {
 }
 
 #if os(macOS)
+struct _InteractiveStepper: View {
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.colorScheme) private var scheme
+    @State private var pressed: Int?
+    let step: (Int) -> Void
+
+    var body: some View {
+        let size = controlSize.stepperSize
+        let renderingSize = controlSize == .large || controlSize == .extraLarge ? .regular : controlSize.renderSize
+        _NativeControlBezel(RenderControl(.stepper, size: renderingSize, isPressed: pressed != nil))
+            .frame(width: size.width, height: size.height)
+            .overlay(VStack(spacing: 0) {
+                arrow(1)
+                arrow(-1)
+            })
+    }
+
+    private func arrow(_ direction: Int) -> some View {
+        Color(white: scheme == .dark ? 1 : 0, opacity: pressed == direction ? 0.14 : 0)
+            ._onPress(pressing: { inside in pressed = inside ? direction : nil }) { step(direction) }
+            ._controlHoverHighlight()
+    }
+}
+
 extension ControlSize {
     /// The size of a stepper's pair of arrows, as on the Mac. Its label keeps the body font at every size.
     var stepperSize: (width: Double, height: Double) {
