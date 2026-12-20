@@ -180,7 +180,29 @@ struct _ColorPickerPanel: View {
                 Text("Colors")
                     .font(.system(size: 13, weight: .semibold))
                 Spacer()
+                #if os(macOS)
+                Button {
+                    let initialColor = selection.wrappedValue
+                    let allowOpacity = supportsOpacity
+                    nonisolated(unsafe) let target = selection
+                    MainActor.assumeIsolated {
+                        _NativeColorPanelBridge.shared.present(
+                            initial: initialColor,
+                            supportsOpacity: allowOpacity
+                        ) { updated in
+                            target.wrappedValue = updated
+                        }
+                    }
+                } label: {
+                    Image(systemName: "paintpalette")
+                        .font(.system(size: 13))
+                        .foregroundColor(.accentColor)
+                }
+                .buttonStyle(.plain)
+                .help("Show Colors Panel…")
+                #else
                 Color.clear.frame(width: 16, height: 16)
+                #endif
             }
 
             // Segmented Mode Picker: Grid | Spectrum | Sliders
@@ -397,6 +419,33 @@ private func _hsbColor(hue: Double, saturation: Double, brightness: Double) -> C
     }
     return Color(red: r, green: g, blue: b)
 }
+
+#if os(macOS)
+@MainActor private final class _NativeColorPanelBridge: NSObject {
+    static let shared = _NativeColorPanelBridge()
+    private var onChange: ((Color) -> Void)?
+
+    func present(initial: Color, supportsOpacity: Bool, onChange: @escaping (Color) -> Void) {
+        self.onChange = onChange
+        let panel = NSColorPanel.shared
+        panel.showsAlpha = supportsOpacity
+        panel.color = NSColor(srgbRed: initial.red, green: initial.green, blue: initial.blue, alpha: initial.opacity)
+        panel.setTarget(self)
+        panel.setAction(#selector(colorDidChange(_:)))
+        panel.orderFront(nil)
+    }
+
+    @objc private func colorDidChange(_ sender: NSColorPanel) {
+        guard let rgb = sender.color.usingColorSpace(.sRGB) else { return }
+        onChange?(Color(
+            red: Double(rgb.redComponent),
+            green: Double(rgb.greenComponent),
+            blue: Double(rgb.blueComponent),
+            opacity: Double(rgb.alphaComponent)
+        ))
+    }
+}
+#endif
 
 // MARK: - ControlGroup Styles & Protocol
 
