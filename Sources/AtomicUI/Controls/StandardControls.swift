@@ -368,13 +368,28 @@ public struct ContentUnavailableView<LabelView: View, Description: View, Actions
         self.actions = EmptyView()
     }
 
+    @Environment(\.colorScheme) private var colorScheme
+
     public var body: AnyView {
-        AnyView(
-            VStack {
+        let secondary = colorScheme == .dark
+            ? Color(white: 1, opacity: 0.50)
+            : Color(white: 0, opacity: 0.50)
+        return AnyView(
+            VStack(spacing: 10) {
                 label
-                description
-                actions
+                    .labelStyle(.titleOnly)
+                    .font(.system(size: 26, weight: .bold))
+                    .foregroundColor(secondary)
+                if Description.self != EmptyView.self {
+                    description
+                        .font(.system(size: 13))
+                        .foregroundColor(secondary)
+                }
+                if Actions.self != EmptyView.self {
+                    actions
+                }
             }
+            .padding(.bottom, 40)
         )
     }
 }

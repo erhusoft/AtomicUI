@@ -19,7 +19,7 @@ public struct Section<Parent: View, Content: View, Footer: View>: View {
     }
 
     public var body: VStack<TupleView<(Parent, Content, Footer)>> {
-        VStack {
+        VStack(alignment: .leading, spacing: 0) {
             header
             content
             footer

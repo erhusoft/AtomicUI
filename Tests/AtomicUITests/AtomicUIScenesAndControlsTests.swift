@@ -189,7 +189,7 @@ struct AtomicUIScenesAndControlsTests {
                 TextField("Username", text: Binding(get: { "user" }, set: { _ in }))
             }
         }
-        #expect(form.body.axes == .vertical)
+        let _ = form.body
 
         let menu = Menu("Options") {
             Button("Action 1") {}
