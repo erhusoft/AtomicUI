@@ -104,17 +104,36 @@ private let colorPickerPalette: [Color] = [
     Color(red: 1, green: 1, blue: 1), Color(red: 0.35, green: 0.78, blue: 0.98),
 ]
 
-/// A palette and a slider for each component of the selection.
+/// Apple-style SwiftUI `Colors` popover with Grid, Spectrum, Sliders, Opacity, Eyedropper, and saved swatches.
 struct _ColorPickerPanel: View {
     let selection: Binding<Color>
     let supportsOpacity: Bool
+    @State private var mode = 2 // 0: Grid, 1: Spectrum, 2: Sliders
+    @State private var customSwatches: [Color] = []
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let selection = selection
-        func component(_ title: String, _ path: WritableKeyPath<Color, Double>) -> some View {
-            HStack(spacing: 8) {
+        let supportsOpacity = supportsOpacity
+        let chosen = selection.wrappedValue
+        let dark = colorScheme == .dark
+        let secondary = Color(white: dark ? 1 : 0, opacity: dark ? 0.58 : 0.52)
+        let badgeBg = Color(white: dark ? 1 : 0, opacity: dark ? 0.10 : 0.08)
+
+        func hexString(_ c: Color) -> String {
+            let r = Int((min(1, max(0, c.red)) * 255).rounded())
+            let g = Int((min(1, max(0, c.green)) * 255).rounded())
+            let b = Int((min(1, max(0, c.blue)) * 255).rounded())
+            return String(format: "#%02X%02X%02X", r, g, b)
+        }
+
+        func component(_ title: String, _ path: WritableKeyPath<Color, Double>, showByte: Bool = true) -> some View {
+            let val = selection.wrappedValue[keyPath: path]
+            return HStack(spacing: 8) {
                 Text(title)
-                    .frame(width: 56, alignment: .leading)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(secondary)
+                    .frame(width: 48, alignment: .leading)
                 Slider(value: Binding(
                     get: { selection.wrappedValue[keyPath: path] },
                     set: { value in
@@ -122,76 +141,262 @@ struct _ColorPickerPanel: View {
                         color[keyPath: path] = min(1, max(0, value))
                         selection.wrappedValue = color
                     }))
+                Text(showByte ? "\(Int((val * 255).rounded()))" : "\(Int((val * 100).rounded()))%")
+                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .frame(width: 38, height: 20)
+                    .background(RoundedRectangle(cornerRadius: 5).fill(badgeBg))
             }
         }
-        return VStack(alignment: .leading, spacing: 8) {
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 6), count: 6), spacing: 6) {
-                ForEach(Array(colorPickerPalette.enumerated()), id: \.offset) { _, color in
-                    Button {
-                        var chosen = color
-                        if supportsOpacity { chosen.opacity = selection.wrappedValue.opacity }
-                        selection.wrappedValue = chosen
-                    } label: {
-                        Circle().fill(color).frame(width: 22, height: 22)
+
+        let allSwatches = colorPickerPalette + customSwatches
+
+        return VStack(alignment: .leading, spacing: 10) {
+            // Header: Eyedropper + "Colors"
+            HStack {
+                #if os(macOS)
+                Button {
+                    let allowOpacity = supportsOpacity
+                    nonisolated(unsafe) let target = selection
+                    MainActor.assumeIsolated {
+                        let sampler = NSColorSampler()
+                        sampler.show { sampled in
+                            guard let rgb = sampled?.usingColorSpace(.sRGB) else { return }
+                            target.wrappedValue = Color(
+                                red: Double(rgb.redComponent),
+                                green: Double(rgb.greenComponent),
+                                blue: Double(rgb.blueComponent),
+                                opacity: allowOpacity ? Double(rgb.alphaComponent) : 1.0
+                            )
+                        }
                     }
-                    .buttonStyle(.plain)
+                } label: {
+                    Image(systemName: "eyedropper")
+                        .font(.system(size: 13))
+                        .foregroundColor(.accentColor)
+                }
+                .buttonStyle(.plain)
+                #endif
+                Spacer()
+                Text("Colors")
+                    .font(.system(size: 13, weight: .semibold))
+                Spacer()
+                Color.clear.frame(width: 16, height: 16)
+            }
+
+            // Segmented Mode Picker: Grid | Spectrum | Sliders
+            Picker("Mode", selection: $mode) {
+                Text("Grid").tag(0)
+                Text("Spectrum").tag(1)
+                Text("Sliders").tag(2)
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+
+            // Active Mode Content
+            if mode == 0 {
+                _ColorGridPickerView(selection: selection, supportsOpacity: supportsOpacity)
+            } else if mode == 1 {
+                _ColorSpectrumPickerView(selection: selection, supportsOpacity: supportsOpacity)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    component("Red", \.red)
+                    component("Green", \.green)
+                    component("Blue", \.blue)
+                    HStack {
+                        Text("Display P3 Hex")
+                            .font(.system(size: 11))
+                            .foregroundColor(secondary)
+                        Spacer()
+                        Text(hexString(chosen))
+                            .font(.system(size: 11, weight: .medium, design: .monospaced))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(RoundedRectangle(cornerRadius: 5).fill(badgeBg))
+                    }
                 }
             }
-            component("Red", \.red)
-            component("Green", \.green)
-            component("Blue", \.blue)
+
             if supportsOpacity {
-                component("Opacity", \.opacity)
+                Divider()
+                component("Opacity", \.opacity, showByte: false)
             }
-            #if os(macOS)
+
             Divider()
-            Button("Show Colors…") {
-                let initialColor = selection.wrappedValue
-                let allowOpacity = supportsOpacity
-                nonisolated(unsafe) let targetBinding = selection
-                MainActor.assumeIsolated {
-                    _NativeColorPanelBridge.shared.present(
-                        initial: initialColor,
-                        supportsOpacity: allowOpacity
-                    ) { updated in
-                        targetBinding.wrappedValue = updated
+
+            // Bottom Tray: Large selected swatch + favorite color circles + '+' button
+            HStack(alignment: .top, spacing: 10) {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(chosen)
+                    .frame(width: 44, height: 44)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(Color(white: dark ? 1 : 0, opacity: 0.18), lineWidth: 1)
+                    )
+
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(20), spacing: 6), count: 6), spacing: 6) {
+                    ForEach(Array(allSwatches.enumerated()), id: \.offset) { _, color in
+                        Button {
+                            var picked = color
+                            if supportsOpacity { picked.opacity = selection.wrappedValue.opacity }
+                            selection.wrappedValue = picked
+                        } label: {
+                            Circle()
+                                .fill(color)
+                                .frame(width: 18, height: 18)
+                                .overlay(
+                                    Circle().stroke(Color(white: dark ? 1 : 0, opacity: 0.15), lineWidth: 0.75)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if customSwatches.count < 6 {
+                        Button {
+                            customSwatches.append(chosen)
+                        } label: {
+                            ZStack {
+                                Circle().fill(badgeBg).frame(width: 18, height: 18)
+                                Image(systemName: "plus")
+                                    .font(.system(size: 10, weight: .semibold))
+                            }
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .center)
-            #endif
         }
-        .padding(10)
-        .frame(width: 240)
+        .padding(12)
+        .frame(width: 268)
     }
 }
 
-#if os(macOS)
-@MainActor private final class _NativeColorPanelBridge: NSObject {
-    static let shared = _NativeColorPanelBridge()
-    private var onChange: ((Color) -> Void)?
+/// 10×5 Apple-style color grid (grayscale row + 4 hue/brightness bands).
+private struct _ColorGridPickerView: View {
+    let selection: Binding<Color>
+    let supportsOpacity: Bool
 
-    func present(initial: Color, supportsOpacity: Bool, onChange: @escaping (Color) -> Void) {
-        self.onChange = onChange
-        let panel = NSColorPanel.shared
-        panel.showsAlpha = supportsOpacity
-        panel.color = NSColor(srgbRed: initial.red, green: initial.green, blue: initial.blue, alpha: initial.opacity)
-        panel.setTarget(self)
-        panel.setAction(#selector(colorDidChange(_:)))
-        panel.orderFront(nil)
-    }
+    private static let rows: [[Color]] = {
+        var result: [[Color]] = []
+        // Row 0: grayscale from white to black
+        result.append((0..<10).map { i in
+            let w = 1.0 - Double(i) / 9.0
+            return Color(red: w, green: w, blue: w)
+        })
+        // Rows 1..4: hue spectrum at varying saturation & brightness
+        let bands: [(Double, Double)] = [(0.45, 1.0), (0.85, 1.0), (1.0, 0.85), (1.0, 0.55)]
+        for (sat, bri) in bands {
+            result.append((0..<10).map { i in
+                _hsbColor(hue: Double(i) / 10.0, saturation: sat, brightness: bri)
+            })
+        }
+        return result
+    }()
 
-    @objc private func colorDidChange(_ sender: NSColorPanel) {
-        guard let rgb = sender.color.usingColorSpace(.sRGB) else { return }
-        onChange?(Color(
-            red: Double(rgb.redComponent),
-            green: Double(rgb.greenComponent),
-            blue: Double(rgb.blueComponent),
-            opacity: Double(rgb.alphaComponent)
-        ))
+    var body: some View {
+        let selection = selection
+        let supportsOpacity = supportsOpacity
+        VStack(spacing: 2) {
+            ForEach(Array(Self.rows.enumerated()), id: \.offset) { _, row in
+                HStack(spacing: 2) {
+                    ForEach(Array(row.enumerated()), id: \.offset) { _, color in
+                        Button {
+                            var picked = color
+                            if supportsOpacity { picked.opacity = selection.wrappedValue.opacity }
+                            selection.wrappedValue = picked
+                        } label: {
+                            Rectangle()
+                                .fill(color)
+                                .frame(width: 22, height: 22)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .cornerRadius(6)
     }
 }
-#endif
+
+/// Interactive 2D rainbow spectrum matching Apple's Spectrum color picker tab.
+private struct _ColorSpectrumPickerView: View {
+    let selection: Binding<Color>
+    let supportsOpacity: Bool
+    @State private var marker = LayoutPoint(x: 120, y: 75)
+
+    var body: some View {
+        let selection = selection
+        let supportsOpacity = supportsOpacity
+        let marker = $marker
+        let width = 244.0
+        let height = 148.0
+
+        func colorAt(_ pt: LayoutPoint) -> Color {
+            let nx = min(1, max(0, pt.x / width))
+            let ny = min(1, max(0, pt.y / height))
+            let hue = ny
+            let sat = nx < 0.5 ? (nx * 2.0) : 1.0
+            let bri = nx < 0.5 ? 1.0 : max(0.05, 1.0 - (nx - 0.5) * 2.0)
+            var c = _hsbColor(hue: hue, saturation: sat, brightness: bri)
+            if supportsOpacity { c.opacity = selection.wrappedValue.opacity }
+            return c
+        }
+
+        return ZStack(alignment: .topLeading) {
+            Canvas { context, size in
+                let cols = 24
+                let rows = 16
+                let cw = size.width / Double(cols)
+                let ch = size.height / Double(rows)
+                for r in 0..<rows {
+                    let ny = (Double(r) + 0.5) / Double(rows)
+                    for c in 0..<cols {
+                        let nx = (Double(c) + 0.5) / Double(cols)
+                        let sat = nx < 0.5 ? (nx * 2.0) : 1.0
+                        let bri = nx < 0.5 ? 1.0 : max(0.05, 1.0 - (nx - 0.5) * 2.0)
+                        let cell = Path(LayoutRect(x: Double(c) * cw, y: Double(r) * ch, width: cw + 0.8, height: ch + 0.8))
+                        context.fill(cell, with: .color(_hsbColor(hue: ny, saturation: sat, brightness: bri)))
+                    }
+                }
+            }
+            .frame(width: width, height: height)
+            .cornerRadius(8)
+
+            Circle()
+                .stroke(Color.white, lineWidth: 2)
+                .frame(width: 14, height: 14)
+                .overlay(Circle().stroke(Color.black.opacity(0.6), lineWidth: 1))
+                .offset(x: marker.wrappedValue.x - 7, y: marker.wrappedValue.y - 7)
+        }
+        .frame(width: width, height: height)
+        .gesture(
+            DragGesture(minimumDistance: 0).onChanged { value in
+                let pt = LayoutPoint(
+                    x: min(width, max(0, value.location.x)),
+                    y: min(height, max(0, value.location.y))
+                )
+                marker.wrappedValue = pt
+                selection.wrappedValue = colorAt(pt)
+            }
+        )
+    }
+}
+
+private func _hsbColor(hue: Double, saturation: Double, brightness: Double) -> Color {
+    let h = ((hue.truncatingRemainder(dividingBy: 1.0)) + 1.0).truncatingRemainder(dividingBy: 1.0) * 6.0
+    let sector = Int(h)
+    let f = h - Double(sector)
+    let p = brightness * (1.0 - saturation)
+    let q = brightness * (1.0 - saturation * f)
+    let t = brightness * (1.0 - saturation * (1.0 - f))
+    let (r, g, b): (Double, Double, Double) = switch sector % 6 {
+    case 0: (brightness, t, p)
+    case 1: (q, brightness, p)
+    case 2: (p, brightness, t)
+    case 3: (p, q, brightness)
+    case 4: (t, p, brightness)
+    default: (brightness, p, q)
+    }
+    return Color(red: r, green: g, blue: b)
+}
 
 // MARK: - ControlGroup Styles & Protocol
 
