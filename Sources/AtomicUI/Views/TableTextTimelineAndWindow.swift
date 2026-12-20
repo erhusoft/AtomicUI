@@ -4,9 +4,9 @@ import CoreGraphics
 #elseif canImport(AtomicGraphics)
 import AtomicGraphics
 #endif
-#if os(macOS)
-import AppKit
-#endif
+import class AtomicKit.NSWindow
+import class AtomicKit.NSPanel
+import typealias AtomicKit.NSRect
 import AtomicCore
 
 // MARK: - Table Row Contents
@@ -279,8 +279,10 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = true
         panel.isReleasedWhenClosed = false
-        hostingView.frame = NSRect(x: 0, y: 0, width: 320, height: 420)
-        panel.contentView = hostingView
+        hostingView.frame.origin = .zero
+        hostingView.frame.size.width = 320
+        hostingView.frame.size.height = 420
+        panel.setNativeContentView(hostingView)
         return panel
     }
 

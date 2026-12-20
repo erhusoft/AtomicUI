@@ -1,9 +1,5 @@
 import AtomicCore
-#if os(macOS)
-import AppKit
-#elseif os(Windows)
 import AtomicKit
-#endif
 
 /// A result builder for composing scenes (`SwiftUI.SceneBuilder`).
 @resultBuilder

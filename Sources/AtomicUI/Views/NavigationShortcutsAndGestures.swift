@@ -5,9 +5,7 @@ import class AtomicKit.NSStatusBar
 import class AtomicKit.NSStatusItem
 import class AtomicKit.NSPopover
 import class AtomicKit.NSViewController
-#if os(macOS)
-import class AppKit.NSWindow
-#endif
+import class AtomicKit.NSWindow
 
 // MARK: - KeyPress and KeyboardShortcut
 /// A key pressed, held or released while a view inside the one that hears it has the keyboard (`SwiftUI.KeyPress`).

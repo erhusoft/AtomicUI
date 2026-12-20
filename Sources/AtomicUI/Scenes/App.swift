@@ -1,9 +1,5 @@
 import AtomicCore
-#if os(macOS)
-import AppKit
-#elseif os(Windows)
 import AtomicKit
-#endif
 
 /// A type that represents the structure and behavior of an app (`SwiftUI.App`).
 @MainActor

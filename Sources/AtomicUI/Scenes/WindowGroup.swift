@@ -1,9 +1,5 @@
 import AtomicCore
-#if os(macOS)
-import AppKit
-#elseif os(Windows)
 import AtomicKit
-#endif
 
 /// A scene that presents a group of identically structured windows (`SwiftUI.WindowGroup`).
 public struct WindowGroup<Content: View>: Scene, _SceneInternal {
@@ -64,8 +60,10 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         if !titleString.isEmpty {
             window.title = titleString
         }
-        hostingView.frame = NSRect(x: 0, y: 0, width: 1050, height: 650)
-        window.contentView = hostingView
+        hostingView.frame.origin = .zero
+        hostingView.frame.size.width = 1050
+        hostingView.frame.size.height = 650
+        window.setNativeContentView(hostingView)
         #if os(macOS)
         hostingView.layout()
         #endif

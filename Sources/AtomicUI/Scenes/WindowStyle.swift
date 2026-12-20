@@ -1,8 +1,6 @@
 import Foundation
 import AtomicCore
-#if os(macOS)
-import AppKit
-#endif
+import AtomicKit
 
 // MARK: - _LimitedAvailabilitySceneMarker
 

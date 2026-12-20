@@ -4,9 +4,8 @@ import CoreGraphics
 #elseif canImport(AtomicGraphics)
 import AtomicGraphics
 #endif
-#if os(macOS)
-import AppKit
-#endif
+import class AtomicKit.NSWindow
+import typealias AtomicKit.NSRect
 import AtomicCore
 
 // MARK: - SelectionShapeStyle
@@ -227,8 +226,10 @@ public struct Settings<Content: View>: Scene, _SceneInternal {
         )
         window.title = "Settings"
         window.isReleasedWhenClosed = false
-        hostingView.frame = NSRect(x: 0, y: 0, width: 520, height: 360)
-        window.contentView = hostingView
+        hostingView.frame.origin = .zero
+        hostingView.frame.size.width = 520
+        hostingView.frame.size.height = 360
+        window.setNativeContentView(hostingView)
         return window
     }
 

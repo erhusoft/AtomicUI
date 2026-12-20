@@ -1,10 +1,5 @@
 import AtomicCore
-
-#if os(macOS)
-import AppKit
-#elseif os(Windows)
 import AtomicKit
-#endif
 
 /// A part of an app's user interface with a lifecycle managed by the system (`SwiftUI.Scene`).
 @MainActor

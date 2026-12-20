@@ -1,9 +1,5 @@
 import AtomicCore
-#if os(macOS)
-import AppKit
-#elseif os(Windows)
 import AtomicKit
-#endif
 
 // MARK: - Window Custom Chrome Modifiers
 
@@ -94,25 +90,13 @@ public struct WindowControlButton: View {
     public var body: some View {
         let btnType = self.type
         return Button(action: {
-            #if os(macOS)
             Task { @MainActor in
-                guard let window = NSApplication.shared.keyWindow ?? NSApplication.shared.windows.first else { return }
                 switch btnType {
-                case .close: window.close()
-                case .minimize: window.miniaturize(nil)
-                case .maximize: window.zoom(nil)
+                case .close: NSApplication.shared.closeActiveWindow()
+                case .minimize: NSApplication.shared.miniaturizeActiveWindow()
+                case .maximize: NSApplication.shared.zoomActiveWindow()
                 }
             }
-            #elseif os(Windows)
-            Task { @MainActor in
-                guard let window = NSApplication.shared.windows.first else { return }
-                switch btnType {
-                case .close: window.close()
-                case .minimize: window.miniaturize(nil)
-                case .maximize: window.zoom(nil)
-                }
-            }
-            #endif
         }) {
             ZStack {
                 Circle()
