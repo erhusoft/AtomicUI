@@ -168,7 +168,7 @@ public struct SpatialTapGesture: _GestureRecognitionProviding {
 }
 
 // MARK: - Settings and SettingsLink
-#if os(macOS)
+#if os(macOS) || os(Windows)
 /// Manages the single reusable Settings window registered by a `Settings` scene and opened by `SettingsLink`.
 @MainActor final class _SettingsWindowManager {
     static let shared = _SettingsWindowManager()
@@ -215,7 +215,7 @@ public struct Settings<Content: View>: Scene, _SceneInternal {
         }
     }
 
-    #if os(macOS)
+    #if os(macOS) || os(Windows)
     @MainActor public func makeSettingsWindow() -> NSWindow {
         let hostingView = NSHostingView(rootView: content)
         let window = NSWindow(
@@ -239,10 +239,6 @@ public struct Settings<Content: View>: Scene, _SceneInternal {
         _SettingsWindowManager.shared.register { copy.makeSettingsWindow() }
         return []
     }
-    #elseif os(Windows)
-    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
-        []
-    }
     #endif
 }
 
@@ -256,7 +252,7 @@ public struct SettingsLink<Label: View>: View {
 
     public var body: some View {
         Button(action: {
-            #if os(macOS)
+            #if os(macOS) || os(Windows)
             MainActor.assumeIsolated {
                 _ = _SettingsWindowManager.shared.open()
             }

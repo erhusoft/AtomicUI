@@ -19,10 +19,7 @@ extension App {
     public static func main() {
         let app = Self()
         let scene = app.body
-        #if os(Windows)
-        let _ = scene._makeAndPresentNativeWindows()
-        NSApp.run()
-        #elseif os(macOS)
+        #if os(macOS) || os(Windows)
         let appInstance = NSApplication.shared
         appInstance.setActivationPolicy(.regular)
         let windows = scene._makeAndPresentNativeWindows()

@@ -98,8 +98,8 @@ public extension WindowToolbarStyle where Self == ExpandedWindowToolbarStyle {
 
 // MARK: - Scene Modifiers
 
-#if os(macOS)
-/// A scene wrapper that configures each native `NSWindow` created by `base`.
+#if os(macOS) || os(Windows)
+/// A scene wrapper that configures each `AtomicKit.NSWindow` created by `base`.
 public struct _ConfiguredWindowScene<Base: Scene>: Scene, _SceneInternal {
     public let base: Base
     public let configure: @MainActor (NSWindow) -> Void
@@ -122,7 +122,7 @@ public struct _ConfiguredWindowScene<Base: Scene>: Scene, _SceneInternal {
 public extension Scene {
     /// Sets the style for windows created by this scene (`SwiftUI.Scene.windowStyle(_:)`).
     func windowStyle<S: WindowStyle>(_ style: S) -> some Scene {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _ConfiguredWindowScene(base: self) { window in
             switch style {
             case is HiddenTitleBarWindowStyle:
@@ -149,7 +149,7 @@ public extension Scene {
 
     /// Sets the style for toolbars in windows created by this scene (`SwiftUI.Scene.windowToolbarStyle(_:)`).
     func windowToolbarStyle<S: WindowToolbarStyle>(_ style: S) -> some Scene {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _ConfiguredWindowScene(base: self) { window in
             switch style {
             case is UnifiedWindowToolbarStyle:
@@ -169,7 +169,7 @@ public extension Scene {
 
     /// Sets the initial content size for windows created by this scene (`SwiftUI.Scene.defaultSize(width:height:)`).
     func defaultSize(width: Double, height: Double) -> some Scene {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _ConfiguredWindowScene(base: self) { window in
             window.setContentSize(NSSize(width: width, height: height))
         }

@@ -153,7 +153,6 @@ struct _ColorPickerPanel: View {
         return VStack(alignment: .leading, spacing: 10) {
             // Header: Eyedropper + "Colors"
             HStack {
-                #if os(macOS)
                 Button {
                     let allowOpacity = supportsOpacity
                     nonisolated(unsafe) let target = selection
@@ -175,12 +174,10 @@ struct _ColorPickerPanel: View {
                         .foregroundColor(.accentColor)
                 }
                 .buttonStyle(.plain)
-                #endif
                 Spacer()
                 Text("Colors")
                     .font(.system(size: 13, weight: .semibold))
                 Spacer()
-                #if os(macOS)
                 Button {
                     let initialColor = selection.wrappedValue
                     let allowOpacity = supportsOpacity
@@ -210,9 +207,6 @@ struct _ColorPickerPanel: View {
                 }
                 .buttonStyle(.plain)
                 .help("Show Colors Panel…")
-                #else
-                Color.clear.frame(width: 16, height: 16)
-                #endif
             }
 
             // Segmented Mode Picker: Grid | Spectrum | Sliders

@@ -266,7 +266,7 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
         }
     }
 
-    #if os(macOS)
+    #if os(macOS) || os(Windows)
     @MainActor public func makeUtilityPanel() -> NSPanel {
         let hostingView = NSHostingView(rootView: content)
         let panel = NSPanel(
@@ -297,10 +297,6 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
         case .verbatim(let value): return value
         case .combined(let lhs, let rhs): return plainString(lhs) + plainString(rhs)
         }
-    }
-    #elseif os(Windows)
-    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
-        []
     }
     #endif
 }
@@ -362,7 +358,7 @@ public struct WheelPickerStyle: PickerStyle {
 
 // MARK: - Window, WindowBackgroundShapeStyle, WindowDragGesture, WindowIdealSize, WindowInteractionBehavior
 /// A scene that presents an individual window (`SwiftUI.Window`).
-#if os(macOS)
+#if os(macOS) || os(Windows)
 /// Tracks single-instance windows created by `Window` scenes, keyed by scene ID or title.
 @MainActor final class _SingleWindowManager {
     static let shared = _SingleWindowManager()
@@ -407,7 +403,7 @@ public struct Window<Content: View>: Scene, _SceneInternal {
         }
     }
 
-    #if os(macOS)
+    #if os(macOS) || os(Windows)
     @MainActor public func makeSingleWindow() -> NSWindow {
         let titleString = Self.plainString(title)
         let key = id ?? titleString
@@ -429,10 +425,6 @@ public struct Window<Content: View>: Scene, _SceneInternal {
         case .verbatim(let value): return value
         case .combined(let lhs, let rhs): return plainString(lhs) + plainString(rhs)
         }
-    }
-    #elseif os(Windows)
-    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
-        []
     }
     #endif
 }
