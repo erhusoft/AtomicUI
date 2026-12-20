@@ -212,13 +212,14 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                             .windowDragHandle()
                         }
                     }
+                    .clipped()
                     .environment(\._isSceneRoot, false)
 
                 // Only the sidebar divider extends all the way to y = 0 through the titlebar.
                 Divider()
             }
 
-            VStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 0) {
                 if isSceneRoot {
                     // Split titlebar scoped to the content + detail region (never over the sidebar).
                     HStack(spacing: 10) {
@@ -252,6 +253,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                     if showsContent {
                         content
                             .frame(minWidth: Self.defaultContentWidth, maxHeight: .infinity, alignment: .topLeading)
+                            .clipped()
                             .environment(\._isSceneRoot, false)
 
                         Divider()
@@ -259,11 +261,13 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
 
                     detail
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .clipped()
                         .environment(\._isSceneRoot, false)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .clipped()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
