@@ -156,6 +156,7 @@ public struct Link<Label: View>: View {
             label
         }
         .buttonStyle(.link)
+        ._pointerCursor(.pointingHand)
     }
 }
 

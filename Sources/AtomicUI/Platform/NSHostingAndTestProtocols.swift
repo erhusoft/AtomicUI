@@ -447,6 +447,16 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             renderPass()
             needsDisplay = true
         }
+        let cursor = point.flatMap { graphHost?.cursor(at: $0) } ?? .arrow
+        switch cursor {
+        case .arrow: NSCursor.arrow.set()
+        case .iBeam: NSCursor.iBeam.set()
+        case .pointingHand: NSCursor.pointingHand.set()
+        case .resizeLeftRight: NSCursor.resizeLeftRight.set()
+        case .resizeUpDown: NSCursor.resizeUpDown.set()
+        case .openHand: NSCursor.openHand.set()
+        case .closedHand: NSCursor.closedHand.set()
+        }
     }
 
     open override func rightMouseDown(with event: NSEvent) {
