@@ -117,7 +117,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
     @State private var internalVisibility: NavigationSplitViewVisibility = .automatic
     @State private var sidebarBounds: _SplitColumnWidth?
     @State private var resizedSidebar: Double?
-    @State private var measuredSidebar: Double?
+    @State private var sidebarDragStart: Double?
     @Environment(\._isSceneRoot) private var isSceneRoot
     @Environment(\._sceneWindowTitle) private var windowTitle
     @Environment(\._sceneTitlebarHeight) private var sceneTitlebarHeight
@@ -210,7 +210,6 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                     .onPreferenceChange(SplitColumnWidthPreference.self) { sidebarBounds = $0 }
                     .frame(width: sidebarWidth)
                     .frame(maxHeight: .infinity, alignment: .topLeading)
-                    .onGeometryChange(for: Double.self) { $0.size.width } action: { measuredSidebar = $0 }
                     .background(sidebarSurface)
                     .overlay(alignment: .top) {
                         if isSceneRoot {
@@ -230,9 +229,12 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                     .environment(\._isSceneRoot, false)
 
                 // Only the sidebar divider extends all the way to y = 0 through the titlebar.
-                _ResizableSplitDivider(axis: .horizontal) { offset in
-                    guard offset != 0 else { return }
-                    resizedSidebar = min(upper, max(lower, (measuredSidebar ?? sidebarWidth) + offset))
+                _ResizableSplitDivider(axis: .horizontal, onStart: {
+                    sidebarDragStart = sidebarWidth
+                }) { offset in
+                    guard let sidebarDragStart else { return }
+                    if offset == 0, resizedSidebar == nil { return }
+                    resizedSidebar = min(upper, max(lower, sidebarDragStart + offset))
                 }
             }
 

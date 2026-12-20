@@ -1,3 +1,4 @@
+import AppKit
 import Testing
 @_spi(Host) @testable import AtomicUI
 @_spi(Host) import AtomicCore
@@ -19,6 +20,45 @@ import Testing
         screen.settle()
         #expect(host.send(.up(to, time: 0.2)))
         screen.settle()
+    }
+
+    @Test func galleryDividerTracksEveryMouseEventWithoutWaitingForGeometryObservers() throws {
+        let screen = Screen(ScrollView {
+            HStack {
+                HSplitView {
+                    Text("Left").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Text("Right").frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .frame(width: 180, height: 76)
+                .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.gray, lineWidth: 1))
+                Text("No Results").frame(width: 200, height: 76)
+            }
+            .lineLimit(1)
+        }, width: 500, height: 240)
+        let start = try divider(in: screen, axis: .horizontal)
+
+        func send(_ type: NSEvent.EventType, displacement: Double) throws {
+            let position = screen.hosting.convert(NSPoint(x: start.x + displacement, y: start.y), to: nil)
+            let event = try #require(NSEvent.mouseEvent(
+                with: type, location: position, modifierFlags: [], timestamp: 0, windowNumber: 0,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+            switch type {
+            case .leftMouseDown: screen.hosting.mouseDown(with: event)
+            case .leftMouseDragged: screen.hosting.mouseDragged(with: event)
+            case .leftMouseUp: screen.hosting.mouseUp(with: event)
+            default: break
+            }
+        }
+
+        try send(.leftMouseDown, displacement: 0)
+        for distance in [6.0, 12, 18, 24, 30, 36, 42, 52, 30, -60, -30] {
+            try send(.leftMouseDragged, displacement: distance)
+            let expected = min(45, max(-46, distance))
+            let actual = try divider(in: screen, axis: .horizontal).x - start.x
+            #expect(abs(actual - expected) < 1, "drag \(distance) pt: expected \(expected) pt, got \(actual) pt")
+        }
+        try send(.leftMouseUp, displacement: -30)
+        #expect(abs(try divider(in: screen, axis: .horizontal).x - start.x + 30) < 1)
     }
 
     @Test func horizontalAndVerticalDividersMove() throws {

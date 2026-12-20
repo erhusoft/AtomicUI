@@ -285,18 +285,16 @@ public struct __DesignTimeSelectionIdentifier: Sendable, Hashable {
 /// A one-point divider with an eight-point pointer target.
 struct _ResizableSplitDivider: View {
     let axis: Axis
+    let onStart: () -> Void
     let resize: (Double) -> Void
     @Environment(\.layoutDirection) private var direction
-    @State private var grab: Double = 0
 
     var body: some View {
         Divider().overlay {
             Color.clear
                 .frame(width: axis == .horizontal ? 8 : nil, height: axis == .vertical ? 8 : nil)
-                ._onPointerDrag(onStart: { point, _ in
-                    grab = axis == .horizontal ? point.x : point.y
-                }, perform: { point, _ in
-                    let offset = (axis == .horizontal ? point.x : point.y) - grab
+                ._onPointerDrag(onStart: onStart, onTranslation: { translation in
+                    let offset = axis == .horizontal ? translation.x : translation.y
                     resize(axis == .horizontal && direction == .rightToLeft ? -offset : offset)
                 })
                 ._pointerCursor(axis == .horizontal ? .resizeLeftRight : .resizeUpDown)
@@ -312,6 +310,13 @@ struct _ResizableSplit<Content: View>: View {
     @State private var measured: [Int: Double] = [:]
     @State private var minimums: [Int: Double] = [:]
     @State private var overrides: [Int: Double] = [:]
+    @State private var drag: Drag?
+
+    private struct Drag {
+        let leading: Double
+        let total: Double
+        let limits: ClosedRange<Double>
+    }
 
     var body: some View {
         Group(subviews: content) { subviews in
@@ -319,7 +324,9 @@ struct _ResizableSplit<Content: View>: View {
             layout {
                 ForEach(Array(subviews.enumerated()), id: \.offset) { index, subview in
                     if index > 0 {
-                        _ResizableSplitDivider(axis: axis) { resize(before: index, by: $0) }
+                        _ResizableSplitDivider(axis: axis, onStart: {
+                            beginDrag(before: index)
+                        }) { resize(before: index, by: $0) }
                     }
                     SplitPaneLayout(axis: axis, length: overrides[index]) {
                         subview
@@ -334,17 +341,31 @@ struct _ResizableSplit<Content: View>: View {
                     } action: { measured[index] = $0 }
                 }
             }
-            .onChange(of: subviews.count) { overrides = [:] }
+            .onChange(of: subviews.count) {
+                overrides = [:]
+                drag = nil
+            }
         }
     }
 
-    private func resize(before index: Int, by offset: Double) {
-        guard offset != 0, let leading = measured[index - 1], let trailing = measured[index] else { return }
+    private func beginDrag(before index: Int) {
+        guard let leading = overrides[index - 1] ?? measured[index - 1],
+              let trailing = overrides[index] ?? measured[index] else {
+            drag = nil
+            return
+        }
+        let total = leading + trailing
         let minimumLeading = min(leading, max(44, minimums[index - 1] ?? 0))
         let minimumTrailing = min(trailing, max(44, minimums[index] ?? 0))
-        let width = min(leading + trailing - minimumTrailing, max(minimumLeading, leading + offset))
+        drag = Drag(leading: leading, total: total, limits: minimumLeading...max(minimumLeading, total - minimumTrailing))
+    }
+
+    private func resize(before index: Int, by offset: Double) {
+        guard let drag else { return }
+        let width = min(drag.limits.upperBound, max(drag.limits.lowerBound, drag.leading + offset))
+        if offset == 0, overrides[index - 1] == nil { return }
         overrides[index - 1] = width
-        overrides[index] = leading + trailing - width
+        overrides[index] = drag.total - width
     }
 }
 
