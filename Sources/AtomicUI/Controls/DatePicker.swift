@@ -436,70 +436,135 @@ struct _DatePickerCalendar: View {
     let dismiss: () -> Void
     /// How many months the calendar was turned from the one of the selection.
     @State private var turned = 0
+    /// Whether the inline month/year selector is open instead of the day grid.
+    @State private var pickingMonthYear = false
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let calendar = Calendar.current
-        let faint = _ControlPalette(scheme).secondaryText
+        let palette = _ControlPalette(scheme)
+        let faint = palette.secondaryText
         let selected = selection.wrappedValue
         let shown = calendar.date(byAdding: .month, value: turned, to: selected) ?? selected
         let first = calendar.date(from: calendar.dateComponents([.year, .month], from: shown)) ?? shown
         let length = calendar.range(of: .day, in: .month, for: first)?.count ?? 30
         let blanks = (calendar.component(.weekday, from: first) - calendar.firstWeekday + 7) % 7
         let cells = Array(repeating: 0, count: blanks) + Array(1...length)
-        let symbols = calendar.veryShortStandaloneWeekdaySymbols
-        let weekdays = (0..<7).map { symbols[($0 + calendar.firstWeekday - 1) % 7] }
-        let column = GridItem(.fixed(28), spacing: 2)
+        let rawSymbols = calendar.shortWeekdaySymbols
+        let weekdays = (0..<7).map {
+            let raw = rawSymbols[($0 + calendar.firstWeekday - 1) % 7]
+            return String(raw.prefix(3)).uppercased()
+        }
+        let monthSymbols = calendar.shortMonthSymbols
+        let shownMonth = calendar.component(.month, from: first)
+        let column = GridItem(.fixed(30), spacing: 4)
         let turned = $turned
+        let picking = $pickingMonthYear
         let isSelectedMonth = calendar.isDate(selected, equalTo: first, toGranularity: .month)
-        let today = calendar.component(.day, from: selected)
-        return VStack(spacing: 6) {
-            HStack {
-                Button("‹") { turned.wrappedValue -= 1 }
-                    .buttonStyle(.plain)
-                Spacer(minLength: 4)
-                Text(first.formatted(.dateTime.month(.wide).year()))
-                    .bold()
-                    .lineLimit(1)
-                    .layoutPriority(1)
-                Spacer(minLength: 4)
-                Button("›") { turned.wrappedValue += 1 }
-                    .buttonStyle(.plain)
-            }
-            LazyVGrid(columns: Array(repeating: column, count: 7), spacing: 2) {
-                ForEach(Array(weekdays.enumerated()), id: \.offset) { _, symbol in
-                    Text(symbol).foregroundColor(faint)
+        let selectedDay = calendar.component(.day, from: selected)
+        let now = Date()
+        let isCurrentMonth = calendar.isDate(now, equalTo: first, toGranularity: .month)
+        let currentDay = calendar.component(.day, from: now)
+        let stepMonths = pickingMonthYear ? 12 : 1
+
+        return VStack(spacing: 10) {
+            HStack(spacing: 6) {
+                Button {
+                    picking.wrappedValue.toggle()
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(first.formatted(.dateTime.month(.wide).year()))
+                            .font(.system(size: 13, weight: .semibold))
+                            .lineLimit(1)
+                            .fixedSize()
+                        Image(systemName: pickingMonthYear ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(palette.accent)
+                    }
                 }
-                ForEach(Array(cells.enumerated()), id: \.offset) { _, number in
-                    if number == 0 {
-                        Color.clear.frame(width: 28, height: 22)
-                    } else {
-                        let start = calendar.date(byAdding: .day, value: number - 1, to: first) ?? first
-                        let allowed = bounds.allows(dayStarting: start, calendar: calendar)
-                        let isSelected = isSelectedMonth && number == today
+                .buttonStyle(.plain)
+                .layoutPriority(1)
+
+                Spacer(minLength: 8)
+
+                HStack(spacing: 14) {
+                    Button("‹") { turned.wrappedValue -= stepMonths }
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundColor(palette.accent)
+                        .buttonStyle(.plain)
+                    Button("›") { turned.wrappedValue += stepMonths }
+                        .font(.system(size: 18, weight: .regular))
+                        .foregroundColor(palette.accent)
+                        .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 4)
+
+            if pickingMonthYear {
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(72), spacing: 6), count: 3), spacing: 8) {
+                    ForEach(Array(monthSymbols.enumerated()), id: \.offset) { index, name in
+                        let monthNumber = index + 1
+                        let isShown = monthNumber == shownMonth
                         Button {
-                            var parts = calendar.dateComponents([.year, .month, .day], from: start)
-                            let time = calendar.dateComponents([.hour, .minute, .second], from: selected)
-                            parts.hour = time.hour
-                            parts.minute = time.minute
-                            parts.second = time.second
-                            selection.wrappedValue = bounds.clamped(calendar.date(from: parts) ?? start)
-                            dismiss()
+                            turned.wrappedValue += (monthNumber - shownMonth)
+                            picking.wrappedValue = false
                         } label: {
-                            Text("\(number)")
-                                .foregroundColor(isSelected ? .white : (allowed ? nil : faint))
-                                .frame(width: 28, height: 22)
-                                .background(_WithControlPalette { isSelected ? $0.accent : Color.clear })
-                                .cornerRadius(11)
+                            Text(name.capitalized)
+                                .font(.system(size: 12, weight: isShown ? .semibold : .regular))
+                                .foregroundColor(isShown ? .white : nil)
+                                .frame(width: 72, height: 28)
+                                .background(
+                                    RoundedRectangle(cornerRadius: 6)
+                                        .fill(isShown ? palette.accent : Color.clear)
+                                )
                         }
                         .buttonStyle(.plain)
-                        .disabled(!allowed)
+                    }
+                }
+                .padding(.vertical, 6)
+            } else {
+                LazyVGrid(columns: Array(repeating: column, count: 7), spacing: 4) {
+                    ForEach(Array(weekdays.enumerated()), id: \.offset) { _, symbol in
+                        Text(symbol)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(faint)
+                            .frame(width: 30, height: 16)
+                    }
+                    ForEach(Array(cells.enumerated()), id: \.offset) { _, number in
+                        if number == 0 {
+                            Color.clear.frame(width: 30, height: 30)
+                        } else {
+                            let start = calendar.date(byAdding: .day, value: number - 1, to: first) ?? first
+                            let allowed = bounds.allows(dayStarting: start, calendar: calendar)
+                            let isSelected = isSelectedMonth && number == selectedDay
+                            let isToday = isCurrentMonth && number == currentDay
+                            Button {
+                                var parts = calendar.dateComponents([.year, .month, .day], from: start)
+                                let time = calendar.dateComponents([.hour, .minute, .second], from: selected)
+                                parts.hour = time.hour
+                                parts.minute = time.minute
+                                parts.second = time.second
+                                selection.wrappedValue = bounds.clamped(calendar.date(from: parts) ?? start)
+                                dismiss()
+                            } label: {
+                                Text("\(number)")
+                                    .font(.system(size: 13, weight: (isSelected || isToday) ? .semibold : .regular))
+                                    .foregroundColor(isSelected ? .white : (!allowed ? faint : (isToday ? palette.accent : nil)))
+                                    .frame(width: 28, height: 28)
+                                    .background(
+                                        Circle().fill(isSelected ? palette.accent : Color.clear)
+                                    )
+                                    .frame(width: 30, height: 30)
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!allowed)
+                        }
                     }
                 }
             }
         }
-        .padding(10)
-        .frame(width: 230)
+        .padding(12)
+        .frame(width: 258)
     }
 }
 
