@@ -764,6 +764,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         scheduleLongPress()
         updateWindowSplitChrome()
         updateWindowToolbar()
+        if updateWindowTitlebarHeight() { renderer.render(at: Time(seconds: 0)) { _ in } }
         updateHelpTags()
         updateDropTypes()
         #endif
@@ -778,6 +779,20 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var toolbarController: _WindowToolbarController?
     private var appliedSplitWindowChrome = false
 
+    /// Syncs the hosting window's actual titlebar/toolbar height (`bounds.height - contentLayoutRect.height`)
+    /// into the environment so scene-root `NavigationSplitView` adapts to `.unified`, `.unifiedCompact`,
+    /// `.expanded`, or toolbar-less titlebars automatically.
+    @discardableResult
+    private func updateWindowTitlebarHeight() -> Bool {
+        guard let host = graphHost, let window, window.contentView === self else { return false }
+        guard window.styleMask.contains(.fullSizeContentView) else { return false }
+        let inset = max(0, Double(bounds.height - window.contentLayoutRect.height))
+        let resolved = inset > 0 ? inset : 28
+        guard abs(host.data.environment.value._sceneTitlebarHeight - resolved) > 0.5 else { return false }
+        host.data.environment.value._sceneTitlebarHeight = resolved
+        return true
+    }
+
     /// Switches the hosting window between full-width standard titlebar and full-size split-view titlebar
     /// when a `NavigationSplitView` is at the root of the scene. Embedded split views do not emit this preference.
     private func updateWindowSplitChrome() {
@@ -789,7 +804,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             }
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
-            window.toolbarStyle = .unified
+            if !appliedSplitWindowChrome && window.toolbarStyle == .automatic {
+                window.toolbarStyle = .unified
+            }
             window.titlebarSeparatorStyle = .none
             appliedSplitWindowChrome = true
         } else if appliedSplitWindowChrome {

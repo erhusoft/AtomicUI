@@ -31,6 +31,10 @@ private struct SceneWindowTitleKey: EnvironmentKey {
     static let defaultValue: String = ""
 }
 
+private struct SceneTitlebarHeightKey: EnvironmentKey {
+    static let defaultValue: Double = 52
+}
+
 extension EnvironmentValues {
     @_spi(Host) public var _isSceneRoot: Bool {
         get { self[SceneRootSplitKey.self] }
@@ -40,6 +44,11 @@ extension EnvironmentValues {
     @_spi(Host) public var _sceneWindowTitle: String {
         get { self[SceneWindowTitleKey.self] }
         set { self[SceneWindowTitleKey.self] = newValue }
+    }
+
+    @_spi(Host) public var _sceneTitlebarHeight: Double {
+        get { self[SceneTitlebarHeightKey.self] }
+        set { self[SceneTitlebarHeightKey.self] = newValue }
     }
 }
 
@@ -111,12 +120,12 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
     @State private var internalVisibility: NavigationSplitViewVisibility = .automatic
     @Environment(\._isSceneRoot) private var isSceneRoot
     @Environment(\._sceneWindowTitle) private var windowTitle
+    @Environment(\._sceneTitlebarHeight) private var sceneTitlebarHeight
     @Environment(\.colorScheme) private var colorScheme
 
     private static var hasMiddleColumn: Bool { Content.self != EmptyView.self }
     private static var defaultSidebarWidth: Double { 200 }
     private static var defaultContentWidth: Double { 240 }
-    private static var titlebarHeight: Double { 52 }
 
     /// Creates a three-column navigation split view.
     public init(
@@ -190,7 +199,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
         let titlebarSurface = Color(white: isDark ? 0.16 : 0.96)
         let titlebarSeparator = Color(white: isDark ? 0.0 : 0.0, opacity: isDark ? 0.65 : 0.12)
         let sidebarWidth = Self.defaultSidebarWidth
-        let titlebarH = Self.titlebarHeight
+        let titlebarH = max(28, sceneTitlebarHeight)
 
         let splitLayout = HStack(spacing: 0) {
             if showsSidebar {

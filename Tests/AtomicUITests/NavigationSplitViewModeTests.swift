@@ -115,5 +115,41 @@ private struct EmbeddedThreeColumn: View {
         #expect(!detailOnly.strings.contains("ColContent"))
         #expect(detailOnly.strings.contains("ColDetail"))
     }
+
+    @Test func sceneRootSplitViewTracksDynamicWindowTitlebarHeight() throws {
+        // Without a toolbar, NSWindow's titlebar inset is ~28pt (much shorter than unified toolbar's 52pt).
+        let plainSplit = WindowGroup("NoToolbar") {
+            NavigationSplitView {
+                Text("SidebarNoToolbar")
+            } detail: {
+                Text("DetailNoToolbar")
+            }
+        }
+        let plainWindow = plainSplit.makeNativeWindow()
+        let expectedPlainInset = Double(plainWindow.contentView!.bounds.height - plainWindow.contentLayoutRect.height)
+        #expect(expectedPlainInset >= 24 && expectedPlainInset <= 36)
+
+        // With a toolbar, NSWindow's unified toolbar inset grows to ~52pt, and compact shrinks it.
+        let toolbarSplit = WindowGroup("WithToolbar") {
+            NavigationSplitView {
+                Text("SidebarWithToolbar")
+            } detail: {
+                Text("DetailWithToolbar")
+            }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Action") {}
+                }
+            }
+        }
+        let toolbarWindow = toolbarSplit.makeNativeWindow()
+        let unifiedInset = Double(toolbarWindow.contentView!.bounds.height - toolbarWindow.contentLayoutRect.height)
+        #expect(unifiedInset > expectedPlainInset)
+
+        toolbarWindow.toolbarStyle = .unifiedCompact
+        toolbarWindow.contentView?.layout()
+        let compactInset = Double(toolbarWindow.contentView!.bounds.height - toolbarWindow.contentLayoutRect.height)
+        #expect(compactInset < unifiedInset)
+    }
 }
 #endif
