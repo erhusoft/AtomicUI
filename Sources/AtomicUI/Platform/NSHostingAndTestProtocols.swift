@@ -435,7 +435,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             let location = convert(event.locationInWindow, from: nil)
             return LayoutPoint(x: location.x, y: location.y)
         }
-        renderPass()
+        if presentedItems.isEmpty { renderPass() }
         if graphHost?.send(hoverAt: point) == true {
             renderPass()
             needsDisplay = true
@@ -499,7 +499,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         } else {
             scrollPhase = phase.isEmpty ? .discrete : .active
         }
-        renderPass()
+        if presentedItems.isEmpty { renderPass() }
         if graphHost?.send(
             scrollAt: LayoutPoint(x: location.x, y: location.y),
             deltaX: event.scrollingDeltaX * step, deltaY: event.scrollingDeltaY * step, phase: scrollPhase) == true {
@@ -726,7 +726,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             return
         }
 
-        renderPass()
+        if presentedItems.isEmpty { renderPass() }
         if graphHost?.send(pointerEvent) == true {
             renderPass()
             needsDisplay = true
