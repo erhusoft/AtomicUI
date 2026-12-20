@@ -165,6 +165,7 @@ extension View {
     public func toolbar<Content: View>(
         @ViewBuilder content: () -> Content
     ) -> some View {
-        preference(key: ToolbarItemsKey.self, value: toolbarEntries(in: content()))
+        let entries = toolbarEntries(in: content())
+        return transformPreference(ToolbarItemsKey.self) { $0 += entries }
     }
 }

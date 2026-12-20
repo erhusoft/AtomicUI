@@ -43,10 +43,9 @@ extension View {
     /// (`SwiftUI.View.searchable(text:placement:prompt:)`). The view filters its content by `text` itself.
     public func searchable(text: Binding<String>, placement: SearchFieldPlacement = SearchFieldPlacement(),
                            prompt: Text? = nil) -> some View {
-        preference(key: ToolbarItemsKey.self, value: [
-            _ToolbarEntry(placement: .primaryAction, view: AnyView(
-                _ToolbarSearchField(text: text, prompt: prompt ?? Text("Search")).controlSize(.small))),
-        ])
+        let entry = _ToolbarEntry(placement: .primaryAction, view: AnyView(
+            _ToolbarSearchField(text: text, prompt: prompt ?? Text("Search")).controlSize(.small)))
+        return transformPreference(ToolbarItemsKey.self) { $0.append(entry) }
     }
 
     /// Shows a search field that edits `text`, with `prompt` while it is empty.
