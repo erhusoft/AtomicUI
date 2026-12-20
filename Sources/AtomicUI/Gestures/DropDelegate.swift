@@ -1,7 +1,6 @@
 import Foundation
 import AtomicCore
-#if canImport(UniformTypeIdentifiers) && canImport(AppKit)
-import AppKit
+#if canImport(UniformTypeIdentifiers)
 import UniformTypeIdentifiers
 #endif
 
@@ -22,7 +21,7 @@ public struct DropProposal: Sendable, Equatable, Hashable {
 public struct DropInfo: @unchecked Sendable {
     public let location: AtomicCore.CGPoint
 
-    #if canImport(UniformTypeIdentifiers) && canImport(AppKit)
+    #if canImport(UniformTypeIdentifiers)
     /// The item providers of what is dragged.
     let providers: [NSItemProvider]
 

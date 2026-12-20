@@ -1,23 +1,18 @@
 #if os(macOS)
-import AppKit
+import Foundation
+import CoreGraphics
 import ImageIO
+import AtomicKit
 @_spi(Host) import AtomicCore
 
 /// The image of an asset, from the bundle with that identifier or the main one.
 func platformImage(named name: String, bundle: String?) -> NSImage? {
-    if let bundle, let found = Bundle(identifier: bundle)?.image(forResource: name) {
-        return found
-    }
-    return NSImage(named: name)
+    NSImage(named: name, bundleIdentifier: bundle)
 }
 
 /// The system symbol at a size, optionally painted in one color.
 func platformSymbol(named name: String, pointSize: Double, color: NSColor? = nil) -> NSImage? {
-    var configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .regular)
-    if let color {
-        configuration = configuration.applying(.init(paletteColors: [color]))
-    }
-    return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+    NSImage(systemSymbolName: name, pointSize: pointSize, color: color)
 }
 
 /// Decodes the images that arrive as bytes, turned the way their camera says, and keeps them for the next frames.

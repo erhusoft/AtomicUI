@@ -41,6 +41,9 @@ public enum __App: Sendable, Equatable, Hashable {
 
 #if os(macOS)
 import AppKit
+import class AtomicKit.NSCursor
+import class AtomicKit.NSTrackingArea
+import class AtomicKit.NSAppearance
 #elseif os(Windows)
 import AtomicKit
 #endif
@@ -346,9 +349,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// app gave the window itself is left alone until a view asks for a scheme.
     private func updateWindowAppearance() -> Bool {
         guard let window, window.contentView === self, let host = graphHost else { return false }
-        let wanted = (host.readRootPreference(PreferredColorSchemeKey.self) ?? nil).map {
-            NSAppearance(named: $0 == .dark ? .darkAqua : .aqua)
-        } ?? nil
+        let wanted = (host.readRootPreference(PreferredColorSchemeKey.self) ?? nil).flatMap {
+            AtomicKit.NSAppearance(named: $0 == .dark ? .darkAqua : .aqua)?.nativeAppearance
+        }
         guard wanted != nil || setsWindowAppearance, window.appearance?.name != wanted?.name else { return false }
         setsWindowAppearance = wanted != nil
         window.appearance = wanted
@@ -418,9 +421,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         for area in trackingAreas where area.owner === self {
             removeTrackingArea(area)
         }
-        addTrackingArea(NSTrackingArea(
+        addTrackingArea(AtomicKit.NSTrackingArea(
             rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
-            owner: self))
+            owner: self).makeNativeTrackingArea())
     }
 
     open override func mouseEntered(with event: NSEvent) {
@@ -451,13 +454,13 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
         let cursor = point.flatMap { graphHost?.cursor(at: $0) } ?? .arrow
         switch cursor {
-        case .arrow: NSCursor.arrow.set()
-        case .iBeam: NSCursor.iBeam.set()
-        case .pointingHand: NSCursor.pointingHand.set()
-        case .resizeLeftRight: NSCursor.resizeLeftRight.set()
-        case .resizeUpDown: NSCursor.resizeUpDown.set()
-        case .openHand: NSCursor.openHand.set()
-        case .closedHand: NSCursor.closedHand.set()
+        case .arrow: AtomicKit.NSCursor.arrow.set()
+        case .iBeam: AtomicKit.NSCursor.iBeam.set()
+        case .pointingHand: AtomicKit.NSCursor.pointingHand.set()
+        case .resizeLeftRight: AtomicKit.NSCursor.resizeLeftRight.set()
+        case .resizeUpDown: AtomicKit.NSCursor.resizeUpDown.set()
+        case .openHand: AtomicKit.NSCursor.openHand.set()
+        case .closedHand: AtomicKit.NSCursor.closedHand.set()
         }
     }
 
@@ -810,7 +813,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             #else
             let pressed = false
             #endif
-            guard ran || moved || hovered || pressed else { break }
+            guard ran || moved || hovered || pressed || host.hasPendingViewportUpdate else { break }
             renderer.render(at: Time(seconds: 0)) { _ in }
         }
         #if os(macOS)
@@ -883,14 +886,19 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         guard let window, window.contentView === self else { return }
         let entries = toolbarEntries
         if entries.isEmpty {
-            if let controller = toolbarController, window.toolbar === controller.toolbar { window.toolbar = nil }
+            toolbarController?.detach(from: window)
             toolbarController = nil
             return
         }
         guard let graph = graphHost?.data.graph else { return }
         let controller = toolbarController ?? _WindowToolbarController(graph: graph)
         toolbarController = controller
-        controller.update(entries, in: window)
+        controller.update(
+            entries,
+            windowWidth: Double(window.frame.width),
+            hasFullSizeContentView: window.styleMask.contains(.fullSizeContentView),
+            attachTarget: window
+        )
     }
     #endif
 

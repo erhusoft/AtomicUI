@@ -1,15 +1,11 @@
 #if os(macOS)
-import AppKit
+import AtomicKit
 @_spi(Host) import AtomicCore
 import AtomicRender
 
 /// The font text is both measured and drawn with: the named one, or the system font when it is not installed.
 func platformFont(name: String, size: Double, isBold: Bool, isItalic: Bool) -> NSFont {
-    let font = NSFont(name: name, size: size) ?? NSFont.systemFont(ofSize: size, weight: isBold ? .bold : .regular)
-    var traits = font.fontDescriptor.symbolicTraits
-    if isBold { traits.insert(.bold) }
-    if isItalic { traits.insert(.italic) }
-    return NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(traits), size: size) ?? font
+    NSFont(name: name, size: size, weight: isBold ? .bold : .regular, isBold: isBold, isItalic: isItalic)
 }
 
 /// Measures text the way AtomicRender draws it: the same font, attributes, lines and ellipsis.

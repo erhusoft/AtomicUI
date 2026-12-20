@@ -1,7 +1,7 @@
 import Foundation
 @_spi(Host) import AtomicCore
+import AtomicKit
 #if os(macOS)
-import AppKit
 import AtomicRender
 #endif
 
@@ -160,12 +160,12 @@ struct _ColorPickerPanel: View {
                     MainActor.assumeIsolated {
                         let sampler = NSColorSampler()
                         sampler.show { sampled in
-                            guard let rgb = sampled?.usingColorSpace(.sRGB) else { return }
+                            guard let rgb = sampled else { return }
                             target.wrappedValue = Color(
-                                red: Double(rgb.redComponent),
-                                green: Double(rgb.greenComponent),
-                                blue: Double(rgb.blueComponent),
-                                opacity: allowOpacity ? Double(rgb.alphaComponent) : 1.0
+                                red: rgb.redComponent,
+                                green: rgb.greenComponent,
+                                blue: rgb.blueComponent,
+                                opacity: allowOpacity ? rgb.alphaComponent : 1.0
                             )
                         }
                     }
@@ -186,11 +186,21 @@ struct _ColorPickerPanel: View {
                     let allowOpacity = supportsOpacity
                     nonisolated(unsafe) let target = selection
                     MainActor.assumeIsolated {
-                        _NativeColorPanelBridge.shared.present(
-                            initial: initialColor,
+                        NSColorPanel.shared.present(
+                            initial: NSColor(
+                                srgbRed: initialColor.red,
+                                green: initialColor.green,
+                                blue: initialColor.blue,
+                                alpha: initialColor.opacity
+                            ),
                             supportsOpacity: allowOpacity
                         ) { updated in
-                            target.wrappedValue = updated
+                            target.wrappedValue = Color(
+                                red: updated.redComponent,
+                                green: updated.greenComponent,
+                                blue: updated.blueComponent,
+                                opacity: allowOpacity ? updated.alphaComponent : 1.0
+                            )
                         }
                     }
                 } label: {
@@ -473,33 +483,6 @@ private func _hsbColor(hue: Double, saturation: Double, brightness: Double) -> C
     }
     return Color(red: r, green: g, blue: b)
 }
-
-#if os(macOS)
-@MainActor private final class _NativeColorPanelBridge: NSObject {
-    static let shared = _NativeColorPanelBridge()
-    private var onChange: ((Color) -> Void)?
-
-    func present(initial: Color, supportsOpacity: Bool, onChange: @escaping (Color) -> Void) {
-        self.onChange = onChange
-        let panel = NSColorPanel.shared
-        panel.showsAlpha = supportsOpacity
-        panel.color = NSColor(srgbRed: initial.red, green: initial.green, blue: initial.blue, alpha: initial.opacity)
-        panel.setTarget(self)
-        panel.setAction(#selector(colorDidChange(_:)))
-        panel.orderFront(nil)
-    }
-
-    @objc private func colorDidChange(_ sender: NSColorPanel) {
-        guard let rgb = sender.color.usingColorSpace(.sRGB) else { return }
-        onChange?(Color(
-            red: Double(rgb.redComponent),
-            green: Double(rgb.greenComponent),
-            blue: Double(rgb.blueComponent),
-            opacity: Double(rgb.alphaComponent)
-        ))
-    }
-}
-#endif
 
 // MARK: - ControlGroup Styles & Protocol
 

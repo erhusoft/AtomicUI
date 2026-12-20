@@ -1,9 +1,7 @@
 @_spi(Host) import AtomicCore
-#if os(macOS)
-import AppKit
-import AtomicRender
-#elseif os(Windows)
 import AtomicKit
+#if os(macOS)
+import AtomicRender
 #endif
 
 /// A control that displays an editable text interface (`SwiftUI.TextField`).

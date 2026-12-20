@@ -20,7 +20,7 @@ let package = Package(
                 .product(name: "AtomicGraph", package: "swift"),
                 .product(name: "AtomicCore", package: "AtomicCore"),
                 .product(name: "AtomicRender", package: "AtomicRender"),
-                .product(name: "AtomicKit", package: "AtomicKit", condition: .when(platforms: [.windows])),
+                .product(name: "AtomicKit", package: "AtomicKit"),
             ]
         ),
         .testTarget(

@@ -1,7 +1,12 @@
 import Foundation
 import AtomicCore
+import class AtomicKit.NSWorkspace
+import class AtomicKit.NSStatusBar
+import class AtomicKit.NSStatusItem
+import class AtomicKit.NSPopover
+import class AtomicKit.NSViewController
 #if os(macOS)
-import AppKit
+import class AppKit.NSWindow
 #endif
 
 // MARK: - KeyPress and KeyboardShortcut
@@ -175,9 +180,7 @@ public extension Link where Label == Text {
 /// Opens URLs in their default app. Tests replace it.
 public enum _SystemURLOpener {
     @MainActor public static var open: (URL) -> Void = { url in
-        #if os(macOS)
-        NSWorkspace.shared.open(url)
-        #endif
+        AtomicKit.NSWorkspace.shared.open(url)
     }
 }
 
@@ -293,52 +296,48 @@ public struct MagnifyGesture: _TrackpadGestureProviding {
 
 // MARK: - MenuBarExtra, MenuButton, MenuOrder
 #if os(macOS)
-/// Hosts a `MenuBarExtra` as a native macOS `NSStatusItem` with a transient `NSPopover`.
-@MainActor final class _MenuBarExtraController: NSObject {
+/// Hosts a `MenuBarExtra` via `AtomicKit.NSStatusItem` with a transient `AtomicKit.NSPopover`.
+@MainActor final class _MenuBarExtraController {
     static var activeControllers: [_MenuBarExtraController] = []
 
-    let statusItem: NSStatusItem
-    let popover: NSPopover
+    let statusItem: AtomicKit.NSStatusItem
+    let popover: AtomicKit.NSPopover
 
     init<Content: View>(title: String, systemImage: String?, content: Content) {
-        self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        self.popover = NSPopover()
-        super.init()
+        self.statusItem = AtomicKit.NSStatusBar.system.statusItem(withLength: AtomicKit.NSStatusItem.variableLength)
+        self.popover = AtomicKit.NSPopover()
 
-        if let button = statusItem.button {
-            if let systemImage, let image = NSImage(systemSymbolName: systemImage, accessibilityDescription: title) {
-                image.isTemplate = true
-                button.image = image
-            } else {
-                button.title = title
-            }
-            button.target = self
-            button.action = #selector(togglePopover(_:))
+        statusItem.configureButton(title: title, systemImage: systemImage)
+        statusItem.onAction = { [weak self] in
+            self?.togglePopover(nil)
         }
 
-        let controller = NSViewController()
+        let controller = AtomicKit.NSViewController()
         let hosting = NSHostingView(rootView: content)
         let fitting = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
-        let size = NSSize(width: max(180, ceil(fitting.width)), height: max(80, ceil(fitting.height)))
-        hosting.frame = NSRect(origin: .zero, size: size)
-        controller.view = hosting
-        popover.contentSize = size
+        let width = max(180.0, ceil(fitting.width))
+        let height = max(80.0, ceil(fitting.height))
+        hosting.frame.origin = .zero
+        hosting.frame.size.width = width
+        hosting.frame.size.height = height
+        popover.contentSize.width = width
+        popover.contentSize.height = height
         popover.behavior = .transient
         popover.contentViewController = controller
+        popover.contentView = hosting
     }
 
-    @objc func togglePopover(_ sender: Any?) {
-        guard let button = statusItem.button else { return }
+    func togglePopover(_ sender: Any?) {
         if popover.isShown {
             popover.performClose(sender)
         } else {
-            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            popover.show(relativeTo: statusItem, preferredEdge: .minY)
         }
     }
 
     func remove() {
         popover.close()
-        NSStatusBar.system.removeStatusItem(statusItem)
+        AtomicKit.NSStatusBar.system.removeStatusItem(statusItem)
         Self.activeControllers.removeAll { $0 === self }
     }
 }

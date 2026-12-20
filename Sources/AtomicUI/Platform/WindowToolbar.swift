@@ -1,5 +1,6 @@
 #if os(macOS)
-import AppKit
+import Foundation
+import AtomicKit
 @_spi(Host) import AtomicCore
 import AtomicGraph
 
@@ -8,7 +9,7 @@ import AtomicGraph
 /// Each item is hosted by an `NSHostingView` of its own. Items placed as `.navigation` go first, then a flexible space,
 /// then the others. While the placements stay the same, the items keep their hosting views and only their content is
 /// replaced, so that the toolbar is not rebuilt on every frame.
-@MainActor final class _WindowToolbarController: NSObject, NSToolbarDelegate {
+@MainActor final class _WindowToolbarController: NSToolbarDelegate {
     static let prefix = "atomic.toolbar."
 
     let toolbar = NSToolbar(identifier: "atomic.toolbar.\(UUID().uuidString)")
@@ -21,18 +22,22 @@ import AtomicGraph
 
     init(graph: Graph) {
         self.graph = graph
-        super.init()
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = false
     }
 
-    func update(_ entries: [_ToolbarEntry], in window: NSWindow) {
-        let isCompactSearch = window.styleMask.contains(.fullSizeContentView)
-            ? window.frame.width < 680
-            : window.frame.width < 460
+    func update(
+        _ entries: [_ToolbarEntry],
+        windowWidth: Double,
+        hasFullSizeContentView: Bool,
+        attachTarget: AnyObject
+    ) {
+        let isCompactSearch = hasFullSizeContentView
+            ? windowWidth < 680
+            : windowWidth < 460
         let newPlacements = entries.map(\.placement)
-        guard newPlacements != placements || window.toolbar !== toolbar else {
+        guard newPlacements != placements || !toolbar.isAttached(toNativeWindow: attachTarget) else {
             for (host, entry) in zip(hosts, entries) {
                 host.graphHost?.data.environment.value._toolbarCompactSearch = isCompactSearch
                 host.rootView = entry.view
@@ -71,11 +76,17 @@ import AtomicGraph
             identifiers = leading.map(identifier) + [.flexibleSpace] + center.map(identifier) + [.flexibleSpace] + trailing.map(identifier)
         }
         // Attaching the toolbar fills it with the default items, so it is emptied afterwards.
-        if window.toolbar !== toolbar { window.toolbar = toolbar }
+        if !toolbar.isAttached(toNativeWindow: attachTarget) {
+            toolbar.attach(toNativeWindow: attachTarget)
+        }
         while !toolbar.items.isEmpty { toolbar.removeItem(at: 0) }
         for (index, id) in identifiers.enumerated() {
             toolbar.insertItem(withItemIdentifier: id, at: index)
         }
+    }
+
+    func detach(from attachTarget: AnyObject) {
+        toolbar.detach(fromNativeWindow: attachTarget)
     }
 
     private func identifier(_ index: Int) -> NSToolbarItem.Identifier {
@@ -85,13 +96,17 @@ import AtomicGraph
     /// Gives an item's view the size its content asks for.
     private func fit(_ host: NSHostingView<AnyView>) {
         let size = host.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
-        host.frame.size = NSSize(width: ceil(size.width), height: ceil(size.height))
+        host.frame.size.width = ceil(size.width)
+        host.frame.size.height = ceil(size.height)
         host.layout()
         host.needsDisplay = true
     }
 
-    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
-                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+    func toolbar(
+        _ toolbar: NSToolbar,
+        itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
+        willBeInsertedIntoToolbar flag: Bool
+    ) -> NSToolbarItem? {
         guard itemIdentifier.rawValue.hasPrefix(Self.prefix),
               let index = Int(itemIdentifier.rawValue.dropFirst(Self.prefix.count)),
               hosts.indices.contains(index) else { return nil }

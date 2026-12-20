@@ -1,7 +1,8 @@
-#if canImport(CoreTransferable) && canImport(AppKit)
-import AppKit
+#if canImport(CoreTransferable) && canImport(UniformTypeIdentifiers)
+import Foundation
 @_exported import CoreTransferable
 import UniformTypeIdentifiers
+import class AtomicKit.NSPasteboard
 @_spi(Host) import AtomicCore
 
 // MARK: - Payloads
@@ -40,7 +41,6 @@ private func contentTypes<T: Transferable>(of type: T.Type) -> [UTType] {
 private func load<T: Transferable>(_ type: T.Type, from providers: [NSItemProvider], done: @escaping @MainActor ([T]) -> Void) {
     guard !providers.isEmpty else { return }
     let results = LoadResults<T>(providers.count)
-    nonisolated(unsafe) let done = done
     for (index, provider) in providers.enumerated() {
         _ = provider.loadTransferable(type: T.self) { result in
             results.lock.lock()
@@ -50,8 +50,7 @@ private func load<T: Transferable>(_ type: T.Type, from providers: [NSItemProvid
             results.lock.unlock()
             guard finished else { return }
             let values = results.values.sorted { $0.key < $1.key }.map(\.value)
-            nonisolated(unsafe) let sent = values
-            DispatchQueue.main.async { MainActor.assumeIsolated { done(sent) } }
+            DispatchQueue.main.async { MainActor.assumeIsolated { done(values) } }
         }
     }
 }
@@ -201,7 +200,7 @@ private final class DropDelegateSession: @unchecked Sendable {
 // MARK: - Drags from other apps
 
 /// What another app drags, as providers that hand out each type of each item on the pasteboard.
-func dragPayload(from pasteboard: NSPasteboard) -> _DragPayload {
+func dragPayload(from pasteboard: AtomicKit.NSPasteboard) -> _DragPayload {
     let providers = (pasteboard.pasteboardItems ?? []).map { item -> NSItemProvider in
         let provider = NSItemProvider()
         for type in item.types {

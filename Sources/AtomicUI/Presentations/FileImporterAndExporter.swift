@@ -1,6 +1,7 @@
-#if canImport(AppKit) && canImport(UniformTypeIdentifiers)
-import AppKit
+#if canImport(UniformTypeIdentifiers)
+import Foundation
 import UniformTypeIdentifiers
+import AtomicKit
 import AtomicCore
 
 /// Shows the open and save panels of the file importers and exporters.
@@ -20,7 +21,7 @@ enum FilePanel {
     /// Shows a panel. Tests replace it.
     static var present: @MainActor (Request) -> Void = presentNative
 
-    /// Shows an AppKit panel, attached to the key window when there is one.
+    /// Shows a file panel through `AtomicKit`, attached to the key window when there is one.
     static func presentNative(_ request: Request) {
         let panel: NSSavePanel
         if request.isSave {
@@ -34,11 +35,10 @@ enum FilePanel {
             panel = open
         }
         if !request.types.isEmpty { panel.allowedContentTypes = request.types }
-        let finish = { (response: NSApplication.ModalResponse) in
+        panel.beginModalOrSheetForKeyWindow { response in
             guard response == .OK else { return request.complete(nil) }
             if let open = panel as? NSOpenPanel { request.complete(open.urls) } else { request.complete(panel.url.map { [$0] }) }
         }
-        if let window = NSApp.keyWindow { panel.beginSheetModal(for: window, completionHandler: finish) } else { panel.begin(completionHandler: finish) }
     }
 }
 

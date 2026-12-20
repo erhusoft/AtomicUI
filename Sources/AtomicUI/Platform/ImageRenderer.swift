@@ -1,5 +1,8 @@
 #if os(macOS)
-import AppKit
+import Foundation
+import CoreGraphics
+import class AppKit.NSImage
+import class AtomicKit.NSGraphicsContext
 @_spi(Host) import AtomicCore
 
 /// Draws a view into an image (`SwiftUI.ImageRenderer`).
@@ -31,7 +34,7 @@ public final class ImageRenderer<Content: View>: ObservableObject {
     private func hosted() -> (NSHostingView<Content>, CGSize) {
         let hosting = NSHostingView(rootView: content)
         let size = hosting.sizeThatFits(in: proposedSize)
-        hosting.frame = NSRect(x: 0, y: 0, width: size.width, height: size.height)
+        hosting.frame = CGRect(x: 0, y: 0, width: size.width, height: size.height)
         hosting.layout()
         return (hosting, size)
     }
@@ -46,10 +49,10 @@ public final class ImageRenderer<Content: View>: ObservableObject {
         // The hosting view draws top down.
         context.translateBy(x: 0, y: size.height)
         context.scaleBy(x: 1, y: -1)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
-        hosting.draw(NSRect(origin: .zero, size: size))
-        NSGraphicsContext.restoreGraphicsState()
+        AtomicKit.NSGraphicsContext.saveGraphicsState()
+        AtomicKit.NSGraphicsContext.current = AtomicKit.NSGraphicsContext(cgContext: context, flipped: true)
+        hosting.draw(CGRect(origin: .zero, size: size))
+        AtomicKit.NSGraphicsContext.restoreGraphicsState()
         context.restoreGState()
     }
 
@@ -68,10 +71,10 @@ public final class ImageRenderer<Content: View>: ObservableObject {
     }
 
     /// The view drawn at `scale` pixels per point, with its size in points.
-    public var nsImage: NSImage? {
+    public var nsImage: AppKit.NSImage? {
         guard let image = cgImage else { return nil }
-        return NSImage(cgImage: image, size: NSSize(width: CGFloat(image.width) / scale,
-                                                    height: CGFloat(image.height) / scale))
+        return AppKit.NSImage(cgImage: image, size: CGSize(width: CGFloat(image.width) / scale,
+                                                           height: CGFloat(image.height) / scale))
     }
 
     /// Hands `renderer` the size of the view in points and a function that draws it into a context whose user space

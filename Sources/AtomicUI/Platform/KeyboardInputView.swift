@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import class AtomicKit.NSPasteboard
 @_spi(Host) import AtomicCore
 
 /// Gives the text of one help tag to AppKit when it shows the tooltip.
@@ -48,7 +49,10 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
 
     private func dragEvent(_ sender: NSDraggingInfo, dropped: Bool) -> _DragEvent {
         if dragFromOutside?.sequence != sender.draggingSequenceNumber {
-            dragFromOutside = (sender.draggingSequenceNumber, dragPayload(from: sender.draggingPasteboard))
+            dragFromOutside = (
+                sender.draggingSequenceNumber,
+                dragPayload(from: AtomicKit.NSPasteboard.fromNative(sender.draggingPasteboard))
+            )
         }
         let point = convert(sender.draggingLocation, from: nil)
         let location = LayoutPoint(x: point.x, y: point.y)
@@ -89,7 +93,7 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
     }
 
     /// Where cut and copy leave text, and paste takes it from.
-    var pasteboard = NSPasteboard.general
+    var pasteboard: AppKit.NSPasteboard = AppKit.NSPasteboard.general
 
     /// Presses what has this shortcut, and returns whether there was something.
     func perform(_ shortcut: _KeyShortcut) -> Bool { false }
