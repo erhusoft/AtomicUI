@@ -124,14 +124,26 @@ public struct BorderedProminentButtonStyle: ButtonStyle {
 }
 
 #if os(macOS)
+private struct InControlGroupKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var _inControlGroup: Bool {
+        get { self[InControlGroupKey.self] }
+        set { self[InControlGroupKey.self] = newValue }
+    }
+}
+
 /// A push button as the Mac draws it: the label in the system font of the control's size, with room around it, on the
-/// native bezel.
+/// native bezel. Inside a `ControlGroup`, the group draws one unified bezel around all buttons.
 private struct _PushButton: View {
     let configuration: ButtonStyleConfiguration
     let isProminent: Bool
     @Environment(\.controlSize) private var controlSize
     @Environment(\.font) private var font
     @Environment(\.controlActiveState) private var activeState
+    @Environment(\._inControlGroup) private var inControlGroup
 
     var body: some View {
         let metrics = controlSize.pushButtonMetrics
@@ -141,14 +153,23 @@ private struct _PushButton: View {
         let label = isProminent
             ? AnyView(configuration.label.foregroundColor(Color.white))
             : AnyView(configuration.label)
-        label
-            .font(font ?? .system(size: metrics.fontSize))
-            .offset(y: metrics.labelOffset)
-            .padding(.horizontal, metrics.horizontalPadding)
-            .frame(minHeight: metrics.height)
-            .background(_NativeControlBezel(RenderControl(
-                .pushButton, size: controlSize.renderSize, isPressed: configuration.isPressed,
-                isProminent: isProminent)))
+        if inControlGroup {
+            label
+                .font(font ?? .system(size: metrics.fontSize))
+                .offset(y: metrics.labelOffset)
+                .padding(.horizontal, metrics.horizontalPadding)
+                .frame(maxWidth: .infinity, minHeight: metrics.height)
+                .opacity(configuration.isPressed ? 0.6 : 1.0)
+        } else {
+            label
+                .font(font ?? .system(size: metrics.fontSize))
+                .offset(y: metrics.labelOffset)
+                .padding(.horizontal, metrics.horizontalPadding)
+                .frame(minHeight: metrics.height)
+                .background(_NativeControlBezel(RenderControl(
+                    .pushButton, size: controlSize.renderSize, isPressed: configuration.isPressed,
+                    isProminent: isProminent)))
+        }
     }
 }
 

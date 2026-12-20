@@ -1,5 +1,8 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
+#if os(macOS)
+import AtomicRender
+#endif
 
 // MARK: - DatePickerComponents
 
@@ -158,6 +161,8 @@ public struct DatePicker<Label: View>: View {
     public let displayedComponents: DatePickerComponents
     private let bounds: _DateBounds
     @Environment(\.datePickerStyle) private var style
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.labelsHidden) private var labelsHidden
     @State private var showsCalendar = false
     @State private var showsTime = false
 
@@ -223,6 +228,64 @@ public struct DatePicker<Label: View>: View {
                 }
             })
         }
+        #if os(macOS)
+        let showsStepper = !(style is FieldDatePickerStyle)
+        let stepperSize = controlSize.stepperSize
+        let components = displayedComponents
+        func step(_ amount: Int) {
+            let component: Calendar.Component = components.contains(.date) ? .day : .minute
+            if let updated = Calendar.current.date(byAdding: component, value: amount, to: selection.wrappedValue) {
+                selection.wrappedValue = bounds.clamped(updated)
+            }
+        }
+        return AnyView(
+            HStack(spacing: labelsHidden ? 0 : 8) {
+                _HideableLabel(label)
+                HStack(spacing: 3) {
+                    HStack(spacing: 0) {
+                        if components.contains(.date) {
+                            Button(date.formatted(date: .numeric, time: .omitted)) {
+                                showsCalendar.wrappedValue = true
+                            }
+                            .buttonStyle(.plain)
+                            .popover(isPresented: showsCalendar) {
+                                _DatePickerCalendar(selection: selection, bounds: bounds) {
+                                    showsCalendar.wrappedValue = false
+                                }
+                            }
+                        }
+                        if components.contains(.date) && components.contains(.hourAndMinute) {
+                            Text(", ")
+                        }
+                        if components.contains(.hourAndMinute) {
+                            Button(date.formatted(date: .omitted, time: .shortened)) {
+                                showsTime.wrappedValue = true
+                            }
+                            .buttonStyle(.plain)
+                            .popover(isPresented: showsTime) {
+                                _DatePickerTime(selection: selection, bounds: bounds)
+                            }
+                        }
+                    }
+                    .lineLimit(1)
+                    .padding(.horizontal, 4)
+                    .frame(minWidth: components == .all ? 150 : 78, alignment: .leading)
+                    .frame(height: showsStepper ? 24 : 21)
+                    .background(_NativeControlBezel(RenderControl(.textField)))
+                    if showsStepper {
+                        _NativeControlBezel(RenderControl(
+                            .stepper,
+                            size: controlSize == .large || controlSize == .extraLarge ? .regular : controlSize.renderSize))
+                            .frame(width: stepperSize.width, height: stepperSize.height)
+                            .overlay(VStack(spacing: 0) {
+                                Color.clear._onPress { step(1) }
+                                Color.clear._onPress { step(-1) }
+                            })
+                    }
+                }
+            }
+        )
+        #else
         if style is FieldDatePickerStyle || style is StepperFieldDatePickerStyle {
             return AnyView(HStack(spacing: 6) {
                 _HideableLabel(label)
@@ -250,6 +313,7 @@ public struct DatePicker<Label: View>: View {
                 }
             }
         )
+        #endif
     }
 }
 

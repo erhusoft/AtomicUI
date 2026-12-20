@@ -55,7 +55,7 @@ private let apple = URL(string: "https://www.apple.com")!
     }
 
     @MainActor
-    @Test func aLinkIsDrawnInTheAccentColor() {
+    @Test func aLinkIsDrawnInTheLinkColor() {
         let screen = Screen(Link("Apple", destination: apple))
         let item = screen.hosting.presentedItems.first {
             if case .text("Apple", _, _, _, _, _, _, _, _)? = $0.content { return true } else { return false }
@@ -63,6 +63,6 @@ private let apple = URL(string: "https://www.apple.com")!
         guard case let .text(_, _, _, _, _, r, g, b, _)? = item?.content else {
             Issue.record("no text"); return
         }
-        #expect(r == Color.accentColor.red && g == Color.accentColor.green && b == Color.accentColor.blue)
+        #expect(r == 0 && abs(g - 104.0 / 255.0) < 0.01 && abs(b - 218.0 / 255.0) < 0.01)
     }
 }

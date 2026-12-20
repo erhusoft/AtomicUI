@@ -81,9 +81,8 @@ public struct LabeledContent<Label: View, Content: View>: View {
     }
 
     public var body: some View {
-        HStack {
+        HStack(spacing: 8) {
             label
-            Spacer()
             content
         }
     }
@@ -93,6 +92,18 @@ public extension LabeledContent where Label == Text, Content == Text {
     init(_ titleKey: String, value: String) {
         self.label = Text(titleKey)
         self.content = Text(value)
+    }
+}
+
+public extension LabeledContent where Label == Text {
+    init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.label = Text(titleKey)
+        self.content = content()
+    }
+
+    init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
+        self.label = Text(title)
+        self.content = content()
     }
 }
 
@@ -169,14 +180,26 @@ public enum _SystemURLOpener {
     }
 }
 
-/// A button style that styles a button as a hyperlink (`SwiftUI.LinkButtonStyle`): the label in the link color, dimmed
-/// while pressed.
+/// A button style that styles a button as a hyperlink (`SwiftUI.LinkButtonStyle`): the label in the system link color,
+/// dimmed while pressed.
 public struct LinkButtonStyle: ButtonStyle {
     public init() {}
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+        _LinkLabel(configuration: configuration)
+    }
+}
+
+private struct _LinkLabel: View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let linkColor = colorScheme == .dark
+            ? Color(red: 65.0 / 255.0, green: 156.0 / 255.0, blue: 1.0)
+            : Color(red: 0.0, green: 104.0 / 255.0, blue: 218.0 / 255.0)
         configuration.label
-            ._accentForeground()
+            .foregroundColor(linkColor)
             .opacity(configuration.isPressed ? 0.6 : 1.0)
     }
 }

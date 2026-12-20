@@ -1,5 +1,8 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
+#if os(macOS)
+import AtomicRender
+#endif
 
 // MARK: - ColorPicker
 
@@ -43,22 +46,38 @@ public struct ColorPicker<Label: View>: View {
         self.supportsOpacity = supportsOpacity
     }
 
+    @Environment(\.labelsHidden) private var labelsHidden
     @State private var showsPanel = false
 
     public var body: AnyView {
         let selection = selection
         let supportsOpacity = supportsOpacity
         let showsPanel = $showsPanel
+        let chosen = selection.wrappedValue
         return AnyView(
-            HStack(spacing: 8) {
+            HStack(spacing: labelsHidden ? 0 : 8) {
                 _HideableLabel(label)
-                Spacer(minLength: 8)
                 Button {
                     showsPanel.wrappedValue = true
                 } label: {
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(selection.wrappedValue)
-                        .frame(width: 44, height: 20)
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(Color.white)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5.5)
+                                    .stroke(Color(white: 0, opacity: 0.16), lineWidth: 1)
+                                    .padding(0.5)
+                            )
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(chosen)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 1.5)
+                                    .stroke(Color(white: 0, opacity: 0.35), lineWidth: 1)
+                                    .padding(0.5)
+                            )
+                            .padding(3)
+                    }
+                    .frame(width: 44, height: 23)
                 }
                 .buttonStyle(.plain)
                 .popover(isPresented: showsPanel) {
@@ -183,17 +202,40 @@ public struct LabeledControlGroupContent<Label: View, Content: View>: View {
 /// A container that presents related controls together (`SwiftUI.ControlGroup`).
 public struct ControlGroup<Content: View>: View {
     public let content: Content
+    @Environment(\.controlSize) private var controlSize
 
     public init(@ViewBuilder content: () -> Content) {
         self.content = content()
     }
 
     public var body: AnyView {
+        #if os(macOS)
+        let size = controlSize
+        return AnyView(
+            Group(subviews: content) { subviews in
+                let count = max(1, subviews.count)
+                HStack(spacing: 0) {
+                    ForEach(subviews) { subview in
+                        subview
+                            .frame(maxWidth: .infinity)
+                    }
+                }
+                .environment(\._inControlGroup, true)
+                .frame(height: size.segmentedMetrics.height)
+                .background(
+                    _NativeControlBezel(RenderControl(
+                        .segmentedPicker, size: size.renderSize,
+                        segments: count, selectedSegment: -1))
+                )
+            }
+        )
+        #else
         AnyView(
             HStack {
                 content
             }
         )
+        #endif
     }
 }
 
