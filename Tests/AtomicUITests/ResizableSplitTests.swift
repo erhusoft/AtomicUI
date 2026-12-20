@@ -41,6 +41,19 @@ import Testing
         #expect(abs(try divider(in: vertical, axis: .vertical).y - v.y - 20) < 1)
     }
 
+    @Test func splitPanelsHonorTheirExplicitMinimums() throws {
+        let screen = Screen(HSplitView {
+            Text("A").frame(minWidth: 100, maxWidth: .infinity, maxHeight: .infinity)
+            Text("B").frame(minWidth: 85, maxWidth: .infinity, maxHeight: .infinity)
+        }, width: 240, height: 160)
+        let start = try divider(in: screen, axis: .horizontal)
+        try drag(screen, from: start, to: LayoutPoint(x: 40, y: start.y))
+        let minimum = try divider(in: screen, axis: .horizontal)
+        #expect(abs(minimum.x - 100.5) < 1)
+        try drag(screen, from: minimum, to: LayoutPoint(x: 230, y: minimum.y))
+        #expect(abs(try divider(in: screen, axis: .horizontal).x - 154.5) < 1)
+    }
+
     @Test func navigationSidebarHonorsItsConfiguredBounds() throws {
         let screen = Screen(NavigationSplitView {
             Text("Sidebar").navigationSplitViewColumnWidth(min: 120, ideal: 180, max: 210)

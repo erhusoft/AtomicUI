@@ -198,7 +198,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
         let sidebarSurface = Color(white: isDark ? 0.14 : 0.945)
         let titlebarSurface = Color(white: isDark ? 0.16 : 0.96)
         let titlebarSeparator = Color(white: isDark ? 0.0 : 0.0, opacity: isDark ? 0.65 : 0.12)
-        let lower = sidebarBounds?.min ?? 160
+        let lower = sidebarBounds?.min ?? min(160, sidebarBounds?.max ?? .infinity)
         let upper = max(lower, sidebarBounds?.max ?? 420)
         let sidebarWidth = min(upper, max(lower, resizedSidebar ?? sidebarBounds?.ideal ?? Self.defaultSidebarWidth))
         let titlebarH = max(28, sceneTitlebarHeight)
@@ -288,7 +288,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-        return splitLayout.preference(
+        return splitLayout.transformPreference(SplitColumnWidthPreference.self) { $0 = nil }.preference(
             key: _SplitViewWindowChromeKey.self,
             value: isSceneRoot
                 ? _SplitViewWindowChrome(

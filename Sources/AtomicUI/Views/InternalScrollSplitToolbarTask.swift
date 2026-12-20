@@ -310,6 +310,7 @@ struct _ResizableSplit<Content: View>: View {
     let axis: Axis
     let content: Content
     @State private var measured: [Int: Double] = [:]
+    @State private var minimums: [Int: Double] = [:]
     @State private var overrides: [Int: Double] = [:]
 
     var body: some View {
@@ -320,12 +321,17 @@ struct _ResizableSplit<Content: View>: View {
                     if index > 0 {
                         _ResizableSplitDivider(axis: axis) { resize(before: index, by: $0) }
                     }
-                    subview
-                        .frame(width: axis == .horizontal ? overrides[index] : nil,
-                               height: axis == .vertical ? overrides[index] : nil)
-                        .onGeometryChange(for: Double.self) { geometry in
-                            axis == .horizontal ? geometry.size.width : geometry.size.height
-                        } action: { measured[index] = $0 }
+                    SplitPaneLayout(axis: axis, length: overrides[index]) {
+                        subview
+                        Color.clear
+                            .hidden()
+                            .onGeometryChange(for: Double.self) { geometry in
+                                axis == .horizontal ? geometry.size.width : geometry.size.height
+                            } action: { minimums[index] = $0 }
+                    }
+                    .onGeometryChange(for: Double.self) { geometry in
+                        axis == .horizontal ? geometry.size.width : geometry.size.height
+                    } action: { measured[index] = $0 }
                 }
             }
             .onChange(of: subviews.count) { overrides = [:] }
@@ -334,10 +340,41 @@ struct _ResizableSplit<Content: View>: View {
 
     private func resize(before index: Int, by offset: Double) {
         guard offset != 0, let leading = measured[index - 1], let trailing = measured[index] else { return }
-        let minimumLeading = min(44, leading)
-        let minimumTrailing = min(44, trailing)
+        let minimumLeading = min(leading, max(44, minimums[index - 1] ?? 0))
+        let minimumTrailing = min(trailing, max(44, minimums[index] ?? 0))
         let width = min(leading + trailing - minimumTrailing, max(minimumLeading, leading + offset))
         overrides[index - 1] = width
         overrides[index] = leading + trailing - width
+    }
+}
+
+/// Sends the panel's minimum length to a geometry observer without drawing a second copy of the panel.
+private struct SplitPaneLayout: Layout {
+    let axis: Axis
+    let length: Double?
+
+    func sizeThatFits(proposal: ProposedLayoutSize, subviews: LayoutSubviews, cache: inout Void) -> LayoutSize {
+        guard let panel = subviews.first else { return .zero }
+        let size = panel.sizeThatFits(length.map { proposed($0, cross: cross(proposal)) } ?? proposal)
+        guard let length else { return size }
+        return axis == .horizontal ? LayoutSize(width: length, height: size.height)
+            : LayoutSize(width: size.width, height: length)
+    }
+
+    func placeSubviews(in bounds: LayoutRect, proposal: ProposedLayoutSize, subviews: LayoutSubviews, cache: inout Void) {
+        guard subviews.count == 2 else { return }
+        subviews[0].place(at: LayoutPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: proposal)
+        let minimum = subviews[0].sizeThatFits(proposed(0, cross: cross(proposal)))
+        let minimumLength = axis == .horizontal ? minimum.width : minimum.height
+        subviews[1].place(at: bounds.origin, proposal: proposed(minimumLength, cross: 1))
+    }
+
+    private func proposed(_ length: Double, cross: Double?) -> ProposedLayoutSize {
+        axis == .horizontal ? ProposedLayoutSize(width: length, height: cross)
+            : ProposedLayoutSize(width: cross, height: length)
+    }
+
+    private func cross(_ proposal: ProposedLayoutSize) -> Double? {
+        axis == .horizontal ? proposal.height : proposal.width
     }
 }
