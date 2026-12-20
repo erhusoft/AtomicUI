@@ -801,7 +801,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// when a `NavigationSplitView` is at the root of the scene. Embedded split views do not emit this preference.
     private func updateWindowSplitChrome() {
         guard let window, window.contentView === self else { return }
-        let splitChrome = graphHost?.readRootPreference(_SplitViewWindowChromeKey.self)
+        let splitChrome = graphHost?.readRootPreference(_SplitViewWindowChromeKey.self).flatMap { $0 }
         if splitChrome != nil {
             if !window.styleMask.contains(.fullSizeContentView) {
                 window.styleMask.insert(.fullSizeContentView)

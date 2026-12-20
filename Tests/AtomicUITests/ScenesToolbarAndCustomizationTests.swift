@@ -122,5 +122,44 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
         #expect(first === second)
         #expect(first.title == "About")
     }
+
+    @Test func windowStyleAndToolbarStyleModifiersConfigureNSWindow() {
+        _SingleWindowManager.shared.reset()
+        let titled = Window("Standard Window", id: "test-titled") { Text("A") }
+            .windowStyle(.titleBar)
+            .defaultSize(width: 420, height: 240)
+            ._makeAndPresentNativeWindows()
+        #expect(titled.count == 1)
+        #expect(titled[0].title == "Standard Window")
+        #expect(titled[0].titleVisibility == .visible)
+        #expect(!titled[0].styleMask.contains(.fullSizeContentView))
+
+        let compact = Window("Compact Toolbar", id: "test-compact") {
+            Text("Compact").toolbar { ToolbarItem(placement: .primaryAction) { Button("Refresh") {} } }
+        }
+            .windowToolbarStyle(.unifiedCompact)
+            ._makeAndPresentNativeWindows()
+        #expect(compact.count == 1)
+        #expect(compact[0].title == "Compact Toolbar")
+        #expect(compact[0].titleVisibility == .visible)
+        #expect(!compact[0].styleMask.contains(.fullSizeContentView))
+        #expect(compact[0].toolbarStyle == .unifiedCompact)
+
+        let hidden = Window("Hidden Window", id: "test-hidden") { Text("B") }
+            .windowStyle(.hiddenTitleBar)
+            ._makeAndPresentNativeWindows()
+        #expect(hidden.count == 1)
+        #expect(hidden[0].titleVisibility == .hidden)
+        #expect(hidden[0].styleMask.contains(.fullSizeContentView))
+
+        let plain = Window("Plain Window", id: "test-plain") { Text("C") }
+            .windowStyle(.plain)
+            ._makeAndPresentNativeWindows()
+        #expect(plain.count == 1)
+        #expect(plain[0].styleMask.contains(.borderless))
+        #expect(!plain[0].styleMask.contains(.titled))
+
+        _SingleWindowManager.shared.reset()
+    }
 }
 #endif
