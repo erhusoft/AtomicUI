@@ -42,9 +42,29 @@ import AtomicGraph
             fit(host)
             return host
         }
-        let leading = entries.indices.filter { entries[$0].placement == .navigation }
-        let trailing = entries.indices.filter { entries[$0].placement != .navigation }
-        identifiers = leading.map(identifier) + [.flexibleSpace] + trailing.map(identifier)
+        let leading = entries.indices.filter {
+            switch entries[$0].placement.role {
+            case .navigation, .cancellationAction, .topBarLeading: return true
+            default: return false
+            }
+        }
+        let center = entries.indices.filter {
+            switch entries[$0].placement.role {
+            case .principal, .status: return true
+            default: return false
+            }
+        }
+        let trailing = entries.indices.filter {
+            switch entries[$0].placement.role {
+            case .navigation, .cancellationAction, .topBarLeading, .principal, .status: return false
+            default: return true
+            }
+        }
+        if center.isEmpty {
+            identifiers = leading.map(identifier) + [.flexibleSpace] + trailing.map(identifier)
+        } else {
+            identifiers = leading.map(identifier) + [.flexibleSpace] + center.map(identifier) + [.flexibleSpace] + trailing.map(identifier)
+        }
         // Attaching the toolbar fills it with the default items, so it is emptied afterwards.
         if window.toolbar !== toolbar { window.toolbar = toolbar }
         while !toolbar.items.isEmpty { toolbar.removeItem(at: 0) }

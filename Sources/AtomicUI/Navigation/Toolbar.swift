@@ -7,8 +7,15 @@ public struct ToolbarItemPlacement: Equatable, Hashable, Sendable {
         case primaryAction
         case cancellationAction
         case confirmationAction
+        case destructiveAction
+        case secondaryAction
+        case principal
         case navigation
         case status
+        case topBarLeading
+        case topBarTrailing
+        case bottomBar
+        case keyboard
     }
 
     public let role: Role
@@ -21,8 +28,15 @@ public struct ToolbarItemPlacement: Equatable, Hashable, Sendable {
     public static let primaryAction = ToolbarItemPlacement(role: .primaryAction)
     public static let cancellationAction = ToolbarItemPlacement(role: .cancellationAction)
     public static let confirmationAction = ToolbarItemPlacement(role: .confirmationAction)
+    public static let destructiveAction = ToolbarItemPlacement(role: .destructiveAction)
+    public static let secondaryAction = ToolbarItemPlacement(role: .secondaryAction)
+    public static let principal = ToolbarItemPlacement(role: .principal)
     public static let navigation = ToolbarItemPlacement(role: .navigation)
     public static let status = ToolbarItemPlacement(role: .status)
+    public static let topBarLeading = ToolbarItemPlacement(role: .topBarLeading)
+    public static let topBarTrailing = ToolbarItemPlacement(role: .topBarTrailing)
+    public static let bottomBar = ToolbarItemPlacement(role: .bottomBar)
+    public static let keyboard = ToolbarItemPlacement(role: .keyboard)
 }
 
 /// An item that can be placed in a toolbar (`SwiftUI.ToolbarItem`).

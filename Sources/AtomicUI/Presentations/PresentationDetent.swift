@@ -1,5 +1,10 @@
 import AtomicCore
 
+/// A protocol for defining custom presentation detents (`SwiftUI.CustomPresentationDetent`).
+public protocol CustomPresentationDetent: Sendable {
+    static func height(in context: PresentationDetent.Context) -> Double?
+}
+
 /// A type that specifies the height of a sheet presentation (`SwiftUI.PresentationDetent`).
 public struct PresentationDetent: Hashable, Equatable, Sendable {
     public enum Identifier: Hashable, Equatable, Sendable {
@@ -7,12 +12,28 @@ public struct PresentationDetent: Hashable, Equatable, Sendable {
         case large
         case fraction(Double)
         case height(Double)
+        case custom(ObjectIdentifier)
     }
 
     public let id: Identifier
+    private let resolver: (@Sendable (Context) -> Double?)?
 
     public init(id: Identifier) {
         self.id = id
+        self.resolver = nil
+    }
+
+    private init(id: Identifier, resolver: @escaping @Sendable (Context) -> Double?) {
+        self.id = id
+        self.resolver = resolver
+    }
+
+    public static func == (lhs: PresentationDetent, rhs: PresentationDetent) -> Bool {
+        lhs.id == rhs.id
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
     }
 
     /// A detent representing roughly half the screen height.
@@ -29,6 +50,22 @@ public struct PresentationDetent: Hashable, Equatable, Sendable {
     /// A detent with a specific height in points.
     public static func height(_ height: Double) -> PresentationDetent {
         PresentationDetent(id: .height(height))
+    }
+
+    /// A detent whose height is computed dynamically by a `CustomPresentationDetent` type.
+    public static func custom<D: CustomPresentationDetent>(_ type: D.Type) -> PresentationDetent {
+        PresentationDetent(id: .custom(ObjectIdentifier(type)), resolver: { D.height(in: $0) })
+    }
+
+    /// Resolves the concrete height in points for `context`.
+    public func resolvedHeight(in context: Context) -> Double? {
+        switch id {
+        case .medium: return context.maxDetentValue * 0.5
+        case .large: return context.maxDetentValue
+        case .fraction(let value): return context.maxDetentValue * value
+        case .height(let value): return min(value, context.maxDetentValue)
+        case .custom: return resolver?(context)
+        }
     }
 
     /// Context for calculating custom presentation detents (`SwiftUI.PresentationDetent.Context`).

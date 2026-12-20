@@ -281,22 +281,77 @@ public struct MagnifyGesture: Gesture {
 }
 
 // MARK: - MenuBarExtra, MenuButton, MenuOrder
+#if os(macOS)
+/// Hosts a `MenuBarExtra` as a native macOS `NSStatusItem` with a transient `NSPopover`.
+@MainActor final class _MenuBarExtraController: NSObject {
+    static var activeControllers: [_MenuBarExtraController] = []
+
+    let statusItem: NSStatusItem
+    let popover: NSPopover
+
+    init<Content: View>(title: String, systemImage: String?, content: Content) {
+        self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        self.popover = NSPopover()
+        super.init()
+
+        if let button = statusItem.button {
+            if let systemImage, let image = NSImage(systemSymbolName: systemImage, accessibilityDescription: title) {
+                image.isTemplate = true
+                button.image = image
+            } else {
+                button.title = title
+            }
+            button.target = self
+            button.action = #selector(togglePopover(_:))
+        }
+
+        let controller = NSViewController()
+        let hosting = NSHostingView(rootView: content)
+        let fitting = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
+        let size = NSSize(width: max(180, ceil(fitting.width)), height: max(80, ceil(fitting.height)))
+        hosting.frame = NSRect(origin: .zero, size: size)
+        controller.view = hosting
+        popover.contentSize = size
+        popover.behavior = .transient
+        popover.contentViewController = controller
+    }
+
+    @objc func togglePopover(_ sender: Any?) {
+        guard let button = statusItem.button else { return }
+        if popover.isShown {
+            popover.performClose(sender)
+        } else {
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        }
+    }
+
+    func remove() {
+        popover.close()
+        NSStatusBar.system.removeStatusItem(statusItem)
+        Self.activeControllers.removeAll { $0 === self }
+    }
+}
+#endif
+
 /// An entry in the system menu bar (`SwiftUI.MenuBarExtra`).
-public struct MenuBarExtra<Content: View, Label: View>: Scene {
+public struct MenuBarExtra<Content: View, Label: View>: Scene, _SceneInternal {
     public var title: String
+    public var systemImage: String?
     public var content: Content
     public var label: Label
 
     public init(_ title: String, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) {
         self.title = title
+        self.systemImage = nil
         self.content = content()
         self.label = label()
     }
 
     public init(_ title: String, systemImage: String, @ViewBuilder content: () -> Content) where Label == Image {
         self.title = title
+        self.systemImage = systemImage
         self.content = content()
-        self.label = Image(systemImage)
+        self.label = Image(systemName: systemImage)
     }
 
     public var body: some Scene {
@@ -304,6 +359,22 @@ public struct MenuBarExtra<Content: View, Label: View>: Scene {
             content
         }
     }
+
+    #if os(macOS)
+    @MainActor func makeStatusBarController() -> _MenuBarExtraController {
+        _MenuBarExtraController(title: title, systemImage: systemImage, content: content)
+    }
+
+    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        let controller = makeStatusBarController()
+        _MenuBarExtraController.activeControllers.append(controller)
+        return []
+    }
+    #elseif os(Windows)
+    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        []
+    }
+    #endif
 }
 
 /// A button that displays a menu of choices (`SwiftUI.MenuButton`).

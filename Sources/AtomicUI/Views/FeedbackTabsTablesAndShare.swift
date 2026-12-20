@@ -4,6 +4,9 @@ import CoreGraphics
 #elseif canImport(AtomicGraphics)
 import AtomicGraphics
 #endif
+#if os(macOS)
+import AppKit
+#endif
 import AtomicCore
 
 // MARK: - SelectionShapeStyle
@@ -130,8 +133,41 @@ public struct SpatialTapGesture: Gesture {
 }
 
 // MARK: - Settings and SettingsLink
+#if os(macOS)
+/// Manages the single reusable Settings window registered by a `Settings` scene and opened by `SettingsLink`.
+@MainActor final class _SettingsWindowManager {
+    static let shared = _SettingsWindowManager()
+    private var builder: (() -> NSWindow)?
+    private(set) var window: NSWindow?
+
+    func register(_ makeWindow: @escaping () -> NSWindow) {
+        builder = makeWindow
+        window = nil
+    }
+
+    @discardableResult
+    func open() -> NSWindow? {
+        if let existing = window {
+            existing.makeKeyAndOrderFront(nil)
+            return existing
+        }
+        guard let makeWindow = builder else { return nil }
+        let created = makeWindow()
+        window = created
+        created.makeKeyAndOrderFront(nil)
+        return created
+    }
+
+    func reset() {
+        window?.close()
+        window = nil
+        builder = nil
+    }
+}
+#endif
+
 /// A scene that presents an app settings interface (`SwiftUI.Settings`).
-public struct Settings<Content: View>: Scene {
+public struct Settings<Content: View>: Scene, _SceneInternal {
     public var content: Content
 
     public init(@ViewBuilder content: () -> Content) {
@@ -143,6 +179,34 @@ public struct Settings<Content: View>: Scene {
             content
         }
     }
+
+    #if os(macOS)
+    @MainActor public func makeSettingsWindow() -> NSWindow {
+        let hostingView = NSHostingView(rootView: content)
+        let window = NSWindow(
+            contentRect: NSRect(x: 200, y: 200, width: 520, height: 360),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = "Settings"
+        window.isReleasedWhenClosed = false
+        hostingView.frame = NSRect(x: 0, y: 0, width: 520, height: 360)
+        window.contentView = hostingView
+        return window
+    }
+
+    /// Registers the settings scene without opening its window on launch (matching macOS behavior).
+    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        let copy = self
+        _SettingsWindowManager.shared.register { copy.makeSettingsWindow() }
+        return []
+    }
+    #elseif os(Windows)
+    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        []
+    }
+    #endif
 }
 
 /// A control that opens the app settings window (`SwiftUI.SettingsLink`).
@@ -154,7 +218,13 @@ public struct SettingsLink<Label: View>: View {
     }
 
     public var body: some View {
-        Button(action: {}) {
+        Button(action: {
+            #if os(macOS)
+            MainActor.assumeIsolated {
+                _ = _SettingsWindowManager.shared.open()
+            }
+            #endif
+        }) {
             label
         }
     }
@@ -375,8 +445,20 @@ public struct TabCustomizationBehavior: Sendable, Hashable {
     public static let disabled = TabCustomizationBehavior(rawValue: 1)
 }
 
+/// Customization state for an individual tab (`SwiftUI.TabViewCustomization.TabCustomization`).
+public struct TabCustomization: Sendable, Hashable {
+    public var isHidden: Bool
+
+    public init(isHidden: Bool = false) {
+        self.isHidden = isHidden
+    }
+}
+
 /// An object representing tab view customization state (`SwiftUI.TabViewCustomization`).
 public struct TabViewCustomization: Sendable, Hashable {
+    private var sections: [String: SectionCustomization] = [:]
+    private var tabs: [String: TabCustomization] = [:]
+
     public init() {}
 
     /// Customization options for tab view sections (`SwiftUI.TabViewCustomization.SectionCustomization`).
@@ -389,8 +471,18 @@ public struct TabViewCustomization: Sendable, Hashable {
     }
 
     public subscript(section id: String) -> SectionCustomization {
-        get { SectionCustomization() }
-        set {}
+        get { sections[id] ?? SectionCustomization() }
+        set { sections[id] = newValue }
+    }
+
+    public subscript(tab id: String) -> TabCustomization {
+        get { tabs[id] ?? TabCustomization() }
+        set { tabs[id] = newValue }
+    }
+
+    public mutating func resetVisibility() {
+        sections.removeAll()
+        tabs.removeAll()
     }
 }
 
