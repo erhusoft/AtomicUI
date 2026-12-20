@@ -1,6 +1,6 @@
 #if os(macOS)
 import AppKit
-import AtomicCore
+@_spi(Host) import AtomicCore
 import AtomicGraph
 
 /// Shows the toolbar items of a window's root view in the window's native toolbar.
@@ -28,9 +28,13 @@ import AtomicGraph
     }
 
     func update(_ entries: [_ToolbarEntry], in window: NSWindow) {
+        let isCompactSearch = window.styleMask.contains(.fullSizeContentView)
+            ? window.frame.width < 680
+            : window.frame.width < 460
         let newPlacements = entries.map(\.placement)
         guard newPlacements != placements || window.toolbar !== toolbar else {
             for (host, entry) in zip(hosts, entries) {
+                host.graphHost?.data.environment.value._toolbarCompactSearch = isCompactSearch
                 host.rootView = entry.view
                 fit(host)
             }
@@ -39,6 +43,7 @@ import AtomicGraph
         placements = newPlacements
         hosts = entries.map { entry in
             let host = NSHostingView(rootView: entry.view, sharing: graph)
+            host.graphHost?.data.environment.value._toolbarCompactSearch = isCompactSearch
             fit(host)
             return host
         }

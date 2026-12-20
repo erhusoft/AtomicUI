@@ -1,11 +1,27 @@
 import AtomicCore
 
+private struct ToolbarCompactSearchKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// True when the hosting window's titlebar is too narrow for an expanded search field,
+    /// so `_ToolbarSearchField` collapses to a magnifying glass button until clicked.
+    var _toolbarCompactSearch: Bool {
+        get { self[ToolbarCompactSearchKey.self] }
+        set { self[ToolbarCompactSearchKey.self] = newValue }
+    }
+}
+
 /// The search field that `.searchable` asks the window's toolbar to show: a unified macOS search bezel
 /// with leading magnifier, plain text field, and trailing clear button when non-empty.
+/// Collapses to a magnifying glass button when the window is narrow.
 struct _ToolbarSearchField: View {
     let text: Binding<String>
     let prompt: Text
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\._toolbarCompactSearch) private var isCompact
+    @State private var isExpanded = false
 
     var body: some View {
         let dark = colorScheme == .dark
@@ -13,29 +29,49 @@ struct _ToolbarSearchField: View {
         let border = Color(white: dark ? 1 : 0, opacity: dark ? 0.16 : 0.14)
         let iconColor = Color(white: dark ? 1 : 0, opacity: dark ? 0.55 : 0.48)
         let text = text
-        return HStack(spacing: 5) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(iconColor)
-            TextField(text: text, prompt: prompt) { EmptyView() }
-                .textFieldStyle(.plain)
-                .font(.system(size: 12))
-                .frame(maxWidth: .infinity)
-            if !text.wrappedValue.isEmpty {
+        let expanded = $isExpanded
+        let collapsed = isCompact && !isExpanded && text.wrappedValue.isEmpty
+        if collapsed {
+            return AnyView(
                 Button {
-                    text.wrappedValue = ""
+                    expanded.wrappedValue = true
                 } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 11))
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundColor(iconColor)
+                        .frame(width: 28, height: 24)
+                        .background(RoundedRectangle(cornerRadius: 6).fill(fill))
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(border, lineWidth: 1))
                 }
                 .buttonStyle(.plain)
-            }
+            )
         }
-        .padding(.horizontal, 7)
-        .frame(width: 196, height: 24)
-        .background(RoundedRectangle(cornerRadius: 6).fill(fill))
-        .overlay(RoundedRectangle(cornerRadius: 6).stroke(border, lineWidth: 1))
+        return AnyView(
+            HStack(spacing: 5) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(iconColor)
+                TextField(text: text, prompt: prompt) { EmptyView() }
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12))
+                    .frame(maxWidth: .infinity)
+                if !text.wrappedValue.isEmpty || isCompact {
+                    Button {
+                        text.wrappedValue = ""
+                        expanded.wrappedValue = false
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 11))
+                            .foregroundColor(iconColor)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 7)
+            .frame(width: isCompact ? 150 : 196, height: 24)
+            .background(RoundedRectangle(cornerRadius: 6).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: 6).stroke(border, lineWidth: 1))
+        )
     }
 }
 
