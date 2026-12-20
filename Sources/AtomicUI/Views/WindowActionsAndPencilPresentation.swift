@@ -129,12 +129,50 @@ public struct OutlineGroup<Data: RandomAccessCollection, ID: Hashable, RowConten
         self.rowContent = content
     }
 
-    public var body: some View {
-        VStack {
-            ForEach(Array(data.enumerated()), id: \.offset) { _, item in
-                rowContent(item)
+    public var body: AnyView {
+        let childrenKeyPath = self.childrenKeyPath
+        let rowContent = self.rowContent
+        return AnyView(
+            VStack(spacing: 8) {
+                ForEach(Array(data.enumerated()), id: \.offset) { _, item in
+                    if let children = item[keyPath: childrenKeyPath] {
+                        DisclosureGroup {
+                            _OutlineSubtree(items: children, childrenKeyPath: childrenKeyPath, rowContent: rowContent)
+                        } label: {
+                            rowContent(item)
+                        }
+                    } else {
+                        rowContent(item)
+                    }
+                }
             }
-        }
+        )
+    }
+}
+
+private struct _OutlineSubtree<Element, RowContent: View>: View {
+    let items: [Element]
+    let childrenKeyPath: KeyPath<Element, [Element]?>
+    let rowContent: (Element) -> RowContent
+
+    var body: AnyView {
+        let childrenKeyPath = self.childrenKeyPath
+        let rowContent = self.rowContent
+        return AnyView(
+            VStack(spacing: 8) {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
+                    if let children = item[keyPath: childrenKeyPath] {
+                        DisclosureGroup {
+                            _OutlineSubtree(items: children, childrenKeyPath: childrenKeyPath, rowContent: rowContent)
+                        } label: {
+                            rowContent(item)
+                        }
+                    } else {
+                        rowContent(item)
+                    }
+                }
+            }
+        )
     }
 }
 

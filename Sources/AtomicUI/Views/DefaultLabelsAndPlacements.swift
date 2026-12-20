@@ -23,7 +23,7 @@ public struct DefaultDateProgressLabel: View {
 public struct DefaultSettingsLinkLabel: View {
     public init() {}
     public var body: some View {
-        Text("Settings")
+        Label("Settings...", systemImage: "gear")
     }
 }
 
