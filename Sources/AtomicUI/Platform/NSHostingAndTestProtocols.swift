@@ -296,6 +296,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         updateDisplayScale()
         if window == nil {
             graphHost?.cancelLongPress()
+            _ = graphHost?.cancelGestureInteractions()
             scheduleLongPress()
         }
         if window != nil {
@@ -359,7 +360,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     @objc private func cancelPendingLongPress(_ notification: Notification) {
         if updateControlActiveState() { needsLayout = true }
-        if graphHost?.cancelLongPress() == true {
+        let cancelledGesture = graphHost?.cancelGestureInteractions() == true
+        if graphHost?.cancelLongPress() == true || cancelledGesture {
             renderPass()
             needsDisplay = true
         }

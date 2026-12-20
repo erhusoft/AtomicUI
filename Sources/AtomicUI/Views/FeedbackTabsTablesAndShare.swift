@@ -54,7 +54,7 @@ public struct SequenceGesture<First: Gesture, Second: Gesture>: Gesture {
 
 // MARK: - Spatial Gestures and Events
 /// A collection of spatial input events (`SwiftUI.SpatialEventCollection`).
-public struct SpatialEventCollection: RandomAccessCollection, Sendable {
+public struct SpatialEventCollection: RandomAccessCollection, Equatable, Sendable {
     public struct Event: Sendable, Hashable {
         public struct ID: Sendable, Hashable {
             public var value: UUID
@@ -78,12 +78,15 @@ public struct SpatialEventCollection: RandomAccessCollection, Sendable {
 
         public var id: ID
         public var kind: Kind
+        public var phase: Phase
         public var location: CGPoint
         public var devicePose: InputDevicePose
 
-        public init(id: ID = ID(), kind: Kind = .touch, location: CGPoint = .zero, devicePose: InputDevicePose = InputDevicePose()) {
+        public init(id: ID = ID(), kind: Kind = .touch, location: CGPoint = .zero,
+                    devicePose: InputDevicePose = InputDevicePose(), phase: Phase = .active) {
             self.id = id
             self.kind = kind
+            self.phase = phase
             self.location = location
             self.devicePose = devicePose
         }
@@ -107,10 +110,31 @@ public struct SpatialEventCollection: RandomAccessCollection, Sendable {
 }
 
 /// A gesture that recognizes spatial input events (`SwiftUI.SpatialEventGesture`).
-public struct SpatialEventGesture: Gesture {
+public struct SpatialEventGesture: _GestureRecognitionProviding {
     public typealias Value = SpatialEventCollection
+    public var coordinateSpace: CoordinateSpace
 
-    public init() {}
+    public init(coordinateSpace: CoordinateSpace = .local) {
+        self.coordinateSpace = coordinateSpace
+    }
+
+    public init(coordinateSpace: some CoordinateSpaceProtocol) {
+        self.init(coordinateSpace: coordinateSpace.coordinateSpace)
+    }
+
+    public var _gestureRecognition: _GestureRecognition<Value>? {
+        .spatialEvents(in: coordinateSpace) { sample in
+            let location = CGPoint(x: sample.location.x, y: sample.location.y)
+            let phase: Value.Event.Phase = switch sample.phase {
+            case .began: .began
+            case .changed: .active
+            case .ended: .ended
+            case .cancelled: .cancelled
+            }
+            return Value(events: [.init(id: .init(value: sample.id), kind: .pointer,
+                                        location: location, devicePose: .init(position: location), phase: phase)])
+        }
+    }
 
     public var body: Never {
         fatalError("SpatialEventGesture cannot evaluate body directly")
@@ -118,13 +142,25 @@ public struct SpatialEventGesture: Gesture {
 }
 
 /// A gesture that recognizes spatial taps (`SwiftUI.SpatialTapGesture`).
-public struct SpatialTapGesture: Gesture {
+public struct SpatialTapGesture: _GestureRecognitionProviding {
     public typealias Value = CGPoint
 
     public var count: Int
+    public var coordinateSpace: CoordinateSpace
 
-    public init(count: Int = 1) {
+    public init(count: Int = 1, coordinateSpace: CoordinateSpace = .local) {
         self.count = count
+        self.coordinateSpace = coordinateSpace
+    }
+
+    public init(count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol) {
+        self.init(count: count, coordinateSpace: coordinateSpace.coordinateSpace)
+    }
+
+    public var _gestureRecognition: _GestureRecognition<Value>? {
+        .spatialTap(count: count, coordinateSpace: coordinateSpace) { sample in
+            CGPoint(x: sample.location.x, y: sample.location.y)
+        }
     }
 
     public var body: Never {
