@@ -6,7 +6,10 @@ public struct Menu<Label: View, Content: View>: View {
     @Environment(\._actionMenuPresenter) private var presenter: _ActionMenuPresenter?
     @Environment(\.menuStyle) private var style
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.colorScheme) private var colorScheme
     @State private var source = _MenuSource()
+    @State private var isPressed = false
+    @State private var isHovered = false
     public let label: Label
     public let content: Content
 
@@ -33,6 +36,10 @@ public struct Menu<Label: View, Content: View>: View {
         let styled = AnyView(style.makeBody(configuration: configuration))
         let isBorderless = style is BorderlessButtonMenuStyle
         let metrics = controlSize.popupMetrics
+        let dark = colorScheme == .dark
+        let borderlessHighlight = isPressed
+            ? Color(white: dark ? 1 : 0, opacity: dark ? 0.16 : 0.10)
+            : (isHovered ? Color(white: dark ? 1 : 0, opacity: dark ? 0.08 : 0.05) : Color.clear)
         return ZStack {
             Group {
                 if isBorderless {
@@ -42,9 +49,11 @@ public struct Menu<Label: View, Content: View>: View {
                         Image(systemName: "chevron.down")
                             .font(.system(size: 8.5, weight: .semibold))
                     }
-                    .padding(.leading, 3)
+                    .padding(.leading, 5)
                     .padding(.trailing, 7)
+                    .padding(.vertical, 3)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 5).fill(borderlessHighlight))
                 } else {
                     styled
                         .font(.system(size: metrics.fontSize))
@@ -54,11 +63,15 @@ public struct Menu<Label: View, Content: View>: View {
                         .padding(.bottom, 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: metrics.height)
-                        .background(_NativeControlBezel(RenderControl(.pullDownButton, size: controlSize.renderSize)))
+                        .background(
+                            _NativeControlBezel(RenderControl(
+                                .pullDownButton, size: controlSize.renderSize, isPressed: isPressed))
+                        )
                 }
             }
+            .onHover { isHovered = $0 }
             // Inside another menu, this button is read as a submenu of these entries.
-            ._menuButton(source) {
+            ._menuButton(source, pressing: { isPressed = $0 }) {
                 presenter?(source.entries())
             }
             // The buttons live here, unseen, so that they keep their state and their actions.
