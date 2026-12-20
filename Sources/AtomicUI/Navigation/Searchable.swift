@@ -1,16 +1,40 @@
 import AtomicCore
 
-/// The search field that `.searchable` asks the window's toolbar to show: a magnifier and a text field.
+/// The search field that `.searchable` asks the window's toolbar to show: a unified macOS search bezel
+/// with leading magnifier, plain text field, and trailing clear button when non-empty.
 struct _ToolbarSearchField: View {
     let text: Binding<String>
     let prompt: Text
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        HStack(spacing: 4) {
+        let dark = colorScheme == .dark
+        let fill = Color(white: dark ? 1 : 0, opacity: dark ? 0.08 : 0.05)
+        let border = Color(white: dark ? 1 : 0, opacity: dark ? 0.16 : 0.14)
+        let iconColor = Color(white: dark ? 1 : 0, opacity: dark ? 0.55 : 0.48)
+        let text = text
+        return HStack(spacing: 5) {
             Image(systemName: "magnifyingglass")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundColor(iconColor)
             TextField(text: text, prompt: prompt) { EmptyView() }
+                .textFieldStyle(.plain)
+                .font(.system(size: 12))
+            if !text.wrappedValue.isEmpty {
+                Button {
+                    text.wrappedValue = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 11))
+                        .foregroundColor(iconColor)
+                }
+                .buttonStyle(.plain)
+            }
         }
-        .frame(width: 180)
+        .padding(.horizontal, 7)
+        .frame(width: 196, height: 24)
+        .background(RoundedRectangle(cornerRadius: 6).fill(fill))
+        .overlay(RoundedRectangle(cornerRadius: 6).stroke(border, lineWidth: 1))
     }
 }
 
