@@ -338,68 +338,122 @@ private struct _ColorGridPickerView: View {
     }
 }
 
-/// Interactive 2D rainbow spectrum matching Apple's Spectrum color picker tab.
+/// Interactive 2D smooth Saturation×Brightness gradient + Rainbow Hue slider matching modern macOS/SwiftUI pickers.
 private struct _ColorSpectrumPickerView: View {
     let selection: Binding<Color>
     let supportsOpacity: Bool
-    @State private var marker = LayoutPoint(x: 120, y: 75)
+    @State private var rememberedHue: Double?
 
     var body: some View {
         let selection = selection
         let supportsOpacity = supportsOpacity
-        let marker = $marker
+        let rememberedHue = $rememberedHue
+        let chosen = selection.wrappedValue
+        let hsb = _rgbToHSB(chosen)
+        let hue = hsb.s > 0.001 ? hsb.h : (rememberedHue.wrappedValue ?? hsb.h)
+        let sat = hsb.s
+        let bri = hsb.b
+        let pureHue = _hsbColor(hue: hue, saturation: 1, brightness: 1)
         let width = 244.0
-        let height = 148.0
+        let height = 132.0
+        let barHeight = 14.0
 
-        func colorAt(_ pt: LayoutPoint) -> Color {
-            let nx = min(1, max(0, pt.x / width))
-            let ny = min(1, max(0, pt.y / height))
-            let hue = ny
-            let sat = nx < 0.5 ? (nx * 2.0) : 1.0
-            let bri = nx < 0.5 ? 1.0 : max(0.05, 1.0 - (nx - 0.5) * 2.0)
-            var c = _hsbColor(hue: hue, saturation: sat, brightness: bri)
+        func apply(h: Double, s: Double, b: Double) {
+            rememberedHue.wrappedValue = h
+            var c = _hsbColor(hue: h, saturation: s, brightness: b)
             if supportsOpacity { c.opacity = selection.wrappedValue.opacity }
-            return c
+            selection.wrappedValue = c
         }
 
-        return ZStack(alignment: .topLeading) {
-            Canvas { context, size in
-                let cols = 24
-                let rows = 16
-                let cw = size.width / Double(cols)
-                let ch = size.height / Double(rows)
-                for r in 0..<rows {
-                    let ny = (Double(r) + 0.5) / Double(rows)
-                    for c in 0..<cols {
-                        let nx = (Double(c) + 0.5) / Double(cols)
-                        let sat = nx < 0.5 ? (nx * 2.0) : 1.0
-                        let bri = nx < 0.5 ? 1.0 : max(0.05, 1.0 - (nx - 0.5) * 2.0)
-                        let cell = Path(LayoutRect(x: Double(c) * cw, y: Double(r) * ch, width: cw + 0.8, height: ch + 0.8))
-                        context.fill(cell, with: .color(_hsbColor(hue: ny, saturation: sat, brightness: bri)))
-                    }
-                }
+        return VStack(spacing: 10) {
+            // Smooth 2D Saturation (horizontal) × Brightness (vertical) pad
+            ZStack(alignment: .topLeading) {
+                LinearGradient(
+                    colors: [Color.white, pureHue],
+                    startPoint: .leading,
+                    endPoint: .trailing
+                )
+                LinearGradient(
+                    colors: [Color.black.opacity(0), Color.black],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                Circle()
+                    .fill(Color(red: chosen.red, green: chosen.green, blue: chosen.blue))
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().stroke(Color.white, lineWidth: 2.2))
+                    .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 0.75))
+                    .offset(
+                        x: min(width - 7, max(7, sat * width)) - 7,
+                        y: min(height - 7, max(7, (1.0 - bri) * height)) - 7
+                    )
             }
             .frame(width: width, height: height)
             .cornerRadius(8)
-
-            Circle()
-                .stroke(Color.white, lineWidth: 2)
-                .frame(width: 14, height: 14)
-                .overlay(Circle().stroke(Color.black.opacity(0.6), lineWidth: 1))
-                .offset(x: marker.wrappedValue.x - 7, y: marker.wrappedValue.y - 7)
-        }
-        .frame(width: width, height: height)
-        .gesture(
-            DragGesture(minimumDistance: 0).onChanged { value in
-                let pt = LayoutPoint(
-                    x: min(width, max(0, value.location.x)),
-                    y: min(height, max(0, value.location.y))
-                )
-                marker.wrappedValue = pt
-                selection.wrappedValue = colorAt(pt)
+            ._onPointerDrag { pt, size in
+                let w = max(1, size.width)
+                let h = max(1, size.height)
+                let nextSat = min(1, max(0, pt.x / w))
+                let nextBri = min(1, max(0, 1.0 - pt.y / h))
+                apply(h: hue, s: nextSat, b: nextBri)
             }
-        )
+
+            // Smooth Rainbow Hue Bar
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(LinearGradient(
+                        colors: [
+                            Color(red: 1, green: 0, blue: 0),
+                            Color(red: 1, green: 1, blue: 0),
+                            Color(red: 0, green: 1, blue: 0),
+                            Color(red: 0, green: 1, blue: 1),
+                            Color(red: 0, green: 0, blue: 1),
+                            Color(red: 1, green: 0, blue: 1),
+                            Color(red: 1, green: 0, blue: 0),
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    ))
+                    .frame(width: width, height: barHeight)
+                Circle()
+                    .fill(pureHue)
+                    .frame(width: 14, height: 14)
+                    .overlay(Circle().stroke(Color.white, lineWidth: 2.2))
+                    .overlay(Circle().stroke(Color.black.opacity(0.35), lineWidth: 0.75))
+                    .offset(x: min(width - 14, max(0, hue * (width - 14))), y: 0)
+            }
+            .frame(width: width, height: barHeight)
+            ._onPointerDrag { pt, size in
+                let w = max(1, size.width)
+                let nextHue = min(0.9999, max(0, pt.x / w))
+                apply(h: nextHue, s: max(sat, 0.01), b: max(bri, 0.05))
+            }
+        }
     }
+}
+
+private func _rgbToHSB(_ c: Color) -> (h: Double, s: Double, b: Double) {
+    let r = min(1, max(0, c.red))
+    let g = min(1, max(0, c.green))
+    let b = min(1, max(0, c.blue))
+    let maxVal = max(r, g, b)
+    let minVal = min(r, g, b)
+    let delta = maxVal - minVal
+    let brightness = maxVal
+    let saturation = maxVal > 0 ? (delta / maxVal) : 0
+    var hue = 0.0
+    if delta > 0.0001 {
+        if maxVal == r {
+            hue = ((g - b) / delta).truncatingRemainder(dividingBy: 6)
+        } else if maxVal == g {
+            hue = ((b - r) / delta) + 2
+        } else {
+            hue = ((r - g) / delta) + 4
+        }
+        hue /= 6.0
+        if hue < 0 { hue += 1.0 }
+    }
+    return (hue, saturation, brightness)
 }
 
 private func _hsbColor(hue: Double, saturation: Double, brightness: Double) -> Color {
