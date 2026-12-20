@@ -8,7 +8,7 @@ public struct ToggleStyleConfiguration {
     /// A type-erased label for the toggle.
     public struct Label: View {
         public typealias Body = AnyView
-        public let body: AnyView
+        nonisolated public let body: AnyView
 
         public init<V: View>(_ view: V) {
             self.body = AnyView(_HideableLabel(view))
@@ -230,6 +230,11 @@ extension View {
     func _accentForeground() -> some View { modifier(_AccentForeground()) }
 }
 
+extension ToggleStyle where Self == DefaultToggleStyle {
+    /// The default toggle style (`SwiftUI.ToggleStyle.automatic`).
+    public static var automatic: DefaultToggleStyle { DefaultToggleStyle() }
+}
+
 extension ToggleStyle where Self == SwitchToggleStyle {
     /// A toggle drawn as a switch (`SwiftUI.ToggleStyle.switch`).
     public static var `switch`: SwitchToggleStyle { SwitchToggleStyle() }
@@ -238,4 +243,9 @@ extension ToggleStyle where Self == SwitchToggleStyle {
 extension ToggleStyle where Self == CheckboxToggleStyle {
     /// A toggle drawn as a box to tick (`SwiftUI.ToggleStyle.checkbox`).
     public static var checkbox: CheckboxToggleStyle { CheckboxToggleStyle() }
+}
+
+extension ToggleStyle where Self == ButtonToggleStyle {
+    /// A toggle drawn as a button (`SwiftUI.ToggleStyle.button`).
+    public static var button: ButtonToggleStyle { ButtonToggleStyle() }
 }

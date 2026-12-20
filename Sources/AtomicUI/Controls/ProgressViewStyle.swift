@@ -7,7 +7,7 @@ public struct ProgressViewStyleConfiguration {
     /// A type-erased label for the progress view.
     public struct Label: View {
         public typealias Body = AnyView
-        public let body: AnyView
+        nonisolated public let body: AnyView
 
         public init<V: View>(_ view: V) {
             self.body = AnyView(view)
@@ -17,7 +17,7 @@ public struct ProgressViewStyleConfiguration {
     /// A type-erased current-value label for the progress view.
     public struct CurrentValueLabel: View {
         public typealias Body = AnyView
-        public let body: AnyView
+        nonisolated public let body: AnyView
 
         public init<V: View>(_ view: V) {
             self.body = AnyView(view)

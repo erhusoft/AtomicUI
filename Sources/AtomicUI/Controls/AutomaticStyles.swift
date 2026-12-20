@@ -7,7 +7,7 @@ public struct ControlGroupStyleConfiguration {
     /// A type-erased content view for the control group.
     public struct Content: View {
         public typealias Body = AnyView
-        public let body: AnyView
+        nonisolated public let body: AnyView
 
         public init<V: View>(_ view: V) {
             self.body = AnyView(view)
@@ -70,7 +70,7 @@ public struct DisclosureGroupStyleConfiguration {
     /// A type-erased content view for the disclosure group.
     public struct Content: View {
         public typealias Body = AnyView
-        public let body: AnyView
+        nonisolated public let body: AnyView
 
         public init<V: View>(_ view: V) {
             self.body = AnyView(view)
@@ -80,7 +80,7 @@ public struct DisclosureGroupStyleConfiguration {
     /// A type-erased label view for the disclosure group.
     public struct Label: View {
         public typealias Body = AnyView
-        public let body: AnyView
+        nonisolated public let body: AnyView
 
         public init<V: View>(_ view: V) {
             self.body = AnyView(view)

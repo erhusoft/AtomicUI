@@ -37,9 +37,9 @@ import Testing
 
         pointer.down(30, 30, at: 1)
         pointer.move(36, 38, at: 1.1)
-        #expect(changes.map(\.translation) == [LayoutSize(width: 6, height: 8)])
+        #expect(changes.map(\.translation) == [CGSize(width: 6, height: 8)])
         pointer.up(130, 35, at: 1.2)
-        #expect(ends.map(\.translation) == [LayoutSize(width: 100, height: 5)])
+        #expect(ends.map(\.translation) == [CGSize(width: 100, height: 5)])
         #expect(ends.first?.startLocation == changes.first?.startLocation)
         #expect((ends.first?.time ?? .distantPast) > (changes.first?.time ?? .distantFuture))
     }

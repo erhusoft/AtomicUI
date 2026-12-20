@@ -5,7 +5,7 @@ public struct PickerStyleConfiguration {
     /// A type-erased label for the picker.
     public struct Label: View {
         public typealias Body = AnyView
-        public let body: AnyView
+        nonisolated public let body: AnyView
 
         public init<V: View>(_ view: V) {
             self.body = AnyView(_HideableLabel(view))
@@ -15,7 +15,7 @@ public struct PickerStyleConfiguration {
     /// A type-erased content view for the picker options.
     public struct Content: View {
         public typealias Body = AnyView
-        public let body: AnyView
+        nonisolated public let body: AnyView
 
         public init<V: View>(_ view: V) {
             self.body = AnyView(view)

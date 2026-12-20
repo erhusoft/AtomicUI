@@ -8,7 +8,7 @@ public struct ButtonStyleConfiguration {
     /// A type-erased label for the button.
     public struct Label: View {
         public typealias Body = AnyView
-        public let body: AnyView
+        nonisolated public let body: AnyView
 
         public init<V: View>(_ view: V) {
             self.body = AnyView(view)

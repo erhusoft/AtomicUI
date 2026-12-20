@@ -1,4 +1,9 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#elseif canImport(AtomicGraphics)
+import AtomicGraphics
+#endif
 import AtomicCore
 
 /// A dragging motion that invokes an action as a drag-based gesture recognizes.
@@ -9,34 +14,46 @@ public struct DragGesture: _GestureRecognitionProviding {
         public var time: Date
 
         /// The location of the current drag event.
-        public var location: LayoutPoint
+        public var location: CGPoint
 
         /// The location of the first drag event.
-        public var startLocation: LayoutPoint
+        public var startLocation: CGPoint
 
         /// The total translation from the start of the drag gesture to the current event.
-        public var translation: LayoutSize {
-            LayoutSize(width: location.x - startLocation.x, height: location.y - startLocation.y)
+        public var translation: CGSize {
+            CGSize(width: location.x - startLocation.x, height: location.y - startLocation.y)
         }
 
         /// A predicted end location for the drag gesture in points.
-        public var predictedEndLocation: LayoutPoint {
+        public var predictedEndLocation: CGPoint {
             location
         }
 
         /// A predicted end translation for the drag gesture in points.
-        public var predictedEndTranslation: LayoutSize {
+        public var predictedEndTranslation: CGSize {
             translation
         }
 
         public init(
             time: Date = Date(),
-            location: LayoutPoint = .zero,
-            startLocation: LayoutPoint = .zero
+            location: CGPoint = .zero,
+            startLocation: CGPoint = .zero
         ) {
             self.time = time
             self.location = location
             self.startLocation = startLocation
+        }
+
+        public init(
+            time: Date = Date(),
+            location: LayoutPoint,
+            startLocation: LayoutPoint
+        ) {
+            self.init(
+                time: time,
+                location: CGPoint(x: location.x, y: location.y),
+                startLocation: CGPoint(x: startLocation.x, y: startLocation.y)
+            )
         }
     }
 
