@@ -281,10 +281,19 @@ extension ButtonStyleConfiguration {
     }
 }
 
-/// The choices of a dialog: only their text, which the dialog colors.
+/// The choices of a dialog or alert: macOS-style rounded button pills preserving role colors.
 struct _DialogButtonStyle: ButtonStyle {
     func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        configuration._labelShowingRole
-            .opacity(configuration.isPressed ? 0.6 : 1.0)
+        _WithControlPalette { palette in
+            configuration._labelShowingRole
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(configuration.isPressed ? palette.pressedButton : palette.subtle)
+                )
+        }
+        .opacity(configuration.isPressed ? 0.85 : 1.0)
     }
 }

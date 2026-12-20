@@ -13,8 +13,9 @@ public struct PresentationMode: Sendable {
     }
 }
 
-/// What a presentation looks like over the window: the window dimmed, and a card in the middle.
+/// What a presentation looks like over the window: the window dimmed, and a macOS modal card in the middle.
 private struct PresentationChrome<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
     let width: Double?
     let dismissesOutside: Bool
     /// Whether Escape closes it without pressing any of its buttons.
@@ -23,15 +24,27 @@ private struct PresentationChrome<Content: View>: View {
     let content: Content
 
     var body: some View {
-        ZStack {
-            Color(white: 0, opacity: 0.25)
+        let isDark = colorScheme == .dark
+        let surface = Color(white: isDark ? 0.16 : 0.945)
+        let border = Color(white: isDark ? 1 : 0, opacity: isDark ? 0.16 : 0.14)
+        let shadow = Color(white: 0, opacity: isDark ? 0.55 : 0.28)
+        return ZStack {
+            Color(white: 0, opacity: isDark ? 0.38 : 0.20)
                 ._barrier(cancel: dismissesOnEscape ? dismiss : nil) {
                     if dismissesOutside { dismiss() }
                 }
             content
                 .padding(16)
                 .frame(width: width)
-                .background(_WithControlPalette { RoundedRectangle(cornerRadius: 10).fill($0.card) })
+                .background(
+                    RoundedRectangle(cornerRadius: 10)
+                        .fill(surface)
+                        .shadow(color: shadow, radius: 18, x: 0, y: 8)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10)
+                        .stroke(border, lineWidth: 1)
+                )
                 // A click on the card itself goes nowhere.
                 ._onPress {}
                 .padding(16)
@@ -109,23 +122,30 @@ extension View {
             VStack(spacing: 10) {
                 alert.title.font(.system(size: 13, weight: .bold))
                 if let message = alert.message {
-                    message
+                    message.font(.system(size: 11))
                 }
                 HStack(spacing: 8) {
                     ForEach(Array(buttons.indices), id: \.self) { index in
                         let cancels = buttons.count == 1 || buttons[index].style == .cancel
+                        let isDefault = index == accepting && buttons[index].style == .default
                         Button(role: cancels ? .cancel : nil, action: {
                             isPresented.wrappedValue = false
                             buttons[index].action?()
                         }) {
                             _WithControlPalette { palette in
                                 buttons[index].label
-                                    .foregroundColor(buttons[index].style == .destructive
-                                        ? palette.destructive : palette.accent)
+                                    .foregroundColor(
+                                        isDefault ? .white :
+                                            (buttons[index].style == .destructive ? palette.destructive : palette.accent)
+                                    )
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 5)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .fill(isDefault ? palette.accent : palette.subtle)
+                                    )
                             }
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 4)
-                                .background(_WithControlPalette { RoundedRectangle(cornerRadius: 5).fill($0.subtle) })
                         }
                         .buttonStyle(.plain)
                         .keyboardShortcut(index == accepting ? .defaultAction : nil)
@@ -148,8 +168,8 @@ extension View {
                      dismissesOnEscape: dismissesOutside) {
             VStack(spacing: 10) {
                 title.font(.system(size: 13, weight: .bold))
-                message
-                VStack(spacing: 8) {
+                message.font(.system(size: 11))
+                VStack(spacing: 6) {
                     if Actions.self == EmptyView.self {
                         Button("OK", role: .cancel) {}
                             .keyboardShortcut(.defaultAction)
@@ -230,6 +250,7 @@ extension View {
 }
 
 private struct AttachedPopover<Panel: View>: ViewModifier {
+    @Environment(\.colorScheme) private var colorScheme
     let isPresented: Binding<Bool>
     let anchor: PopoverAttachmentAnchor
     let edge: Edge?
@@ -238,19 +259,40 @@ private struct AttachedPopover<Panel: View>: ViewModifier {
     func body(content: Content) -> some View {
         nonisolated(unsafe) let presented = isPresented
         let dismiss = { isPresented.wrappedValue = false }
+        let isDark = colorScheme == .dark
         let popup = isPresented.wrappedValue ? panel()
             .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
             .padding(12)
-            .background(_WithControlPalette { RoundedRectangle(cornerRadius: 10).fill($0.card) })
             ._onPress {} : nil
-        return content._anchoredWindowOverlay(panel: popup,
+        return content._anchoredWindowOverlay(
+            panel: popup,
             backdrop: Color.clear._barrier(cancel: dismiss, perform: dismiss),
-            position: { frame, size, area in anchor.origin(in: frame, panel: size, window: area, edge: edge) })
+            position: { frame, size, area in
+                anchor.placement(in: frame, panel: size, window: area, edge: edge).origin
+            },
+            chrome: { frame, panelRect, area in
+                let placement = anchor.placement(in: frame, panel: panelRect.size, window: area, edge: edge)
+                return popoverChromeItems(for: panelRect, side: placement.side, arrowCenter: placement.arrowCenter, isDark: isDark)
+            }
+        )
     }
 }
 
+private enum PopoverMetrics {
+    static let cornerRadius = 10.0
+    static let arrowWidth = 22.0
+    static let arrowHeight = 11.0
+    static let tipGap = 2.0
+}
+
+private struct PopoverPlacement {
+    let origin: LayoutPoint
+    let side: Edge
+    let arrowCenter: Double
+}
+
 private extension PopoverAttachmentAnchor {
-    func origin(in frame: LayoutRect, panel: LayoutSize, window: LayoutSize, edge: Edge?) -> LayoutPoint {
+    func placement(in frame: LayoutRect, panel: LayoutSize, window: LayoutSize, edge: Edge?) -> PopoverPlacement {
         let anchor: LayoutRect
         switch self {
         case .rect(let rect):
@@ -261,17 +303,144 @@ private extension PopoverAttachmentAnchor {
             anchor = LayoutRect(x: frame.origin.x + frame.width * point.x,
                                 y: frame.origin.y + frame.height * point.y, width: 0, height: 0)
         }
-        let gap = 5.0
-        let side = edge ?? (anchor.origin.y + anchor.height + gap + panel.height <= window.height ? .top : .bottom)
-        var x = anchor.origin.x + (anchor.width - panel.width) / 2
-        var y = anchor.origin.y + (anchor.height - panel.height) / 2
-        switch side {
-        case .top: y = anchor.origin.y + anchor.height + gap
-        case .bottom: y = anchor.origin.y - panel.height - gap
-        case .leading: x = anchor.origin.x + anchor.width + gap
-        case .trailing: x = anchor.origin.x - panel.width - gap
+        let arrowHeight = PopoverMetrics.arrowHeight
+        let totalOffset = arrowHeight + PopoverMetrics.tipGap
+        let side: Edge
+        if let edge {
+            side = edge
+        } else if anchor.origin.y + anchor.height + totalOffset + panel.height <= window.height {
+            side = .top
+        } else if anchor.origin.y - totalOffset - panel.height >= 0 {
+            side = .bottom
+        } else if anchor.origin.x + anchor.width + totalOffset + panel.width <= window.width {
+            side = .leading
+        } else if anchor.origin.x - totalOffset - panel.width >= 0 {
+            side = .trailing
+        } else {
+            side = (window.height - (anchor.origin.y + anchor.height)) >= anchor.origin.y ? .top : .bottom
         }
-        return LayoutPoint(x: max(0, min(x, window.width - panel.width)),
-                           y: max(0, min(y, window.height - panel.height)))
+
+        let anchorMidX = anchor.origin.x + anchor.width / 2
+        let anchorMidY = anchor.origin.y + anchor.height / 2
+        var x = anchorMidX - panel.width / 2
+        var y = anchorMidY - panel.height / 2
+        switch side {
+        case .top: y = anchor.origin.y + anchor.height + totalOffset
+        case .bottom: y = anchor.origin.y - panel.height - totalOffset
+        case .leading: x = anchor.origin.x + anchor.width + totalOffset
+        case .trailing: x = anchor.origin.x - panel.width - totalOffset
+        }
+
+        let minX = side == .leading ? arrowHeight : 0
+        let maxX = max(minX, window.width - panel.width - (side == .trailing ? arrowHeight : 0))
+        let minY = side == .top ? arrowHeight : 0
+        let maxY = max(minY, window.height - panel.height - (side == .bottom ? arrowHeight : 0))
+        let origin = LayoutPoint(x: min(max(x, minX), maxX), y: min(max(y, minY), maxY))
+
+        let r = min(PopoverMetrics.cornerRadius, min(panel.width, panel.height) / 2)
+        let arrowCenter: Double
+        switch side {
+        case .top, .bottom:
+            let hw = min(PopoverMetrics.arrowWidth / 2, max(4, panel.width / 2 - r))
+            let minPos = origin.x + r + hw
+            let maxPos = max(minPos, origin.x + panel.width - r - hw)
+            arrowCenter = min(max(anchorMidX, minPos), maxPos)
+        case .leading, .trailing:
+            let hw = min(PopoverMetrics.arrowWidth / 2, max(4, panel.height / 2 - r))
+            let minPos = origin.y + r + hw
+            let maxPos = max(minPos, origin.y + panel.height - r - hw)
+            arrowCenter = min(max(anchorMidY, minPos), maxPos)
+        }
+        return PopoverPlacement(origin: origin, side: side, arrowCenter: arrowCenter)
     }
+}
+
+private func popoverCalloutPath(rect: LayoutRect, side: Edge, arrowCenter: Double) -> Path {
+    let x0 = rect.origin.x
+    let y0 = rect.origin.y
+    let x1 = rect.origin.x + rect.width
+    let y1 = rect.origin.y + rect.height
+    let r = min(PopoverMetrics.cornerRadius, min(rect.width, rect.height) / 2)
+    let arrowH = PopoverMetrics.arrowHeight
+    let isHorizontalEdge = (side == .top || side == .bottom)
+    let hw = min(PopoverMetrics.arrowWidth / 2, max(4, (isHorizontalEdge ? rect.width : rect.height) / 2 - r))
+
+    var path = Path()
+    path.move(to: LayoutPoint(x: x0 + r, y: y0))
+
+    // Top edge
+    if side == .top {
+        path.addLine(to: LayoutPoint(x: arrowCenter - hw, y: y0))
+        path.addLine(to: LayoutPoint(x: arrowCenter, y: y0 - arrowH))
+        path.addLine(to: LayoutPoint(x: arrowCenter + hw, y: y0))
+    }
+    path.addLine(to: LayoutPoint(x: x1 - r, y: y0))
+    path.addQuadCurve(to: LayoutPoint(x: x1, y: y0 + r), control: LayoutPoint(x: x1, y: y0))
+
+    // Right edge
+    if side == .trailing {
+        path.addLine(to: LayoutPoint(x: x1, y: arrowCenter - hw))
+        path.addLine(to: LayoutPoint(x: x1 + arrowH, y: arrowCenter))
+        path.addLine(to: LayoutPoint(x: x1, y: arrowCenter + hw))
+    }
+    path.addLine(to: LayoutPoint(x: x1, y: y1 - r))
+    path.addQuadCurve(to: LayoutPoint(x: x1 - r, y: y1), control: LayoutPoint(x: x1, y: y1))
+
+    // Bottom edge
+    if side == .bottom {
+        path.addLine(to: LayoutPoint(x: arrowCenter + hw, y: y1))
+        path.addLine(to: LayoutPoint(x: arrowCenter, y: y1 + arrowH))
+        path.addLine(to: LayoutPoint(x: arrowCenter - hw, y: y1))
+    }
+    path.addLine(to: LayoutPoint(x: x0 + r, y: y1))
+    path.addQuadCurve(to: LayoutPoint(x: x0, y: y1 - r), control: LayoutPoint(x: x0, y: y1))
+
+    // Left edge
+    if side == .leading {
+        path.addLine(to: LayoutPoint(x: x0, y: arrowCenter + hw))
+        path.addLine(to: LayoutPoint(x: x0 - arrowH, y: arrowCenter))
+        path.addLine(to: LayoutPoint(x: x0, y: arrowCenter - hw))
+    }
+    path.addLine(to: LayoutPoint(x: x0, y: y0 + r))
+    path.addQuadCurve(to: LayoutPoint(x: x0 + r, y: y0), control: LayoutPoint(x: x0, y: y0))
+    path.closeSubpath()
+    return path
+}
+
+private func popoverChromeItems(for panelRect: LayoutRect, side: Edge, arrowCenter: Double, isDark: Bool) -> [DisplayListItem] {
+    let callout = popoverCalloutPath(rect: panelRect, side: side, arrowCenter: arrowCenter)
+    let bounds = callout.boundingRect
+    let fillWhite = isDark ? 0.18 : 0.965
+    let strokeWhite = isDark ? 1.0 : 0.0
+    let strokeAlpha = isDark ? 0.18 : 0.14
+    let shadowAlpha = isDark ? 0.50 : 0.22
+    let shadowRadius = isDark ? 16.0 : 14.0
+    let version = DisplayVersion(value: 1)
+
+    return [
+        DisplayListItem(
+            frame: bounds.origin, size: bounds.size, version: version, identity: 0x504F_5001, payload: 0,
+            content: .beginShadow(radius: shadowRadius, x: 0, y: 6, red: 0, green: 0, blue: 0, alpha: shadowAlpha)
+        ),
+        DisplayListItem(
+            frame: bounds.origin, size: bounds.size, version: version, identity: 0x504F_5002, payload: 0,
+            content: .path(
+                description: "popover-callout",
+                colorRed: fillWhite, colorGreen: fillWhite, colorBlue: fillWhite, colorAlpha: 1.0,
+                isStroke: false, lineWidth: 0, elements: callout.elements
+            )
+        ),
+        DisplayListItem(
+            frame: bounds.origin, size: bounds.size, version: version, identity: 0x504F_5003, payload: 0,
+            content: .endEffect
+        ),
+        DisplayListItem(
+            frame: bounds.origin, size: bounds.size, version: version, identity: 0x504F_5004, payload: 0,
+            content: .path(
+                description: "popover-border",
+                colorRed: strokeWhite, colorGreen: strokeWhite, colorBlue: strokeWhite, colorAlpha: strokeAlpha,
+                isStroke: true, lineWidth: 1.0, elements: callout.elements
+            )
+        ),
+    ]
 }
