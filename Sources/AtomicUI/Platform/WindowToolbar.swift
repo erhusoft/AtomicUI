@@ -11,7 +11,7 @@ import AtomicGraph
 @MainActor final class _WindowToolbarController: NSObject, NSToolbarDelegate {
     static let prefix = "atomic.toolbar."
 
-    let toolbar = NSToolbar(identifier: "atomic.toolbar")
+    let toolbar = NSToolbar(identifier: "atomic.toolbar.\(UUID().uuidString)")
     private var hosts: [NSHostingView<AnyView>] = []
     private var identifiers: [NSToolbarItem.Identifier] = []
     private var placements: [ToolbarItemPlacement] = []

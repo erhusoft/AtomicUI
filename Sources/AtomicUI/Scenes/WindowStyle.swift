@@ -114,6 +114,7 @@ public struct _ConfiguredWindowScene<Base: Scene>: Scene, _SceneInternal {
         let windows = base._makeAndPresentNativeWindows()
         for window in windows {
             configure(window)
+            window.makeKeyAndOrderFront(nil)
         }
         return windows
     }
