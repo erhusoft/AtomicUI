@@ -623,10 +623,14 @@ struct _DatePickerTime: View {
                     .foregroundColor(palette.accent)
                 Text(String(format: "%02d:%02d", hour, minute))
                     .font(.system(size: 20, weight: .semibold, design: .monospaced))
-                Spacer()
+                    .lineLimit(1)
+                    .fixedSize()
+                Spacer(minLength: 6)
                 Text(date.formatted(date: .omitted, time: .shortened))
                     .font(.system(size: 11))
                     .foregroundColor(palette.secondaryText)
+                    .lineLimit(1)
+                    .fixedSize()
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
@@ -638,7 +642,7 @@ struct _DatePickerTime: View {
             }
         }
         .padding(10)
-        .frame(width: 210)
+        .frame(width: 224)
     }
 }
 
