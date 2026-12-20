@@ -1,5 +1,5 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 // MARK: - TableColumnAlignment
 
@@ -31,6 +31,7 @@ public struct _TableColumnSpec<RowValue> {
     /// The width it keeps, or `nil` to share what the fixed columns leave.
     public let width: Double?
     public let cell: (RowValue) -> AnyView
+    var compare: ((RowValue, RowValue) -> ComparisonResult)? = nil
 }
 
 /// A column in a table view (`SwiftUI.TableColumn`).
@@ -39,10 +40,24 @@ public struct TableColumn<RowValue, Content: View>: TableColumnContent {
     public let alignment: TableColumnAlignment
     public let content: (RowValue) -> Content
     private var fixedWidth: Double?
+    private var compare: ((RowValue, RowValue) -> ComparisonResult)?
 
     public func _tableColumns() -> [_TableColumnSpec<RowValue>] {
         let content = content
-        return [_TableColumnSpec(title: title, alignment: alignment, width: fixedWidth, cell: { AnyView(content($0)) })]
+        return [_TableColumnSpec(title: title, alignment: alignment, width: fixedWidth,
+                                 cell: { AnyView(content($0)) }, compare: compare)]
+    }
+
+    /// Uses a row property to sort this column when its header is clicked.
+    public func sortBy<Value: Comparable>(_ keyPath: KeyPath<RowValue, Value>) -> TableColumn {
+        var column = self
+        column.compare = { lhs, rhs in
+            let a = lhs[keyPath: keyPath], b = rhs[keyPath: keyPath]
+            if a < b { return .orderedAscending }
+            if b < a { return .orderedDescending }
+            return .orderedSame
+        }
+        return column
     }
 
     /// Keeps the column `width` points wide, or lets it share the room with `nil`.
@@ -79,14 +94,16 @@ public struct TableColumn<RowValue, Content: View>: TableColumnContent {
 }
 
 extension TableColumn where Content == Text {
-    /// A column that shows the text at `value` of each row.
-    public init<S: StringProtocol>(
+    /// Displays and sorts by the value of each row, without requiring a custom cell.
+    public init<S: StringProtocol, Value: Comparable>(
         _ title: S,
-        value: KeyPath<RowValue, String>,
+        value: KeyPath<RowValue, Value>,
         alignment: TableColumnAlignment = .leading
     ) {
-        self.init(title, alignment: alignment) { Text($0[keyPath: value]) }
+        self.init(title, alignment: alignment) { Text(String(describing: $0[keyPath: value])) }
+        self = sortBy(value)
     }
+
 }
 
 // MARK: - TableColumnBuilder
@@ -264,6 +281,13 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
     public let columns: Columns
     private let selection: _ListSelection?
     @State private var cursor = RowSelectionCursor()
+    @State private var viewport = ScrollGeometry()
+    @State private var order: SortColumn?
+
+    private struct SortColumn {
+        let index: Int
+        let ascending: Bool
+    }
     @Environment(\.colorScheme) private var scheme
 
     public init(
@@ -302,7 +326,8 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
         let background = dark ? Color(white: 30.0 / 255.0) : Color.white
         let stripeColor = dark ? Color(white: 41.0 / 255.0) : Color(white: 244.0 / 255.0)
         let selection = selection
-        let ids = data.map { AnyHashable($0.id) }
+        let ordered = sortedRows(in: specs)
+        let ids = ordered.map { AnyHashable($0.id) }
         let cursor = $cursor
         func cell<V: View>(_ view: V, _ spec: _TableColumnSpec<RowValue>) -> AnyView {
             let alignment: Alignment = switch spec.alignment {
@@ -319,14 +344,33 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {
                     ForEach(Array(specs.enumerated()), id: \.offset) { index, spec in
-                        cell(spec.title.font(.system(size: 11, weight: dark ? .medium : .regular)), spec)
-                            .overlay(alignment: .leading) {
-                                if index > 0 {
-                                    Color(white: dark ? 1 : 0, opacity: 0.10)
-                                        .frame(width: 1, height: 16)
-                                        .offset(x: -8)
-                                }
+                        let title = spec.title.font(.system(size: 11, weight: dark ? .medium : .regular))
+                        let heading = HStack(spacing: 4) {
+                            title
+                            if order?.index == index {
+                                Image(systemName: order?.ascending == true ? "chevron.up" : "chevron.down")
+                                    .font(.system(size: 9, weight: .semibold))
                             }
+                        }
+                        Group {
+                            if spec.compare != nil {
+                                Button {
+                                    order = SortColumn(index: index, ascending: order?.index != index || order?.ascending == false)
+                                } label: {
+                                    cell(heading, spec).frame(height: 28)
+                                }
+                                .buttonStyle(.plain)
+                            } else {
+                                cell(heading, spec)
+                            }
+                        }
+                        .overlay(alignment: .leading) {
+                            if index > 0 {
+                                Color(white: dark ? 1 : 0, opacity: 0.10)
+                                    .frame(width: 1, height: 16)
+                                    .offset(x: -8)
+                            }
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
@@ -334,30 +378,34 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
                 Divider()
                 ScrollViewReader { proxy in
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(Array(data.enumerated()), id: \.offset) { index, row in
-                                let id = ids[index]
-                                let chosen = selection?.isSelected(id) ?? false
-                                let stripe = index % 2 == 1 ? stripeColor : Color.clear
-                                HStack(spacing: 0) {
-                                    ForEach(Array(specs.enumerated()), id: \.offset) { _, spec in
-                                        cell(spec.cell(row), spec)
-                                    }
+                        VirtualRows(rows: ordered, viewport: viewport, id: { $0.id }, scrollID: { AnyHashable($0.id) }) { row, index in
+                            let id = ids[index]
+                            let chosen = selection?.isSelected(id) ?? false
+                            let stripe = index % 2 == 1 ? stripeColor : Color.clear
+                            HStack(spacing: 0) {
+                                ForEach(Array(specs.enumerated()), id: \.offset) { _, spec in
+                                    cell(spec.cell(row), spec)
                                 }
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 4)
-                                .background(chosen ? palette.rowSelection : stripe)
-                                ._onPress {
-                                    if let selection { cursor.wrappedValue.click(id, in: ids, selection: selection) }
-                                }
-                                ._scrollTarget(id)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 4)
+                            .background(chosen ? palette.rowSelection : stripe)
+                            ._onPress {
+                                if let selection { cursor.wrappedValue.click(id, in: ids, selection: selection) }
                             }
                         }
                         ._rowSelectionKeys(selection, rows: ids, cursor: cursor, scroll: proxy)
                     }
+                    ._observeScrollViewport { viewport = $0 }
                 }
             }
             .background(background)
         )
+    }
+
+    private func sortedRows(in specs: [_TableColumnSpec<RowValue>]) -> [RowValue] {
+        guard let order, specs.indices.contains(order.index), let compare = specs[order.index].compare else { return data }
+        let direction: ComparisonResult = order.ascending ? .orderedAscending : .orderedDescending
+        return data.sorted { compare($0, $1) == direction }
     }
 }

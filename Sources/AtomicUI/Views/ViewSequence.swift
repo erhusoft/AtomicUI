@@ -18,11 +18,16 @@ extension ForEach: _ViewSequence {
 }
 
 private protocol _ModifiedView {
+    static var _hasExplicitListTag: Bool { get }
     var _modifier: Any { get }
     var _content: Any { get }
 }
 
 extension ModifiedContent: _ModifiedView {
+    fileprivate static var _hasExplicitListTag: Bool {
+        Modifier.self is any _TagProviding.Type || (Content.self as? any _ModifiedView.Type)?._hasExplicitListTag == true
+    }
+
     fileprivate var _modifier: Any { modifier }
     fileprivate var _content: Any { content }
 }
@@ -33,6 +38,14 @@ private protocol _TagProviding {
 
 extension _TagTraitWritingModifier: _TagProviding {
     fileprivate var _tagValue: AnyHashable { AnyHashable(tag) }
+}
+
+func hasExplicitListTag(_ type: Any.Type) -> Bool {
+    (type as? any _ModifiedView.Type)?._hasExplicitListTag == true
+}
+
+func listTag(of view: Any) -> AnyHashable? {
+    modifiers(of: view).lazy.compactMap { ($0 as? any _TagProviding)?._tagValue }.first
 }
 
 /// The modifiers around `view`, from the outside in.
@@ -65,7 +78,7 @@ func listedViews(of content: Any) -> [(view: any View, tag: AnyHashable?)] {
             continue
         }
         guard let view = value as? any View, !(value is EmptyView) else { continue }
-        let own = modifiers(of: view).lazy.compactMap { ($0 as? any _TagProviding)?._tagValue }.first
+        let own = listTag(of: view)
         views.append((view, own ?? tag))
     }
     return views

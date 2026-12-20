@@ -1,4 +1,5 @@
-import AtomicCore
+import Foundation
+@_spi(Host) import AtomicCore
 
 /// A container that presents rows of data arranged in a single column (`SwiftUI.List`).
 ///
@@ -8,6 +9,7 @@ public struct List<Content: View>: View {
     public let content: Content
     let selection: _ListSelection?
     @Environment(\.colorScheme) private var colorScheme
+    @State private var viewport = ScrollGeometry()
 
     public init(@ViewBuilder content: () -> Content) {
         self.content = content()
@@ -37,8 +39,9 @@ public struct List<Content: View>: View {
         let background = colorScheme == .dark ? Color(white: 30.0 / 255.0) : Color.white
         ScrollViewReader { proxy in
             ScrollView(.vertical) {
-                _ListRows(content: content, selection: selection, scroll: proxy)
+                _ListRows(content: content, selection: selection, scroll: proxy, viewport: viewport)
             }
+            ._observeScrollViewport { viewport = $0 }
         }
         .background(background)
     }
@@ -202,10 +205,58 @@ private struct ListRow: Identifiable {
     }
 
     let id: ID
-    let view: AnyView
-    /// What the row's own modifiers ask of the list.
-    let decoration: _ListRowDecoration
+    let makeView: () -> any View
+    let move: ListRowMove?
 }
+
+private struct ListRowMove {
+    let group: Int
+    let source: AnyHashable
+    let indices: [AnyHashable: Int]
+    let perform: (IndexSet, Int) -> Void
+}
+
+extension ForEach {
+    /// Lets a list reorder this collection. Destination offsets use the collection's order before the move.
+    public func onMove(perform action: ((IndexSet, Int) -> Void)?) -> Self {
+        var result = self
+        result._moveRows = action
+        return result
+    }
+}
+
+private struct ListRowSource {
+    let key: AnyHashable
+    let tag: AnyHashable?
+    let makeView: () -> any View
+}
+
+private protocol _ListForEach {
+    var listRowSources: [ListRowSource]? { get }
+    var listMoveAction: ((IndexSet, Int) -> Void)? { get }
+}
+
+extension ForEach: _ListForEach {
+    fileprivate var listMoveAction: ((IndexSet, Int) -> Void)? { _moveRows }
+
+    fileprivate var listRowSources: [ListRowSource]? {
+        // Containers can expand to more than one row per element. Use the usual flattening path for them.
+        guard !(Content.self is any _SectionView.Type), !(Content.self is any _ViewSequence.Type),
+              !(Content.self is any _OptionalListRow.Type) else { return nil }
+        let needsTags = hasExplicitListTag(Content.self)
+        return data.enumerated().map { offset, element in
+            let key = idGenerator.map { AnyHashable(element[keyPath: $0]) } ?? AnyHashable(offset)
+            if needsTags {
+                let view = content(element)
+                return ListRowSource(key: key, tag: listTag(of: view) ?? key, makeView: { view })
+            }
+            return ListRowSource(key: key, tag: key, makeView: { content(element) })
+        }
+    }
+}
+
+private protocol _OptionalListRow {}
+extension Optional: _OptionalListRow {}
 
 private protocol _SectionView {
     var _parts: (header: Any, content: Any, footer: Any) { get }
@@ -215,30 +266,53 @@ extension Section: _SectionView {
     fileprivate var _parts: (header: Any, content: Any, footer: Any) { (header, content, footer) }
 }
 
-/// The rows of `content`, with the headers and footers of its sections.
-private func listRows(of content: Any) -> (rows: [ListRow], hasSections: Bool) {
+/// Headers and footers are indexed along with rows. A data row keeps its factory until the viewport needs it.
+private func listRows(of content: Any) -> (rows: [ListRow], usesRowStyling: Bool) {
     var rows: [ListRow] = []
     var seen: [ListRow.ID: Int] = [:]
-    var hasSections = false
-    func add(_ view: any View, tag: AnyHashable?, as kind: ListRow.Kind) {
+    var usesRowStyling = false
+    var group = 0
+
+    func add(_ makeView: @escaping () -> any View, tag: AnyHashable?, as kind: ListRow.Kind, move: ListRowMove? = nil) {
         let key = ListRow.ID(kind: kind, tag: tag, occurrence: 0)
         let occurrence = seen[key, default: 0]
         seen[key] = occurrence + 1
-        rows.append(ListRow(id: ListRow.ID(kind: kind, tag: tag, occurrence: occurrence), view: AnyView(view),
-                            decoration: _ListRowDecoration(of: view)))
+        rows.append(ListRow(id: ListRow.ID(kind: kind, tag: tag, occurrence: occurrence), makeView: makeView, move: move))
     }
-    for (view, tag) in listedViews(of: content) {
-        guard let section = view as? any _SectionView else {
-            add(view, tag: tag, as: .row)
-            continue
+
+    func visit(_ value: Any, inheritedTag: AnyHashable? = nil, kind: ListRow.Kind = .row) {
+        if let collection = value as? any _ListForEach, kind == .row, let sources = collection.listRowSources {
+            let action = collection.listMoveAction
+            let indices = action == nil ? [:] : Dictionary(
+                sources.enumerated().map { ($0.element.key, $0.offset) }, uniquingKeysWith: { first, _ in first })
+            let token = group
+            group += 1
+            for source in sources {
+                let move = action.map {
+                    ListRowMove(group: token, source: source.key, indices: indices, perform: $0)
+                }
+                add(source.makeView, tag: source.tag ?? inheritedTag, as: kind, move: move)
+            }
+        } else if let sequence = value as? any _ViewSequence {
+            for element in sequence._sequence() { visit(element.view, inheritedTag: element.id ?? inheritedTag, kind: kind) }
+        } else if let section = value as? any _SectionView, kind == .row {
+            usesRowStyling = true
+            let parts = section._parts
+            visit(parts.header, kind: .header)
+            visit(parts.content)
+            visit(parts.footer, kind: .footer)
+        } else if value is any _OptionalListRow {
+            if let wrapped = Mirror(reflecting: value).children.first?.value {
+                visit(wrapped, inheritedTag: inheritedTag, kind: kind)
+            }
+        } else if let view = value as? any View, !(value is EmptyView) {
+            if !_ListRowDecoration(of: view).isEmpty { usesRowStyling = true }
+            add({ view }, tag: kind == .row ? listTag(of: view) ?? inheritedTag : nil, as: kind)
         }
-        hasSections = true
-        let parts = section._parts
-        for header in listedViews(of: parts.header) { add(header.view, tag: nil, as: .header) }
-        for row in listedViews(of: parts.content) { add(row.view, tag: row.tag, as: .row) }
-        for footer in listedViews(of: parts.footer) { add(footer.view, tag: nil, as: .footer) }
     }
-    return (rows, hasSections)
+
+    visit(content)
+    return (rows, usesRowStyling)
 }
 
 /// The rows of a list, which take its whole width.
@@ -248,10 +322,13 @@ public struct _ListRows<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.listStyle) private var style
     let scroll: ScrollViewProxy
+    let viewport: ScrollGeometry
     @State private var cursor = RowSelectionCursor()
+    @State private var listIdentity = UUID()
 
     public var body: some View {
         let listed = listRows(of: content)
+        let all = listed.rows.filter { $0.id.kind == .row }.compactMap(\.id.tag)
         let insets: EdgeInsets
         switch style {
         case is PlainListStyle, is BorderedListStyle:
@@ -261,20 +338,23 @@ public struct _ListRows<Content: View>: View {
         default:
             insets = EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
         }
-        return VStack(alignment: .leading, spacing: 0) {
-            if selection == nil && !listed.hasSections && listed.rows.allSatisfy(\.decoration.isEmpty) {
-                ForEach(Array(listed.rows.enumerated()), id: \.offset) { index, row in
-                    if index > 0 {
-                        Divider()
-                    }
-                    row.view
+        return VirtualRows(rows: listed.rows, viewport: viewport, topInset: insets.top,
+                           id: { $0.id }, scrollID: { $0.id.tag }) { row, index in
+            let value = row.makeView()
+            let decoration = _ListRowDecoration(of: value)
+            if selection == nil, !listed.usesRowStyling, decoration.isEmpty, row.move == nil {
+                VStack(spacing: 0) {
+                    if index > 0 { Divider() }
+                    AnyView(value)
                         .padding(.vertical, 3.5)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
-                rows(listed.rows)
+                styledRow(row, view: AnyView(value), decoration: decoration, all: all)
+                    .padding(.bottom, index + 1 < listed.rows.count ? 2 : 0)
             }
         }
+        ._rowSelectionKeys(selection, rows: all, cursor: $cursor, scroll: scroll)
         .padding(insets)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay {
@@ -284,44 +364,101 @@ public struct _ListRows<Content: View>: View {
         }
     }
 
-    private func rows(_ rows: [ListRow]) -> some View {
-        let all = rows.filter { $0.id.kind == .row }.compactMap(\.id.tag)
-        let selection = selection
-        let cursor = $cursor
-        return VStack(alignment: .leading, spacing: 2) {
-            ForEach(rows) { row in
-                if row.id.kind != .row {
-                    row.view
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundColor(_ControlPalette(scheme).secondaryText)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                } else {
-                    HStack(spacing: 6) {
-                        row.view
-                        if let badge = row.decoration.badge {
-                            Spacer(minLength: 0)
-                            badge.foregroundColor(_ControlPalette(scheme).secondaryText)
-                        }
+    @ViewBuilder private func styledRow(_ row: ListRow, view: AnyView, decoration: _ListRowDecoration,
+                                        all: [AnyHashable]) -> some View {
+        if row.id.kind != .row {
+            view.font(.system(size: 11, weight: .bold))
+                .foregroundColor(_ControlPalette(scheme).secondaryText)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+        } else {
+            HStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    view
+                    if let badge = decoration.badge {
+                        Spacer(minLength: 0)
+                        badge.foregroundColor(_ControlPalette(scheme).secondaryText)
                     }
-                        .padding(row.decoration.insets ?? EdgeInsets(top: 3, leading: 6, bottom: 3, trailing: 6))
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5)
-                                .fill(_ControlPalette(scheme).rowSelection.opacity(
-                                    row.id.tag.map { selection?.isSelected($0) ?? false } == true ? 1 : 0))
-                        )
-                        .background(row.decoration.background ?? AnyView(EmptyView()))
-                        ._onPress {
-                            guard let selection, let tag = row.id.tag else { return }
-                            cursor.wrappedValue.click(tag, in: all, selection: selection)
-                        }
-                        ._scrollTarget(row.id.tag)
-                        .swipeable(row.decoration)
+                }
+                .padding(decoration.insets ?? EdgeInsets(top: 3, leading: 6, bottom: 3, trailing: 6))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ._onPress {
+                    if let selection, let tag = row.id.tag { cursor.click(tag, in: all, selection: selection) }
+                }
+
+                if let move = row.move {
+                    Image(systemName: "line.3.horizontal")
+                        .foregroundStyle(.secondary)
+                        .frame(width: 26, height: 24)
+                        .accessibilityLabel("Reorder row")
+                        ._onDragSource { _DragPayload(items: [ListDrag(list: listIdentity, group: move.group, source: move.source)]) }
+                        ._pointerCursor(.openHand)
                 }
             }
+            .background(
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(_ControlPalette(scheme).rowSelection.opacity(
+                        row.id.tag.map { selection?.isSelected($0) ?? false } == true ? 1 : 0))
+            )
+            .background(decoration.background ?? AnyView(EmptyView()))
+            .swipeable(decoration)
+            .overlay {
+                if let move = row.move { ListDropZones(list: listIdentity, move: move) }
+            }
         }
-        ._rowSelectionKeys(selection, rows: all, cursor: cursor, scroll: scroll)
+    }
+}
+
+private struct ListDrag {
+    let list: UUID
+    let group: Int
+    let source: AnyHashable
+}
+
+private struct ListDropZones: View {
+    let list: UUID
+    let move: ListRowMove
+    @State private var marker: Edge?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            zone(.top)
+            zone(.bottom)
+        }
+    }
+
+    private func destination(_ payload: _DragPayload, edge: Edge) -> (source: Int, offset: Int)? {
+        guard let drag = payload.items.first as? ListDrag, drag.list == list, drag.group == move.group,
+              let source = move.indices[drag.source], let target = move.indices[move.source] else { return nil }
+        let offset = target + (edge == .bottom ? 1 : 0)
+        guard offset != source, offset != source + 1 else { return nil }
+        return (source, offset)
+    }
+
+    private func zone(_ edge: Edge) -> some View {
+        Color.clear
+            .overlay {
+                if marker == edge {
+                    VStack(spacing: 0) {
+                        if edge == .bottom { Spacer(minLength: 0) }
+                        Color.accentColor.frame(height: 2)
+                        if edge == .top { Spacer(minLength: 0) }
+                    }
+                }
+            }
+            ._onDropTarget(_DropTarget(
+                types: [],
+                accepts: { destination($0, edge: edge) != nil },
+                targeted: { active in
+                    if active { marker = edge }
+                    else if marker == edge { marker = nil }
+                },
+                moved: { _ in },
+                perform: { payload, _ in
+                    guard let result = destination(payload, edge: edge) else { return false }
+                    move.perform(IndexSet(integer: result.source), result.offset)
+                    return true
+                }))
     }
 }
 
