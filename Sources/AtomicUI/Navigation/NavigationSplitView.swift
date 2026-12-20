@@ -195,7 +195,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
         let splitLayout = HStack(spacing: 0) {
             if showsSidebar {
                 sidebar
-                    .padding(.top, isSceneRoot ? titlebarH : 0)
+                    .safeAreaPadding(.top, isSceneRoot ? titlebarH : 0)
                     .frame(minWidth: sidebarWidth, maxHeight: .infinity, alignment: .topLeading)
                     .background(sidebarSurface)
                     .overlay(alignment: .top) {
