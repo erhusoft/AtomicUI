@@ -6,6 +6,7 @@ public struct TextEditor: View {
     @State private var editor = _LineEditorState()
     @State private var box = _TextBox()
     @State private var revision = 0
+    @Environment(\.colorScheme) private var colorScheme
 
     public init(text: Binding<String>) {
         self._text = text
@@ -30,19 +31,8 @@ public struct TextEditor: View {
                 editor.wrappedValue.select(new, in: text.wrappedValue)
             },
             onScroll: { revision.wrappedValue += 1 })
-            .padding(8)
-            .background(
-                _WithControlPalette { palette in
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(palette.field)
-                }
-            )
-            .overlay(
-                _WithControlPalette { palette in
-                    RoundedRectangle(cornerRadius: 6)
-                        .stroke(palette.fieldBorder, lineWidth: 1)
-                }
-            )
+            .padding(.horizontal, 5)
+            .background(colorScheme == .dark ? Color(white: 30.0 / 255.0) : Color.white)
             ._onTextInput(
                 focus: { editor.wrappedValue.isFocused = $0 },
                 input: { event in

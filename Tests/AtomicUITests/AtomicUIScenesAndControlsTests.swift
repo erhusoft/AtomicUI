@@ -95,7 +95,7 @@ struct AtomicUIScenesAndControlsTests {
             Text("Row 2")
             Text("Row 3")
         }
-        #expect(list.body.axes == .vertical)
+        let _ = list.body
     }
 
     @MainActor

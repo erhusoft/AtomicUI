@@ -299,6 +299,9 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
     public var body: AnyView {
         let specs = columns._tableColumns()
         let palette = _ControlPalette(scheme)
+        let dark = scheme == .dark
+        let background = dark ? Color(white: 30.0 / 255.0) : Color.white
+        let stripeColor = dark ? Color(white: 41.0 / 255.0) : Color(white: 244.0 / 255.0)
         let selection = selection
         func cell<V: View>(_ view: V, _ spec: _TableColumnSpec<RowValue>) -> AnyView {
             let alignment: Alignment = switch spec.alignment {
@@ -314,25 +317,32 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
         return AnyView(
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 0) {
-                    ForEach(Array(specs.enumerated()), id: \.offset) { _, spec in
-                        cell(spec.title.bold(), spec)
+                    ForEach(Array(specs.enumerated()), id: \.offset) { index, spec in
+                        cell(spec.title.font(.system(size: 11, weight: dark ? .medium : .regular)), spec)
+                            .overlay(alignment: .leading) {
+                                if index > 0 {
+                                    Color(white: dark ? 1 : 0, opacity: 0.10)
+                                        .frame(width: 1, height: 16)
+                                        .offset(x: -8)
+                                }
+                            }
                     }
                 }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 4)
+                .padding(.horizontal, 16)
+                .frame(height: 28)
                 Divider()
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         ForEach(Array(data.enumerated()), id: \.offset) { index, row in
                             let chosen = selection?.contains(row.id) ?? false
-                            let stripe = index % 2 == 1 ? palette.subtle : Color.clear
+                            let stripe = index % 2 == 1 ? stripeColor : Color.clear
                             HStack(spacing: 0) {
                                 ForEach(Array(specs.enumerated()), id: \.offset) { _, spec in
                                     cell(spec.cell(row), spec)
                                 }
                             }
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 3)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 4)
                             .background(chosen ? palette.rowSelection : stripe)
                             ._onPress {
                                 selection?.choose(row.id)
@@ -341,6 +351,7 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
                     }
                 }
             }
+            .background(background)
         )
     }
 }

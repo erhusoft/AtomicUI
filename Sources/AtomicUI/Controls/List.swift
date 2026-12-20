@@ -7,6 +7,7 @@ import AtomicCore
 public struct List<Content: View>: View {
     public let content: Content
     let selection: _ListSelection?
+    @Environment(\.colorScheme) private var colorScheme
 
     public init(@ViewBuilder content: () -> Content) {
         self.content = content()
@@ -31,11 +32,13 @@ public struct List<Content: View>: View {
         self.selection = selection.map { _ListSelection(several: $0) }
     }
 
-    /// A scrolling column of rows from the top, aligned to the leading edge.
-    public var body: ScrollView<_ListRows<Content>> {
+    /// A scrolling column of rows from the top, aligned to the leading edge, on the macOS control background.
+    public var body: some View {
+        let background = colorScheme == .dark ? Color(white: 30.0 / 255.0) : Color.white
         ScrollView(.vertical) {
             _ListRows(content: content, selection: selection)
         }
+        .background(background)
     }
 }
 
@@ -195,15 +198,22 @@ public struct _ListRows<Content: View>: View {
         let insets: EdgeInsets
         switch style {
         case is PlainListStyle, is BorderedListStyle:
-            insets = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
+            insets = EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8)
         case is SidebarListStyle:
             insets = EdgeInsets(top: 6, leading: 8, bottom: 6, trailing: 8)
         default:
-            insets = EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10)
+            insets = EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16)
         }
-        return VStack(alignment: .leading, spacing: 8) {
+        return VStack(alignment: .leading, spacing: 0) {
             if selection == nil && !listed.hasSections && listed.rows.allSatisfy(\.decoration.isEmpty) {
-                content
+                ForEach(Array(listed.rows.enumerated()), id: \.offset) { index, row in
+                    if index > 0 {
+                        Divider()
+                    }
+                    row.view
+                        .padding(.vertical, 3.5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             } else {
                 rows(listed.rows)
             }
