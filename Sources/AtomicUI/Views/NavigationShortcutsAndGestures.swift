@@ -252,13 +252,18 @@ public struct ListSectionSpacing: Sendable, Hashable {
 
 // MARK: - MagnificationGesture and MagnifyGesture
 /// A gesture that recognizes pinch-to-zoom magnification (`SwiftUI.MagnificationGesture`).
-public struct MagnificationGesture: Gesture {
+public struct MagnificationGesture: _TrackpadGestureProviding {
     public typealias Value = Double
 
     public var minimumScaleDelta: Double
 
     public init(minimumScaleDelta: Double = 0.01) {
         self.minimumScaleDelta = minimumScaleDelta
+    }
+
+    public func _trackpad(changed: @escaping (Value) -> Void, ended: @escaping (Value) -> Void) -> _TrackpadSettings? {
+        _TrackpadSettings(kind: .magnification, minimumDelta: minimumScaleDelta,
+                         changed: changed, ended: ended)
     }
 
     public var body: Never {
@@ -267,13 +272,18 @@ public struct MagnificationGesture: Gesture {
 }
 
 /// A gesture that recognizes magnification events (`SwiftUI.MagnifyGesture`).
-public struct MagnifyGesture: Gesture {
+public struct MagnifyGesture: _TrackpadGestureProviding {
     public typealias Value = Double
 
     public var minimumScaleDelta: Double
 
     public init(minimumScaleDelta: Double = 0.01) {
         self.minimumScaleDelta = minimumScaleDelta
+    }
+
+    public func _trackpad(changed: @escaping (Value) -> Void, ended: @escaping (Value) -> Void) -> _TrackpadSettings? {
+        _TrackpadSettings(kind: .magnification, minimumDelta: minimumScaleDelta,
+                         changed: changed, ended: ended)
     }
 
     public var body: Never {

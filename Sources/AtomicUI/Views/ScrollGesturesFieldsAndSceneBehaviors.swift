@@ -47,13 +47,18 @@ public struct ResetFocusAction: Sendable {
 
 // MARK: - RotateGesture and RotationGesture
 /// A gesture that recognizes a rotation gesture (`SwiftUI.RotateGesture`).
-public struct RotateGesture: Gesture {
+public struct RotateGesture: _TrackpadGestureProviding {
     public typealias Value = Angle
 
     public var minimumAngleDelta: Angle
 
     public init(minimumAngleDelta: Angle = .zero) {
         self.minimumAngleDelta = minimumAngleDelta
+    }
+
+    public func _trackpad(changed: @escaping (Value) -> Void, ended: @escaping (Value) -> Void) -> _TrackpadSettings? {
+        _TrackpadSettings(kind: .rotation, minimumDelta: abs(minimumAngleDelta.degrees),
+                         changed: { changed(.degrees($0)) }, ended: { ended(.degrees($0)) })
     }
 
     public var body: Never {
@@ -62,13 +67,18 @@ public struct RotateGesture: Gesture {
 }
 
 /// A gesture that recognizes rotation (`SwiftUI.RotationGesture`).
-public struct RotationGesture: Gesture {
+public struct RotationGesture: _TrackpadGestureProviding {
     public typealias Value = Angle
 
     public var minimumAngleDelta: Angle
 
     public init(minimumAngleDelta: Angle = .zero) {
         self.minimumAngleDelta = minimumAngleDelta
+    }
+
+    public func _trackpad(changed: @escaping (Value) -> Void, ended: @escaping (Value) -> Void) -> _TrackpadSettings? {
+        _TrackpadSettings(kind: .rotation, minimumDelta: abs(minimumAngleDelta.degrees),
+                         changed: { changed(.degrees($0)) }, ended: { ended(.degrees($0)) })
     }
 
     public var body: Never {

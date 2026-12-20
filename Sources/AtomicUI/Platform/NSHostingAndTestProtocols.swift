@@ -505,6 +505,44 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         hover(at: event)
     }
 
+    open override func magnify(with event: NSEvent) {
+        if !handleTrackpad(.magnification, event: event, delta: event.magnification) {
+            super.magnify(with: event)
+        }
+    }
+
+    open override func rotate(with event: NSEvent) {
+        if !handleTrackpad(.rotation, event: event, delta: -Double(event.rotation)) {
+            super.rotate(with: event)
+        }
+    }
+
+    private func handleTrackpad(_ kind: _TrackpadGestureKind, event: NSEvent, delta: Double) -> Bool {
+        let location = convert(event.locationInWindow, from: nil)
+        let point = LayoutPoint(x: location.x, y: location.y)
+        if presentedItems.isEmpty { renderPass() }
+        guard let host = graphHost else { return false }
+        let phase = event.phase
+        let taken: Bool
+        if phase.isEmpty {
+            let began = host.send(trackpad: kind, at: point, delta: 0, phase: .began)
+            taken = host.send(trackpad: kind, at: point, delta: delta, phase: .ended) || began
+        } else {
+            let delivery: _TrackpadGesturePhase
+            if phase.contains(.cancelled) { delivery = .cancelled }
+            else if phase.contains(.ended) { delivery = .ended }
+            else if phase.contains(.began) { delivery = .began }
+            else if phase.contains(.changed) { delivery = .changed }
+            else { return false }
+            taken = host.send(trackpad: kind, at: point, delta: delta, phase: delivery)
+        }
+        if taken {
+            renderPass()
+            needsDisplay = true
+        }
+        return taken
+    }
+
     open override func scrollWheel(with event: NSEvent) {
         let location = convert(event.locationInWindow, from: nil)
         // A wheel counts in lines, a trackpad in points.
