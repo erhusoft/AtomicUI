@@ -278,7 +278,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipped()
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
         return splitLayout.preference(
             key: _SplitViewWindowChromeKey.self,
