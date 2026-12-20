@@ -31,7 +31,7 @@ public struct DefaultSettingsLinkLabel: View {
 public struct DefaultShareLinkLabel: View {
     public init() {}
     public var body: some View {
-        Text("Share")
+        Label("Share...", systemImage: "square.and.arrow.up")
     }
 }
 

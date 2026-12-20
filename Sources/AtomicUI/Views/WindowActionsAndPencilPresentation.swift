@@ -189,9 +189,18 @@ public struct PasteButton: View {
         self.payloadAction = payloadAction
     }
 
+    public init<T>(payloadType: T.Type, onPaste: @escaping ([T]) -> Void) {
+        self.supportedContentTypes = [String(describing: payloadType)]
+        self.payloadAction = { items in
+            onPaste(items.compactMap { $0 as? T })
+        }
+    }
+
     public var body: some View {
-        Button("Paste") {
+        Button(action: {
             payloadAction([])
+        }) {
+            Label("Paste", systemImage: "doc.on.clipboard")
         }
     }
 }

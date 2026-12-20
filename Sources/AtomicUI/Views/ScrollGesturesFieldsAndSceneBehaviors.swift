@@ -25,7 +25,9 @@ public struct RenameButton: View {
     public init() {}
 
     public var body: some View {
-        Button("Rename") {}
+        Button(action: {}) {
+            Label("Rename", systemImage: "pencil")
+        }
     }
 }
 

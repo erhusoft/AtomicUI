@@ -112,8 +112,15 @@ public struct HSplitView<Content: View>: View {
     }
 
     public var body: some View {
-        HStack {
-            content
+        Group(subviews: content) { subviews in
+            HStack(spacing: 0) {
+                ForEach(Array(subviews.enumerated()), id: \.offset) { index, subview in
+                    if index > 0 {
+                        Divider()
+                    }
+                    subview
+                }
+            }
         }
     }
 }
@@ -134,14 +141,38 @@ public struct HandGestureShortcut: Sendable, Hashable {
 /// A control that links to contextual help content (`SwiftUI.HelpLink`).
 public struct HelpLink<Label: View>: View {
     public var label: Label
+    private let action: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
 
     public init(@ViewBuilder label: () -> Label) {
         self.label = label()
+        self.action = {}
+    }
+
+    public init(action: @escaping () -> Void) where Label == EmptyView {
+        self.label = EmptyView()
+        self.action = action
     }
 
     public var body: some View {
-        Button(action: {}) {
-            label
+        if Label.self == EmptyView.self {
+            let dark = colorScheme == .dark
+            Button(action: action) {
+                ZStack {
+                    Circle()
+                        .fill(dark ? Color(white: 1, opacity: 0.22) : Color.white)
+                    Circle()
+                        .stroke(dark ? Color(white: 1, opacity: 0.16) : Color(white: 0, opacity: 0.16), lineWidth: 1)
+                    Text("?")
+                        .font(.system(size: 13))
+                }
+                .frame(width: 20, height: 20)
+            }
+            .buttonStyle(.plain)
+        } else {
+            Button(action: action) {
+                label
+            }
         }
     }
 }

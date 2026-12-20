@@ -267,8 +267,15 @@ public struct VSplitView<Content: View>: View {
     }
 
     public var body: some View {
-        VStack {
-            content
+        Group(subviews: content) { subviews in
+            VStack(spacing: 0) {
+                ForEach(Array(subviews.enumerated()), id: \.offset) { index, subview in
+                    if index > 0 {
+                        Divider()
+                    }
+                    subview
+                }
+            }
         }
     }
 }
