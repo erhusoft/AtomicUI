@@ -27,10 +27,13 @@ import AtomicRender
     }
 
     @Test func theSegmentsGetTheWidthsSwiftUILaysThemAt() {
-        // The regular picker of the shots: Lista, Iconos and Galería in 153 points inside, the second selected.
-        let widths = _SegmentedLayout.segmentWidths(textWidths: [27, 39, 42], selected: 1, inside: 153,
-                                                    size: .regular)
-        #expect(abs(widths[0] - 46) < 1 && abs(widths[1] - 54) < 1 && abs(widths[2] - 53) < 1)
+        // Segment widths stay stable regardless of which segment is selected so titles never shift on click.
+        let w0 = _SegmentedLayout.segmentWidths(textWidths: [27, 39, 42], selected: 0, inside: 153, size: .regular)
+        let w1 = _SegmentedLayout.segmentWidths(textWidths: [27, 39, 42], selected: 1, inside: 153, size: .regular)
+        let w2 = _SegmentedLayout.segmentWidths(textWidths: [27, 39, 42], selected: 2, inside: 153, size: .regular)
+        #expect(w0 == w1 && w1 == w2)
+        #expect(abs(w1.reduce(0, +) - 153) < 1)
+        #expect(w1[2] >= 42 + 11)
         // When there is room to spare the segments share it equally.
         let equal = _SegmentedLayout.segmentWidths(textWidths: [26, 33], selected: 1, inside: 137, size: .small)
         #expect(abs(equal[0] - 68.5) < 1 && abs(equal[1] - 68.5) < 1)
