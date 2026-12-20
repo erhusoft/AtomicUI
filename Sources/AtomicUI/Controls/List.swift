@@ -41,7 +41,11 @@ public struct List<Content: View>: View {
             ScrollView(.vertical) {
                 _ListRows(content: content, selection: selection, scroll: proxy, viewport: viewport)
             }
-            ._observeScrollViewport { viewport = $0 }
+            ._observeScrollViewport { next in
+                if shouldUpdateVirtualViewport(from: viewport, to: next) {
+                    viewport = next
+                }
+            }
         }
         .background(background)
     }
@@ -328,7 +332,7 @@ public struct _ListRows<Content: View>: View {
 
     public var body: some View {
         let listed = listRows(of: content)
-        let all = listed.rows.filter { $0.id.kind == .row }.compactMap(\.id.tag)
+        let all = selection == nil ? [] : listed.rows.filter { $0.id.kind == .row }.compactMap(\.id.tag)
         let insets: EdgeInsets
         switch style {
         case is PlainListStyle, is BorderedListStyle:

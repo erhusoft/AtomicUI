@@ -1,6 +1,24 @@
 import Foundation
 @_spi(Host) import AtomicCore
 
+/// Returns whether a scroll viewport change is large enough to require remounting virtual rows.
+/// Because `VirtualRows` keeps a 120 pt overscan buffer above and below the viewport, skipping
+/// sub-threshold scroll offsets avoids rebuilding the row list on every pixel of scrolling.
+func shouldUpdateVirtualViewport(
+    from old: ScrollGeometry,
+    to new: ScrollGeometry,
+    threshold: Double = 48
+) -> Bool {
+    if old.containerSize != new.containerSize { return true }
+    if old.contentSize != new.contentSize { return true }
+    if abs(old.contentOffset.y - new.contentOffset.y) >= threshold { return true }
+    if abs(old.contentOffset.x - new.contentOffset.x) >= threshold { return true }
+    if new.contentOffset.y <= 0 && old.contentOffset.y > 0 { return true }
+    let maxY = max(0, new.contentSize.height - new.containerSize.height)
+    if new.contentOffset.y >= maxY - 1 && old.contentOffset.y != new.contentOffset.y { return true }
+    return false
+}
+
 /// Mounts only the rows around the viewport, with measured heights replacing estimates as rows are visited.
 struct VirtualRows<Rows: RandomAccessCollection, RowID: Hashable, Row: View>: View {
     let rows: Rows
@@ -18,24 +36,35 @@ struct VirtualRows<Rows: RandomAccessCollection, RowID: Hashable, Row: View>: Vi
     }
 
     var body: some View {
+        let count = rows.count
         var offsets = [0.0]
-        offsets.reserveCapacity(rows.count + 1)
+        offsets.reserveCapacity(count + 1)
         let width = viewport.containerSize.width
-        for element in rows {
-            let measurement = measurements[id(element)]
-            let height = measurement?.viewportWidth == width ? measurement?.height ?? estimate : estimate
-            offsets.append(offsets.last! + height)
+        if measurements.isEmpty {
+            var y = 0.0
+            for _ in 0..<count {
+                y += estimate
+                offsets.append(y)
+            }
+        } else {
+            var y = 0.0
+            for element in rows {
+                let measurement = measurements[id(element)]
+                let height = measurement?.viewportWidth == width ? measurement?.height ?? estimate : estimate
+                y += height
+                offsets.append(y)
+            }
         }
         let visible = viewport.visibleRect
         let from = max(0, visible.minY - topInset - 120)
         let to = max(from + estimate, visible.maxY - topInset + 120)
-        let first = max(0, offsets.firstIndex { $0 > from }.map { $0 - 1 } ?? rows.count)
-        let last = offsets.firstIndex { $0 >= to } ?? rows.count
-        let visibleRows = (first..<max(first, last)).map { index in
+        let first = max(0, Self.firstIndex(in: offsets, strictlyGreaterThan: from) - 1)
+        let last = min(count, Self.firstIndex(in: offsets, greaterThanOrEqual: to))
+        let mounted = first..<max(first, last)
+        let visibleRows = mounted.map { index in
             let element = rows[rows.index(rows.startIndex, offsetBy: index)]
             return MountedRow(id: id(element), element: element, index: index)
         }
-        let mounted = first..<max(first, last)
 
         return VStack(alignment: .leading, spacing: 0) {
             if offsets[first] > 0 { Color.clear.frame(height: offsets[first]).hidden() }
@@ -61,6 +90,26 @@ struct VirtualRows<Rows: RandomAccessCollection, RowID: Hashable, Row: View>: Vi
             return LayoutRect(x: 0, y: offsets[offset], width: viewport.containerSize.width,
                               height: offsets[offset + 1] - offsets[offset])
         }
+    }
+
+    private static func firstIndex(in sorted: [Double], strictlyGreaterThan target: Double) -> Int {
+        var low = 0
+        var high = sorted.count
+        while low < high {
+            let mid = (low + high) / 2
+            if sorted[mid] <= target { low = mid + 1 } else { high = mid }
+        }
+        return low
+    }
+
+    private static func firstIndex(in sorted: [Double], greaterThanOrEqual target: Double) -> Int {
+        var low = 0
+        var high = sorted.count
+        while low < high {
+            let mid = (low + high) / 2
+            if sorted[mid] < target { low = mid + 1 } else { high = mid }
+        }
+        return low
     }
 
     private struct MountedRow: Identifiable {

@@ -327,7 +327,7 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
         let stripeColor = dark ? Color(white: 41.0 / 255.0) : Color(white: 244.0 / 255.0)
         let selection = selection
         let ordered = sortedRows(in: specs)
-        let ids = ordered.map { AnyHashable($0.id) }
+        let ids = selection == nil ? [] : ordered.map { AnyHashable($0.id) }
         let cursor = $cursor
         func cell<V: View>(_ view: V, _ spec: _TableColumnSpec<RowValue>) -> AnyView {
             let alignment: Alignment = switch spec.alignment {
@@ -379,7 +379,7 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
                 ScrollViewReader { proxy in
                     ScrollView {
                         VirtualRows(rows: ordered, viewport: viewport, id: { $0.id }, scrollID: { AnyHashable($0.id) }) { row, index in
-                            let id = ids[index]
+                            let id = selection == nil ? AnyHashable(row.id) : ids[index]
                             let chosen = selection?.isSelected(id) ?? false
                             let stripe = index % 2 == 1 ? stripeColor : Color.clear
                             HStack(spacing: 0) {
@@ -396,7 +396,11 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
                         }
                         ._rowSelectionKeys(selection, rows: ids, cursor: cursor, scroll: proxy)
                     }
-                    ._observeScrollViewport { viewport = $0 }
+                    ._observeScrollViewport { next in
+                        if shouldUpdateVirtualViewport(from: viewport, to: next) {
+                            viewport = next
+                        }
+                    }
                 }
             }
             .background(background)
