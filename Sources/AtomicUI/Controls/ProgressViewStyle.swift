@@ -1,5 +1,8 @@
 import Foundation
 import AtomicCore
+#if os(macOS)
+import AppKit
+#endif
 
 /// Properties of a progress view being created (`SwiftUI.ProgressViewStyleConfiguration`).
 public struct ProgressViewStyleConfiguration {
@@ -54,8 +57,9 @@ public protocol ProgressViewStyle: Sendable {
 
 /// A progress view style that displays progress along a horizontal track (`SwiftUI.LinearProgressViewStyle`).
 ///
-/// On the Mac, a capsule of 6 points, 3 at the small sizes, with the gray fill of macOS 15 over a lighter
-/// track, without the accent color. Without a fraction, a shorter segment slides across the track.
+/// On the Mac, a capsule of 6 points inside an 18-point frame (3 inside 12 at the small sizes), filled in
+/// the accent or tint in the key window and gray when inactive. Without a fraction, a shorter segment slides
+/// across the track.
 public struct LinearProgressViewStyle: ProgressViewStyle {
     public init() {}
 
@@ -87,33 +91,54 @@ public struct LinearProgressViewStyle: ProgressViewStyle {
 }
 
 /// The capsule the linear bar draws, with the round ends of its height.
-private func capsule(x: Double, width: Double, height: Double) -> Path {
+private func capsule(x: Double, y: Double = 0, width: Double, height: Double) -> Path {
     let radius = height / 2
     var path = Path()
-    path.addRect(LayoutRect(x: x + radius, y: 0, width: max(0, width - 2 * radius), height: height))
-    path.addEllipse(in: LayoutRect(x: x, y: 0, width: 2 * radius, height: height))
-    path.addEllipse(in: LayoutRect(x: x + width - 2 * radius, y: 0, width: 2 * radius, height: height))
+    path.addRect(LayoutRect(x: x + radius, y: y, width: max(0, width - 2 * radius), height: height))
+    path.addEllipse(in: LayoutRect(x: x, y: y, width: 2 * radius, height: height))
+    path.addEllipse(in: LayoutRect(x: x + width - 2 * radius, y: y, width: 2 * radius, height: height))
     return path
 }
 
-/// The colors of the progress pieces as macOS 15 shows them: gray over a translucent track.
+#if os(macOS)
+/// The system accent color in sRGB, matching what AppKit draws for active progress indicators.
+private func systemAccentColor() -> Color {
+    if let srgb = NSColor.controlAccentColor.usingColorSpace(.sRGB) {
+        return Color(red: Double(srgb.redComponent), green: Double(srgb.greenComponent),
+                     blue: Double(srgb.blueComponent), opacity: Double(srgb.alphaComponent))
+    }
+    return .accentColor
+}
+#endif
+
+/// The colors of the progress pieces as macOS 15 shows them: accent or tint in the key window, gray when inactive.
 private struct _ProgressColors: Sendable {
     let track: Color
     let fill: Color
     let segment: Color
     let ray: Color
 
-    init(dark: Bool) {
+    init(dark: Bool, active: Bool = false, tint: Color? = nil) {
+        let inactiveFill: Color
         if dark {
             track = Color(red: 1, green: 1, blue: 1, opacity: 0.02)
-            fill = Color(red: 1, green: 1, blue: 1, opacity: 0.32)
+            inactiveFill = Color(red: 1, green: 1, blue: 1, opacity: 0.32)
             segment = Color(red: 1, green: 1, blue: 1, opacity: 0.1)
             ray = Color(red: 1, green: 1, blue: 1, opacity: 0.8)
         } else {
             track = Color(red: 224 / 255, green: 224 / 255, blue: 224 / 255)
-            fill = Color(red: 185 / 255, green: 185 / 255, blue: 185 / 255)
+            inactiveFill = Color(red: 185 / 255, green: 185 / 255, blue: 185 / 255)
             segment = Color(red: 218 / 255, green: 218 / 255, blue: 218 / 255)
             ray = Color(red: 168 / 255, green: 168 / 255, blue: 168 / 255)
+        }
+        if active {
+            #if os(macOS)
+            fill = tint ?? systemAccentColor()
+            #else
+            fill = tint ?? .accentColor
+            #endif
+        } else {
+            fill = inactiveFill
         }
     }
 }
@@ -123,33 +148,36 @@ private struct _MacLinearProgress: View {
     let configuration: ProgressViewStyleConfiguration
     @Environment(\.controlSize) private var controlSize
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.controlActiveState) private var activeState
+    @Environment(\._tint) private var tint
 
     var body: some View {
-        let colors = _ProgressColors(dark: colorScheme == .dark)
-        let height = controlSize == .mini || controlSize == .small ? 3.0 : 6.0
-        VStack(alignment: .leading, spacing: 4) {
+        let colors = _ProgressColors(dark: colorScheme == .dark, active: activeState == .key, tint: tint)
+        let barHeight = controlSize == .mini || controlSize == .small ? 3.0 : 6.0
+        let frameHeight = controlSize == .mini || controlSize == .small ? 12.0 : 18.0
+        VStack(alignment: .leading, spacing: 0) {
             if let label = configuration.label {
                 label
             }
             Group {
                 if let fraction = configuration.fractionCompleted {
                     Canvas { context, size in
+                        let y = ((size.height - barHeight) / 2).rounded(.down)
                         // The track is translucent black: over the window background it reads as the
                         // light gray of the track, and over any other background it keeps that hue.
-                        context.fill(capsule(x: 0, width: size.width, height: height),
+                        context.fill(capsule(x: 0, y: y, width: size.width, height: barHeight),
                                      with: .color(Color(red: 0, green: 0, blue: 0, opacity: 0.045)))
-                        context.fill(capsule(x: 0, width: max(height, size.width * fraction), height: height),
+                        context.fill(capsule(x: 0, y: y, width: max(barHeight, size.width * fraction), height: barHeight),
                                      with: .color(colors.fill))
                     }
                 } else {
                     TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-                        _MacLinearIndeterminateBar(colors: colors, height: height,
+                        _MacLinearIndeterminateBar(colors: colors, barHeight: barHeight, frameHeight: frameHeight,
                                                    phase: _progressPhase(context.date, period: 1.8))
                     }
                 }
             }
-            .frame(height: height)
-            .offset(y: height == 3 ? -0.5 : 0)
+            .frame(height: frameHeight)
             if let valueLabel = configuration.currentValueLabel {
                 valueLabel
             }
@@ -185,8 +213,8 @@ private struct _LinearProgressBar: View {
 
 /// A progress view style that displays progress in a circle or spinner (`SwiftUI.CircularProgressViewStyle`).
 ///
-/// On the Mac, a gray ring of 32 points, 16 at the small sizes, for the fraction; without one, the burst of
-/// ten rays turns once a second.
+/// On the Mac, a ring of 32 points (16 at the small sizes) filled in the accent or tint in the key window and
+/// gray when inactive; without a fraction, the burst of ten rays turns once a second.
 public struct CircularProgressViewStyle: ProgressViewStyle {
     public init() {}
 
@@ -263,9 +291,11 @@ private struct _MacCircularProgress: View {
     let configuration: ProgressViewStyleConfiguration
     @Environment(\.controlSize) private var controlSize
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.controlActiveState) private var activeState
+    @Environment(\._tint) private var tint
 
     var body: some View {
-        let colors = _ProgressColors(dark: colorScheme == .dark)
+        let colors = _ProgressColors(dark: colorScheme == .dark, active: activeState == .key, tint: tint)
         let metrics = controlSize.circularProgressMetrics
         VStack(spacing: 6) {
             if let fraction = configuration.fractionCompleted {
@@ -286,7 +316,8 @@ private struct _MacCircularProgress: View {
                         let pointStep = point(on: center, radius: radius, at: -90 + total * Double(step) / Double(steps))
                         arc.addLine(to: LayoutPoint(x: pointStep.x, y: pointStep.y))
                     }
-                    context.stroke(arc, with: .color(colors.fill), lineWidth: metrics.stroke)
+                    context.stroke(arc, with: .color(colors.fill),
+                                   style: StrokeStyle(lineWidth: metrics.stroke, lineCap: .round))
                 }
                 .frame(width: metrics.size, height: metrics.size)
             } else {
@@ -307,17 +338,19 @@ private struct _MacCircularProgress: View {
 /// The indeterminate linear bar: the segment that slides across the track.
 private struct _MacLinearIndeterminateBar: View {
     let colors: _ProgressColors
-    let height: Double
+    let barHeight: Double
+    let frameHeight: Double
     let phase: Double
 
     var body: some View {
         Canvas { context, size in
+            let y = ((size.height - barHeight) / 2).rounded(.down)
             let segment = size.width * 0.18
-            context.fill(capsule(x: 0, width: size.width, height: height), with: .color(colors.track))
+            context.fill(capsule(x: 0, y: y, width: size.width, height: barHeight), with: .color(colors.track))
             let segmentX = phase * (size.width - segment)
-            context.fill(capsule(x: segmentX, width: segment, height: height), with: .color(colors.segment))
+            context.fill(capsule(x: segmentX, y: y, width: segment, height: barHeight), with: .color(colors.segment))
         }
-        .frame(height: height)
+        .frame(height: frameHeight)
     }
 }
 

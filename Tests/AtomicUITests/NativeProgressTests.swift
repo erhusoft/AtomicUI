@@ -24,16 +24,14 @@ import AtomicRender
         return (Double(c.redComponent), Double(c.greenComponent), Double(c.blueComponent))
     }
 
-    /// How many rows of the column at `x` show the gray of the filled part, in points.
+    /// How many rows of the column at `x` show the filled bar, in points.
     private func fillRows(in bitmap: NSBitmapImageRep, x: Double, height: Double) throws -> Int {
         let scale = Double(bitmap.pixelsWide) / max(1, bitmap.size.width)
-        let top = bitmap.size.height / 2 - height / 2
         var rows = 0
-        for y in Int(top * scale)..<(bitmap.pixelsHigh) {
+        for y in 0..<bitmap.pixelsHigh {
             guard let c = bitmap.colorAt(x: Int(x * scale), y: y)?.usingColorSpace(.sRGB),
-                  c.alphaComponent > 0.05 else { continue }
-            let own = (c.redComponent + c.greenComponent + c.blueComponent) / 3
-            if own > 0.6 && own < 0.96 { rows += 1 }
+                  c.alphaComponent > 0.5 else { continue }
+            rows += 1
         }
         return Int(Double(rows) / scale)
     }
@@ -47,17 +45,33 @@ import AtomicRender
         }
     }
 
-    @Test func theDeterminateBarIsGrayNotAccent() throws {
-        let bitmap = try bitmap(of: ProgressView(value: 0.5).frame(width: 180), width: 200, height: 40)
-        // The middle of the bar: the filled half gray, the track lighter, and no accent blue anywhere.
-        let fill = try #require(color(at: 60, y: 3 + 17, in: bitmap))
-        // The track is translucent black: over the window background it reads as the light gray of the
-        // track, and it lets any other background show through.
-        let trackPixel = bitmap.colorAt(x: 170, y: 3 + 17)?.usingColorSpace(.sRGB)
+    @Test func theDeterminateBarIsGrayWhenInactiveAndTintedWhenKey() throws {
+        let inactive = try bitmap(
+            of: ProgressView(value: 0.5).frame(width: 180).environment(\.controlActiveState, .inactive),
+            width: 200, height: 40
+        )
+        // The middle of the bar: the filled half gray when inactive, the track lighter, and no accent blue.
+        let fill = try #require(color(at: 60, y: 20, in: inactive))
+        let trackPixel = inactive.colorAt(x: 170, y: 20)?.usingColorSpace(.sRGB)
         let track = try #require(trackPixel.map { ($0.redComponent, $0.greenComponent, $0.blueComponent, $0.alphaComponent) })
         #expect(abs(fill.0 - 185.0 / 255) < 0.02 && abs(fill.1 - fill.0) < 0.02, "fill is \(fill)")
         #expect(track.3 < 0.2 && track.0 < 0.1, "track is \(track)")
         #expect(fill.2 < fill.0 + 0.1)
+
+        // In the key window, a determinate bar uses the system accent, or the view's tint.
+        let keyAccent = try bitmap(
+            of: ProgressView(value: 0.5).frame(width: 180).environment(\.controlActiveState, .key),
+            width: 200, height: 40
+        )
+        let accentFill = try #require(color(at: 60, y: 20, in: keyAccent))
+        #expect(accentFill.2 > accentFill.0 + 0.3 || accentFill.0 > 0.3, "accent fill is \(accentFill)")
+
+        let keyTinted = try bitmap(
+            of: ProgressView(value: 0.5).frame(width: 180).tint(.red).environment(\.controlActiveState, .key),
+            width: 200, height: 40
+        )
+        let redFill = try #require(color(at: 60, y: 20, in: keyTinted))
+        #expect(redFill.0 > 0.7 && redFill.0 > redFill.2 + 0.4, "tinted fill is \(redFill)")
     }
 
     @Test func theLinearIndeterminateBarSlides() {
@@ -142,18 +156,35 @@ import AtomicRender
         #expect(a >= 0 && a < 1 && abs(b - a) > 0.4 && abs(b - a) < 0.6)
     }
 
-    @Test func theDeterminateCircularRingIsGray() throws {
-        let bitmap = try bitmap(of: ProgressView(value: 0.3).progressViewStyle(.circular), width: 120, height: 80)
-        // The darkest drawn pixel is the gray arc; the accent blue never shows.
+    @Test func theDeterminateCircularRingFollowsWindowActiveState() throws {
+        let inactive = try bitmap(
+            of: ProgressView(value: 0.3).progressViewStyle(.circular).environment(\.controlActiveState, .inactive),
+            width: 120, height: 80
+        )
+        // When inactive, the darkest drawn pixel is the gray arc; the accent blue never shows.
         var darkest = (1.0, 1.0, 1.0)
-        for y in 0..<bitmap.pixelsHigh {
-            for x in 0..<bitmap.pixelsWide {
-                guard let c = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), c.alphaComponent > 0.05 else { continue }
+        for y in 0..<inactive.pixelsHigh {
+            for x in 0..<inactive.pixelsWide {
+                guard let c = inactive.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), c.alphaComponent > 0.05 else { continue }
                 let own = (c.redComponent + c.greenComponent + c.blueComponent) / 3
                 if own < (darkest.0 + darkest.1 + darkest.2) / 3 { darkest = (c.redComponent, c.greenComponent, c.blueComponent) }
             }
         }
         #expect(darkest.0 < 0.85 && darkest.2 < 0.95 && abs(darkest.0 - darkest.1) < 0.1, "darkest is \(darkest)")
+
+        // In the key window, a tinted circular ring draws in its tint.
+        let tinted = try bitmap(
+            of: ProgressView(value: 0.3).progressViewStyle(.circular).tint(.red).environment(\.controlActiveState, .key),
+            width: 120, height: 80
+        )
+        var foundRed = false
+        for y in 0..<tinted.pixelsHigh {
+            for x in 0..<tinted.pixelsWide {
+                guard let c = tinted.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), c.alphaComponent > 0.5 else { continue }
+                if c.redComponent > 0.7 && c.redComponent > c.blueComponent + 0.4 { foundRed = true; break }
+            }
+        }
+        #expect(foundRed)
     }
 }
 #endif

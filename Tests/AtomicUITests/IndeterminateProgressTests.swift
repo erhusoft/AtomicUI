@@ -19,12 +19,12 @@ private func angles(_ hosting: NSHostingView<some View>) -> [Double] {
     }
 }
 
-/// The gray of the macOS 26 progress pieces: the filled part, darker than the track, without the accent color.
-private func isGray(_ item: DisplayListItem) -> Bool {
+/// The opaque filled part of a determinate progress bar (accent in a key window, gray when inactive).
+private func isFilledBar(_ item: DisplayListItem) -> Bool {
     switch item.content {
-    case let .capsule(r, g, b, _)?, let .roundedRect(_, r, g, b, _)?, let .fillRect(r, g, b, _)?,
-         let .path(_, r, g, b, _, false, _, _)?:
-        return r == g && g == b && r > 0.6 && r < 0.78
+    case let .capsule(_, _, _, a)?, let .roundedRect(_, _, _, _, a)?, let .fillRect(_, _, _, a)?,
+         let .path(_, _, _, _, a, false, _, _)?:
+        return a > 0.5
     default:
         return false
     }
@@ -62,7 +62,7 @@ private func isSegmentGray(_ item: DisplayListItem) -> Bool {
         hosting.frame = NSRect(x: 0, y: 0, width: 200, height: 40)
         hosting.layout()
         #expect(angles(hosting).isEmpty)
-        let bar = try #require(items(hosting).first(where: isGray))
+        let bar = try #require(items(hosting).first(where: isFilledBar))
         #expect(bar.size.width > 85)
     }
 }

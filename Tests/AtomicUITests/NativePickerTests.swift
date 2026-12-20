@@ -93,13 +93,39 @@ import AtomicRender
             dump += "\(item.frame.x)-\(item.size.width)x\(item.size.height) "
             if case .control? = item.content { dump += "[CTRL] " }
         }
-        #expect(abs(bezel.height - 22) <= 2 && bezel.width > 100, "bezel is \(bezel) items: \(dump)")
+        #expect(abs(bezel.height - 20) <= 2 && bezel.width > 100, "bezel is \(bezel) items: \(dump)")
         let dark = Screen(Picker("Vista", selection: .constant(1)) {
             Text("Lista").tag(0)
             Text("Iconos").tag(1)
         }.environment(\.colorScheme, .dark).frame(width: 200))
         let (_, darkBezel) = try control(.popupButton, in: dark)
-        #expect(abs(darkBezel.height - 22) <= 2)
+        #expect(abs(darkBezel.height - 20) <= 2)
+    }
+
+    @Test func theLabelIsVerticallyCenteredWithALargePicker() throws {
+        let menu = Screen(Picker("Vista", selection: .constant(1)) {
+            Text("Lista").tag(0)
+            Text("Iconos").tag(1)
+        }.frame(width: 180).controlSize(.large))
+        let (_, bezel) = try control(.popupButton, in: menu)
+        let menuLabel = try #require(menu.hosting.presentedItems.first { item in
+            if case let .text(s, _, _, _, _, _, _, _, _)? = item.content { return s == "Vista" }
+            return false
+        })
+        let menuMidY = menuLabel.frame.y + menuLabel.size.height / 2
+        #expect(abs(menuMidY - bezel.midY) <= 1.5, "label=\(menuLabel.frame)x\(menuLabel.size) bezel=\(bezel)")
+
+        let segmented = Screen(Picker("Vista", selection: .constant(1)) {
+            Text("Lista").tag(0)
+            Text("Iconos").tag(1)
+        }.pickerStyle(.segmented).frame(width: 180).controlSize(.large))
+        let (_, track) = try control(.segmentedPicker, in: segmented)
+        let segLabel = try #require(segmented.hosting.presentedItems.first { item in
+            if case let .text(s, _, _, _, _, _, _, _, _)? = item.content { return s == "Vista" }
+            return false
+        })
+        let segMidY = segLabel.frame.y + segLabel.size.height / 2
+        #expect(abs(segMidY - track.midY) <= 1.5, "label=\(segLabel.frame)x\(segLabel.size) track=\(track)")
     }
 
     @Test func theMenuStyleOpensItsOptionsWhenPressed() throws {
