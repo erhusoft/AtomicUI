@@ -137,6 +137,6 @@ public struct _DigitalCrownModifier: ViewModifier, Sendable {
 public struct _DefaultFocusModifier: ViewModifier, Sendable {
     public init() {}
     public func body(content: Content) -> some View {
-        content
+        content.focusable(true)
     }
 }

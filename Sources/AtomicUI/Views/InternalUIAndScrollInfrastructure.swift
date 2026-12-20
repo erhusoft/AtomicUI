@@ -55,13 +55,23 @@ public struct _IdentifiedModifier: ViewModifier, @unchecked Sendable {
     }
 
     public func body(content: Content) -> some View {
-        content
+        let id = identifier
+        return content
+            .id(id)
+            .transformEnvironment(\._identifiedViews) { $0.append(id) }
     }
 }
 
 /// Environment key tracking identified views in the hierarchy (`SwiftUI._IdentifiedViewsKey`).
 public struct _IdentifiedViewsKey: EnvironmentKey {
     public static var defaultValue: [AnyHashable] { [] }
+}
+
+extension EnvironmentValues {
+    public var _identifiedViews: [AnyHashable] {
+        get { self[_IdentifiedViewsKey.self] }
+        set { self[_IdentifiedViewsKey.self] = newValue }
+    }
 }
 
 /// A view modifier applying an indefinite symbol effect (`SwiftUI._IndefiniteSymbolEffectModifier`).
@@ -252,7 +262,7 @@ public struct _ScrollViewBoundsModifier: ViewModifier, Sendable {
     }
 
     public func body(content: Content) -> some View {
-        content
+        content.coordinateSpace(name: coordinateSpace)
     }
 }
 
@@ -265,7 +275,7 @@ public struct _ScrollViewBoundsModifier2: ViewModifier, Sendable {
     }
 
     public func body(content: Content) -> some View {
-        content
+        content.coordinateSpace(name: coordinateSpace)
     }
 }
 

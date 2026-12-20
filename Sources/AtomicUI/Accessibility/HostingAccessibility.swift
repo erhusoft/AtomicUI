@@ -172,6 +172,9 @@ import Accessibility
         }
     }
 
-    override func accessibilityPerformPress() -> Bool { activate?() ?? false }
+    override func accessibilityPerformPress() -> Bool {
+        nonisolated(unsafe) let element = self
+        return MainActor.assumeIsolated { element.activate?() ?? false }
+    }
 }
 #endif

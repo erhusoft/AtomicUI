@@ -123,6 +123,17 @@ public struct WritingToolsBehavior: Sendable, Hashable {
 }
 
 // MARK: - Accessibility Modifiers and Rotor Entries
+private struct _AccessibilityIgnoresInvertColorsKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    public var _accessibilityIgnoresInvertColors: Bool {
+        get { self[_AccessibilityIgnoresInvertColorsKey.self] }
+        set { self[_AccessibilityIgnoresInvertColorsKey.self] = newValue }
+    }
+}
+
 /// A view modifier that configures whether an element ignores inverted colors (`SwiftUI._AccessibilityIgnoresInvertColorsViewModifier`).
 public struct _AccessibilityIgnoresInvertColorsViewModifier: ViewModifier, Sendable {
     public var active: Bool
@@ -132,7 +143,7 @@ public struct _AccessibilityIgnoresInvertColorsViewModifier: ViewModifier, Senda
     }
 
     public func body(content: Content) -> some View {
-        content
+        content.environment(\._accessibilityIgnoresInvertColors, active)
     }
 }
 
