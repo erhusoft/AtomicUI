@@ -78,7 +78,7 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
         return _KeyInput(key: key, characters: event.characters ?? "", modifiers: modifiers(of: event), phase: phase)
     }
 
-    private func modifiers(of event: NSEvent) -> EventModifiers {
+    func modifiers(of event: NSEvent) -> EventModifiers {
         let flags = event.modifierFlags
         var modifiers: EventModifiers = []
         if flags.contains(.command) { modifiers.insert(.command) }

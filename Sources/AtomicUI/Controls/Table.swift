@@ -262,7 +262,8 @@ public protocol _TableRowContentModifier {
 public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue>>: View {
     public let data: [RowValue]
     public let columns: Columns
-    private let selection: _TableSelection<RowValue.ID>?
+    private let selection: _ListSelection?
+    @State private var cursor = RowSelectionCursor()
     @Environment(\.colorScheme) private var scheme
 
     public init(
@@ -281,8 +282,7 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
     ) {
         self.data = data
         self.columns = columns()
-        self.selection = _TableSelection(
-            contains: { selection.wrappedValue == $0 }, choose: { selection.wrappedValue = $0 })
+        self.selection = _ListSelection(one: selection)
     }
 
     public init(
@@ -292,8 +292,7 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
     ) {
         self.data = data
         self.columns = columns()
-        self.selection = _TableSelection(
-            contains: { selection.wrappedValue.contains($0) }, choose: { selection.wrappedValue = [$0] })
+        self.selection = _ListSelection(several: selection)
     }
 
     public var body: AnyView {
@@ -303,6 +302,8 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
         let background = dark ? Color(white: 30.0 / 255.0) : Color.white
         let stripeColor = dark ? Color(white: 41.0 / 255.0) : Color(white: 244.0 / 255.0)
         let selection = selection
+        let ids = data.map { AnyHashable($0.id) }
+        let cursor = $cursor
         func cell<V: View>(_ view: V, _ spec: _TableColumnSpec<RowValue>) -> AnyView {
             let alignment: Alignment = switch spec.alignment {
             case .leading: .leading
@@ -331,33 +332,32 @@ public struct Table<RowValue: Identifiable, Columns: TableColumnContent<RowValue
                 .padding(.horizontal, 16)
                 .frame(height: 28)
                 Divider()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(data.enumerated()), id: \.offset) { index, row in
-                            let chosen = selection?.contains(row.id) ?? false
-                            let stripe = index % 2 == 1 ? stripeColor : Color.clear
-                            HStack(spacing: 0) {
-                                ForEach(Array(specs.enumerated()), id: \.offset) { _, spec in
-                                    cell(spec.cell(row), spec)
+                ScrollViewReader { proxy in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(data.enumerated()), id: \.offset) { index, row in
+                                let id = ids[index]
+                                let chosen = selection?.isSelected(id) ?? false
+                                let stripe = index % 2 == 1 ? stripeColor : Color.clear
+                                HStack(spacing: 0) {
+                                    ForEach(Array(specs.enumerated()), id: \.offset) { _, spec in
+                                        cell(spec.cell(row), spec)
+                                    }
                                 }
-                            }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 4)
-                            .background(chosen ? palette.rowSelection : stripe)
-                            ._onPress {
-                                selection?.choose(row.id)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 4)
+                                .background(chosen ? palette.rowSelection : stripe)
+                                ._onPress {
+                                    if let selection { cursor.wrappedValue.click(id, in: ids, selection: selection) }
+                                }
+                                ._scrollTarget(id)
                             }
                         }
+                        ._rowSelectionKeys(selection, rows: ids, cursor: cursor, scroll: proxy)
                     }
                 }
             }
             .background(background)
         )
     }
-}
-
-/// How a table reads and changes the rows chosen.
-struct _TableSelection<ID> {
-    let contains: (ID) -> Bool
-    let choose: (ID) -> Void
 }

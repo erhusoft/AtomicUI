@@ -728,8 +728,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         #endif
         let point = LayoutPoint(x: location.x, y: location.y)
         #if os(macOS)
-        PointerModifiers.command = event.modifierFlags.contains(.command)
-        PointerModifiers.shift = event.modifierFlags.contains(.shift)
+        let previous = PointerModifiers.current
+        PointerModifiers.current = modifiers(of: event)
+        defer { PointerModifiers.current = previous }
         #endif
         let pointerEvent: PointerEvent
         switch event.type {

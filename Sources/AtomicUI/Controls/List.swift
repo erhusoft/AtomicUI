@@ -35,8 +35,10 @@ public struct List<Content: View>: View {
     /// A scrolling column of rows from the top, aligned to the leading edge, on the macOS control background.
     public var body: some View {
         let background = colorScheme == .dark ? Color(white: 30.0 / 255.0) : Color.white
-        ScrollView(.vertical) {
-            _ListRows(content: content, selection: selection)
+        ScrollViewReader { proxy in
+            ScrollView(.vertical) {
+                _ListRows(content: content, selection: selection, scroll: proxy)
+            }
         }
         .background(background)
     }
@@ -95,21 +97,20 @@ extension List {
 
 /// The modifier keys held during the last pointer event, which a selection reads.
 @MainActor enum PointerModifiers {
-    static var command = false
-    static var shift = false
+    static var current: EventModifiers = []
 }
 
 /// What a list does with its selection, whatever the type of the values.
 struct _ListSelection {
     let isSelected: (AnyHashable) -> Bool
     /// Chooses a row. The values of all rows, in order, serve to take a range; the anchor is where it starts.
-    let choose: (_ value: AnyHashable, _ all: [AnyHashable], _ anchor: AnyHashable?) -> Void
+    let choose: (AnyHashable, [AnyHashable], AnyHashable?, EventModifiers) -> Void
 
     init<Value: Hashable>(one: Binding<Value?>) {
         isSelected = { tag in
             (tag.base as? Value).map { one.wrappedValue == $0 } ?? false
         }
-        choose = { tag, _, _ in
+        choose = { tag, _, _, _ in
             if let value = tag.base as? Value {
                 one.wrappedValue = value
             }
@@ -120,17 +121,73 @@ struct _ListSelection {
         isSelected = { tag in
             (tag.base as? Value).map { several.wrappedValue.contains($0) } ?? false
         }
-        choose = { tag, all, anchor in
+        choose = { tag, all, anchor, modifiers in
             guard let value = tag.base as? Value else { return }
-            let modifiers = MainActor.assumeIsolated { (PointerModifiers.command, PointerModifiers.shift) }
-            if modifiers.0 {
+            if modifiers.contains(.command) {
                 several.wrappedValue.formSymmetricDifference([value])
-            } else if modifiers.1, let from = anchor.flatMap({ all.firstIndex(of: $0) }), let to = all.firstIndex(of: tag) {
+            } else if modifiers.contains(.shift), let from = anchor.flatMap({ all.firstIndex(of: $0) }), let to = all.firstIndex(of: tag) {
                 several.wrappedValue = Set(all[min(from, to)...max(from, to)].compactMap { $0.base as? Value })
             } else {
                 several.wrappedValue = [value]
             }
         }
+    }
+}
+
+struct RowSelectionCursor {
+    private var anchor: AnyHashable?
+    private var lead: AnyHashable?
+
+    mutating func click(_ tag: AnyHashable, in rows: [AnyHashable], selection: _ListSelection) {
+        let modifiers = MainActor.assumeIsolated { PointerModifiers.current }
+        if !modifiers.contains(.shift) || modifiers.contains(.command) {
+            anchor = tag
+        } else if anchor.map(rows.contains) != true {
+            anchor = lead.flatMap { rows.contains($0) ? $0 : nil }
+                ?? rows.first(where: selection.isSelected) ?? tag
+        }
+        lead = tag
+        selection.choose(tag, rows, anchor, modifiers)
+    }
+
+    mutating func move(_ step: Int, in rows: [AnyHashable], selection: _ListSelection) -> AnyHashable? {
+        guard !rows.isEmpty else { return nil }
+        let current = lead.flatMap { selection.isSelected($0) ? rows.firstIndex(of: $0) : nil }
+            ?? rows.firstIndex(where: selection.isSelected)
+        let next = current.map { min(rows.count - 1, max(0, $0 + step)) }
+            ?? (step > 0 ? 0 : rows.count - 1)
+        let tag = rows[next]
+        selection.choose(tag, rows, nil, [])
+        anchor = tag
+        lead = tag
+        return tag
+    }
+}
+
+private struct RowSelectionKeys: ViewModifier {
+    let selection: _ListSelection?
+    let rows: [AnyHashable]
+    @Binding var cursor: RowSelectionCursor
+    let scroll: ScrollViewProxy
+    @State private var focused = false
+
+    func body(content: Content) -> some View {
+        content
+            ._focusable(selection != nil && !rows.isEmpty) { focused = $0 }
+            .onKeyPress(keys: [.upArrow, .downArrow]) { press in
+                guard focused, let selection, press.modifiers.isEmpty,
+                      let tag = cursor.move(press.key == .downArrow ? 1 : -1, in: rows, selection: selection)
+                else { return .ignored }
+                scroll.scrollTo(tag)
+                return .handled
+            }
+    }
+}
+
+extension View {
+    func _rowSelectionKeys(_ selection: _ListSelection?, rows: [AnyHashable],
+                           cursor: Binding<RowSelectionCursor>, scroll: ScrollViewProxy) -> some View {
+        modifier(RowSelectionKeys(selection: selection, rows: rows, cursor: cursor, scroll: scroll))
     }
 }
 
@@ -190,8 +247,8 @@ public struct _ListRows<Content: View>: View {
     let selection: _ListSelection?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.listStyle) private var style
-    /// The last row chosen without Shift, where a range starts.
-    @State private var anchor: AnyHashable?
+    let scroll: ScrollViewProxy
+    @State private var cursor = RowSelectionCursor()
 
     public var body: some View {
         let listed = listRows(of: content)
@@ -230,7 +287,7 @@ public struct _ListRows<Content: View>: View {
     private func rows(_ rows: [ListRow]) -> some View {
         let all = rows.filter { $0.id.kind == .row }.compactMap(\.id.tag)
         let selection = selection
-        let anchor = $anchor
+        let cursor = $cursor
         return VStack(alignment: .leading, spacing: 2) {
             ForEach(rows) { row in
                 if row.id.kind != .row {
@@ -257,16 +314,14 @@ public struct _ListRows<Content: View>: View {
                         .background(row.decoration.background ?? AnyView(EmptyView()))
                         ._onPress {
                             guard let selection, let tag = row.id.tag else { return }
-                            selection.choose(tag, all, anchor.wrappedValue)
-                            if !MainActor.assumeIsolated({ PointerModifiers.shift }) {
-                                anchor.wrappedValue = tag
-                            }
+                            cursor.wrappedValue.click(tag, in: all, selection: selection)
                         }
                         ._scrollTarget(row.id.tag)
                         .swipeable(row.decoration)
                 }
             }
         }
+        ._rowSelectionKeys(selection, rows: all, cursor: cursor, scroll: scroll)
     }
 }
 
