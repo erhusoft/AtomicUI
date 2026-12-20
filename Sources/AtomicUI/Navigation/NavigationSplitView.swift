@@ -27,10 +27,19 @@ private struct SceneRootSplitKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct SceneWindowTitleKey: EnvironmentKey {
+    static let defaultValue: String = ""
+}
+
 extension EnvironmentValues {
     @_spi(Host) public var _isSceneRoot: Bool {
         get { self[SceneRootSplitKey.self] }
         set { self[SceneRootSplitKey.self] = newValue }
+    }
+
+    @_spi(Host) public var _sceneWindowTitle: String {
+        get { self[SceneWindowTitleKey.self] }
+        set { self[SceneWindowTitleKey.self] = newValue }
     }
 }
 
@@ -101,12 +110,13 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
     private let externalVisibility: Binding<NavigationSplitViewVisibility>?
     @State private var internalVisibility: NavigationSplitViewVisibility = .automatic
     @Environment(\._isSceneRoot) private var isSceneRoot
+    @Environment(\._sceneWindowTitle) private var windowTitle
     @Environment(\.colorScheme) private var colorScheme
 
     private static var hasMiddleColumn: Bool { Content.self != EmptyView.self }
     private static var defaultSidebarWidth: Double { 200 }
     private static var defaultContentWidth: Double { 240 }
-    private static var titlebarHeight: Double { 38 }
+    private static var titlebarHeight: Double { 52 }
 
     /// Creates a three-column navigation split view.
     public init(
@@ -177,6 +187,8 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
     public var body: some View {
         let isDark = colorScheme == .dark
         let sidebarSurface = Color(white: isDark ? 0.14 : 0.945)
+        let titlebarSurface = Color(white: isDark ? 0.16 : 0.96)
+        let titlebarSeparator = Color(white: isDark ? 0.0 : 0.0, opacity: isDark ? 0.65 : 0.12)
         let sidebarWidth = Self.defaultSidebarWidth
         let titlebarH = Self.titlebarHeight
 
@@ -189,54 +201,69 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                     .overlay(alignment: .top) {
                         if isSceneRoot {
                             HStack(spacing: 0) {
-                                Spacer()
                                 Button(action: toggleSidebar) {
                                     Image(systemName: "sidebar.left")
                                 }
                                 .buttonStyle(.borderless)
+                                .padding(.leading, 84)
+                                Spacer()
                             }
                             .frame(height: titlebarH)
-                            .padding(.trailing, 12)
+                            .windowDragHandle()
                         }
                     }
                     .environment(\._isSceneRoot, false)
 
+                // Only the sidebar divider extends all the way to y = 0 through the titlebar.
                 Divider()
             }
 
-            if showsContent {
-                content
-                    .padding(.top, isSceneRoot ? titlebarH : 0)
-                    .frame(minWidth: Self.defaultContentWidth, maxHeight: .infinity, alignment: .topLeading)
-                    .overlay(alignment: .topLeading) {
-                        if isSceneRoot && !showsSidebar {
+            VStack(spacing: 0) {
+                if isSceneRoot {
+                    // Split titlebar scoped to the content + detail region (never over the sidebar).
+                    HStack(spacing: 10) {
+                        if !showsSidebar {
                             Button(action: toggleSidebar) {
                                 Image(systemName: "sidebar.left")
                             }
                             .buttonStyle(.borderless)
-                            .frame(height: titlebarH)
-                            .padding(.leading, 76)
+                            .padding(.leading, 84)
                         }
-                    }
-                    .environment(\._isSceneRoot, false)
-
-                Divider()
-            }
-
-            detail
-                .padding(.top, isSceneRoot ? titlebarH : 0)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .overlay(alignment: .topLeading) {
-                    if isSceneRoot && !showsSidebar && !showsContent {
-                        Button(action: toggleSidebar) {
-                            Image(systemName: "sidebar.left")
+                        if !windowTitle.isEmpty {
+                            Text(windowTitle)
+                                .font(.system(size: 15, weight: .semibold))
+                                .padding(.leading, showsSidebar ? 14 : 4)
                         }
-                        .buttonStyle(.borderless)
-                        .frame(height: titlebarH)
-                        .padding(.leading, 76)
+                        Spacer()
                     }
+                    .frame(maxWidth: .infinity)
+                    .frame(height: titlebarH)
+                    .background(titlebarSurface)
+                    .windowDragHandle()
+
+                    // Horizontal separator only below the content + detail titlebar.
+                    titlebarSeparator
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 1)
                 }
-                .environment(\._isSceneRoot, false)
+
+                // Content and detail sit below the titlebar, so their divider stops at y = titlebarH.
+                HStack(spacing: 0) {
+                    if showsContent {
+                        content
+                            .frame(minWidth: Self.defaultContentWidth, maxHeight: .infinity, alignment: .topLeading)
+                            .environment(\._isSceneRoot, false)
+
+                        Divider()
+                    }
+
+                    detail
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .environment(\._isSceneRoot, false)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
 

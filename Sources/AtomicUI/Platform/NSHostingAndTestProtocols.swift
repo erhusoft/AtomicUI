@@ -790,11 +790,13 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
             window.toolbarStyle = .unified
+            window.titlebarSeparatorStyle = .none
             appliedSplitWindowChrome = true
         } else if appliedSplitWindowChrome {
             window.styleMask.remove(.fullSizeContentView)
             window.titlebarAppearsTransparent = false
             window.titleVisibility = .visible
+            window.titlebarSeparatorStyle = .automatic
             appliedSplitWindowChrome = false
         }
     }

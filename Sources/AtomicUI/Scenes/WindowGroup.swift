@@ -39,7 +39,12 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
     /// Instantiates a native window hosting this content scene. Linux hosting is pending.
     @MainActor
     public func makeNativeWindow() -> NSWindow {
-        let hostingView = NSHostingView(rootView: content.environment(\._isSceneRoot, true))
+        let titleString = title.map(Self.plainString) ?? ""
+        let hostingView = NSHostingView(
+            rootView: content
+                .environment(\._isSceneRoot, true)
+                .environment(\._sceneWindowTitle, titleString)
+        )
         #if os(macOS)
         let window = NSWindow(
             contentRect: NSRect(x: 100, y: 100, width: 1050, height: 650),
@@ -56,8 +61,8 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         )
         window.titlebarAppearsTransparent = true
         #endif
-        if let titleText = title {
-            window.title = "\(titleText)"
+        if !titleString.isEmpty {
+            window.title = titleString
         }
         hostingView.frame = NSRect(x: 0, y: 0, width: 1050, height: 650)
         window.contentView = hostingView
@@ -65,6 +70,15 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         hostingView.layout()
         #endif
         return window
+    }
+
+    private static func plainString(_ text: Text) -> String {
+        switch text.storage {
+        case .verbatim(let value):
+            return value
+        case .combined(let lhs, let rhs):
+            return plainString(lhs) + plainString(rhs)
+        }
     }
 
     @MainActor
