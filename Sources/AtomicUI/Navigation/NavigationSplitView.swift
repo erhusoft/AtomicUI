@@ -177,85 +177,66 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
     public var body: some View {
         let isDark = colorScheme == .dark
         let sidebarSurface = Color(white: isDark ? 0.14 : 0.945)
-        let titlebarSeparator = Color(white: isDark ? 1 : 0, opacity: isDark ? 0.10 : 0.08)
         let sidebarWidth = Self.defaultSidebarWidth
         let titlebarH = Self.titlebarHeight
 
         let splitLayout = HStack(spacing: 0) {
             if showsSidebar {
-                VStack(spacing: 0) {
-                    if isSceneRoot {
-                        // Top bar inside sidebar: clears traffic lights and hosts sidebar toggle.
-                        HStack(spacing: 0) {
-                            Spacer()
-                            Button(action: toggleSidebar) {
-                                Image(systemName: "sidebar.left")
+                sidebar
+                    .padding(.top, isSceneRoot ? titlebarH : 0)
+                    .frame(minWidth: sidebarWidth, maxHeight: .infinity, alignment: .topLeading)
+                    .background(sidebarSurface)
+                    .overlay(alignment: .top) {
+                        if isSceneRoot {
+                            HStack(spacing: 0) {
+                                Spacer()
+                                Button(action: toggleSidebar) {
+                                    Image(systemName: "sidebar.left")
+                                }
+                                .buttonStyle(.borderless)
                             }
-                            .buttonStyle(.borderless)
-                            .padding(.trailing, 8)
+                            .frame(height: titlebarH)
+                            .padding(.trailing, 12)
                         }
-                        .frame(height: titlebarH)
-                        .windowDragHandle()
                     }
-                    sidebar
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                }
-                .frame(width: sidebarWidth)
-                .frame(maxHeight: .infinity)
-                .background(sidebarSurface)
-                .environment(\._isSceneRoot, false)
+                    .environment(\._isSceneRoot, false)
 
                 Divider()
             }
 
             if showsContent {
-                VStack(spacing: 0) {
-                    if isSceneRoot {
-                        HStack(spacing: 8) {
-                            if !showsSidebar {
-                                Button(action: toggleSidebar) {
-                                    Image(systemName: "sidebar.left")
-                                }
-                                .buttonStyle(.borderless)
-                                .padding(.leading, 76)
-                            }
-                            Spacer()
-                        }
-                        .frame(height: titlebarH)
-                        .windowDragHandle()
-                        titlebarSeparator.frame(height: 1)
-                    }
-                    content
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                }
-                .frame(width: Self.defaultContentWidth)
-                .frame(maxHeight: .infinity)
-                .environment(\._isSceneRoot, false)
-
-                Divider()
-            }
-
-            VStack(spacing: 0) {
-                if isSceneRoot {
-                    HStack(spacing: 8) {
-                        if !showsSidebar && !showsContent {
+                content
+                    .padding(.top, isSceneRoot ? titlebarH : 0)
+                    .frame(minWidth: Self.defaultContentWidth, maxHeight: .infinity, alignment: .topLeading)
+                    .overlay(alignment: .topLeading) {
+                        if isSceneRoot && !showsSidebar {
                             Button(action: toggleSidebar) {
                                 Image(systemName: "sidebar.left")
                             }
                             .buttonStyle(.borderless)
+                            .frame(height: titlebarH)
                             .padding(.leading, 76)
                         }
-                        Spacer()
                     }
-                    .frame(height: titlebarH)
-                    .windowDragHandle()
-                    titlebarSeparator.frame(height: 1)
-                }
-                detail
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .environment(\._isSceneRoot, false)
+
+                Divider()
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .environment(\._isSceneRoot, false)
+
+            detail
+                .padding(.top, isSceneRoot ? titlebarH : 0)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .overlay(alignment: .topLeading) {
+                    if isSceneRoot && !showsSidebar && !showsContent {
+                        Button(action: toggleSidebar) {
+                            Image(systemName: "sidebar.left")
+                        }
+                        .buttonStyle(.borderless)
+                        .frame(height: titlebarH)
+                        .padding(.leading, 76)
+                    }
+                }
+                .environment(\._isSceneRoot, false)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
 
