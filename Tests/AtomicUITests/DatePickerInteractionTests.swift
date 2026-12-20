@@ -112,5 +112,30 @@ private struct Picker: View {
         try screen.click("12")
         #expect(box.date == day(2027, 1, 12))
     }
+
+    @Test func multiDatePickerTogglesMultipleDays() throws {
+        final class MultiBox: @unchecked Sendable { var dates: Set<DateComponents> = [] }
+        struct MultiHost: View {
+            let box: MultiBox
+            @State private var dates: Set<DateComponents> = []
+            var body: some View {
+                MultiDatePicker("Dates", selection: Binding(
+                    get: { dates },
+                    set: { dates = $0; box.dates = $0 }
+                ))
+            }
+        }
+        let box = MultiBox()
+        let screen = Screen(MultiHost(box: box), width: 320, height: 360)
+        try screen.click("10")
+        try screen.click("15")
+        #expect(box.dates.count == 2)
+        #expect(box.dates.contains { $0.day == 10 })
+        #expect(box.dates.contains { $0.day == 15 })
+        // Clicking an already-selected day deselects it.
+        try screen.click("10")
+        #expect(box.dates.count == 1)
+        #expect(!box.dates.contains { $0.day == 10 })
+    }
 }
 #endif
