@@ -118,6 +118,12 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
     @State private var sidebarBounds: _SplitColumnWidth?
     @State private var resizedSidebar: Double?
     @State private var sidebarDragStart: Double?
+    @State private var contentBounds: _SplitColumnWidth?
+    @State private var detailBounds: _SplitColumnWidth?
+    @State private var availableWidth: Double?
+    @State private var measuredContent: Double?
+    @State private var resizedContent: Double?
+    @State private var contentDragStart: Double?
     @Environment(\._isSceneRoot) private var isSceneRoot
     @Environment(\._sceneWindowTitle) private var windowTitle
     @Environment(\._sceneTitlebarHeight) private var sceneTitlebarHeight
@@ -126,6 +132,8 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
     private static var hasMiddleColumn: Bool { Content.self != EmptyView.self }
     private static var defaultSidebarWidth: Double { 200 }
     private static var defaultContentWidth: Double { 240 }
+    private static var defaultDetailMinimumWidth: Double { 160 }
+    private static var dividerWidth: Double { 1 }
 
     /// Creates a three-column navigation split view.
     public init(
@@ -198,9 +206,17 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
         let sidebarSurface = Color(white: isDark ? 0.14 : 0.945)
         let titlebarSurface = Color(white: isDark ? 0.16 : 0.96)
         let titlebarSeparator = Color(white: isDark ? 0.0 : 0.0, opacity: isDark ? 0.65 : 0.12)
-        let lower = sidebarBounds?.min ?? min(160, sidebarBounds?.max ?? .infinity)
-        let upper = max(lower, sidebarBounds?.max ?? 420)
-        let sidebarWidth = min(upper, max(lower, resizedSidebar ?? sidebarBounds?.ideal ?? Self.defaultSidebarWidth))
+        let contentMinimum = contentBounds?.min ?? min(Self.defaultContentWidth, contentBounds?.max ?? .infinity)
+        let detailMinimum = detailBounds?.min ?? min(Self.defaultDetailMinimumWidth, detailBounds?.max ?? .infinity)
+        let sidebarMinimum = sidebarBounds?.min ?? min(160, sidebarBounds?.max ?? .infinity)
+        let sidebarRoom = availableWidth.map { $0 - contentMinimum - detailMinimum - 2 * Self.dividerWidth }
+        let sidebarLimit = showsContent ? sidebarRoom ?? .infinity : .infinity
+        let sidebarMaximum = max(sidebarMinimum, min(sidebarBounds?.max ?? 420, sidebarLimit))
+        let sidebarWidth = min(sidebarMaximum, max(sidebarMinimum, resizedSidebar ?? sidebarBounds?.ideal ?? Self.defaultSidebarWidth))
+        let remainingWidth = availableWidth.map { $0 - (showsSidebar ? sidebarWidth + Self.dividerWidth : 0) }
+        let contentRoom = remainingWidth.map { $0 - detailMinimum - Self.dividerWidth }
+        let contentMaximum = max(contentMinimum, min(contentBounds?.max ?? .infinity, contentRoom ?? .infinity))
+        let contentWidth = (resizedContent ?? contentBounds?.ideal).map { min(contentMaximum, max(contentMinimum, $0)) }
         let titlebarH = max(28, sceneTitlebarHeight)
 
         let splitLayout = HStack(spacing: 0) {
@@ -234,7 +250,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                 }) { offset in
                     guard let sidebarDragStart else { return }
                     if offset == 0, resizedSidebar == nil { return }
-                    resizedSidebar = min(upper, max(lower, sidebarDragStart + offset))
+                    resizedSidebar = min(sidebarMaximum, max(sidebarMinimum, sidebarDragStart + offset))
                 }
             }
 
@@ -271,15 +287,26 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                 HStack(spacing: 0) {
                     if showsContent {
                         content
-                            .frame(minWidth: Self.defaultContentWidth, maxHeight: .infinity, alignment: .topLeading)
+                            .onPreferenceChange(SplitColumnWidthPreference.self) { contentBounds = $0 }
+                            .frame(minWidth: contentMinimum, maxHeight: .infinity, alignment: .topLeading)
+                            .frame(width: contentWidth, alignment: .topLeading)
+                            .onGeometryChange(for: Double.self) { $0.size.width } action: { measuredContent = $0 }
                             .clipped()
                             .environment(\._isSceneRoot, false)
 
-                        Divider()
+                        _ResizableSplitDivider(axis: .horizontal, onStart: {
+                            contentDragStart = contentWidth ?? measuredContent
+                        }) { offset in
+                            guard let contentDragStart else { return }
+                            if offset == 0, resizedContent == nil { return }
+                            resizedContent = min(contentMaximum, max(contentMinimum, contentDragStart + offset))
+                        }
                     }
 
                     detail
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .onPreferenceChange(SplitColumnWidthPreference.self) { detailBounds = $0 }
+                        .frame(minWidth: showsContent ? detailMinimum : nil, maxWidth: .infinity,
+                               maxHeight: .infinity, alignment: .topLeading)
                         .clipped()
                         .environment(\._isSceneRoot, false)
                 }
@@ -290,16 +317,19 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-        return splitLayout.transformPreference(SplitColumnWidthPreference.self) { $0 = nil }.preference(
-            key: _SplitViewWindowChromeKey.self,
-            value: isSceneRoot
-                ? _SplitViewWindowChrome(
-                    sidebarWidth: showsSidebar ? sidebarWidth : 0,
-                    showsSidebar: showsSidebar,
-                    titlebarHeight: titlebarH
-                )
-                : nil
-        )
+        return splitLayout
+            .onGeometryChange(for: Double.self) { $0.size.width } action: { availableWidth = $0 }
+            .transformPreference(SplitColumnWidthPreference.self) { $0 = nil }
+            .preference(
+                key: _SplitViewWindowChromeKey.self,
+                value: isSceneRoot
+                    ? _SplitViewWindowChrome(
+                        sidebarWidth: showsSidebar ? sidebarWidth : 0,
+                        showsSidebar: showsSidebar,
+                        titlebarHeight: titlebarH
+                    )
+                    : nil
+            )
     }
 }
 

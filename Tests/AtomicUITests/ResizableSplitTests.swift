@@ -13,6 +13,15 @@ import Testing
         return LayoutPoint(x: line.frame.x + line.size.width / 2, y: line.frame.y + line.size.height / 2)
     }
 
+    private func navigationDividers<V: View>(in screen: Screen<V>) throws -> [LayoutPoint] {
+        let host = try #require(screen.hosting.graphHost)
+        return screen.hosting.presentedItems.compactMap { item in
+            guard case .fillRect? = item.content, item.size.width == 1, item.size.height > 20 else { return nil }
+            let point = LayoutPoint(x: item.frame.x + 0.5, y: item.frame.y + item.size.height / 2)
+            return host.cursor(at: point) == .resizeLeftRight ? point : nil
+        }.sorted { $0.x < $1.x }
+    }
+
     private func drag<V: View>(_ screen: Screen<V>, from: LayoutPoint, to: LayoutPoint) throws {
         let host = try #require(screen.hosting.graphHost)
         #expect(host.send(.down(from, time: 0)))
@@ -108,4 +117,61 @@ import Testing
         try drag(screen, from: maximum, to: LayoutPoint(x: 80, y: maximum.y))
         #expect(abs(try divider(in: screen, axis: .horizontal).x - 120.5) < 1)
     }
+
+    @Test func navigationContentResizesIndependentlyAndPreservesBothMinimums() throws {
+        let screen = Screen(NavigationSplitView {
+            Text("Sidebar").navigationSplitViewColumnWidth(min: 120, ideal: 180, max: 240)
+        } content: {
+            Text("Content").navigationSplitViewColumnWidth(min: 170, ideal: 230, max: 350)
+        } detail: {
+            Text("Detail").navigationSplitViewColumnWidth(min: 190, ideal: 260)
+        }, width: 650, height: 200)
+        let start = try navigationDividers(in: screen)
+        try #require(start.count == 2)
+        #expect(start[0].x == 180.5)
+        #expect(start[1].x == 411.5)
+        let host = try #require(screen.hosting.graphHost)
+        let grab = LayoutPoint(x: start[1].x - 3, y: start[1].y)
+        #expect(host.cursor(at: grab) == .resizeLeftRight)
+
+        // Detail is limited by the available width, even though content allows up to 350.
+        try drag(screen, from: grab, to: LayoutPoint(x: 620, y: grab.y))
+        let atMaximum = try navigationDividers(in: screen)
+        try #require(atMaximum.count == 2)
+        #expect(atMaximum[0].x == start[0].x)
+        #expect(atMaximum[1].x == 459.5)
+
+        try drag(screen, from: atMaximum[0], to: LayoutPoint(x: atMaximum[0].x + 30, y: grab.y))
+        let afterSidebarDrag = try navigationDividers(in: screen)
+        try #require(afterSidebarDrag.count == 2)
+        #expect(afterSidebarDrag[0].x == 210.5)
+        #expect(afterSidebarDrag[1].x == atMaximum[1].x)
+
+        try drag(screen, from: afterSidebarDrag[1], to: LayoutPoint(x: 245, y: grab.y))
+        let atMinimum = try navigationDividers(in: screen)
+        try #require(atMinimum.count == 2)
+        #expect(atMinimum[0].x == afterSidebarDrag[0].x)
+        #expect(atMinimum[1].x - atMinimum[0].x == 171)
+    }
+
+    @Test func navigationContentRespectsItsMaximumAndStartsBelowTheTitlebar() throws {
+        let screen = Screen(NavigationSplitView {
+            Text("Sidebar")
+        } content: {
+            Text("Content").navigationSplitViewColumnWidth(min: 160, ideal: 225, max: 290)
+        } detail: {
+            Text("Detail")
+        }
+        .environment(\._isSceneRoot, true), width: 820, height: 280)
+        let start = try navigationDividers(in: screen)
+        try #require(start.count == 2)
+        let host = try #require(screen.hosting.graphHost)
+        #expect(host.cursor(at: LayoutPoint(x: start[0].x, y: 10)) == .resizeLeftRight)
+        #expect(host.cursor(at: LayoutPoint(x: start[1].x, y: 10)) == .arrow)
+        try drag(screen, from: start[1], to: LayoutPoint(x: 620, y: start[1].y))
+        let maximum = try navigationDividers(in: screen)
+        try #require(maximum.count == 2)
+        #expect(maximum[1].x - maximum[0].x == 291)
+    }
+
 }
