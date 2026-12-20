@@ -254,28 +254,36 @@ public struct DisclosureGroup<Label: View, Content: View>: View {
         self.init(external: isExpanded, label: Text(title), content: content())
     }
 
+    @Environment(\.colorScheme) private var colorScheme
+
     public var body: AnyView {
         let expanded = isExpanded
+        let chevronColor = colorScheme == .dark
+            ? Color(white: 1, opacity: 0.35)
+            : Color(white: 0, opacity: 0.28)
         return AnyView(
-            VStack(alignment: .leading) {
+            VStack(alignment: .leading, spacing: 4) {
                 Button {
                     expanded.wrappedValue.toggle()
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 2) {
                         Image(systemName: expanded.wrappedValue ? "chevron.down" : "chevron.right")
-                            .frame(width: 12)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(chevronColor)
+                            .frame(width: 10)
                         label
                         Spacer(minLength: 0)
                     }
                 }
                 .buttonStyle(.plain)
                 if expanded.wrappedValue {
-                    VStack(alignment: .leading) {
+                    VStack {
                         content
                     }
-                    .padding(.leading, 18)
+                    .frame(maxWidth: .infinity)
                 }
             }
+            .padding(.top, expanded.wrappedValue ? 4 : 0)
         )
     }
 }

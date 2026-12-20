@@ -4,6 +4,7 @@ import AtomicCore
 // MARK: - Gauge
 /// A view that shows a value within a range (`SwiftUI.Gauge`).
 public struct Gauge<Label: View, CurrentValueLabel: View, MinimumValueLabel: View, MaximumValueLabel: View>: View {
+    @Environment(\.gaugeStyle) private var gaugeStyle: any GaugeStyle
     public var value: Double
     public var bounds: ClosedRange<Double>
     public var label: Label
@@ -28,14 +29,26 @@ public struct Gauge<Label: View, CurrentValueLabel: View, MinimumValueLabel: Vie
     }
 
     public var body: some View {
-        VStack {
-            label
-            currentValueLabel
-            HStack {
-                minimumValueLabel
-                maximumValueLabel
-            }
+        let span = bounds.upperBound - bounds.lowerBound
+        let normalized = span > 0 ? min(max((value - bounds.lowerBound) / span, 0), 1) : 0
+        let configuration = GaugeStyleConfiguration(
+            value: normalized,
+            currentValueLabel: CurrentValueLabel.self == EmptyView.self ? nil : AnyView(currentValueLabel),
+            minimumValueLabel: MinimumValueLabel.self == EmptyView.self ? nil : AnyView(minimumValueLabel),
+            maximumValueLabel: MaximumValueLabel.self == EmptyView.self ? nil : AnyView(maximumValueLabel),
+            label: Label.self == EmptyView.self ? nil : AnyView(label)
+        )
+        return AnyView(gaugeStyle.makeBody(configuration: configuration))
+    }
+}
+
+private extension GaugeStyle {
+    func makeBody(configuration: GaugeStyleConfiguration) -> AnyView {
+        let erased = (self as any GaugeStyle)
+        func open<S: GaugeStyle>(_ style: S) -> AnyView {
+            AnyView(style.makeBody(configuration: configuration))
         }
+        return _openExistential(erased, do: open)
     }
 }
 
@@ -64,9 +77,7 @@ public struct LinearGaugeStyle: GaugeStyle {
     }
 
     public func makeBody(configuration: GaugeStyleConfiguration) -> some View {
-        HStack {
-            configuration.currentValueLabel ?? AnyView(EmptyView())
-        }
+        _LinearCapacityGaugeBody(configuration: configuration, explicitTint: tint)
     }
 }
 

@@ -41,11 +41,12 @@ private struct Bracketed: GroupBoxStyle {
               let content = all.first(where: { text($0) == "dentro" }) else {
             Issue.record("missing items: \(all.map { $0.content.map { "\($0)".prefix(30) } ?? "-" })"); return
         }
-        #expect(box.size.width == 200)
+        // On macOS 15 GroupBox hugs its content rather than expanding to the full proposed width.
+        #expect(box.size.width > content.size.width && box.size.width < 200)
         #expect(label.frame.y + label.size.height <= box.frame.y)
-        #expect(content.frame.x >= box.frame.x + 8)
-        #expect(content.frame.y >= box.frame.y + 8)
-        #expect(content.frame.y + content.size.height <= box.frame.y + box.size.height - 8)
+        #expect(content.frame.x >= box.frame.x + 4)
+        #expect(content.frame.y >= box.frame.y + 4)
+        #expect(content.frame.y + content.size.height <= box.frame.y + box.size.height - 4)
     }
 
     @MainActor

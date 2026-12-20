@@ -1,9 +1,11 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
+import AtomicRender
 
 /// A control for presenting a menu of actions (`SwiftUI.Menu`).
 public struct Menu<Label: View, Content: View>: View {
     @Environment(\._actionMenuPresenter) private var presenter: _ActionMenuPresenter?
     @Environment(\.menuStyle) private var style
+    @Environment(\.controlSize) private var controlSize
     @State private var source = _MenuSource()
     public let label: Label
     public let content: Content
@@ -29,29 +31,32 @@ public struct Menu<Label: View, Content: View>: View {
         let source = self.source
         let configuration = MenuStyleConfiguration(label: AnyView(label), content: AnyView(content))
         let styled = AnyView(style.makeBody(configuration: configuration))
-        let hasBackground = !(style is BorderlessButtonMenuStyle)
+        let isBorderless = style is BorderlessButtonMenuStyle
+        let metrics = controlSize.popupMetrics
         return ZStack {
-            HStack(spacing: 6) {
-                styled
-                Text("⌵")
-                    .font(.system(size: 10, weight: .bold))
+            Group {
+                if isBorderless {
+                    HStack(spacing: 4) {
+                        styled
+                        Spacer(minLength: 4)
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 8.5, weight: .semibold))
+                    }
+                    .padding(.leading, 3)
+                    .padding(.trailing, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    styled
+                        .font(.system(size: metrics.fontSize))
+                        .lineLimit(1)
+                        .padding(.leading, metrics.titleInset)
+                        .padding(.trailing, metrics.chevronSpace)
+                        .padding(.bottom, 2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(height: metrics.height)
+                        .background(_NativeControlBezel(RenderControl(.pullDownButton, size: controlSize.renderSize)))
+                }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(
-                _WithControlPalette { palette in
-                    if hasBackground {
-                        RoundedRectangle(cornerRadius: 5).fill(palette.subtle)
-                    }
-                }
-            )
-            .overlay(
-                _WithControlPalette { palette in
-                    if style is BorderedButtonMenuStyle {
-                        RoundedRectangle(cornerRadius: 5).stroke(palette.buttonBorder, lineWidth: 1)
-                    }
-                }
-            )
             // Inside another menu, this button is read as a submenu of these entries.
             ._menuButton(source) {
                 presenter?(source.entries())

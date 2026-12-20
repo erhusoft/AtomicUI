@@ -116,25 +116,33 @@ public protocol GroupBoxStyle: Sendable {
 public struct DefaultGroupBoxStyle: GroupBoxStyle {
     public init() {}
 
-    /// The label above, and the content in a rounded box that fills the width, as on macOS.
+    /// The label above, and the content in a rounded box that hugs its content, as on macOS 15.
     public func makeBody(configuration: GroupBoxStyleConfiguration) -> AnyView {
-        AnyView(
-            VStack(alignment: .leading, spacing: 6) {
-                if configuration.hasLabel {
-                    configuration.label
-                }
-                VStack(alignment: .leading) {
-                    configuration.content
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    _WithControlPalette { palette in
-                        RoundedRectangle(cornerRadius: 6).fill(palette.subtle)
-                    }
-                )
+        AnyView(_MacGroupBox(configuration: configuration))
+    }
+}
+
+private struct _MacGroupBox: View {
+    let configuration: GroupBoxStyleConfiguration
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        let fill = dark ? Color(white: 1, opacity: 0.05) : Color(white: 0, opacity: 0.03)
+        let border = dark ? Color(white: 1, opacity: 0.10) : Color(white: 0, opacity: 0.05)
+        VStack(alignment: .leading, spacing: 3) {
+            if configuration.hasLabel {
+                configuration.label
+                    .font(.subheadline)
+                    .padding(.leading, 10)
             }
-        )
+            VStack(alignment: .leading) {
+                configuration.content
+            }
+            .padding(5)
+            .background(RoundedRectangle(cornerRadius: 5).fill(fill))
+            .overlay(RoundedRectangle(cornerRadius: 4.5).stroke(border, lineWidth: 1).padding(0.5))
+        }
     }
 }
 
