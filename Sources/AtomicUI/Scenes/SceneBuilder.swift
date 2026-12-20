@@ -1,4 +1,9 @@
 import AtomicCore
+#if os(macOS)
+import AppKit
+#elseif os(Windows)
+import AtomicKit
+#endif
 
 /// A result builder for composing scenes (`SwiftUI.SceneBuilder`).
 @resultBuilder
@@ -50,3 +55,23 @@ public struct TupleScene<T>: Scene {
         fatalError("TupleScene.body cannot be evaluated")
     }
 }
+
+#if os(macOS) || os(Windows)
+extension EmptyScene: _SceneInternal {
+    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        []
+    }
+}
+
+extension TupleScene: _SceneInternal {
+    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        var windows: [NSWindow] = []
+        for child in Mirror(reflecting: value).children {
+            if let scene = child.value as? any Scene {
+                windows.append(contentsOf: scene._makeAndPresentNativeWindows())
+            }
+        }
+        return windows
+    }
+}
+#endif
