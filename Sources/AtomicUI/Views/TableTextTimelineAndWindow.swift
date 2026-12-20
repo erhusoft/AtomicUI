@@ -369,7 +369,29 @@ public struct WheelPickerStyle: PickerStyle {
 
 // MARK: - Window, WindowBackgroundShapeStyle, WindowDragGesture, WindowIdealSize, WindowInteractionBehavior
 /// A scene that presents an individual window (`SwiftUI.Window`).
-public struct Window<Content: View>: Scene {
+#if os(macOS)
+/// Tracks single-instance windows created by `Window` scenes, keyed by scene ID or title.
+@MainActor final class _SingleWindowManager {
+    static let shared = _SingleWindowManager()
+    private var windows: [String: NSWindow] = [:]
+
+    func window(forKey key: String, make: () -> NSWindow) -> NSWindow {
+        if let existing = windows[key] {
+            return existing
+        }
+        let created = make()
+        windows[key] = created
+        return created
+    }
+
+    func reset() {
+        for window in windows.values { window.close() }
+        windows.removeAll()
+    }
+}
+#endif
+
+public struct Window<Content: View>: Scene, _SceneInternal {
     public var title: Text
     public var id: String?
     public var content: Content
@@ -391,6 +413,35 @@ public struct Window<Content: View>: Scene {
             content
         }
     }
+
+    #if os(macOS)
+    @MainActor public func makeSingleWindow() -> NSWindow {
+        let titleString = Self.plainString(title)
+        let key = id ?? titleString
+        return _SingleWindowManager.shared.window(forKey: key) {
+            let window = WindowGroup(title, id: id) { content }.makeNativeWindow()
+            window.isReleasedWhenClosed = false
+            return window
+        }
+    }
+
+    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        let window = makeSingleWindow()
+        window.makeKeyAndOrderFront(nil)
+        return [window]
+    }
+
+    private static func plainString(_ text: Text) -> String {
+        switch text.storage {
+        case .verbatim(let value): return value
+        case .combined(let lhs, let rhs): return plainString(lhs) + plainString(rhs)
+        }
+    }
+    #elseif os(Windows)
+    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        []
+    }
+    #endif
 }
 
 /// A shape style representing the window background (`SwiftUI.WindowBackgroundShapeStyle`).

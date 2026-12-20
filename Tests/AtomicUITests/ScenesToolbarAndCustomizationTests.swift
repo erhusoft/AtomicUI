@@ -109,5 +109,18 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
         #expect(storage.wrappedValue == "dark")
         #expect(defaults.string(forKey: "theme") == "dark")
     }
+
+    @Test func singleWindowSceneReusesWindowForSameIdentifier() {
+        _SingleWindowManager.shared.reset()
+        defer { _SingleWindowManager.shared.reset() }
+
+        let scene = Window("About", id: "about") {
+            Text("AtomicUI")
+        }
+        let first = scene.makeSingleWindow()
+        let second = scene.makeSingleWindow()
+        #expect(first === second)
+        #expect(first.title == "About")
+    }
 }
 #endif
