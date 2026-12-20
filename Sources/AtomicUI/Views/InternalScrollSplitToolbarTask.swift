@@ -281,3 +281,63 @@ public struct __DesignTimeSelectionIdentifier: Sendable, Hashable {
         self.id = id
     }
 }
+
+/// A one-point divider with an eight-point pointer target.
+struct _ResizableSplitDivider: View {
+    let axis: Axis
+    let resize: (Double) -> Void
+    @Environment(\.layoutDirection) private var direction
+    @State private var grab: Double = 0
+
+    var body: some View {
+        Divider().overlay {
+            Color.clear
+                .frame(width: axis == .horizontal ? 8 : nil, height: axis == .vertical ? 8 : nil)
+                ._onPointerDrag(onStart: { point, _ in
+                    grab = axis == .horizontal ? point.x : point.y
+                }, perform: { point, _ in
+                    let offset = (axis == .horizontal ? point.x : point.y) - grab
+                    resize(axis == .horizontal && direction == .rightToLeft ? -offset : offset)
+                })
+                ._pointerCursor(axis == .horizontal ? .resizeLeftRight : .resizeUpDown)
+                // The overlay is placed at the divider's origin.
+                .offset(x: axis == .horizontal ? -3.5 : 0, y: axis == .vertical ? -3.5 : 0)
+        }
+    }
+}
+
+struct _ResizableSplit<Content: View>: View {
+    let axis: Axis
+    let content: Content
+    @State private var measured: [Int: Double] = [:]
+    @State private var overrides: [Int: Double] = [:]
+
+    var body: some View {
+        Group(subviews: content) { subviews in
+            let layout = axis == .horizontal ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+            layout {
+                ForEach(Array(subviews.enumerated()), id: \.offset) { index, subview in
+                    if index > 0 {
+                        _ResizableSplitDivider(axis: axis) { resize(before: index, by: $0) }
+                    }
+                    subview
+                        .frame(width: axis == .horizontal ? overrides[index] : nil,
+                               height: axis == .vertical ? overrides[index] : nil)
+                        .onGeometryChange(for: Double.self) { geometry in
+                            axis == .horizontal ? geometry.size.width : geometry.size.height
+                        } action: { measured[index] = $0 }
+                }
+            }
+            .onChange(of: subviews.count) { overrides = [:] }
+        }
+    }
+
+    private func resize(before index: Int, by offset: Double) {
+        guard offset != 0, let leading = measured[index - 1], let trailing = measured[index] else { return }
+        let minimumLeading = min(44, leading)
+        let minimumTrailing = min(44, trailing)
+        let width = min(leading + trailing - minimumTrailing, max(minimumLeading, leading + offset))
+        overrides[index - 1] = width
+        overrides[index] = leading + trailing - width
+    }
+}

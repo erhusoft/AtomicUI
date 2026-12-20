@@ -312,16 +312,7 @@ public struct VSplitView<Content: View>: View {
     }
 
     public var body: some View {
-        Group(subviews: content) { subviews in
-            VStack(spacing: 0) {
-                ForEach(Array(subviews.enumerated()), id: \.offset) { index, subview in
-                    if index > 0 {
-                        Divider()
-                    }
-                    subview
-                }
-            }
-        }
+        _ResizableSplit(axis: .vertical, content: content)
     }
 }
 

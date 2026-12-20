@@ -74,14 +74,11 @@ struct _SplitColumnWidth: Equatable, Sendable {
     var max: Double?
 }
 
-struct _SplitColumnWidthKey: EnvironmentKey {
+private struct SplitColumnWidthPreference: PreferenceKey {
     static let defaultValue: _SplitColumnWidth? = nil
-}
 
-extension EnvironmentValues {
-    var _splitColumnWidth: _SplitColumnWidth? {
-        get { self[_SplitColumnWidthKey.self] }
-        set { self[_SplitColumnWidthKey.self] = newValue }
+    static func reduce(value: inout _SplitColumnWidth?, nextValue: () -> _SplitColumnWidth?) {
+        value = value ?? nextValue()
     }
 }
 
@@ -89,7 +86,7 @@ extension View {
     /// Sets a fixed width for a column in a `NavigationSplitView`.
     public func navigationSplitViewColumnWidth(_ width: Double) -> some View {
         frame(width: width)
-            .environment(\._splitColumnWidth, _SplitColumnWidth(min: width, ideal: width, max: width))
+            .preference(key: SplitColumnWidthPreference.self, value: _SplitColumnWidth(min: width, ideal: width, max: width))
     }
 
     /// Sets flexible width bounds for a column in a `NavigationSplitView`.
@@ -99,7 +96,7 @@ extension View {
         max: Double? = nil
     ) -> some View {
         frame(minWidth: min, idealWidth: ideal, maxWidth: max)
-            .environment(\._splitColumnWidth, _SplitColumnWidth(min: min, ideal: ideal, max: max))
+            .preference(key: SplitColumnWidthPreference.self, value: _SplitColumnWidth(min: min, ideal: ideal, max: max))
     }
 }
 
@@ -118,6 +115,9 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
 
     private let externalVisibility: Binding<NavigationSplitViewVisibility>?
     @State private var internalVisibility: NavigationSplitViewVisibility = .automatic
+    @State private var sidebarBounds: _SplitColumnWidth?
+    @State private var resizedSidebar: Double?
+    @State private var measuredSidebar: Double?
     @Environment(\._isSceneRoot) private var isSceneRoot
     @Environment(\._sceneWindowTitle) private var windowTitle
     @Environment(\._sceneTitlebarHeight) private var sceneTitlebarHeight
@@ -198,14 +198,19 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
         let sidebarSurface = Color(white: isDark ? 0.14 : 0.945)
         let titlebarSurface = Color(white: isDark ? 0.16 : 0.96)
         let titlebarSeparator = Color(white: isDark ? 0.0 : 0.0, opacity: isDark ? 0.65 : 0.12)
-        let sidebarWidth = Self.defaultSidebarWidth
+        let lower = sidebarBounds?.min ?? 160
+        let upper = max(lower, sidebarBounds?.max ?? 420)
+        let sidebarWidth = min(upper, max(lower, resizedSidebar ?? sidebarBounds?.ideal ?? Self.defaultSidebarWidth))
         let titlebarH = max(28, sceneTitlebarHeight)
 
         let splitLayout = HStack(spacing: 0) {
             if showsSidebar {
                 sidebar
                     .safeAreaPadding(.top, isSceneRoot ? titlebarH : 0)
-                    .frame(minWidth: sidebarWidth, maxHeight: .infinity, alignment: .topLeading)
+                    .onPreferenceChange(SplitColumnWidthPreference.self) { sidebarBounds = $0 }
+                    .frame(width: sidebarWidth)
+                    .frame(maxHeight: .infinity, alignment: .topLeading)
+                    .onGeometryChange(for: Double.self) { $0.size.width } action: { measuredSidebar = $0 }
                     .background(sidebarSurface)
                     .overlay(alignment: .top) {
                         if isSceneRoot {
@@ -225,7 +230,10 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                     .environment(\._isSceneRoot, false)
 
                 // Only the sidebar divider extends all the way to y = 0 through the titlebar.
-                Divider()
+                _ResizableSplitDivider(axis: .horizontal) { offset in
+                    guard offset != 0 else { return }
+                    resizedSidebar = min(upper, max(lower, (measuredSidebar ?? sidebarWidth) + offset))
+                }
             }
 
             VStack(alignment: .leading, spacing: 0) {

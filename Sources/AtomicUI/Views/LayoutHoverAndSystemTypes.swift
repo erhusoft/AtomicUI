@@ -112,16 +112,7 @@ public struct HSplitView<Content: View>: View {
     }
 
     public var body: some View {
-        Group(subviews: content) { subviews in
-            HStack(spacing: 0) {
-                ForEach(Array(subviews.enumerated()), id: \.offset) { index, subview in
-                    if index > 0 {
-                        Divider()
-                    }
-                    subview
-                }
-            }
-        }
+        _ResizableSplit(axis: .horizontal, content: content)
     }
 }
 
