@@ -44,5 +44,24 @@ private func capsules<V: View>(_ screen: Screen<V>) -> Int {
             .scrollIndicators(.hidden, axes: .horizontal)
         #expect(capsules(Screen(view)) == 1)
     }
+
+    @Test func draggingTheScrollbarScrollsTheContent() throws {
+        let screen = Screen(LongList(), width: 200, height: 120)
+        #expect(screen.strings.contains("line 1"))
+        #expect(!screen.strings.contains("line 40"))
+        let thumb = try #require(screen.hosting.presentedItems.first {
+            if case .capsule? = $0.content { true } else { false }
+        })
+        let x = thumb.frame.x + thumb.size.width / 2
+        let startY = thumb.frame.y + thumb.size.height / 2
+        // Drag the vertical scrollbar thumb to the bottom of the viewport.
+        _ = screen.hosting.graphHost?.send(.down(LayoutPoint(x: x, y: startY), time: 0))
+        screen.hosting.layout()
+        _ = screen.hosting.graphHost?.send(.move(LayoutPoint(x: x, y: 115), time: 0.05))
+        screen.hosting.layout()
+        _ = screen.hosting.graphHost?.send(.up(LayoutPoint(x: x, y: 115), time: 0.1))
+        screen.hosting.layout()
+        #expect(screen.strings.contains("line 40"))
+    }
 }
 #endif
