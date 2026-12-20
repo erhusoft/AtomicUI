@@ -72,6 +72,7 @@ extension View {
                     dismissesOnEscape: dismissesOnEscape,
                     dismiss: { isPresented.wrappedValue = false },
                     content: content()
+                        .environment(\._isSceneRoot, false)
                         .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
                 )
                 .onDisappear { onDismiss?() }
@@ -261,6 +262,7 @@ private struct AttachedPopover<Panel: View>: ViewModifier {
         let dismiss = { isPresented.wrappedValue = false }
         let isDark = colorScheme == .dark
         let popup = isPresented.wrappedValue ? panel()
+            .environment(\._isSceneRoot, false)
             .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
             .padding(12)
             ._onPress {} : nil

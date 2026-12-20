@@ -762,6 +762,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         advanceAnimations()
         #if os(macOS)
         scheduleLongPress()
+        updateWindowSplitChrome()
         updateWindowToolbar()
         updateHelpTags()
         updateDropTypes()
@@ -775,6 +776,28 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     private var toolbarController: _WindowToolbarController?
+    private var appliedSplitWindowChrome = false
+
+    /// Switches the hosting window between full-width standard titlebar and full-size split-view titlebar
+    /// when a `NavigationSplitView` is at the root of the scene. Embedded split views do not emit this preference.
+    private func updateWindowSplitChrome() {
+        guard let window, window.contentView === self else { return }
+        let splitChrome = graphHost?.readRootPreference(_SplitViewWindowChromeKey.self)
+        if splitChrome != nil {
+            if !window.styleMask.contains(.fullSizeContentView) {
+                window.styleMask.insert(.fullSizeContentView)
+            }
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.toolbarStyle = .unified
+            appliedSplitWindowChrome = true
+        } else if appliedSplitWindowChrome {
+            window.styleMask.remove(.fullSizeContentView)
+            window.titlebarAppearsTransparent = false
+            window.titleVisibility = .visible
+            appliedSplitWindowChrome = false
+        }
+    }
 
     /// Shows the toolbar items in the window, when this view is the window's content. The views of the toolbar's own
     /// items, and views inside other views, leave the window's toolbar alone.
