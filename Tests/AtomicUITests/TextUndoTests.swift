@@ -59,6 +59,42 @@ private struct Fields: View {
         #expect(result(screen) == "name=ab;notes=")
     }
 
+    @Test func editorUndoRestoresTheSelectionAndRedoReplacesIt() throws {
+        let screen = Screen(Fields(), width: 280, height: 240)
+        try screen.click("Name")
+        screen.hosting.doCommand(by: #selector(NSResponder.insertTab(_:)))
+        screen.settle()
+        type("first", in: screen)
+        screen.hosting.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+        type("second", in: screen)
+        screen.hosting.selectAll(nil)
+        type("x", in: screen)
+        #expect(result(screen) == "name=;notes=x")
+        try shortcut("z", in: screen)
+        #expect(result(screen) == "name=;notes=first\nsecond")
+        #expect(screen.hosting.graphHost?.selectedText() == "first\nsecond")
+        try shortcut("Z", shift: true, in: screen)
+        #expect(result(screen) == "name=;notes=x")
+        #expect(screen.hosting.graphHost?.selectedText() == nil)
+    }
+
+    @Test func aOneCharacterPasteIsItsOwnUndoStep() throws {
+        let screen = Screen(Fields(), width: 280, height: 240)
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        screen.hosting.pasteboard = pasteboard
+        pasteboard.setString("x", forType: .string)
+        try screen.click("Name")
+        type("ab", in: screen)
+        screen.hosting.paste(nil)
+        screen.settle()
+        #expect(result(screen) == "name=abx;notes=")
+        try shortcut("z", in: screen)
+        #expect(result(screen) == "name=ab;notes=")
+        try shortcut("Z", shift: true, in: screen)
+        #expect(result(screen) == "name=abx;notes=")
+    }
+
     @Test func theEditMenuActionsWork() throws {
         let screen = Screen(Fields(), width: 280, height: 240)
         try screen.click("Name")

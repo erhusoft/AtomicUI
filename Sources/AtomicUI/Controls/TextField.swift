@@ -70,6 +70,11 @@ struct _LineEditorState {
     let scroll = _LineScroll()
     let history = _TextHistory()
 
+    mutating func setFocus(_ focused: Bool) {
+        if isFocused != focused { history.endCoalescing() }
+        isFocused = focused
+    }
+
     func selection(in text: String) -> _TextSelection {
         (selection ?? _TextSelection(anchor: text.count, head: text.count)).clamped(to: text.count)
     }
@@ -118,6 +123,7 @@ struct _LineEditor<Label: View>: View {
                     if isDragging {
                         new.anchor = state.wrappedValue.selection(in: text.wrappedValue).anchor
                     }
+                    state.wrappedValue.history.endCoalescing()
                     state.wrappedValue.select(new, in: text.wrappedValue)
                 })
                 .font(font ?? .system(size: metrics.fontSize))
@@ -137,7 +143,7 @@ struct _LineEditor<Label: View>: View {
                 }
         }
         ._onTextInput(
-            focus: { state.wrappedValue.isFocused = $0 },
+            focus: { state.wrappedValue.setFocus($0) },
             input: { event in
                 var value = text.wrappedValue
                 var selection = state.wrappedValue.selection(in: value)
@@ -150,6 +156,7 @@ struct _LineEditor<Label: View>: View {
             },
             selectsAll: {
                 guard !text.wrappedValue.isEmpty else { return }
+                state.wrappedValue.history.endCoalescing()
                 state.wrappedValue.select(_TextSelection(anchor: 0, head: text.wrappedValue.count),
                                           in: text.wrappedValue)
             })

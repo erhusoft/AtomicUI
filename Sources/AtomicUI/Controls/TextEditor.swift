@@ -28,17 +28,20 @@ public struct TextEditor: View {
                 if isDragging {
                     new.anchor = editor.wrappedValue.selection(in: text.wrappedValue).anchor
                 }
+                editor.wrappedValue.history.endCoalescing()
                 editor.wrappedValue.select(new, in: text.wrappedValue)
             },
             onScroll: { revision.wrappedValue += 1 })
             .padding(.horizontal, 5)
             .background(colorScheme == .dark ? Color(white: 30.0 / 255.0) : Color.white)
             ._onTextInput(
-                focus: { editor.wrappedValue.isFocused = $0 },
+                focus: { editor.wrappedValue.setFocus($0) },
                 input: { event in
                     var value = text.wrappedValue
                     var selection = editor.wrappedValue.selection(in: value)
-                    if !box.move(&selection, for: event) {
+                    if box.move(&selection, for: event) {
+                        editor.wrappedValue.history.endCoalescing()
+                    } else {
                         editor.wrappedValue.history.apply(
                             event == .submit ? .insert("\n") : event, to: &value, selection: &selection,
                             multiline: true)

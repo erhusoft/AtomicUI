@@ -153,7 +153,7 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
 
     @objc public func paste(_ sender: Any?) {
         if canEditText, let string = pasteboard.string(forType: .string) {
-            deliver(.insert(string))
+            deliver(.paste(string))
         }
     }
 
@@ -174,7 +174,7 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
     open override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         guard let typed = event.charactersIgnoringModifiers?.first else { return super.performKeyEquivalent(with: event) }
-        if hasKeyboard && edit(typed.lowercased(), flags) { return true }
+        if hasKeyboard && !hasMarkedText() && edit(typed.lowercased(), flags) { return true }
         // Enter on the keypad is Return, and Shift turns Tab into another character.
         let key: Character = typed == "\u{3}" ? "\r" : typed == "\u{19}" ? "\t" : typed
         let modifiers = modifiers(of: event)
