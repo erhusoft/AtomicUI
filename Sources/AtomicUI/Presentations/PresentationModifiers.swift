@@ -170,14 +170,25 @@ extension View {
             VStack(spacing: 10) {
                 title.font(.system(size: 13, weight: .bold))
                 message.font(.system(size: 11))
-                VStack(spacing: 6) {
+                Group {
                     if Actions.self == EmptyView.self {
                         Button("OK", role: .cancel) {}
                             .keyboardShortcut(.defaultAction)
                     } else {
-                        actions
+                        Group(subviews: actions) { subviews in
+                            if subviews.count <= 2 {
+                                HStack(spacing: 8) {
+                                    subviews
+                                }
+                            } else {
+                                VStack(spacing: 6) {
+                                    subviews
+                                }
+                            }
+                        }
                     }
                 }
+                .padding(.top, 4)
                 ._accentForeground()
                 .buttonStyle(_DialogButtonStyle())
                 ._afterPress { isPresented.wrappedValue = false }
