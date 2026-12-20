@@ -460,6 +460,8 @@ struct _DatePickerCalendar: View {
                 Spacer(minLength: 4)
                 Text(first.formatted(.dateTime.month(.wide).year()))
                     .bold()
+                    .lineLimit(1)
+                    .layoutPriority(1)
                 Spacer(minLength: 4)
                 Button("›") { turned.wrappedValue += 1 }
                     .buttonStyle(.plain)
