@@ -1,10 +1,7 @@
 import Foundation
-#if canImport(CoreGraphics)
-import CoreGraphics
-#elseif canImport(AtomicGraphics)
-import AtomicGraphics
-#endif
-import AtomicCore
+import struct AtomicGraphics.CGPoint
+import struct AtomicGraphics.CGSize
+@_spi(Host) import AtomicCore
 
 /// A dragging motion that invokes an action as a drag-based gesture recognizes.
 public struct DragGesture: _GestureRecognitionProviding {
@@ -13,35 +10,44 @@ public struct DragGesture: _GestureRecognitionProviding {
         /// The time associated with the current drag event.
         public var time: Date
 
+        private var graphicsLocation: AtomicGraphics.CGPoint
+        private var graphicsStartLocation: AtomicGraphics.CGPoint
+
         /// The location of the current drag event.
-        public var location: CGPoint
+        public var location: AtomicGraphics.CGPoint.PlatformValue {
+            get { graphicsLocation.platformValue }
+            set { graphicsLocation = .init(platformValue: newValue) }
+        }
 
         /// The location of the first drag event.
-        public var startLocation: CGPoint
+        public var startLocation: AtomicGraphics.CGPoint.PlatformValue {
+            get { graphicsStartLocation.platformValue }
+            set { graphicsStartLocation = .init(platformValue: newValue) }
+        }
 
         /// The total translation from the start of the drag gesture to the current event.
-        public var translation: CGSize {
-            CGSize(width: location.x - startLocation.x, height: location.y - startLocation.y)
+        public var translation: AtomicGraphics.CGSize.PlatformValue {
+            graphicsLocation.translation(from: graphicsStartLocation).platformValue
         }
 
         /// A predicted end location for the drag gesture in points.
-        public var predictedEndLocation: CGPoint {
+        public var predictedEndLocation: AtomicGraphics.CGPoint.PlatformValue {
             location
         }
 
         /// A predicted end translation for the drag gesture in points.
-        public var predictedEndTranslation: CGSize {
+        public var predictedEndTranslation: AtomicGraphics.CGSize.PlatformValue {
             translation
         }
 
         public init(
             time: Date = Date(),
-            location: CGPoint = .zero,
-            startLocation: CGPoint = .zero
+            location: AtomicGraphics.CGPoint.PlatformValue = .zero,
+            startLocation: AtomicGraphics.CGPoint.PlatformValue = .zero
         ) {
             self.time = time
-            self.location = location
-            self.startLocation = startLocation
+            graphicsLocation = .init(platformValue: location)
+            graphicsStartLocation = .init(platformValue: startLocation)
         }
 
         public init(
@@ -49,11 +55,9 @@ public struct DragGesture: _GestureRecognitionProviding {
             location: LayoutPoint,
             startLocation: LayoutPoint
         ) {
-            self.init(
-                time: time,
-                location: CGPoint(x: location.x, y: location.y),
-                startLocation: CGPoint(x: startLocation.x, y: startLocation.y)
-            )
+            self.time = time
+            graphicsLocation = location.graphicsPoint
+            graphicsStartLocation = startLocation.graphicsPoint
         }
     }
 

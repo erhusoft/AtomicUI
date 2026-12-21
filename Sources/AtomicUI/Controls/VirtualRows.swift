@@ -1,4 +1,6 @@
 import Foundation
+import struct AtomicGraphics.CGSize
+import struct AtomicGraphics.CGPoint
 @_spi(Host) import AtomicCore
 
 /// Returns whether a scroll viewport change is large enough to require remounting virtual rows.
@@ -9,13 +11,13 @@ func shouldUpdateVirtualViewport(
     to new: ScrollGeometry,
     threshold: Double = 48
 ) -> Bool {
-    if old.containerSize != new.containerSize { return true }
-    if old.contentSize != new.contentSize { return true }
-    if abs(old.contentOffset.y - new.contentOffset.y) >= threshold { return true }
-    if abs(old.contentOffset.x - new.contentOffset.x) >= threshold { return true }
-    if new.contentOffset.y <= 0 && old.contentOffset.y > 0 { return true }
-    let maxY = max(0, new.contentSize.height - new.containerSize.height)
-    if new.contentOffset.y >= maxY - 1 && old.contentOffset.y != new.contentOffset.y { return true }
+    if old.graphicsContainerSize != new.graphicsContainerSize { return true }
+    if old.graphicsContentSize != new.graphicsContentSize { return true }
+    if abs(old.graphicsContentOffset.y - new.graphicsContentOffset.y) >= threshold { return true }
+    if abs(old.graphicsContentOffset.x - new.graphicsContentOffset.x) >= threshold { return true }
+    if new.graphicsContentOffset.y <= 0 && old.graphicsContentOffset.y > 0 { return true }
+    let maxY = max(0, new.graphicsContentSize.height - new.graphicsContainerSize.height)
+    if new.graphicsContentOffset.y >= maxY - 1 && old.graphicsContentOffset.y != new.graphicsContentOffset.y { return true }
     return false
 }
 
@@ -39,7 +41,7 @@ struct VirtualRows<Rows: RandomAccessCollection, RowID: Hashable, Row: View>: Vi
         let count = rows.count
         var offsets = [0.0]
         offsets.reserveCapacity(count + 1)
-        let width = viewport.containerSize.width
+        let width = viewport.graphicsContainerSize.width
         if measurements.isEmpty {
             var y = 0.0
             for _ in 0..<count {
@@ -55,9 +57,10 @@ struct VirtualRows<Rows: RandomAccessCollection, RowID: Hashable, Row: View>: Vi
                 offsets.append(y)
             }
         }
-        let visible = viewport.visibleRect
-        let from = max(0, visible.minY - topInset - 120)
-        let to = max(from + estimate, visible.maxY - topInset + 120)
+        let viewportStart = viewport.graphicsContentOffset.y
+        let viewportEnd = viewportStart + viewport.graphicsContainerSize.height
+        let from = max(0, min(viewportStart, viewportEnd) - topInset - 120)
+        let to = max(from + estimate, max(viewportStart, viewportEnd) - topInset + 120)
         let first = max(0, Self.firstIndex(in: offsets, strictlyGreaterThan: from) - 1)
         let last = min(count, Self.firstIndex(in: offsets, greaterThanOrEqual: to))
         let mounted = first..<max(first, last)
@@ -87,7 +90,7 @@ struct VirtualRows<Rows: RandomAccessCollection, RowID: Hashable, Row: View>: Vi
             guard let index = rows.firstIndex(where: { scrollID($0) == requested }) else { return nil }
             let offset = rows.distance(from: rows.startIndex, to: index)
             guard !mounted.contains(offset) else { return nil }
-            return LayoutRect(x: 0, y: offsets[offset], width: viewport.containerSize.width,
+            return LayoutRect(x: 0, y: offsets[offset], width: width,
                               height: offsets[offset + 1] - offsets[offset])
         }
     }

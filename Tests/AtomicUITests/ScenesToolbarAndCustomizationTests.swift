@@ -11,6 +11,14 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
 }
 
 @MainActor @Suite(.serialized) struct ScenesToolbarAndCustomizationTests {
+    @Test func windowGroupUsesItsInitialSizeForTheHostedContent() {
+        let window = WindowGroup("Window geometry") { Color.clear }.makeNativeWindow()
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        #expect(window.contentView?.bounds.size.width == 1050)
+        #expect(window.contentView?.bounds.size.height == 650)
+    }
+
     @Test func toolbarPlacementsSeparateLeadingPrincipalAndTrailing() {
         let scene = WindowGroup("Toolbar") {
             Text("Body")
@@ -44,6 +52,8 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
         try screen.click("Settings...")
         let first = try #require(_SettingsWindowManager.shared.window)
         #expect(first.title == "Settings")
+        #expect(first.contentView?.bounds.size.width == 520)
+        #expect(first.contentView?.bounds.size.height == 360)
 
         // Clicking again reuses the same Settings window rather than spawning duplicates.
         try screen.click("Settings...")
@@ -96,6 +106,8 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
         #expect(panel.styleMask.contains(.utilityWindow))
         #expect(panel.isFloatingPanel)
         #expect(panel.hidesOnDeactivate)
+        #expect(panel.contentView?.bounds.size.width == 320)
+        #expect(panel.contentView?.bounds.size.height == 420)
     }
 
     @Test func appStoragePersistsAndReadsFromUserDefaultsSuite() throws {
@@ -131,6 +143,8 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
             ._makeAndPresentNativeWindows()
         #expect(titled.count == 1)
         #expect(titled[0].title == "Standard Window")
+        #expect(titled[0].contentView?.bounds.size.width == 420)
+        #expect(titled[0].contentView?.bounds.size.height == 240)
         #expect(titled[0].titleVisibility == .visible)
         #expect(!titled[0].styleMask.contains(.fullSizeContentView))
 

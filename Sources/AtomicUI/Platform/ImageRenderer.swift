@@ -1,6 +1,8 @@
 #if os(macOS)
 import Foundation
-import CoreGraphics
+import class CoreGraphics.CGContext
+import class CoreGraphics.CGImage
+import enum AtomicGraphics.MacBitmapRenderer
 import class AppKit.NSImage
 import class AtomicKit.NSGraphicsContext
 @_spi(Host) import AtomicCore
@@ -39,35 +41,21 @@ public final class ImageRenderer<Content: View>: ObservableObject {
         return (hosting, size)
     }
 
-    /// Draws a laid-out hosting view into `context`, whose user space is in points with y going up.
+    /// Draws the hosting view into a context already configured for top-down drawing.
     private func draw(_ hosting: NSHostingView<Content>, size: CGSize, in context: CGContext) {
-        context.saveGState()
-        if isOpaque {
-            context.setFillColor(CGColor(gray: 1, alpha: 1))
-            context.fill(CGRect(origin: .zero, size: size))
-        }
-        // The hosting view draws top down.
-        context.translateBy(x: 0, y: size.height)
-        context.scaleBy(x: 1, y: -1)
         AtomicKit.NSGraphicsContext.saveGraphicsState()
+        defer { AtomicKit.NSGraphicsContext.restoreGraphicsState() }
         AtomicKit.NSGraphicsContext.current = AtomicKit.NSGraphicsContext(cgContext: context, flipped: true)
         hosting.draw(CGRect(origin: .zero, size: size))
-        AtomicKit.NSGraphicsContext.restoreGraphicsState()
-        context.restoreGState()
     }
 
     /// The view drawn at `scale` pixels per point, or `nil` when it has no area.
     public var cgImage: CGImage? {
         let (hosting, size) = hosted()
-        let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
-        guard width > 0, height > 0,
-              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0,
-                                      space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                      bitmapInfo: (isOpaque ? CGImageAlphaInfo.noneSkipLast : .premultipliedLast).rawValue)
-        else { return nil }
-        context.scaleBy(x: scale, y: scale)
-        draw(hosting, size: size, in: context)
-        return context.makeImage()
+        return MacBitmapRenderer.image(size: .init(width: size.width, height: size.height),
+                                       scale: Double(scale), opaque: isOpaque) { context in
+            self.draw(hosting, size: size, in: context)
+        }
     }
 
     /// The view drawn at `scale` pixels per point, with its size in points.
@@ -81,7 +69,12 @@ public final class ImageRenderer<Content: View>: ObservableObject {
     /// is in points with y going up, such as a PDF page.
     public func render(rasterizationScale: CGFloat = 1, renderer: (CGSize, (CGContext) -> Void) -> Void) {
         let (hosting, size) = hosted()
-        renderer(size) { context in self.draw(hosting, size: size, in: context) }
+        renderer(size) { context in
+            MacBitmapRenderer.draw(in: context, size: .init(width: size.width, height: size.height),
+                                   opaque: self.isOpaque) { context in
+                self.draw(hosting, size: size, in: context)
+            }
+        }
     }
 }
 #endif

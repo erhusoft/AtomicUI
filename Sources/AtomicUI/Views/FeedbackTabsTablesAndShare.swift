@@ -1,12 +1,8 @@
 import Foundation
-#if canImport(CoreGraphics)
-import CoreGraphics
-#elseif canImport(AtomicGraphics)
-import AtomicGraphics
-#endif
+import struct AtomicGraphics.CGRect
+import struct AtomicGraphics.CGPoint
 import class AtomicKit.NSWindow
-import typealias AtomicKit.NSRect
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 // MARK: - SelectionShapeStyle
 /// A shape style representing the selection appearance (`SwiftUI.SelectionShapeStyle`).
@@ -69,24 +65,43 @@ public struct SpatialEventCollection: RandomAccessCollection, Equatable, Sendabl
         }
 
         public struct InputDevicePose: Sendable, Hashable {
-            public var position: CGPoint
-            public init(position: CGPoint = .zero) {
-                self.position = position
+            private var graphicsPosition: AtomicGraphics.CGPoint
+
+            public var position: AtomicGraphics.CGPoint.PlatformValue {
+                get { graphicsPosition.platformValue }
+                set { graphicsPosition = .init(platformValue: newValue) }
+            }
+
+            public init(position: AtomicGraphics.CGPoint.PlatformValue = .zero) {
+                self.init(graphicsPosition: .init(platformValue: position))
+            }
+
+            init(graphicsPosition: AtomicGraphics.CGPoint) {
+                self.graphicsPosition = graphicsPosition
             }
         }
 
         public var id: ID
         public var kind: Kind
         public var phase: Phase
-        public var location: CGPoint
+        private var graphicsLocation: AtomicGraphics.CGPoint
+        public var location: AtomicGraphics.CGPoint.PlatformValue {
+            get { graphicsLocation.platformValue }
+            set { graphicsLocation = .init(platformValue: newValue) }
+        }
         public var devicePose: InputDevicePose
 
-        public init(id: ID = ID(), kind: Kind = .touch, location: CGPoint = .zero,
+        public init(id: ID = ID(), kind: Kind = .touch, location: AtomicGraphics.CGPoint.PlatformValue = .zero,
                     devicePose: InputDevicePose = InputDevicePose(), phase: Phase = .active) {
+            self.init(id: id, kind: kind, graphicsLocation: .init(platformValue: location),
+                      devicePose: devicePose, phase: phase)
+        }
+
+        init(id: ID, kind: Kind, graphicsLocation: AtomicGraphics.CGPoint, devicePose: InputDevicePose, phase: Phase) {
             self.id = id
             self.kind = kind
             self.phase = phase
-            self.location = location
+            self.graphicsLocation = graphicsLocation
             self.devicePose = devicePose
         }
     }
@@ -123,7 +138,7 @@ public struct SpatialEventGesture: _GestureRecognitionProviding {
 
     public var _gestureRecognition: _GestureRecognition<Value>? {
         .spatialEvents(in: coordinateSpace) { sample in
-            let location = CGPoint(x: sample.location.x, y: sample.location.y)
+            let location = sample.location.graphicsPoint
             let phase: Value.Event.Phase = switch sample.phase {
             case .began: .began
             case .changed: .active
@@ -131,7 +146,7 @@ public struct SpatialEventGesture: _GestureRecognitionProviding {
             case .cancelled: .cancelled
             }
             return Value(events: [.init(id: .init(value: sample.id), kind: .pointer,
-                                        location: location, devicePose: .init(position: location), phase: phase)])
+                                        graphicsLocation: location, devicePose: .init(graphicsPosition: location), phase: phase)])
         }
     }
 
@@ -142,7 +157,7 @@ public struct SpatialEventGesture: _GestureRecognitionProviding {
 
 /// A gesture that recognizes spatial taps (`SwiftUI.SpatialTapGesture`).
 public struct SpatialTapGesture: _GestureRecognitionProviding {
-    public typealias Value = CGPoint
+    public typealias Value = AtomicGraphics.CGPoint.PlatformValue
 
     public var count: Int
     public var coordinateSpace: CoordinateSpace
@@ -158,7 +173,7 @@ public struct SpatialTapGesture: _GestureRecognitionProviding {
 
     public var _gestureRecognition: _GestureRecognition<Value>? {
         .spatialTap(count: count, coordinateSpace: coordinateSpace) { sample in
-            CGPoint(x: sample.location.x, y: sample.location.y)
+            sample.location.graphicsPoint.platformValue
         }
     }
 
@@ -218,17 +233,16 @@ public struct Settings<Content: View>: Scene, _SceneInternal {
     #if os(macOS) || os(Windows)
     @MainActor public func makeSettingsWindow() -> NSWindow {
         let hostingView = NSHostingView(rootView: content)
+        let contentRect = AtomicGraphics.CGRect(x: 200, y: 200, width: 520, height: 360)
         let window = NSWindow(
-            contentRect: NSRect(x: 200, y: 200, width: 520, height: 360),
+            contentRect: contentRect,
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false
         )
         window.title = "Settings"
         window.isReleasedWhenClosed = false
-        hostingView.frame.origin = .zero
-        hostingView.frame.size.width = 520
-        hostingView.frame.size.height = 360
+        hostingView.frame = AtomicGraphics.CGRect(origin: .zero, size: contentRect.size).platformValue
         window.setNativeContentView(hostingView)
         return window
     }

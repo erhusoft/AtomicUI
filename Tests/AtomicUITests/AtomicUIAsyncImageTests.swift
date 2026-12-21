@@ -1,7 +1,10 @@
 import Testing
 import Foundation
 import AtomicCore
-import AtomicUI
+@testable import AtomicUI
+#if os(macOS)
+import AppKit
+#endif
 
 @Suite("AtomicUIAsyncImageTests")
 struct AtomicUIAsyncImageTests {
@@ -29,4 +32,21 @@ struct AtomicUIAsyncImageTests {
         let imgView = AsyncImage(url: url)
         _ = imgView
     }
+
+    #if os(macOS)
+    @Test
+    @MainActor
+    func decodedSizeAndDrawingReuseTheSameCachedImage() throws {
+        let renderer = ImageRenderer(content: Color.red.frame(width: 12, height: 8))
+        renderer.scale = 2
+        let data = try #require(renderer.nsImage?.tiffRepresentation)
+
+        let size = try #require(DecodedImages.pixelSize(for: data))
+        #expect(size.width == 24)
+        #expect(size.height == 16)
+        let first = try #require(DecodedImages.image(for: data))
+        let second = try #require(DecodedImages.image(for: data))
+        #expect(first === second)
+    }
+    #endif
 }

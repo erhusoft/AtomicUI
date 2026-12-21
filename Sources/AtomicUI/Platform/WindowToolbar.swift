@@ -1,5 +1,6 @@
 #if os(macOS)
 import Foundation
+import struct AtomicGraphics.CGSize
 import AtomicKit
 @_spi(Host) import AtomicCore
 import AtomicGraph
@@ -96,8 +97,8 @@ import AtomicGraph
     /// Gives an item's view the size its content asks for.
     private func fit(_ host: NSHostingView<AnyView>) {
         let size = host.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
-        host.frame.size.width = ceil(size.width)
-        host.frame.size.height = ceil(size.height)
+        let roundedSize = AtomicGraphics.CGSize(width: ceil(size.width), height: ceil(size.height))
+        host.frame.size = roundedSize.platformValue
         host.layout()
         host.needsDisplay = true
     }

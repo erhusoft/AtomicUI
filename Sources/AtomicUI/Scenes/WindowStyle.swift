@@ -1,4 +1,5 @@
 import Foundation
+import struct AtomicGraphics.CGSize
 import AtomicCore
 import AtomicKit
 
@@ -171,7 +172,7 @@ public extension Scene {
     func defaultSize(width: Double, height: Double) -> some Scene {
         #if os(macOS) || os(Windows)
         _ConfiguredWindowScene(base: self) { window in
-            window.setContentSize(NSSize(width: width, height: height))
+            window.setContentSize(AtomicGraphics.CGSize(width: width, height: height))
         }
         #else
         self

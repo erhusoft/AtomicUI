@@ -1,9 +1,5 @@
 import Foundation
-#if canImport(CoreGraphics)
-import CoreGraphics
-#elseif canImport(AtomicGraphics)
-import AtomicGraphics
-#endif
+import struct AtomicGraphics.CGPoint
 import AtomicCore
 
 // MARK: - OpenSettingsAction, OpenWindowAction, PushWindowAction, RefreshAction
@@ -251,12 +247,18 @@ public struct PencilDoubleTapGestureValue: Sendable, Hashable {
 
 /// The pose of an Apple Pencil hovering above the screen (`SwiftUI.PencilHoverPose`).
 public struct PencilHoverPose: Sendable, Hashable {
-    public var location: CGPoint
+    private var graphicsLocation: AtomicGraphics.CGPoint
     public var altitude: Double
     public var azimuth: Double
 
-    public init(location: CGPoint = .zero, altitude: Double = 0.0, azimuth: Double = 0.0) {
-        self.location = location
+    public var location: AtomicGraphics.CGPoint.PlatformValue {
+        get { graphicsLocation.platformValue }
+        set { graphicsLocation = .init(platformValue: newValue) }
+    }
+
+    public init(location: AtomicGraphics.CGPoint.PlatformValue = .zero,
+                altitude: Double = 0.0, azimuth: Double = 0.0) {
+        graphicsLocation = .init(platformValue: location)
         self.altitude = altitude
         self.azimuth = azimuth
     }

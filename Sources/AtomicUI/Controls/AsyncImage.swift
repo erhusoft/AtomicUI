@@ -3,9 +3,6 @@ import AtomicCore
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
-#if os(macOS)
-import ImageIO
-#endif
 
 /// The current phase of an asynchronous image load (`SwiftUI.AsyncImagePhase`).
 public enum AsyncImagePhase {
@@ -111,8 +108,7 @@ private enum _ImageLoader {
             throw URLError(.badServerResponse)
         }
 #if os(macOS)
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let size = DecodedImages.pixelSize(of: source), DecodedImages.image(for: data) != nil else {
+        guard let size = DecodedImages.pixelSize(for: data) else {
             throw URLError(.cannotDecodeContentData)
         }
         let scale = scale > 0 ? scale : 1

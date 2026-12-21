@@ -1,7 +1,5 @@
 @_spi(Host) import AtomicCore
-#if os(macOS)
 import AtomicRender
-#endif
 
 /// Properties of a button being created (`SwiftUI.ButtonStyleConfiguration`).
 public struct ButtonStyleConfiguration {
@@ -184,7 +182,10 @@ extension ControlSize {
         case .large, .extraLarge: (13, 8, 28, -1)
         }
     }
+}
+#endif
 
+extension ControlSize {
     var renderSize: RenderControl.Size {
         switch self {
         case .mini: .mini
@@ -194,7 +195,6 @@ extension ControlSize {
         }
     }
 }
-#endif
 
 private struct _PaddedButtonLabel<Label: View>: View {
     @Environment(\.controlSize) private var controlSize

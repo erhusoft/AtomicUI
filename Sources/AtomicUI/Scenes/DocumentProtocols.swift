@@ -1,9 +1,5 @@
 import Foundation
-#if canImport(CoreGraphics)
-import CoreGraphics
-#elseif canImport(AtomicGraphics)
-import AtomicGraphics
-#endif
+import struct AtomicGraphics.CGSize
 #if canImport(UniformTypeIdentifiers)
 import UniformTypeIdentifiers
 #else
@@ -146,10 +142,15 @@ public struct DefaultDocumentGroupLaunchActions: Sendable {
 
 /// Geometry proxy for the document launch scene/view (`SwiftUI.DocumentLaunchGeometryProxy`).
 public struct DocumentLaunchGeometryProxy: Sendable, Equatable {
-    public var size: CGSize
+    private var graphicsSize: AtomicGraphics.CGSize
 
-    public init(size: CGSize = .zero) {
-        self.size = size
+    public var size: AtomicGraphics.CGSize.PlatformValue {
+        get { graphicsSize.platformValue }
+        set { graphicsSize = .init(platformValue: newValue) }
+    }
+
+    public init(size: AtomicGraphics.CGSize.PlatformValue = .zero) {
+        graphicsSize = .init(platformValue: size)
     }
 }
 

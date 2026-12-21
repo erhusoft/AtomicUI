@@ -1,12 +1,7 @@
 import Foundation
-#if canImport(CoreGraphics)
-import CoreGraphics
-#elseif canImport(AtomicGraphics)
-import AtomicGraphics
-#endif
+import struct AtomicGraphics.CGRect
 import class AtomicKit.NSWindow
 import class AtomicKit.NSPanel
-import typealias AtomicKit.NSRect
 import AtomicCore
 
 // MARK: - Table Row Contents
@@ -269,8 +264,9 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
     #if os(macOS) || os(Windows)
     @MainActor public func makeUtilityPanel() -> NSPanel {
         let hostingView = NSHostingView(rootView: content)
+        let contentRect = AtomicGraphics.CGRect(x: 200, y: 200, width: 320, height: 420)
         let panel = NSPanel(
-            contentRect: NSRect(x: 200, y: 200, width: 320, height: 420),
+            contentRect: contentRect,
             styleMask: [.titled, .closable, .resizable, .utilityWindow],
             backing: .buffered,
             defer: false
@@ -279,9 +275,7 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = true
         panel.isReleasedWhenClosed = false
-        hostingView.frame.origin = .zero
-        hostingView.frame.size.width = 320
-        hostingView.frame.size.height = 420
+        hostingView.frame = AtomicGraphics.CGRect(origin: .zero, size: contentRect.size).platformValue
         panel.setNativeContentView(hostingView)
         return panel
     }

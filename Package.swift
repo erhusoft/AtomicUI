@@ -12,6 +12,7 @@ let package = Package(
         .package(path: "../AtomicCore"),
         .package(path: "../AtomicRender"),
         .package(path: "../AtomicKit"),
+        .package(path: "../AtomicGraphics"),
     ],
     targets: [
         .target(
@@ -21,6 +22,7 @@ let package = Package(
                 .product(name: "AtomicCore", package: "AtomicCore"),
                 .product(name: "AtomicRender", package: "AtomicRender"),
                 .product(name: "AtomicKit", package: "AtomicKit"),
+                .product(name: "AtomicGraphics", package: "AtomicGraphics"),
             ]
         ),
         .testTarget(

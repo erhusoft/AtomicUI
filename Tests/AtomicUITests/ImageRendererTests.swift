@@ -56,6 +56,16 @@ private func pixel(_ image: CGImage, _ x: Int, _ y: Int) -> (UInt8, UInt8, UInt8
         #expect(pixel(try #require(renderer.cgImage), 0, 0).3 == 255)
     }
 
+    @Test func invalidScalesAndEmptyContentDoNotProduceABitmap() {
+        let renderer = ImageRenderer(content: red.frame(width: 25, height: 15))
+        for scale in [CGFloat.zero, -1, .infinity, .nan, .greatestFiniteMagnitude] {
+            renderer.scale = scale
+            #expect(renderer.cgImage == nil)
+        }
+        let empty = ImageRenderer(content: red.frame(width: 0, height: 15))
+        #expect(empty.cgImage == nil)
+    }
+
     @Test func nsImageAndCustomRenderingHaveThePointSize() throws {
         let renderer = ImageRenderer(content: red.frame(width: 25, height: 15))
         renderer.scale = 3
@@ -68,7 +78,13 @@ private func pixel(_ image: CGImage, _ x: Int, _ y: Int) -> (UInt8, UInt8, UInt8
             let context = CGContext(data: nil, width: 25, height: 15, bitsPerComponent: 8, bytesPerRow: 100,
                                     space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.translateBy(x: 1, y: 2)
+            let originalTransform = context.ctm
             draw(context)
+            let restored = context.ctm
+            #expect([restored.a, restored.b, restored.c, restored.d, restored.tx, restored.ty] ==
+                    [originalTransform.a, originalTransform.b, originalTransform.c, originalTransform.d,
+                     originalTransform.tx, originalTransform.ty])
             drew = context.makeImage().map { pixel($0, 12, 7).0 > 200 } ?? false
         }
         #expect(drawnSize == CGSize(width: 25, height: 15))

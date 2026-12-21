@@ -1,10 +1,9 @@
 import Foundation
-#if canImport(CoreGraphics)
-import CoreGraphics
-#elseif canImport(AtomicGraphics)
-import AtomicGraphics
-#endif
-import AtomicCore
+import struct AtomicGraphics.CGSize
+import struct AtomicGraphics.CGVector
+import struct AtomicGraphics.CGRect
+import struct AtomicGraphics.CGPoint
+@_spi(Host) import AtomicCore
 
 /// Properties that customize the mechanics of scrolling with a target behavior.
 public struct ScrollTargetBehaviorProperties: Equatable, Sendable {
@@ -39,26 +38,56 @@ public struct _ScrollTargetBehaviorEnvironmentContext {
 @dynamicMemberLookup
 public struct ScrollTargetBehaviorContext {
     public var originalTarget: ScrollTarget
-    public var velocity: CGVector
-    public var contentSize: CGSize
-    public var containerSize: CGSize
+    var graphicsVelocity: AtomicGraphics.CGVector
+    var graphicsContentSize: AtomicGraphics.CGSize
+    var graphicsContainerSize: AtomicGraphics.CGSize
     public var axes: Axis.Set
     private var environment: EnvironmentValues
     var layoutTargets: [LayoutRect]
 
+    public var velocity: AtomicGraphics.CGVector.PlatformValue {
+        get { graphicsVelocity.platformValue }
+        set { graphicsVelocity = .init(platformValue: newValue) }
+    }
+
+    public var contentSize: AtomicGraphics.CGSize.PlatformValue {
+        get { graphicsContentSize.platformValue }
+        set { graphicsContentSize = .init(platformValue: newValue) }
+    }
+
+    public var containerSize: AtomicGraphics.CGSize.PlatformValue {
+        get { graphicsContainerSize.platformValue }
+        set { graphicsContainerSize = .init(platformValue: newValue) }
+    }
+
     public init(
         originalTarget: ScrollTarget = ScrollTarget(),
-        velocity: CGVector = .zero,
-        contentSize: CGSize = .zero,
-        containerSize: CGSize = .zero,
+        velocity: AtomicGraphics.CGVector.PlatformValue = .zero,
+        contentSize: AtomicGraphics.CGSize.PlatformValue = .zero,
+        containerSize: AtomicGraphics.CGSize.PlatformValue = .zero,
         axes: Axis.Set = [.vertical],
         environment: EnvironmentValues = EnvironmentValues(),
         layoutTargets: [LayoutRect] = []
     ) {
+        self.init(originalTarget: originalTarget, graphicsVelocity: .init(platformValue: velocity),
+                  graphicsContentSize: .init(platformValue: contentSize),
+                  graphicsContainerSize: .init(platformValue: containerSize),
+                  axes: axes, environment: environment, layoutTargets: layoutTargets)
+    }
+
+    init(
+        originalTarget: ScrollTarget,
+        graphicsVelocity: AtomicGraphics.CGVector,
+        graphicsContentSize: AtomicGraphics.CGSize,
+        graphicsContainerSize: AtomicGraphics.CGSize,
+        axes: Axis.Set,
+        environment: EnvironmentValues,
+        layoutTargets: [LayoutRect]
+    ) {
         self.originalTarget = originalTarget
-        self.velocity = velocity
-        self.contentSize = contentSize
-        self.containerSize = containerSize
+        self.graphicsVelocity = graphicsVelocity
+        self.graphicsContentSize = graphicsContentSize
+        self.graphicsContainerSize = graphicsContainerSize
         self.axes = axes
         self.environment = environment
         self.layoutTargets = layoutTargets
@@ -100,14 +129,14 @@ public struct PagingScrollTargetBehavior: ScrollTargetBehavior {
     public init() {}
 
     public func updateTarget(_ target: inout ScrollTarget, context: ScrollTargetBehaviorContext) {
-        let pageSize = context.containerSize
+        let pageSize = context.graphicsContainerSize
         if context.axes.contains(.horizontal), pageSize.width > 0 {
-            let page = (target.rect.origin.x / pageSize.width).rounded()
-            target.rect.origin.x = page * pageSize.width
+            let page = (target.graphicsRect.origin.x / pageSize.width).rounded()
+            target.graphicsRect.origin.x = page * pageSize.width
         }
         if context.axes.contains(.vertical), pageSize.height > 0 {
-            let page = (target.rect.origin.y / pageSize.height).rounded()
-            target.rect.origin.y = page * pageSize.height
+            let page = (target.graphicsRect.origin.y / pageSize.height).rounded()
+            target.graphicsRect.origin.y = page * pageSize.height
         }
     }
 }
@@ -169,11 +198,11 @@ public struct ViewAlignedScrollTargetBehavior: ScrollTargetBehavior {
             return ordered[max(from - limit, min(from + limit, proposedIndex))]
         }
         if context.axes.contains(.horizontal) {
-            target.rect.origin.x = aligned(target.rect.origin.x, from: context.originalTarget.rect.origin.x,
+            target.graphicsRect.origin.x = aligned(target.graphicsRect.origin.x, from: context.originalTarget.graphicsRect.origin.x,
                                            starts: context.layoutTargets.map(\.origin.x))
         }
         if context.axes.contains(.vertical) {
-            target.rect.origin.y = aligned(target.rect.origin.y, from: context.originalTarget.rect.origin.y,
+            target.graphicsRect.origin.y = aligned(target.graphicsRect.origin.y, from: context.originalTarget.graphicsRect.origin.y,
                                            starts: context.layoutTargets.map(\.origin.y))
         }
     }

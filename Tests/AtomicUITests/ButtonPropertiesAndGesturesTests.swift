@@ -46,6 +46,18 @@ struct ButtonPropertiesAndGesturesTests {
         #expect(buttonBorderShape == .automatic)
     }
 
+    @Test
+    func circularBordersCenterOnEitherAxis() {
+        let wide = LayoutRect(x: -10, y: 6, width: 80, height: 20)
+        let tall = LayoutRect(x: -10, y: 6, width: 20, height: 80)
+        #expect(ButtonBorderShape.circle.path(in: wide).boundingRect == LayoutRect(x: 20, y: 6, width: 20, height: 20))
+        #expect(ButtonBorderShape.circle.path(in: tall).boundingRect == LayoutRect(x: -10, y: 36, width: 20, height: 20))
+
+        let radius: CGFloat = 7.5
+        let custom = ButtonBorderShape.roundedRectangle(radius: radius)
+        #expect(custom.path(in: wide) == RoundedRectangle(cornerRadius: 7.5).path(in: wide))
+    }
+
     @Test("ButtonRepeatBehavior equality and hashing")
     func testButtonRepeatBehavior() {
         let auto = ButtonRepeatBehavior.automatic

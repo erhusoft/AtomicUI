@@ -1,8 +1,6 @@
 @_spi(Host) import AtomicCore
 import AtomicKit
-#if os(macOS)
 import AtomicRender
-#endif
 
 /// A control that displays an editable text interface (`SwiftUI.TextField`).
 public struct TextField<Label: View>: View {

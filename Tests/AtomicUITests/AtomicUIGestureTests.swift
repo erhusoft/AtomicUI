@@ -26,6 +26,25 @@ struct AtomicUIGestureTests {
     }
 
     @Test
+    func testPlatformLocationPropertiesWriteBackToGestureValues() {
+        var drag = DragGesture.Value()
+        drag.location = .init(x: 4, y: 6)
+        drag.location.x = -3
+        drag.startLocation.y = 10
+        #expect(drag.translation.width == -3)
+        #expect(drag.translation.height == -4)
+        #expect(drag.predictedEndLocation.x == -3)
+
+        var event = SpatialEventCollection.Event(location: .init(x: 8, y: 9),
+                                                devicePose: .init(position: .init(x: 3, y: 5)))
+        event.location.y = -2
+        event.devicePose.position.x = 12
+        #expect(event.location.y == -2)
+        #expect(event.devicePose.position.x == 12)
+        #expect(Set([event, event]).count == 1)
+    }
+
+    @Test
     func testLongPressGestureDefaults() {
         let lp = LongPressGesture()
         #expect(lp.minimumDuration == 0.5)

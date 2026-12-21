@@ -1,5 +1,6 @@
 #if canImport(CoreTransferable) && canImport(UniformTypeIdentifiers)
 import Foundation
+import struct AtomicGraphics.CGPoint
 @_exported import CoreTransferable
 import UniformTypeIdentifiers
 import class AtomicKit.NSPasteboard
@@ -104,7 +105,7 @@ extension View {
     /// Values dragged in this window arrive at once; those from other apps once they are read.
     nonisolated public func dropDestination<T: Transferable>(
         for payloadType: T.Type = T.self,
-        action: @escaping (_ items: [T], _ location: CGPoint) -> Bool,
+        action: @escaping (_ items: [T], _ location: AtomicGraphics.CGPoint.PlatformValue) -> Bool,
         isTargeted: @escaping (Bool) -> Void = { _ in }
     ) -> some View {
         let types = contentTypes(of: T.self)
@@ -116,7 +117,7 @@ extension View {
             targeted: isTargeted,
             moved: { _ in },
             perform: { payload, point in
-                let location = CGPoint(x: point.x, y: point.y)
+                let location = point.graphicsPoint.platformValue
                 let values = payload.items.compactMap { $0 as? T }
                 if !values.isEmpty { return action(values, location) }
                 nonisolated(unsafe) let action = action
@@ -140,7 +141,7 @@ extension View {
     /// `supportedContentTypes` (`SwiftUI.View.onDrop(of:isTargeted:perform:)`).
     nonisolated public func onDrop(
         of supportedContentTypes: [UTType], isTargeted: Binding<Bool>?,
-        perform action: @escaping (_ providers: [NSItemProvider], _ location: CGPoint) -> Bool
+        perform action: @escaping (_ providers: [NSItemProvider], _ location: AtomicGraphics.CGPoint.PlatformValue) -> Bool
     ) -> some View {
         _onDropTarget(_DropTarget(
             types: supportedContentTypes.map(\.identifier),
@@ -149,7 +150,7 @@ extension View {
             moved: { _ in },
             perform: { payload, point in
                 action(providers(itemProviders(of: payload), conformingTo: supportedContentTypes),
-                       CGPoint(x: point.x, y: point.y))
+                       point.graphicsPoint.platformValue)
             }))
     }
 
@@ -158,7 +159,7 @@ extension View {
     nonisolated public func onDrop(of supportedContentTypes: [UTType], delegate: any DropDelegate) -> some View {
         let session = DropDelegateSession()
         func info() -> DropInfo {
-            DropInfo(location: session.location, providers: itemProviders(of: session.payload))
+            DropInfo(location: session.location.platformValue, providers: itemProviders(of: session.payload))
         }
         return _onDropTarget(_DropTarget(
             types: supportedContentTypes.map(\.identifier),
@@ -174,7 +175,7 @@ extension View {
                 }
             },
             moved: { point in
-                session.location = CGPoint(x: point.x, y: point.y)
+                session.location = point.graphicsPoint
                 if !session.entered {
                     session.entered = true
                     delegate.dropEntered(info: info())
@@ -183,7 +184,7 @@ extension View {
             },
             perform: { payload, point in
                 session.payload = payload
-                session.location = CGPoint(x: point.x, y: point.y)
+                session.location = point.graphicsPoint
                 guard delegate.validateDrop(info: info()) else { return false }
                 return delegate.performDrop(info: info())
             }))
@@ -193,7 +194,7 @@ extension View {
 /// What a drop delegate's view knows of the drag over it.
 private final class DropDelegateSession: @unchecked Sendable {
     var payload = _DragPayload(items: [])
-    var location = CGPoint.zero
+    var location = AtomicGraphics.CGPoint.zero
     var entered = false
 }
 

@@ -100,6 +100,15 @@ struct WindowActionsAndPencilPresentationTests {
         let _ = btn.body
     }
 
+    @Test
+    func pencilLocationSupportsPlatformPointMutation() {
+        var pose = PencilHoverPose(location: CGPoint(x: 10, y: 20), altitude: 0.5, azimuth: 1)
+        pose.location.x = -3.5
+        let expected = PencilHoverPose(location: CGPoint(x: -3.5, y: 20), altitude: 0.5, azimuth: 1)
+        #expect(pose.location == expected.location)
+        #expect(Set([pose, expected]).count == 1)
+    }
+
     @Test("PencilDoubleTapGestureValue, PencilHoverPose, PencilPreferredAction, and PencilSqueezeGestureValue")
     func testPencilTypes() {
         let doubleTap = PencilDoubleTapGestureValue()

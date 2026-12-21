@@ -1,16 +1,12 @@
 import Foundation
-#if canImport(CoreGraphics)
-import CoreGraphics
-#elseif canImport(AtomicGraphics)
-import AtomicGraphics
-#endif
+import struct AtomicGraphics.CGPoint
 import AtomicCore
 
 // MARK: - _ScrollableContentProvider
 
 /// Provider for scrollable content metrics (`SwiftUI._ScrollableContentProvider`).
 public protocol _ScrollableContentProvider {
-    var contentOffset: CGPoint { get }
+    var contentOffset: AtomicGraphics.CGPoint.PlatformValue { get }
 }
 
 // MARK: - _ScrollViewGestureProvider

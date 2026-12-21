@@ -1,4 +1,8 @@
 import Foundation
+import struct AtomicGraphics.CGPoint
+import struct AtomicGraphics.CGSize
+import struct AtomicGraphics.CGRect
+import struct AtomicGraphics.CGVector
 @_spi(Host) import AtomicCore
 
 /// A scrollable view (`SwiftUI.ScrollView`).
@@ -31,16 +35,17 @@ public struct ScrollView<Content: View>: View {
         if horizontalIndicator.isShown { indicatorAxes.insert(.horizontal) }
         let settle: _ScrollTargetResolver? = targetBehavior.map { behavior in
             { proposed, movement, geometry, targets in
-                let velocity = CGVector(dx: movement.x, dy: movement.y)
-                let initial = ScrollTarget(rect: CGRect(origin: geometry.contentOffset, size: geometry.containerSize))
+                let velocity = AtomicGraphics.CGVector(dx: movement.x, dy: movement.y)
+                let size = geometry.graphicsContainerSize
+                let initial = ScrollTarget(graphicsRect: .init(origin: geometry.graphicsContentOffset, size: size))
                 var target = ScrollTarget(
-                    rect: CGRect(origin: CGPoint(x: proposed.x, y: proposed.y), size: geometry.containerSize),
-                    velocity: velocity)
+                    graphicsRect: .init(origin: .init(x: proposed.x, y: proposed.y), size: size),
+                    graphicsVelocity: velocity)
                 behavior.updateTarget(&target, context: ScrollTargetBehaviorContext(
-                    originalTarget: initial, velocity: velocity, contentSize: geometry.contentSize,
-                    containerSize: geometry.containerSize, axes: axes, environment: environment,
-                    layoutTargets: targets))
-                return LayoutPoint(x: target.rect.origin.x, y: target.rect.origin.y)
+                    originalTarget: initial, graphicsVelocity: velocity, graphicsContentSize: geometry.graphicsContentSize,
+                    graphicsContainerSize: size, axes: axes, environment: environment, layoutTargets: targets))
+                let origin = target.graphicsRect.origin
+                return LayoutPoint(x: origin.x, y: origin.y)
             }
         }
         return stacked.environment(\._scrollPositionRequest, nil).environment(\._scrollGeometryObservers, [])

@@ -1,9 +1,7 @@
 import Foundation
-#if canImport(CoreGraphics)
-import CoreGraphics
-#elseif canImport(AtomicGraphics)
-import AtomicGraphics
-#endif
+import struct AtomicGraphics.CGRect
+import struct AtomicGraphics.CGPoint
+import struct AtomicGraphics.CGSize
 import AtomicCore
 
 /// A role that describes the purpose and appearance of a button.
@@ -35,7 +33,7 @@ public struct ButtonBorderShape: Equatable, Sendable {
     private enum ShapeKind: Equatable, Sendable {
         case automatic
         case capsule
-        case roundedRectangle(CGFloat?)
+        case roundedRectangle(Double?)
         case circle
     }
 
@@ -56,7 +54,7 @@ public struct ButtonBorderShape: Equatable, Sendable {
 
     /// A rounded rectangle border shape with an explicit corner radius.
     public static func roundedRectangle(radius: CGFloat) -> ButtonBorderShape {
-        ButtonBorderShape(kind: .roundedRectangle(radius))
+        ButtonBorderShape(kind: .roundedRectangle(Double(radius)))
     }
 
     /// A circular border shape.
@@ -69,22 +67,20 @@ public struct ButtonBorderShape: Equatable, Sendable {
 
 extension ButtonBorderShape: Shape {
     public func path(in rect: LayoutRect) -> Path {
+        let bounds = AtomicGraphics.CGRect(x: rect.origin.x, y: rect.origin.y, width: rect.width, height: rect.height)
         switch kind {
         case .automatic, .roundedRectangle(.none):
-            let cornerRadius = min(rect.size.width, rect.size.height) * 0.15
+            let cornerRadius = min(bounds.width, bounds.height) * 0.15
             return RoundedRectangle(cornerRadius: cornerRadius).path(in: rect)
         case .roundedRectangle(.some(let radius)):
             return RoundedRectangle(cornerRadius: radius).path(in: rect)
         case .capsule:
-            let radius = min(rect.size.width, rect.size.height) / 2.0
+            let radius = min(bounds.width, bounds.height) / 2.0
             return RoundedRectangle(cornerRadius: radius).path(in: rect)
         case .circle:
-            let size = min(rect.size.width, rect.size.height)
-            let centeredOrigin = LayoutPoint(
-                x: rect.origin.x + (rect.size.width - size) / 2.0,
-                y: rect.origin.y + (rect.size.height - size) / 2.0
-            )
-            return Path(ellipseIn: LayoutRect(origin: centeredOrigin, size: LayoutSize(width: size, height: size)))
+            let square = bounds.centeredSquare
+            return Path(ellipseIn: LayoutRect(x: square.origin.x, y: square.origin.y,
+                                              width: square.width, height: square.height))
         }
     }
 

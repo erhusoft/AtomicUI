@@ -101,8 +101,10 @@ struct DocumentProtocolsTests {
 
     @Test("DocumentLaunchView and DocumentLaunchGeometryProxy")
     func documentLaunchViewAndProxy() {
-        let proxy = DocumentLaunchGeometryProxy(size: CGSize(width: 300, height: 200))
+        var proxy = DocumentLaunchGeometryProxy(size: CGSize(width: 300, height: 200))
         #expect(proxy.size == CGSize(width: 300, height: 200))
+        proxy.size.height = 240
+        #expect(proxy.size == CGSize(width: 300, height: 240))
 
         let launchView = DocumentLaunchView { _ in
             Text("Launch Screen")

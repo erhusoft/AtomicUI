@@ -6,6 +6,18 @@ import AtomicCore
 @Suite("Internal UI Modifiers, Effects, Layouts, and Scroll Infrastructure Tests")
 struct InternalUIAndScrollInfrastructureTests {
 
+    @Test
+    func projectionEffectUsesTheAssignedPlatformTransform() {
+        var effect = _ProjectionEffect(transform: .identity)
+        effect.transform = .init(a: 2, b: 0.5, c: -1, d: 3, tx: 12, ty: -8)
+        let projection = effect.effectValue(size: .init(width: 50, height: 20))
+        #expect(projection == ProjectionTransform(m11: 2, m12: 0.5, m13: 0,
+                                                   m21: -1, m22: 3, m23: 0,
+                                                   m31: 12, m32: -8, m33: 1))
+        effect.transform.tx += 5
+        #expect(effect.effectValue(size: .zero).m31 == 17)
+    }
+
     @Test("_GridUnsizedAxesModifier, _HoverRegionModifier, _HoverTableRowModifier")
     @MainActor
     func testGridAndHoverModifiers() {

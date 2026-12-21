@@ -1,3 +1,4 @@
+import struct AtomicGraphics.CGRect
 import AtomicCore
 import AtomicKit
 
@@ -41,16 +42,17 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
                 .environment(\._isSceneRoot, true)
                 .environment(\._sceneWindowTitle, titleString)
         )
+        let contentRect = AtomicGraphics.CGRect(x: 100, y: 100, width: 1050, height: 650)
         #if os(macOS)
         let window = NSWindow(
-            contentRect: NSRect(x: 100, y: 100, width: 1050, height: 650),
+            contentRect: contentRect,
             styleMask: [.titled, .closable, .resizable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
         #elseif os(Windows)
         let window = NSWindow(
-            contentRect: NSRect(x: 100, y: 100, width: 1050, height: 650),
+            contentRect: contentRect,
             styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
@@ -60,9 +62,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         if !titleString.isEmpty {
             window.title = titleString
         }
-        hostingView.frame.origin = .zero
-        hostingView.frame.size.width = 1050
-        hostingView.frame.size.height = 650
+        hostingView.frame = AtomicGraphics.CGRect(origin: .zero, size: contentRect.size).platformValue
         window.setNativeContentView(hostingView)
         #if os(macOS)
         hostingView.layout()

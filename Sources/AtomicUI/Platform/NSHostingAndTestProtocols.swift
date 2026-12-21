@@ -1,4 +1,5 @@
 import Foundation
+import struct AtomicGraphics.CGRect
 import AtomicCore
 
 // MARK: - AccessibilityRotorContent Protocol
@@ -734,7 +735,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         renderPass()
     }
 
-    open var fittingSize: NSSize {
+    open override var fittingSize: NSSize {
         calculateFittingSize(proposal: ProposedLayoutSize(width: frame.size.width, height: nil))
     }
 
@@ -848,7 +849,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private func updateWindowTitlebarHeight() -> Bool {
         guard let host = graphHost, let window, window.contentView === self else { return false }
         guard window.styleMask.contains(.fullSizeContentView) else { return false }
-        let inset = max(0, Double(bounds.height - window.contentLayoutRect.height))
+        let hostingBounds = AtomicGraphics.CGRect(platformValue: bounds)
+        let contentBounds = AtomicGraphics.CGRect(platformValue: window.contentLayoutRect)
+        let inset = max(0, hostingBounds.height - contentBounds.height)
         let resolved = inset > 0 ? inset : 28
         guard abs(host.data.environment.value._sceneTitlebarHeight - resolved) > 0.5 else { return false }
         host.data.environment.value._sceneTitlebarHeight = resolved
@@ -895,7 +898,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         toolbarController = controller
         controller.update(
             entries,
-            windowWidth: Double(window.frame.width),
+            windowWidth: AtomicGraphics.CGRect(platformValue: window.frame).width,
             hasFullSizeContentView: window.styleMask.contains(.fullSizeContentView),
             attachTarget: window
         )
@@ -904,7 +907,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     open override func draw(_ dirtyRect: NSRect) {
         super.draw(dirtyRect)
-        if !renderPassFresh || needsLayout || presentedItems.isEmpty {
+        #if os(macOS)
+        let layoutIsPending = needsLayout
+        #else
+        let layoutIsPending = false
+        #endif
+        if !renderPassFresh || layoutIsPending || presentedItems.isEmpty {
             renderPass()
         }
         renderPassFresh = false
@@ -959,8 +967,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
                     cgContext.setLineWidth(width)
                     let radius = max(0, min(cornerRadius, min(itemRect.size.width, itemRect.size.height) / 2))
-                    cgContext.addPath(CGPath(roundedRect: itemRect, cornerWidth: radius, cornerHeight: radius, transform: nil))
-                    cgContext.strokePath()
+                    cgContext.strokePath(CGPath(roundedRect: itemRect, cornerWidth: radius, cornerHeight: radius))
                 case .strokeEllipse(let r, let g, let b, let a, let width):
                     cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
                     cgContext.setLineWidth(width)
@@ -987,8 +994,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     line.draw(in: cgContext, at: CGPoint(x: itemRect.origin.x, y: itemRect.origin.y))
                 case .image, .symbol:
                     cgContext.fill(itemRect)
-                case .linearGradient, .radialGradient:
+                case .linearGradient, .radialGradient, .conicGradient:
                     cgContext.fill(itemRect)
+                case .encodedImage, .control:
+                    // This legacy renderer has no image decoder or native control executor.
+                    break
                 case .hitRegion, .lifecycle, .beginClip, .beginMask, .beginBlend, .beginShadow, .beginBlur, .beginColorMatrix, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .beginTransform, .endEffect, .overlay:
                     break
                 case .layer(let opacity, _):

@@ -40,6 +40,18 @@ struct ScrollTargetBehaviorsTests {
         #expect(target.rect.origin.y == 400)
     }
 
+    @Test
+    func pagingUsesMutatedContainerSizeAndPreservesTargetMetrics() {
+        var context = ScrollTargetBehaviorContext(axes: [.horizontal])
+        context.containerSize.width = 80
+        context.velocity.dx = -3
+        var target = ScrollTarget(rect: CGRect(x: 129, y: 37, width: 30, height: 40),
+                                  velocity: context.velocity)
+        PagingScrollTargetBehavior().updateTarget(&target, context: context)
+        #expect(target.rect == CGRect(x: 160, y: 37, width: 30, height: 40))
+        #expect(target.velocity == CGVector(dx: -3, dy: 0))
+    }
+
     @Test("ViewAlignedScrollTargetBehavior limit behaviors")
     func testViewAlignedScrollTargetBehavior() {
         let auto = ViewAlignedScrollTargetBehavior.viewAligned

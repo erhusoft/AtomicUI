@@ -1,9 +1,5 @@
 import Foundation
-#if canImport(CoreGraphics)
-import CoreGraphics
-#elseif canImport(AtomicGraphics)
-import AtomicGraphics
-#endif
+import struct AtomicGraphics.CGAffineTransform
 import AtomicCore
 
 // MARK: - _GridUnsizedAxesModifier, _HoverRegionModifier, _HoverTableRowModifier
@@ -190,14 +186,19 @@ public struct _PickerValue: Sendable, Hashable {
 
 /// A projection effect transforming views with a 2D affine transform (`SwiftUI._ProjectionEffect`).
 public struct _ProjectionEffect: GeometryEffect, Sendable {
-    public var transform: CGAffineTransform
+    private var graphicsTransform: AtomicGraphics.CGAffineTransform
 
-    public init(transform: CGAffineTransform) {
-        self.transform = transform
+    public var transform: AtomicGraphics.CGAffineTransform.PlatformValue {
+        get { graphicsTransform.platformValue }
+        set { graphicsTransform = .init(platformValue: newValue) }
+    }
+
+    public init(transform: AtomicGraphics.CGAffineTransform.PlatformValue) {
+        graphicsTransform = .init(platformValue: transform)
     }
 
     public func effectValue(size: CGSize) -> ProjectionTransform {
-        ProjectionTransform()
+        ProjectionTransform(affine: graphicsTransform)
     }
 }
 

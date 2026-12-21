@@ -1,7 +1,7 @@
 #if os(macOS)
 import Foundation
-import CoreGraphics
-import ImageIO
+import class CoreGraphics.CGImage
+import enum AtomicGraphics.MacImageDecoder
 import AtomicKit
 @_spi(Host) import AtomicCore
 
@@ -15,30 +15,25 @@ func platformSymbol(named name: String, pointSize: Double, color: NSColor? = nil
     NSImage(systemSymbolName: name, pointSize: pointSize, color: color)
 }
 
-/// Decodes the images that arrive as bytes, turned the way their camera says, and keeps them for the next frames.
+/// Keeps decoded images available for later frames.
 enum DecodedImages {
-    private nonisolated(unsafe) static let cache = NSCache<NSData, CGImage>()
+    private nonisolated(unsafe) static let cache = NSCache<NSData, MacImageDecoder.DecodedImage>()
 
     static func image(for data: Data) -> CGImage? {
-        if let found = cache.object(forKey: data as NSData) { return found }
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil), let size = pixelSize(of: source),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                  kCGImageSourceCreateThumbnailFromImageAlways: true,
-                  kCGImageSourceCreateThumbnailWithTransform: true,
-                  kCGImageSourceThumbnailMaxPixelSize: max(size.width, size.height),
-              ] as CFDictionary) else { return nil }
-        cache.setObject(image, forKey: data as NSData, cost: image.bytesPerRow * image.height)
-        return image
+        decoded(for: data)?.image
     }
 
-    /// The pixels of the image as it is seen, or `nil` when the bytes are not an image.
-    static func pixelSize(of source: CGImageSource) -> (width: Int, height: Int)? {
-        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-              let width = properties[kCGImagePropertyPixelWidth] as? Int,
-              let height = properties[kCGImagePropertyPixelHeight] as? Int else { return nil }
-        // Orientations from 5 on lie on their side.
-        let isSideways = (properties[kCGImagePropertyOrientation] as? Int ?? 1) >= 5
-        return isSideways ? (height, width) : (width, height)
+    static func pixelSize(for data: Data) -> (width: Int, height: Int)? {
+        guard let decoded = decoded(for: data) else { return nil }
+        return (decoded.pixelWidth, decoded.pixelHeight)
+    }
+
+    private static func decoded(for data: Data) -> MacImageDecoder.DecodedImage? {
+        let key = data as NSData
+        if let found = cache.object(forKey: key) { return found }
+        guard let decoded = MacImageDecoder.decode(data) else { return nil }
+        cache.setObject(decoded, forKey: key, cost: decoded.image.bytesPerRow * decoded.image.height)
+        return decoded
     }
 }
 
