@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Actions, Drag/Drop Sessions, and EquatableView Tests")
+@MainActor
 struct ActionsAndDragDropSessionsTests {
 
     final class Box<T>: @unchecked Sendable {

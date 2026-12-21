@@ -17,7 +17,8 @@ private func texts(_ hosting: NSHostingView<some View>) -> [String] {
     }
 }
 
-@Suite(.serialized) struct GeometryReaderSizeTests {
+@Suite(.serialized) @MainActor
+ struct GeometryReaderSizeTests {
     @MainActor
     @Test func theProxyHasTheSizeTheReaderIsGiven() {
         let hosting = NSHostingView(rootView: GeometryReader { proxy in

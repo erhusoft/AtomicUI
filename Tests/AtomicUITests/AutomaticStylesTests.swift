@@ -3,6 +3,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("AutomaticStylesTests")
+@MainActor
 struct AutomaticStylesTests {
 
     @Test

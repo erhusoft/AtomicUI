@@ -9,6 +9,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("ButtonPropertiesAndGesturesTests")
+@MainActor
 struct ButtonPropertiesAndGesturesTests {
 
     @Test("ButtonRole equality and values")

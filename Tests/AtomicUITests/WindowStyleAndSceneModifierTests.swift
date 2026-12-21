@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("WindowStyle and SceneModifier Tests")
+@MainActor
 struct WindowStyleAndSceneModifierTests {
 
     @Test("WindowStyle protocol and built-in styles")

@@ -4,6 +4,7 @@ import AtomicCore
 import AtomicUI
 
 @Suite("AtomicUIDataFlowTests")
+@MainActor
 struct AtomicUIDataFlowTests {
     @Test
     @MainActor

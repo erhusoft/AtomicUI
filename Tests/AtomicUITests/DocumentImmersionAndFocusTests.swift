@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Document Immersion and Focus Tests")
+@MainActor
 struct DocumentImmersionAndFocusTests {
 
     // 1. FocusedValueKey & FocusedValues

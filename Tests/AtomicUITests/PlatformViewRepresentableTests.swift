@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Platform View Representable Tests")
+@MainActor
 struct PlatformViewRepresentableTests {
 
     // Mock platform types

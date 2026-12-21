@@ -4,7 +4,9 @@ import AppKit
 @_spi(Host) @testable import AtomicCore
 @_spi(Host) @testable import AtomicUI
 
-@Suite(.serialized) struct ClipAndShadowDrawingTests {
+@Suite(.serialized)
+@MainActor
+struct ClipAndShadowDrawingTests {
     /// The color at a point of a 100 by 100 rendering of the view, which is centred in it.
     @MainActor
     private func color<V: View>(of view: V, _ x: Int, _ y: Int, inWindow: Bool = false) throws -> NSColor {

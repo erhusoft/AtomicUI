@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Navigation and Transition Styles Tests")
+@MainActor
 struct NavigationAndTransitionStylesTests {
 
     // 1. NavigationSplitViewStyle

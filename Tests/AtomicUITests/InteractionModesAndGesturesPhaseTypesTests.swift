@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Interaction Modes and Gestures Phase Types Tests")
+@MainActor
 struct InteractionModesAndGesturesPhaseTypesTests {
 
     @Test("EditMode cases and isEditing property")

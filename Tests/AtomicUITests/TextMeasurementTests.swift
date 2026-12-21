@@ -4,7 +4,9 @@ import AppKit
 @_spi(Host) @testable import AtomicCore
 @_spi(Host) @testable import AtomicUI
 
-@Suite(.serialized) struct TextMeasurementTests {
+@Suite(.serialized)
+@MainActor
+struct TextMeasurementTests {
     @MainActor
     private func texts<V: View>(_ view: V) -> [(String, NSRect)] {
         let hosting = NSHostingView(rootView: view)

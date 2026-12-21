@@ -16,8 +16,9 @@ private func pixel(_ image: CGImage, _ x: Int, _ y: Int) -> (UInt8, UInt8, UInt8
     return (bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3])
 }
 
+@Suite(.serialized)
 @MainActor
-@Suite(.serialized) struct ImageRendererTests {
+struct ImageRendererTests {
     @Test func rendersAViewAtItsOwnSizeAndScale() throws {
         let renderer = ImageRenderer(content: HStack(spacing: 0) {
             red.frame(width: 20, height: 10)

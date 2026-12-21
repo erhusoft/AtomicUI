@@ -4,6 +4,7 @@ import Foundation
 @testable import AtomicUI
 
 @Suite("Internal Scroll, SplitView, Table, Toolbar, and Task Infrastructure Tests")
+@MainActor
 struct InternalScrollSplitToolbarTaskTests {
 
     @Test("Test _ScrollViewRoot, _ShadowView, _SizeFittingRoot, _SplitViewContainer")

@@ -3,6 +3,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("AtomicUIScenesAndControlsTests")
+@MainActor
 struct AtomicUIScenesAndControlsTests {
 
     struct TestApp: App {

@@ -3,6 +3,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("AccessibilityRotorAndFocusTests")
+@MainActor
 struct AccessibilityRotorAndFocusTests {
 
     @Test

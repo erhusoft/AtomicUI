@@ -4,6 +4,7 @@ import Foundation
 @testable import AtomicUI
 
 @Suite("Core Extensions and Trait Keys Batch 60 Tests")
+@MainActor
 struct CoreExtensionsAndTraitKeysBatch60Tests {
 
     @Test("Test Accessibility Rotor Content Extensions")

@@ -3,6 +3,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("AccessibilityModifiersTests")
+@MainActor
 struct AccessibilityModifiersTests {
     @Test
     func testAccessibilityAttachmentModifiersChaining() {

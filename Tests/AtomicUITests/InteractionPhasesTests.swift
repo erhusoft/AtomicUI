@@ -4,6 +4,7 @@ import Foundation
 @_spi(Host) @testable import AtomicCore
 
 @Suite("InteractionPhasesTests")
+@MainActor
 struct InteractionPhasesTests {
     @Test
     func testScenePhaseComparisonAndEnvironment() {

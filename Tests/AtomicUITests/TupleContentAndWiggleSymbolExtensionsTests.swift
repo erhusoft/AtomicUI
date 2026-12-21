@@ -4,6 +4,7 @@ import Foundation
 @testable import AtomicUI
 
 @Suite("Tuple Content, Wiggle Symbol Effect, and TypeSelect Traits Batch 64 Tests")
+@MainActor
 struct TupleContentAndWiggleSymbolExtensionsTests {
 
     @Test("Test Tuple Containers for Commands, Toolbar, Widget, and Scene")

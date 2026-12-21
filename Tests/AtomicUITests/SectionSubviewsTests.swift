@@ -1,8 +1,9 @@
 import Testing
 @testable import AtomicUI
 
+@Suite
 @MainActor
-@Suite struct SectionSubviewsTests {
+struct SectionSubviewsTests {
     @Test func sectionsSplitTheirHeaderContentAndFooter() {
         let content = TupleView((
             Text("Loose"),

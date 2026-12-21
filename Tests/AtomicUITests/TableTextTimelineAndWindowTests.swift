@@ -4,6 +4,7 @@ import Foundation
 import AtomicCore
 
 @Suite("Table Contents, Text, Timeline, Window, and ViewThatFits Tests")
+@MainActor
 struct TableTextTimelineAndWindowTests {
 
     @Test("TableForEachContent, TableHeaderRowContent, TableOutlineGroupContent")

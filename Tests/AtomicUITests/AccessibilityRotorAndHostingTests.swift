@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("AccessibilityRotorContent, NSHosting, and Test Protocols Tests")
+@MainActor
 struct AccessibilityRotorAndHostingTests {
 
     // 1. AccessibilityRotorContent

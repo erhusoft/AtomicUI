@@ -4,7 +4,9 @@ import AppKit
 @_spi(Host) @testable import AtomicCore
 @_spi(Host) @testable import AtomicUI
 
-@Suite(.serialized) struct ImageDrawingTests {
+@Suite(.serialized)
+@MainActor
+struct ImageDrawingTests {
     /// The colors found in a 100 by 100 rendering of the view.
     @MainActor
     private func pixels<V: View>(_ view: V) throws -> [NSColor] {

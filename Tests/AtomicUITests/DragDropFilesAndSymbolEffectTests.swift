@@ -133,7 +133,8 @@ private final class Delegate: DropDelegate {
 }
 
 @MainActor
-@Suite(.serialized) struct DragAndDropTests {
+@Suite(.serialized)
+struct DragAndDropTests {
     @Test func aDraggableValueDropsOnADestinationForItsType() {
         let view = Mounted(Cards())
         view.drag([(10, 10), (10, 30), (20, 60)], releasing: false)
@@ -247,7 +248,8 @@ private struct ImporterModifier: ViewModifier {
 }
 
 @MainActor
-@Suite(.serialized) struct FilePanelTests {
+@Suite(.serialized)
+struct FilePanelTests {
     @Test func fileImporterOpensAPanelAndHandsBackTheChosenFile() async {
         var requests: [FilePanel.Request] = []
         FilePanel.present = { requests.append($0) }
@@ -330,7 +332,8 @@ private func opacity(of view: Mounted<some View>) -> Double? {
 }
 
 @MainActor
-@Suite(.serialized) struct SymbolEffectTests {
+@Suite(.serialized)
+struct SymbolEffectTests {
     @Test func effectsAndOptionsAreReadFromSymbols() {
         #expect(SymbolEffectSettings(.repeat(3)).repeatCount == 3)
         #expect(SymbolEffectSettings(.nonRepeating).repeatCount == 1)

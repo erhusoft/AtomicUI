@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Accessibility Quick Actions and Control Widgets Tests")
+@MainActor
 struct AccessibilityQuickActionsAndControlWidgetsTests {
 
     // 1. AccessibilityQuickActionStyles

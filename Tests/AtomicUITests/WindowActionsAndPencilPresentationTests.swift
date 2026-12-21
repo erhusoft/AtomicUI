@@ -11,6 +11,7 @@ private final class Box<T>: @unchecked Sendable {
 }
 
 @Suite("Window Actions, Outlines, Pencil, and Presentation Types Tests")
+@MainActor
 struct WindowActionsAndPencilPresentationTests {
 
     @Test("OpenSettingsAction, OpenWindowAction, PushWindowAction, and RefreshAction")

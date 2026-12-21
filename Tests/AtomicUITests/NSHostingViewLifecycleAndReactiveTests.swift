@@ -10,6 +10,7 @@ import AppKit
 #endif
 
 @Suite("NSHostingViewLifecycleAndReactiveTests")
+@MainActor
 struct NSHostingViewLifecycleAndReactiveTests {
 
     struct CounterView: View {

@@ -81,7 +81,8 @@ private struct Mounted {
     }
 }
 
-@Suite(.serialized) struct FocusAndSubmitTests {
+@Suite(.serialized) @MainActor
+ struct FocusAndSubmitTests {
     @MainActor
     @Test func tabReturnAndFocusStateWorkWithRealKeys() {
         let log = Log()

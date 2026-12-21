@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Automatic Styles Extended Tests")
+@MainActor
 struct AutomaticStylesExtendedTests {
 
     @Test("AutomaticFormStyle creation")

@@ -3,7 +3,9 @@ import AtomicGraph
 @_spi(Host) @testable import AtomicCore
 @testable import AtomicUI
 
-@Suite(.serialized) struct TextFieldLayoutTests {
+@Suite(.serialized)
+@MainActor
+struct TextFieldLayoutTests {
     @Test func aTextFieldTakesTheProposedWidth() {
         let host = GraphHost(sharedGraph: Graph())
         var outputs: ViewOutputs?

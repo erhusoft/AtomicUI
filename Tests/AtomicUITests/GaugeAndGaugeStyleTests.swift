@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Gauge and Gauge Style Configuration Tests")
+@MainActor
 struct GaugeAndGaugeStyleTests {
 
     @Test("GaugeStyleConfiguration and DefaultGaugeStyle")

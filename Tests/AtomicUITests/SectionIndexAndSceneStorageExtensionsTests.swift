@@ -4,6 +4,7 @@ import Foundation
 @testable import AtomicUI
 
 @Suite("Section Index, SceneStorage, and Tab Customization Batch 63 Tests")
+@MainActor
 struct SectionIndexAndSceneStorageExtensionsTests {
 
     @Test("Test SceneStorageTransformBox")

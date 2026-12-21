@@ -7,6 +7,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Document and FileDocument Protocols Tests")
+@MainActor
 struct DocumentProtocolsTests {
 
     struct PlainTextDoc: FileDocument {

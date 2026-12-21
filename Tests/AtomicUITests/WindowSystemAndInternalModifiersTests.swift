@@ -4,6 +4,7 @@ import Foundation
 import AtomicCore
 
 @Suite("Window System, Internal Modifiers, and Accessibility Rotor Types Tests")
+@MainActor
 struct WindowSystemAndInternalModifiersTests {
 
     @Test("WindowLayoutRoot, WindowLevel, WindowManagerRole, WindowProxy")

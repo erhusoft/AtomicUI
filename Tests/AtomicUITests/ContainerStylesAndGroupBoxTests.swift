@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Container Styles and GroupBox Tests")
+@MainActor
 struct ContainerStylesAndGroupBoxTests {
 
     // 1. LabelStyle and built-ins

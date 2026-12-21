@@ -4,6 +4,7 @@ import Foundation
 @testable import AtomicUI
 
 @Suite("Command Content, Expansion State, and Nested Collections Batch 61 Tests")
+@MainActor
 struct CommandContentAndExpansionExtensionsTests {
 
     @Test("Test ExpansionState Enum")

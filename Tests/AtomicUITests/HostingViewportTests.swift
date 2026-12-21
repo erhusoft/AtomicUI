@@ -4,7 +4,9 @@ import AppKit
 @_spi(Host) @testable import AtomicCore
 @_spi(Host) @testable import AtomicUI
 
-@Suite(.serialized) struct HostingViewportTests {
+@Suite(.serialized)
+@MainActor
+struct HostingViewportTests {
     @MainActor
     @Test func theDrawingFollowsTheSizeOfTheHostingView() throws {
         let hosting = NSHostingView(rootView: HStack { Text("a"); Spacer(); Text("b") })

@@ -5,6 +5,7 @@ import AtomicGraph
 import AtomicUI
 
 @Suite("AtomicUIRealUIPerformanceTests")
+@MainActor
 struct AtomicUIRealUIPerformanceTests {
 
     @MainActor

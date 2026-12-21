@@ -18,7 +18,8 @@ private struct Loading: View {
     }
 }
 
-@Suite(.serialized) struct LifecycleHostingTests {
+@Suite(.serialized) @MainActor
+ struct LifecycleHostingTests {
     /// Nothing asks for a redraw here: what the task writes has to reach the screen by itself.
     @MainActor
     @Test(.timeLimit(.minutes(1))) func whatATaskWritesIsDrawn() async throws {

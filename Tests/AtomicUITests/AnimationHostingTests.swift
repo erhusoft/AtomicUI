@@ -41,7 +41,8 @@ private struct Vanishing: View {
     }
 }
 
-@Suite(.serialized) struct AnimationHostingTests {
+@Suite(.serialized) @MainActor
+ struct AnimationHostingTests {
     @MainActor
     @Test func theWindowDrawsTheStepsInBetween() {
         let probe = Probe()

@@ -4,6 +4,7 @@ import Foundation
 import AtomicCore
 
 @Suite("Feedback, Gestures, Tabs, Tables, and Share Types Tests")
+@MainActor
 struct FeedbackTabsTablesAndShareTests {
 
     @Test("SelectionShapeStyle and SensoryFeedback")

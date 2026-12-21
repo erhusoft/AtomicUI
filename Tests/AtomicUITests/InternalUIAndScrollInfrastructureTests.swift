@@ -4,6 +4,7 @@ import Foundation
 import AtomicCore
 
 @Suite("Internal UI Modifiers, Effects, Layouts, and Scroll Infrastructure Tests")
+@MainActor
 struct InternalUIAndScrollInfrastructureTests {
 
     @Test

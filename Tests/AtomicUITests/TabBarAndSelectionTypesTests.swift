@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("TabBarAndSelectionTypesTests")
+@MainActor
 struct TabBarAndSelectionTypesTests {
 
     @Test("TabBarPlacement values and hashing")

@@ -7,6 +7,7 @@ import AppKit
 #endif
 
 @Suite("Limited Availability and AppKit Extensions Batch 62 Tests")
+@MainActor
 struct LimitedAvailabilityAndAppKitExtensionsTests {
 
     struct RowItem: Identifiable, Sendable {

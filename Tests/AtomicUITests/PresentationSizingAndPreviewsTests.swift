@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Presentation Sizing and Previews Tests")
+@MainActor
 struct PresentationSizingAndPreviewsTests {
 
     // 1. PresentationSizing implementations

@@ -8,6 +8,7 @@ import AppKit
 #endif
 
 @Suite("AtomicUINavigationTests")
+@MainActor
 struct AtomicUINavigationTests {
     @Test
     @MainActor

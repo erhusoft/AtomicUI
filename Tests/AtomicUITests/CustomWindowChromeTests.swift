@@ -3,6 +3,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("CustomWindowChromeTests")
+@MainActor
 struct CustomWindowChromeTests {
 
     @Test

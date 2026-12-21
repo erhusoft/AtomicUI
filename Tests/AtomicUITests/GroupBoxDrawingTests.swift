@@ -32,7 +32,8 @@ private struct Bracketed: GroupBoxStyle {
     }
 }
 
-@Suite(.serialized) struct GroupBoxDrawingTests {
+@Suite(.serialized) @MainActor
+ struct GroupBoxDrawingTests {
     @MainActor
     @Test func theContentSitsInARoundedBoxBelowTheLabel() {
         let all = items(GroupBox("Ajustes") { Text("dentro") }.frame(width: 200))

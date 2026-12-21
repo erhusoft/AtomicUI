@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("TableRowContent and Scrollable Providers Tests")
+@MainActor
 struct TableRowContentAndScrollableTests {
 
     struct Person: Identifiable {

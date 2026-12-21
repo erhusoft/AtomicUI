@@ -14,6 +14,7 @@ extension FocusedValues {
 }
 
 @Suite("Focused, Data and Gauge Controls Tests")
+@MainActor
 struct FocusedAndDataControlsTests {
 
     @Test("Gauge initializes and evaluates body")

@@ -75,7 +75,8 @@ private struct Window<Content: View> {
     }
 }
 
-@Suite(.serialized) struct ClickTests {
+@Suite(.serialized) @MainActor
+ struct ClickTests {
     @MainActor
     @Test func eachButtonRunsItsOwnAction() throws {
         let log = Log()
@@ -137,7 +138,8 @@ private extension Window {
     }
 }
 
-@Suite(.serialized) struct TypingTests {
+@Suite(.serialized) @MainActor
+ struct TypingTests {
     @MainActor
     @Test func keysWriteIntoTheClickedTextField() throws {
         let window = Window(Form())

@@ -7,6 +7,7 @@ final class DismissBox: @unchecked Sendable {
 }
 
 @Suite("AtomicUIPresentationTests")
+@MainActor
 struct AtomicUIPresentationTests {
     @Test
     func testAlertInitialization() {

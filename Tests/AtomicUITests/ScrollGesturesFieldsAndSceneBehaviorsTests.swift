@@ -11,6 +11,7 @@ private final class Box<T>: @unchecked Sendable {
 }
 
 @Suite("Scroll, Gestures, Fields, and Scene Behaviors Tests")
+@MainActor
 struct ScrollGesturesFieldsAndSceneBehaviorsTests {
 
     @Test("RenameAction, RenameButton, and ResetFocusAction")

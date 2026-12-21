@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Table and Data Views Tests")
+@MainActor
 struct TableAndDataViewsTests {
 
     struct Person: Identifiable, Hashable {

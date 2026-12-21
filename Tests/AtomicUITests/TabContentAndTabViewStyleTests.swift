@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("TabContent and TabViewStyle Tests")
+@MainActor
 struct TabContentAndTabViewStyleTests {
 
     // 1. TabViewStyle implementations

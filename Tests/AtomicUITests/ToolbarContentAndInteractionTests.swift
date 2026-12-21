@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Toolbar Content and Interaction Tests")
+@MainActor
 struct ToolbarContentAndInteractionTests {
 
     // 1. ToolbarContent Protocol & ToolbarContentBuilder

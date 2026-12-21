@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Default Labels and Placements Tests")
+@MainActor
 struct DefaultLabelsAndPlacementsTests {
 
     @Test("Default Label structs and views")

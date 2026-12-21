@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Commands System Tests")
+@MainActor
 struct CommandsSystemTests {
 
     // 1. CommandGroupPlacement

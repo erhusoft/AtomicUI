@@ -40,7 +40,8 @@ private func isSegmentGray(_ item: DisplayListItem) -> Bool {
     }
 }
 
-@Suite(.serialized) struct IndeterminateProgressTests {
+@Suite(.serialized) @MainActor
+ struct IndeterminateProgressTests {
     /// Nothing asks for a redraw: the spinner has to turn by itself.
     @MainActor
     @Test(.timeLimit(.minutes(1))) func theDefaultIndeterminateProgressIsATurningSpinner() async throws {

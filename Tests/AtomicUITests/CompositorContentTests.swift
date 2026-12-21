@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("CompositorContent and ImmersiveSpaceContent Tests")
+@MainActor
 struct CompositorContentTests {
 
     struct MyCompositorContent: CompositorContent {

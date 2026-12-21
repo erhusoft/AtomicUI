@@ -3,6 +3,7 @@ import AtomicCore
 import AtomicUI
 
 @Suite("AtomicUITextEditorTests")
+@MainActor
 struct AtomicUITextEditorTests {
     @Test
     @MainActor

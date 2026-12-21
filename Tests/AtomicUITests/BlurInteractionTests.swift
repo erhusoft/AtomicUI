@@ -15,7 +15,8 @@ private struct Blurred: View {
     }
 }
 
-@Suite(.serialized) struct BlurInteractionTests {
+@Suite(.serialized) @MainActor
+ struct BlurInteractionTests {
     @MainActor
     @Test func clicksReachViewsInsideAndAfterABlur() throws {
         let taps = Taps()

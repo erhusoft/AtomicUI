@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("PrimitiveButtonStyle, SliderTicks, and PreviewProvider Tests")
+@MainActor
 struct PrimitiveButtonAndSliderTicksTests {
 
     // 1. PrimitiveButtonStyle & PrimitiveButtonStyleConfiguration

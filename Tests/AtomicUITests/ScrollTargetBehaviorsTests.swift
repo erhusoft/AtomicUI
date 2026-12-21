@@ -9,6 +9,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("ScrollTargetBehaviorsTests")
+@MainActor
 struct ScrollTargetBehaviorsTests {
 
     @Test("ScrollTargetBehaviorProperties equality")

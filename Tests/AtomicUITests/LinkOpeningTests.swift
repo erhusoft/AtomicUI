@@ -11,7 +11,8 @@ private final class Opened: @unchecked Sendable {
 
 private let apple = URL(string: "https://www.apple.com")!
 
-@Suite(.serialized) struct LinkOpeningTests {
+@Suite(.serialized) @MainActor
+ struct LinkOpeningTests {
     @MainActor
     private func withSystemOpener(_ opened: Opened, _ body: () throws -> Void) rethrows {
         let saved = _SystemURLOpener.open

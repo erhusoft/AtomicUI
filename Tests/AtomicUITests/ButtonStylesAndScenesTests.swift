@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Button Styles, Circular Gauge, and Window Placement Tests")
+@MainActor
 struct ButtonStylesAndScenesTests {
 
     @Test("AccessoryBar and Card Button styles")

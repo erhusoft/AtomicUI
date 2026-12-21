@@ -4,6 +4,7 @@ import Foundation
 import AtomicCore
 
 @Suite("Navigation, Links, Shortcuts, and Gesture Types Tests")
+@MainActor
 struct NavigationShortcutsAndGesturesTests {
 
     @Test("KeyPress and KeyboardShortcut")

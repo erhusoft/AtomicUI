@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Widget and WidgetBundle Protocols Tests")
+@MainActor
 struct WidgetProtocolsTests {
 
     struct MySingleWidget: Widget {

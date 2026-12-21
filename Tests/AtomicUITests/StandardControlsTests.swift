@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Standard Controls Tests: ColorPicker, ControlGroup, DisclosureGroup, and ContentUnavailableView")
+@MainActor
 struct StandardControlsTests {
 
     @Test("ColorPicker initialization and body")

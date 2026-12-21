@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("List, Menu, and MenuBarExtra Styles Tests")
+@MainActor
 struct ListAndMenuStylesTests {
 
     // 1. ListStyle implementations

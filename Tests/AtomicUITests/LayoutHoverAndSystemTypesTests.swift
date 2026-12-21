@@ -3,6 +3,7 @@ import Testing
 import AtomicCore
 
 @Suite("Layout, Hover, Immersion and System Types Tests")
+@MainActor
 struct LayoutHoverAndSystemTypesTests {
 
     @Test("AttributedTextSelection range and properties")

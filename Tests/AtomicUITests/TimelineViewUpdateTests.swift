@@ -18,7 +18,8 @@ private func texts(_ hosting: NSHostingView<some View>) -> [String] {
     }
 }
 
-@Suite(.serialized) struct TimelineViewUpdateTests {
+@Suite(.serialized) @MainActor
+ struct TimelineViewUpdateTests {
     @Test func aPeriodicScheduleStartsAtItsLastDateBeforeTheStart() {
         let start = Date(timeIntervalSinceReferenceDate: 1000)
         let schedule = PeriodicTimelineSchedule(from: start, by: 10)

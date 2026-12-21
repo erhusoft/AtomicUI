@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("Window And Interaction Types Tests")
+@MainActor
 struct WindowAndInteractionTypesTests {
 
     @Test("FrameResizeDirection cases and raw values")

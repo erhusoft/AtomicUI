@@ -4,6 +4,7 @@ import AtomicCore
 @testable import AtomicUI
 
 @Suite("DatePicker and DatePickerStyles Tests")
+@MainActor
 struct DatePickerAndDatePickerStylesTests {
 
     // 1. DatePickerComponents

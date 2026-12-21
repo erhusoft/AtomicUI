@@ -7,6 +7,7 @@ import AppKit
 #endif
 
 @Suite("AtomicUIAsyncImageTests")
+@MainActor
 struct AtomicUIAsyncImageTests {
     @Test
     @MainActor

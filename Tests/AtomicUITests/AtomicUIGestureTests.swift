@@ -2,6 +2,7 @@ import Testing
 import AtomicUI
 
 @Suite("AtomicUIGestureTests")
+@MainActor
 struct AtomicUIGestureTests {
     @Test
     func testDragGestureDefaultsAndValue() {
