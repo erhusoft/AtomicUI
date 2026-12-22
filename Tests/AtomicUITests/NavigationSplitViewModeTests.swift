@@ -52,8 +52,8 @@ private struct EmbeddedThreeColumn: View {
         let window = scene.makeNativeWindow()
         #expect(window.styleMask.contains(.fullSizeContentView))
         #expect(window.titlebarAppearsTransparent)
-        // As in SwiftUI: the title shows over the sidebar, and the toolbar style stays automatic.
-        #expect(window.titleVisibility == .visible)
+        // The title stays hidden so it does not cover the sidebar's toggle button; the toolbar style stays automatic.
+        #expect(window.titleVisibility == .hidden)
         #expect(window.toolbarStyle == .automatic)
     }
 
