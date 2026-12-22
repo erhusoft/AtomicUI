@@ -263,12 +263,17 @@ extension View {
 
 private struct AttachedPopover<Panel: View>: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\._isInToolbar) private var isInToolbar
     let isPresented: Binding<Bool>
     let anchor: PopoverAttachmentAnchor
     let edge: Edge?
     let panel: () -> Panel
 
-    func body(content: Content) -> some View {
+    @ViewBuilder func body(content: Content) -> some View {
+        if isInToolbar {
+            // A toolbar item's view is too small to draw the panel over it: the system popover takes over there.
+            content.modifier(_ToolbarPopover(isPresented: isPresented, panel: panel))
+        }
         nonisolated(unsafe) let presented = isPresented
         let dismiss = { isPresented.wrappedValue = false }
         let isDark = colorScheme == .dark
@@ -277,7 +282,7 @@ private struct AttachedPopover<Panel: View>: ViewModifier {
             .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
             .padding(12)
             ._onPress {} : nil
-        return content._anchoredWindowOverlay(
+        content._anchoredWindowOverlay(
             panel: popup,
             backdrop: Color.clear._barrier(cancel: dismiss, perform: dismiss),
             position: { frame, size, area in
