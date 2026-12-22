@@ -15,7 +15,7 @@ private struct PositionedPopover: View {
 
     var body: some View {
         Button("Open") { isPresented = true }
-            .popover(isPresented: $isPresented, attachmentAnchor: .point(LayoutPoint(x: 0.5, y: 1)), arrowEdge: .top) {
+            ._anchoredPopover(isPresented: $isPresented, attachmentAnchor: .point(LayoutPoint(x: 0.5, y: 1)), arrowEdge: .top) {
                 Text("Details")
             }
             .frame(width: 300, height: 240, alignment: .topLeading)
@@ -76,7 +76,7 @@ private struct PositionedPopover: View {
         #expect(regular.paint == regular.press)
     }
 
-    @Test func popoverAttachesToItsSourceAndDismissesOnAnOutsideClick() throws {
+    @Test func drawnPopoverAttachesToItsSourceAndDismissesOnAnOutsideClick() throws {
         let screen = Screen(PositionedPopover(), width: 340, height: 280)
         #expect(!screen.strings.contains("Details"))
         try screen.click("Open")

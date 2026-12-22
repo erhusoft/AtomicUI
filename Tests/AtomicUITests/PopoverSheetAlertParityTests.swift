@@ -14,7 +14,7 @@ private struct EdgePopover: View {
             HStack {
                 if !alignLeading { Spacer() }
                 Button("Anchor") {}
-                    .popover(isPresented: .constant(true), arrowEdge: edge) {
+                    ._anchoredPopover(isPresented: .constant(true), arrowEdge: edge) {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Popover Title").font(.headline)
                             Text("Details inside popover")
@@ -68,7 +68,8 @@ private struct StyledAlert: View {
         }
     }
 
-    @Test func popoverDrawsCalloutArrowBorderAndShadow() throws {
+    // The popover a control draws over the window; the public one is the system's on macOS (SystemPopoverTests).
+    @Test func drawnPopoverDrawsCalloutArrowBorderAndShadow() throws {
         let screen = Screen(EdgePopover(edge: .top, alignLeading: false), width: 340, height: 240)
         let paths = calloutPaths(in: screen)
         let fill = try #require(paths.first { $0.description == "popover-callout" && !$0.isStroke })
@@ -91,7 +92,7 @@ private struct StyledAlert: View {
         #expect(minY < title.y - 10)
     }
 
-    @Test func popoverSupportsAllFourArrowEdges() throws {
+    @Test func drawnPopoverSupportsAllFourArrowEdges() throws {
         for edge: Edge in [.top, .bottom, .leading, .trailing] {
             let screen = Screen(EdgePopover(edge: edge, alignLeading: false), width: 420, height: 320)
             let paths = calloutPaths(in: screen)
@@ -101,7 +102,7 @@ private struct StyledAlert: View {
         }
     }
 
-    @Test func clampedPopoverKeepsArrowPointingAtAnchor() throws {
+    @Test func drawnClampedPopoverKeepsArrowPointingAtAnchor() throws {
         let screen = Screen(EdgePopover(edge: .top, alignLeading: true), width: 340, height: 240)
         let anchor = try #require(screen.texts.first { $0.string == "Anchor" })
         let fill = try #require(calloutPaths(in: screen).first { $0.description == "popover-callout" })

@@ -227,6 +227,17 @@ extension View {
         modifier(AttachedPopover(isPresented: isPresented, anchor: attachmentAnchor, edge: arrowEdge, panel: content))
     }
 
+    /// Presents a panel drawn over the window, attached to this view: for the panels of controls that share their
+    /// state and environment with the view, where the system popover would host them apart.
+    func _anchoredPopover<Content: View>(
+        isPresented: Binding<Bool>,
+        attachmentAnchor: PopoverAttachmentAnchor = .rect(.zero),
+        arrowEdge: Edge? = nil,
+        @ViewBuilder content: @escaping () -> Content
+    ) -> some View {
+        modifier(AttachedPopover(isPresented: isPresented, anchor: attachmentAnchor, edge: arrowEdge, panel: content, drawn: true))
+    }
+
     /// Presents an attached panel for the current item.
     public func popover<Item: Identifiable, Content: View>(
         item: Binding<Item?>,
@@ -263,26 +274,36 @@ extension View {
 
 private struct AttachedPopover<Panel: View>: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\._isInToolbar) private var isInToolbar
     let isPresented: Binding<Bool>
     let anchor: PopoverAttachmentAnchor
     let edge: Edge?
     let panel: () -> Panel
+    var drawn = false
 
     @ViewBuilder func body(content: Content) -> some View {
-        if isInToolbar {
-            // A toolbar item's view is too small to draw the panel over it: the system popover takes over there.
-            content.modifier(_ToolbarPopover(isPresented: isPresented, panel: panel))
+        let isDark = colorScheme == .dark
+        #if os(macOS)
+        if !drawn {
+            // The system popover: attached with its arrow, past the window's edges, closed by a press anywhere else.
+            content.modifier(_SystemPopover(isPresented: isPresented, panel: panel, anchor: anchor, edge: edge, isDark: isDark))
+        } else {
+            drawnPanel(isDark, content: content)
         }
+        #else
+        drawnPanel(isDark, content: content)
+        #endif
+    }
+
+    /// The panel drawn over the window, under a barrier that dismisses it when pressed.
+    private func drawnPanel(_ isDark: Bool, content: Content) -> some View {
         nonisolated(unsafe) let presented = isPresented
         let dismiss = { isPresented.wrappedValue = false }
-        let isDark = colorScheme == .dark
         let popup = isPresented.wrappedValue ? panel()
             .environment(\._isSceneRoot, false)
             .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
             .padding(12)
             ._onPress {} : nil
-        content._anchoredWindowOverlay(
+        return content._anchoredWindowOverlay(
             panel: popup,
             backdrop: Color.clear._barrier(cancel: dismiss, perform: dismiss),
             position: { frame, size, area in

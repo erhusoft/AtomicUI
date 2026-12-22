@@ -247,7 +247,7 @@ public struct DatePicker<Label: View>: View {
                             }
                             .buttonStyle(.plain)
                             ._controlHoverHighlight()
-                            .popover(isPresented: showsCalendar) {
+                            ._anchoredPopover(isPresented: showsCalendar) {
                                 _DatePickerCalendar(selection: selection, bounds: bounds) {
                                     showsCalendar.wrappedValue = false
                                 }
@@ -262,7 +262,7 @@ public struct DatePicker<Label: View>: View {
                             }
                             .buttonStyle(.plain)
                             ._controlHoverHighlight()
-                            .popover(isPresented: showsTime) {
+                            ._anchoredPopover(isPresented: showsTime) {
                                 _DatePickerTime(selection: selection, bounds: bounds)
                             }
                         }
@@ -292,7 +292,7 @@ public struct DatePicker<Label: View>: View {
                 Spacer(minLength: 8)
                 if displayedComponents.contains(.date) {
                     Button(date.formatted(date: .numeric, time: .omitted)) { showsCalendar.wrappedValue = true }
-                        .popover(isPresented: showsCalendar) {
+                        ._anchoredPopover(isPresented: showsCalendar) {
                             _DatePickerCalendar(selection: selection, bounds: bounds) {
                                 showsCalendar.wrappedValue = false
                             }
@@ -300,7 +300,7 @@ public struct DatePicker<Label: View>: View {
                 }
                 if displayedComponents.contains(.hourAndMinute) {
                     Button(date.formatted(date: .omitted, time: .shortened)) { showsTime.wrappedValue = true }
-                        .popover(isPresented: showsTime) {
+                        ._anchoredPopover(isPresented: showsTime) {
                             _DatePickerTime(selection: selection, bounds: bounds)
                         }
                 }

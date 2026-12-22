@@ -86,7 +86,7 @@ public struct ColorPicker<Label: View>: View {
                     .frame(width: 44, height: 23)
                 }
                 .buttonStyle(.plain)
-                .popover(isPresented: showsPanel) {
+                ._anchoredPopover(isPresented: showsPanel) {
                     _ColorPickerPanel(selection: selection, supportsOpacity: supportsOpacity)
                 }
             }
