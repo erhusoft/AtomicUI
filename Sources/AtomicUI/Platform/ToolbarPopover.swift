@@ -6,6 +6,11 @@ import AppKit
 /// The panel a view draws over its window cannot leave the toolbar item that hosts the view, which is a few points
 /// wide, and its click barrier does not reach beyond that item. The system popover attaches to the item with its
 /// arrow, goes past the window's edges and closes when the pointer is pressed anywhere else, as SwiftUI's does.
+private enum _ToolbarPopoverMetrics {
+    /// The width SwiftUI gives a popover whose content does not size itself.
+    static let defaultWidth = 300.0
+}
+
 struct _ToolbarPopover<Panel: View>: ViewModifier {
     @MainActor final class Coordinator: NSObject, AppKit.NSPopoverDelegate {
         let anchor = AnchorView()
@@ -51,7 +56,7 @@ struct _ToolbarPopover<Panel: View>: ViewModifier {
             var size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
             // A scroll view measures next to nothing without a size proposed to it, as its content is what sizes it.
             if size.width < 120 || size.height < 60 {
-                size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: Self.defaultWidth, height: nil))
+                size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: _ToolbarPopoverMetrics.defaultWidth, height: nil))
             }
             let height = max(80, ceil(size.height))
             let width = max(180, ceil(size.width))
@@ -87,9 +92,6 @@ struct _ToolbarPopover<Panel: View>: ViewModifier {
             }
         }
     }
-
-    /// The width SwiftUI gives a popover whose content does not size itself.
-    private static let defaultWidth = 300.0
 
     let isPresented: Binding<Bool>
     let panel: () -> Panel
