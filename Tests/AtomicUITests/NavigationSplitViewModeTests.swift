@@ -52,9 +52,8 @@ private struct EmbeddedThreeColumn: View {
         let window = scene.makeNativeWindow()
         #expect(window.styleMask.contains(.fullSizeContentView))
         #expect(window.titlebarAppearsTransparent)
-        // The title stays hidden so it does not cover the sidebar's toggle button; the toolbar style stays automatic.
         #expect(window.titleVisibility == .hidden)
-        #expect(window.toolbarStyle == .automatic)
+        #expect(window.toolbarStyle == .unified)
     }
 
     @Test func embeddedSplitViewDoesNotAddTitlebarOffsetOrPhantomColumn() throws {
@@ -144,15 +143,8 @@ private struct EmbeddedThreeColumn: View {
             }
         }
         let toolbarWindow = toolbarSplit.makeNativeWindow()
-        // The window keeps the automatic style, whose height follows the window's width.
-        #expect(toolbarWindow.toolbarStyle == .automatic)
-        let automaticInset = Double(toolbarWindow.contentView!.bounds.height - toolbarWindow.contentLayoutRect.height)
-        #expect(automaticInset > expectedPlainInset)
-
-        toolbarWindow.toolbarStyle = .unified
-        toolbarWindow.contentView?.layout()
         let unifiedInset = Double(toolbarWindow.contentView!.bounds.height - toolbarWindow.contentLayoutRect.height)
-        #expect(unifiedInset >= automaticInset)
+        #expect(unifiedInset > expectedPlainInset)
 
         toolbarWindow.toolbarStyle = .unifiedCompact
         toolbarWindow.contentView?.layout()
