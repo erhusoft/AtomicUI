@@ -70,6 +70,27 @@ private struct Mounted<V: View> {
 
 private let upArrow = "\u{f700}"
 
+private struct FocusedLater: View {
+    let atOnce: Bool
+    @State var count = 0
+    @FocusState var focused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            red.frame(width: 100, height: 30)
+                .focusable()
+                .focused($focused)
+                .onKeyPress(.upArrow) {
+                    count += 1
+                    return .handled
+                }
+            Button("focus") { focused = true }
+            Text("count \(count)")
+        }
+        .onAppear { if atOnce { focused = true } }
+    }
+}
+
 private struct Arrows: View {
     @State var count = 0
     @State var released = "none"
@@ -97,6 +118,21 @@ private struct Arrows: View {
 }
 
 @MainActor @Suite(.serialized) struct OnKeyPressTests {
+    /// A view that gets the focus from its state hears the keys of the window without having been clicked.
+    @Test func theFocusBringsTheKeysOfTheWindow() throws {
+        let screen = Mounted(FocusedLater(atOnce: true))
+        #expect(screen.window.firstResponder === screen.hosting)
+        screen.window.sendEvent(try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: screen.window.windowNumber,
+            context: nil, characters: upArrow, charactersIgnoringModifiers: upArrow, isARepeat: false, keyCode: 126)))
+        screen.hosting.layout()
+        #expect(screen.text("count") == "count 1")
+
+        // Nothing asked for the focus: the keyboard stays where it was.
+        let idle = Mounted(FocusedLater(atOnce: false))
+        #expect(idle.window.firstResponder !== idle.hosting)
+    }
+
     @Test func aFocusedViewHearsTheKeysItAsksFor() {
         let view = Mounted(Arrows())
         view.key(upArrow, code: 126)

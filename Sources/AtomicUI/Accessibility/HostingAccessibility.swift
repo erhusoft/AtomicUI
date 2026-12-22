@@ -109,9 +109,11 @@ import Accessibility
             }
             element.setChart(details.chart)
             element.setAccessibilityParent(host)
-            let frame = host.convert(record.rect, to: nil)
-            element.setAccessibilityFrame(host.window?.convertToScreen(frame) ?? frame)
-            element.setAccessibilityFrameInParentSpace(record.rect)
+            // Accessibility measures from the bottom, and the views from the top. In the space of the parent, the
+            // frame stays right when the window moves.
+            var frame = record.rect
+            if host.isFlipped { frame.origin.y = host.bounds.height - frame.maxY }
+            element.setAccessibilityFrameInParentSpace(frame)
             element.activate = record.action.map { action in
                 { guard action() else { return false }; didActivate(); return true }
             }

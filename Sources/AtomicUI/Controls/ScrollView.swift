@@ -49,8 +49,8 @@ public struct ScrollView<Content: View>: View {
             }
         }
         return stacked.environment(\._scrollPositionRequest, nil).environment(\._scrollGeometryObservers, [])
-            ._scrollable(axes, showsIndicators: showsIndicators, offset: offset, isDisabled: !isScrollEnabled,
-                         indicatorAxes: indicatorAxes, settle: settle) { offset = $0 }
+            ._scrollable(axes, showsIndicators: showsIndicators, position: $offset, isDisabled: !isScrollEnabled,
+                         indicatorAxes: indicatorAxes, settle: settle)
     }
 
     /// Several views side by side are laid out along the axis that scrolls.

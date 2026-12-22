@@ -244,10 +244,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
               let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) else {
             return
         }
+        animator.waits = host.isScrolling
         presentedItems = animator.items(
             for: displayList.items, transaction: host.takeChangeTransaction(), at: animationClock())
+        if !animator.isAnimating, host.stopDrawingHiddenViews(at: Time(seconds: 0)),
+           let list = host.readWeakRootOutput(weakDisplayList) {
+            presentedItems = animator.items(for: list.items, transaction: Transaction(), at: animationClock())
+        }
 
-        if animator.isAnimating {
+        if animator.isAnimating || host.isScrolling {
             guard animationTimer == nil else { return }
             let timer = Foundation.Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
@@ -266,6 +271,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     private var redrawScheduled = false
+    private var isDrawing = false
 
     nonisolated private func scheduleRedraw() {
         DispatchQueue.main.async { [weak self] in
@@ -305,7 +311,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
         if window != nil {
             layout()
+            // What asked for the focus before there was a window.
+            if window?.firstResponder === window { takeKeyboard() }
         }
+    }
+
+    /// Makes the window send the keys here once one of the views has the focus, with no click needed.
+    private func takeKeyboard() {
+        guard graphHost?.hasFocusedView == true, let window, window.firstResponder !== self else { return }
+        window.makeFirstResponder(self)
     }
 
     /// Whether the window has the appearance of a scheme its views asked for.
@@ -771,15 +785,22 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private func renderPass() {
         graphHost?.setViewportSize(LayoutSize(width: frame.size.width, height: frame.size.height))
         guard let renderer = rendererHost else { return }
+        graphHost?.advanceScrolls(at: animationClock())
+        if let host = graphHost, host.drawHiddenViewsBeforeAnimating(at: Time(seconds: 0)),
+           let list = currentDisplayListOutput.flatMap({ host.readWeakRootOutput($0) }) {
+            _ = animator.items(for: list.items, transaction: Transaction(), at: animationClock())
+        }
         renderer.render(at: Time(seconds: 0)) { h in
             h.instantiateIfNeeded()
         }
         // Lifecycle actions and focus requests change what is drawn, which may call for more of them. A view that
         // never settles is left for the next redraw.
+        var focusMoved = false
         for _ in 0..<8 {
             guard let host = graphHost else { break }
             let ran = host.processLifecycle()
             let moved = host.reconcileFocus()
+            focusMoved = focusMoved || moved
             let hovered = host.reconcileHover()
             #if os(macOS)
             let pressed = host.advanceLongPress(at: animationClock())
@@ -795,14 +816,20 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         #endif
         advanceAnimations()
         #if os(macOS)
+        if focusMoved { takeKeyboard() }
         scheduleLongPress()
         updateWindowSplitChrome()
         updateWindowToolbar()
         if updateWindowTitlebarHeight() { renderer.render(at: Time(seconds: 0)) { _ in } }
         updateHelpTags()
         updateDropTypes()
-        renderPassFresh = !animator.isAnimating
+        renderPassFresh = !animator.isAnimating && graphHost?.isScrolling != true
         #endif
+        // What asked for another redraw along the way, such as rows to be made, is in this one.
+        if redrawScheduled, graphHost?.hasPendingTransactions == false {
+            redrawScheduled = false
+            if !isDrawing { needsDisplay = true }
+        }
     }
 
     #if os(macOS)
@@ -885,7 +912,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let layoutIsPending = false
         #endif
         if !renderPassFresh || layoutIsPending || presentedItems.isEmpty {
+            isDrawing = true
             renderPass()
+            isDrawing = false
         }
         renderPassFresh = false
         #if os(macOS)

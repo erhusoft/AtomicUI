@@ -1,4 +1,4 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 /// A container view that you can use to add hierarchy to certain collection views (`SwiftUI.Section`).
 public struct Section<Parent: View, Content: View, Footer: View>: View {
@@ -24,6 +24,11 @@ public struct Section<Parent: View, Content: View, Footer: View>: View {
             content
             footer
         }
+    }
+
+    /// A section of a lazy stack makes its rows as they are needed, as the stack does.
+    nonisolated public static func _makeView(view: _GraphValue<Self>, inputs: _ViewInputs) -> _ViewOutputs {
+        _makeBody(view: view, inputs: inputs.passingLaziness())
     }
 }
 

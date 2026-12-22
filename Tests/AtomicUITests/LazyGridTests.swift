@@ -110,6 +110,40 @@ private struct Horizontal: View {
         #expect(try #require(at["last"]).y > (try #require(at["b2"]).y))
     }
 
+    /// Measured in SwiftUI: a cell without an alignment of its own takes the one of the grid.
+    @Test func cellsTakeTheAlignmentOfTheGrid() throws {
+        let item = GridItem(.fixed(60))
+        let own = GridItem(.fixed(60), alignment: .leading)
+        func offset(_ alignment: HorizontalAlignment) throws -> Double {
+            try #require(grid([item, item], alignment: alignment)["c0"]).x
+                - (try #require(grid([own, own], alignment: alignment)["c0"]).x)
+        }
+        let width = Double(Screen(Text("c0"), width: 200, height: 40).hosting.presentedItems.first { $0.content != nil }?.size.width ?? 0)
+        #expect(width > 0)
+        #expect(try offset(.leading) == 0)
+        #expect(try abs(offset(.center) - (60 - width) / 2) < 0.01)
+        #expect(try abs(offset(.trailing) - (60 - width)) < 0.01)
+    }
+
+    /// Measured in SwiftUI: a lazy stack is as wide as it is offered, and aligns its children in that width.
+    @Test func aLazyStackTakesTheWholeBreadth() throws {
+        func x(_ alignment: HorizontalAlignment) throws -> (first: Double, wide: Double) {
+            let screen = Screen(LazyVStack(alignment: alignment) {
+                Text("a")
+                Color.red.frame(width: 50, height: 10)
+            }.background(Color.blue), width: 200, height: 200)
+            return (try #require(screen.texts.first { $0.string == "a" }).x,
+                    try #require(screen.hosting.presentedItems.first { $0.size.width == 50 }).frame.x)
+        }
+        #expect(try x(.leading).first == 0)
+        #expect(try x(.leading).wide == 0)
+        #expect(try x(.center).wide == 75)
+        #expect(try x(.trailing).wide == 150)
+
+        let row = Screen(LazyHStack(alignment: .bottom) { Color.red.frame(width: 20, height: 50) }, width: 200, height: 200)
+        #expect(try #require(row.hosting.presentedItems.first { $0.size.height == 50 }).frame.y == 150)
+    }
+
     @Test func aHorizontalGridFillsEachColumn() throws {
         let at = places(Screen(Horizontal(), width: 200, height: 200))
         let first = try #require(at["c0"]), second = try #require(at["c1"])

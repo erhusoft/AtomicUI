@@ -53,6 +53,31 @@ private struct Chart: View {
 }
 
 @MainActor @Suite(.serialized) struct AccessibilityDetailsHostingTests {
+    /// An element is where its view is drawn, also after the window moves.
+    @Test func elementsAreWhereTheirViewsAre() throws {
+        let screen = AXScreen(VStack(spacing: 0) {
+            Button("Arriba") {}
+            Color.red.frame(width: 200, height: 300)
+            Button("Abajo") {}
+        })
+        func drawn(_ label: String) throws -> NSRect {
+            let text = try #require(screen.hosting.presentedItems.first {
+                if case .text(label, _, _, _, _, _, _, _, _)? = $0.content { true } else { false }
+            })
+            let rect = NSRect(x: text.frame.x, y: text.frame.y, width: text.size.width, height: text.size.height)
+            return screen.window.convertToScreen(screen.hosting.convert(rect, to: nil))
+        }
+        for origin in [NSPoint(x: 100, y: 100), NSPoint(x: 240, y: 180)] {
+            screen.window.setFrameOrigin(origin)
+            for label in ["Arriba", "Abajo"] {
+                let frame = try screen.element(label).accessibilityFrame()
+                #expect(try frame.contains(drawn(label).insetBy(dx: 1, dy: 1)), "\(label) \(frame)")
+            }
+        }
+        let top = try screen.element("Arriba").accessibilityFrame(), bottom = try screen.element("Abajo").accessibilityFrame()
+        #expect(top.minY > bottom.maxY)
+    }
+
     @Test func valueHintIdentifierAndSelectionReachTheElement() throws {
         let screen = AXScreen(Button("Guardar") {}
             .accessibilityValue("3 cambios")
