@@ -1,4 +1,5 @@
 import AtomicCore
+import AtomicKit
 
 // MARK: - Commands Protocol
 
@@ -6,7 +7,7 @@ import AtomicCore
 public protocol Commands {
     associatedtype Body: Commands
 
-    @CommandsBuilder var body: Self.Body { get }
+    @CommandsBuilder @MainActor @preconcurrency var body: Self.Body { get }
 }
 
 // MARK: - EmptyCommands
@@ -30,12 +31,22 @@ public struct CommandGroupPlacement: Sendable, Equatable, Hashable {
 
     public static let appInfo = CommandGroupPlacement(rawValue: "appInfo")
     public static let appSettings = CommandGroupPlacement(rawValue: "appSettings")
+    public static let systemServices = CommandGroupPlacement(rawValue: "systemServices")
+    public static let appVisibility = CommandGroupPlacement(rawValue: "appVisibility")
     public static let appTermination = CommandGroupPlacement(rawValue: "appTermination")
     public static let newItem = CommandGroupPlacement(rawValue: "newItem")
     public static let saveItem = CommandGroupPlacement(rawValue: "saveItem")
+    public static let importExport = CommandGroupPlacement(rawValue: "importExport")
     public static let printItem = CommandGroupPlacement(rawValue: "printItem")
     public static let undoRedo = CommandGroupPlacement(rawValue: "undoRedo")
     public static let pasteboard = CommandGroupPlacement(rawValue: "pasteboard")
+    public static let textEditing = CommandGroupPlacement(rawValue: "textEditing")
+    public static let textFormatting = CommandGroupPlacement(rawValue: "textFormatting")
+    public static let toolbar = CommandGroupPlacement(rawValue: "toolbar")
+    public static let sidebar = CommandGroupPlacement(rawValue: "sidebar")
+    public static let windowSize = CommandGroupPlacement(rawValue: "windowSize")
+    public static let singleWindowList = CommandGroupPlacement(rawValue: "singleWindowList")
+    public static let windowList = CommandGroupPlacement(rawValue: "windowList")
     public static let windowArrangement = CommandGroupPlacement(rawValue: "windowArrangement")
     public static let help = CommandGroupPlacement(rawValue: "help")
 }
@@ -168,6 +179,14 @@ public struct CommandsBuilder {
         _TupleCommands(c0, c1)
     }
 
+    public static func buildPartialBlock<C: Commands>(first: C) -> C {
+        first
+    }
+
+    public static func buildPartialBlock<C0: Commands, C1: Commands>(accumulated: C0, next: C1) -> _TupleCommands<C0, C1> {
+        _TupleCommands(accumulated, next)
+    }
+
     public static func buildOptional<C: Commands>(_ component: C?) -> C? {
         component
     }
@@ -226,11 +245,110 @@ public struct _ResolvedCommands: Sendable {
     public init() {}
 }
 
+// MARK: - Resolution
+
+/// The commands of an app, laid flat: what goes into the standard menus, and the menus of its own.
+struct _CommandList {
+    struct Group {
+        let placement: CommandGroupPlacement
+        let isReplacement: Bool
+        let goesBefore: Bool
+        let content: AnyView
+    }
+
+    struct Menu {
+        let name: String
+        let content: AnyView
+    }
+
+    var groups: [Group] = []
+    var menus: [Menu] = []
+}
+
+/// Commands that add themselves to the list instead of being read through their body.
+protocol _PrimitiveCommands {
+    @MainActor func _resolve(into list: inout _CommandList)
+}
+
+extension Commands {
+    @MainActor func _resolveCommands(into list: inout _CommandList) {
+        if let primitive = self as? any _PrimitiveCommands {
+            primitive._resolve(into: &list)
+        } else {
+            body._resolveCommands(into: &list)
+        }
+    }
+}
+
+extension EmptyCommands: _PrimitiveCommands {
+    @MainActor func _resolve(into list: inout _CommandList) {}
+}
+
+extension CommandGroup: _PrimitiveCommands {
+    @MainActor func _resolve(into list: inout _CommandList) {
+        list.groups.append(.init(placement: placement, isReplacement: behavior == .replacing,
+                                 goesBefore: behavior == .addingBefore, content: AnyView(content)))
+    }
+}
+
+extension CommandMenu: _PrimitiveCommands {
+    @MainActor func _resolve(into list: inout _CommandList) {
+        list.menus.append(.init(name: name.plainString, content: AnyView(content)))
+    }
+}
+
+extension _TupleCommands: _PrimitiveCommands {
+    @MainActor func _resolve(into list: inout _CommandList) {
+        c0._resolveCommands(into: &list)
+        c1._resolveCommands(into: &list)
+    }
+}
+
+extension _ConditionalCommands: _PrimitiveCommands {
+    @MainActor func _resolve(into list: inout _CommandList) {
+        switch storage {
+        case .first(let commands): commands._resolveCommands(into: &list)
+        case .second(let commands): commands._resolveCommands(into: &list)
+        }
+    }
+}
+
+extension Optional: _PrimitiveCommands where Wrapped: Commands {
+    @MainActor func _resolve(into list: inout _CommandList) {
+        self?._resolveCommands(into: &list)
+    }
+}
+
 // MARK: - Scene Extension
+
+/// A scene with commands. On macOS they go into the menu bar; the other platforms have none yet.
+public struct _CommandsScene<Base: Scene, C: Commands>: Scene {
+    let base: Base
+    let content: () -> C
+
+    public var body: Never {
+        fatalError("_CommandsScene is a primitive scene")
+    }
+}
+
+#if os(macOS) || os(Windows)
+extension _CommandsScene: _SceneInternal {
+    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        #if os(macOS)
+        let content = self.content
+        _MainMenu.shared.add { content()._resolveCommands(into: &$0) }
+        #endif
+        return base._makeAndPresentNativeWindows()
+    }
+}
+#endif
 
 extension Scene {
     /// Adds commands to the scene (`SwiftUI.Scene.commands`).
-    public func commands<C: Commands>(@CommandsBuilder content: () -> C) -> some Scene {
-        self
+    ///
+    /// The content is read again whenever a menu is about to show or to look for a shortcut, so its titles and its
+    /// disabled buttons follow the state of the app.
+    public func commands<C: Commands>(@CommandsBuilder content: @escaping () -> C) -> some Scene {
+        _CommandsScene(base: self, content: content)
     }
 }

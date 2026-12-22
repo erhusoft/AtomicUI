@@ -157,45 +157,74 @@ extension View {
     /// Lets `delegate` follow and take what is dragged over this view when it has one of `supportedContentTypes`
     /// (`SwiftUI.View.onDrop(of:delegate:)`).
     nonisolated public func onDrop(of supportedContentTypes: [UTType], delegate: any DropDelegate) -> some View {
-        let session = DropDelegateSession()
-        func info() -> DropInfo {
-            DropInfo(location: session.location.platformValue, providers: itemProviders(of: session.payload))
-        }
-        return _onDropTarget(_DropTarget(
-            types: supportedContentTypes.map(\.identifier),
-            accepts: { payload in
-                guard !providers(itemProviders(of: payload), conformingTo: supportedContentTypes).isEmpty else { return false }
-                session.payload = payload
-                return true
-            },
-            targeted: { over in
-                if !over && session.entered {
-                    session.entered = false
-                    delegate.dropExited(info: info())
-                }
-            },
-            moved: { point in
-                session.location = point.graphicsPoint
-                if !session.entered {
-                    session.entered = true
-                    delegate.dropEntered(info: info())
-                }
-                _ = delegate.dropUpdated(info: info())
-            },
+        modifier(_DropDelegateModifier(types: supportedContentTypes, delegate: delegate))
+    }
+}
+
+/// Follows a drag for a drop delegate. What it knows of the drag is kept across renders, since the delegate often
+/// changes what is drawn while the drag is over the view.
+private struct _DropDelegateModifier: ViewModifier {
+    let types: [UTType]
+    let delegate: any DropDelegate
+    @State private var session = DropDelegateSession()
+
+    func body(content: Content) -> some View {
+        let session = session, types = types
+        session.delegate = delegate
+        // The host delivers drags on the main actor, where the delegate belongs.
+        return content._onDropTarget(_DropTarget(
+            types: types.map(\.identifier),
+            accepts: { payload in !providers(itemProviders(of: payload), conformingTo: types).isEmpty && session.follow(payload) },
+            targeted: { over in if !over { MainActor.assumeIsolated { session.leave() } } },
+            moved: { point in MainActor.assumeIsolated { session.move(to: point) } },
             perform: { payload, point in
-                session.payload = payload
-                session.location = point.graphicsPoint
-                guard delegate.validateDrop(info: info()) else { return false }
-                return delegate.performDrop(info: info())
+                _ = session.follow(payload)
+                return MainActor.assumeIsolated { session.drop(at: point) }
             }))
     }
 }
 
 /// What a drop delegate's view knows of the drag over it.
 private final class DropDelegateSession: @unchecked Sendable {
-    var payload = _DragPayload(items: [])
-    var location = AtomicGraphics.CGPoint.zero
-    var entered = false
+    private enum State { case away, entered, refused }
+
+    var delegate: (any DropDelegate)?
+    private var payload = _DragPayload(items: [])
+    private var location = AtomicGraphics.CGPoint.zero
+    private var state = State.away
+
+    private var info: DropInfo { DropInfo(location: location.platformValue, providers: itemProviders(of: payload)) }
+
+    func follow(_ payload: _DragPayload) -> Bool {
+        self.payload = payload
+        return true
+    }
+
+    @MainActor func move(to point: LayoutPoint) {
+        location = point.graphicsPoint
+        if state == .away {
+            // A drag it does not want tells it nothing more until it comes back.
+            guard delegate?.validateDrop(info: info) == true else {
+                state = .refused
+                return
+            }
+            state = .entered
+            delegate?.dropEntered(info: info)
+        }
+        if state == .entered { _ = delegate?.dropUpdated(info: info) }
+    }
+
+    @MainActor func leave() {
+        let entered = state == .entered
+        state = .away
+        if entered { delegate?.dropExited(info: info) }
+    }
+
+    @MainActor func drop(at point: LayoutPoint) -> Bool {
+        location = point.graphicsPoint
+        guard state != .refused, let delegate, delegate.validateDrop(info: info) else { return false }
+        return delegate.performDrop(info: info)
+    }
 }
 
 // MARK: - Drags from other apps

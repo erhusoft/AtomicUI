@@ -22,11 +22,17 @@ extension App {
         #if os(macOS) || os(Windows)
         let appInstance = NSApplication.shared
         appInstance.setActivationPolicy(.regular)
+        #if os(macOS)
+        _installApplicationDelegate(of: app)
+        #endif
         let windows = scene._makeAndPresentNativeWindows()
         for window in windows {
             window.center()
             window.makeKeyAndOrderFront(nil)
         }
+        #if os(macOS)
+        _MainMenu.shared.install()
+        #endif
         appInstance.activate(ignoringOtherApps: true)
         appInstance.run()
         #else

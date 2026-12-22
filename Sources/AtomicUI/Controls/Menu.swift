@@ -8,6 +8,7 @@ public struct Menu<Label: View, Content: View>: View {
     @Environment(\.controlSize) private var controlSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\._isInToolbar) private var isInToolbar
+    @Environment(\.menuIndicatorVisibility) private var indicator
     @State private var source = _MenuSource()
     @State private var isPressed = false
     @State private var isHovered = false
@@ -49,11 +50,13 @@ public struct Menu<Label: View, Content: View>: View {
                     HStack(spacing: 3) {
                         styled
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.down")
-                            .font(.system(size: 7.5, weight: .semibold))
+                        if indicator != .hidden {
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 7.5, weight: .semibold))
+                        }
                     }
                     .padding(.leading, 2)
-                    .padding(.trailing, 7)
+                    .padding(.trailing, indicator == .hidden ? 2 : 7)
                     .padding(.vertical, 3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 5).fill(borderlessHighlight))

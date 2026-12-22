@@ -132,9 +132,80 @@ private final class Delegate: DropDelegate {
     }
 }
 
+private final class DropLog {
+    var events: [String] = []
+}
+
+/// A view that draws what its delegate, a value, tells it.
+private struct Followed: View {
+    let log: DropLog
+    var refuses = false
+    @State var place = "away"
+
+    struct Delegate: DropDelegate {
+        let log: DropLog
+        let refuses: Bool
+        @Binding var place: String
+
+        func validateDrop(info: DropInfo) -> Bool { !refuses }
+        func dropEntered(info: DropInfo) { log.events.append("entered") }
+        func dropUpdated(info: DropInfo) -> DropProposal? {
+            place = "at \(Int(info.location.y))"
+            return DropProposal(operation: .copy)
+        }
+        func dropExited(info: DropInfo) {
+            log.events.append("exited")
+            place = "away"
+        }
+        func performDrop(info: DropInfo) -> Bool {
+            log.events.append("dropped")
+            return true
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button("card") { log.events.append("pressed") }
+                .frame(width: 100, height: 40)
+                .onDrag { NSItemProvider(object: "card" as NSString) }
+            blue.frame(width: 100, height: 40)
+                .onDrop(of: [.plainText], delegate: Delegate(log: log, refuses: refuses, place: $place))
+            Text("place \(place)")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
 @MainActor
 @Suite(.serialized)
 struct DragAndDropTests {
+    @Test func aDropDelegateThatRedrawsItsViewEntersOnceAndHearsTheDragLeave() {
+        let log = DropLog()
+        let view = Mounted(Followed(log: log))
+        view.drag([(50, 20), (50, 50), (50, 60)], releasing: false)
+        #expect(view.text("place") == "place at 20")
+        view.drag([(50, 20), (50, 50), (50, 60), (250, 190)])
+        #expect(log.events == ["entered", "exited", "entered", "exited"])
+        #expect(view.text("place") == "place away")
+    }
+
+    @Test func aDropDelegateThatDoesNotWantTheDragHearsNoMoreOfIt() {
+        let log = DropLog()
+        let view = Mounted(Followed(log: log, refuses: true))
+        view.drag([(50, 20), (50, 50), (50, 60)])
+        #expect(log.events.isEmpty)
+        #expect(view.text("place") == "place away")
+    }
+
+    @Test func aButtonThatCanBeDraggedIsStillPressed() {
+        let log = DropLog()
+        let view = Mounted(Followed(log: log))
+        view.click(50, 20)
+        #expect(log.events == ["pressed"])
+        view.drag([(50, 20), (50, 50), (50, 60)])
+        #expect(log.events == ["pressed", "entered", "dropped", "exited"])
+    }
+
     @Test func aDraggableValueDropsOnADestinationForItsType() {
         let view = Mounted(Cards())
         view.drag([(10, 10), (10, 30), (20, 60)], releasing: false)

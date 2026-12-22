@@ -36,7 +36,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
     /// Instantiates a native window hosting this content scene. Linux hosting is pending.
     @MainActor
     public func makeNativeWindow() -> NSWindow {
-        let titleString = title.map(Self.plainString) ?? ""
+        let titleString = title?.plainString ?? ""
         let hostingView = NSHostingView(
             rootView: content
                 .environment(\._isSceneRoot, true)
@@ -70,15 +70,6 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         return window
     }
 
-    private static func plainString(_ text: Text) -> String {
-        switch text.storage {
-        case .verbatim(let value):
-            return value
-        case .combined(let lhs, let rhs):
-            return plainString(lhs) + plainString(rhs)
-        }
-    }
-
     @MainActor
     public func _makeAndPresentNativeWindows() -> [NSWindow] {
         let window = makeNativeWindow()
@@ -86,6 +77,18 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         return [window]
     }
     #endif
+}
+
+extension Text {
+    /// The characters of the text, without its styles, for the native titles of windows and menus.
+    var plainString: String {
+        switch storage {
+        case .verbatim(let value):
+            return value
+        case .combined(let lhs, let rhs):
+            return lhs.plainString + rhs.plainString
+        }
+    }
 }
 
 #if os(macOS) || os(Windows)

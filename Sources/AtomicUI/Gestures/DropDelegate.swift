@@ -53,7 +53,8 @@ public struct DropInfo: @unchecked Sendable {
 // MARK: - DropDelegate Protocol
 
 /// An interface that provides custom behavior during a drag and drop interaction (`SwiftUI.DropDelegate`).
-public protocol DropDelegate: AnyObject {
+@MainActor @preconcurrency
+public protocol DropDelegate {
     func dropEntered(info: DropInfo)
     func dropExited(info: DropInfo)
     func dropUpdated(info: DropInfo) -> DropProposal?

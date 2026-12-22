@@ -66,6 +66,19 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
         AnyView(style.makeBody(configuration: configuration))
     }
 
+    /// Creates a button with a title and a system symbol.
+    public init(_ titleKey: String, systemImage: String, action: @escaping () -> Void) where Label == AtomicUI.Label<Text, Image> {
+        self.init(titleKey, systemImage: systemImage, role: nil, action: action)
+    }
+
+    public init(_ titleKey: String, systemImage: String, role: ButtonRole?, action: @escaping () -> Void)
+    where Label == AtomicUI.Label<Text, Image> {
+        self.role = role
+        self.action = action
+        self.label = AtomicUI.Label(titleKey, systemImage: systemImage)
+        self._buttonLabelText = titleKey
+    }
+
     /// Invokes the button's action explicitly.
     public func performAction() {
         action()

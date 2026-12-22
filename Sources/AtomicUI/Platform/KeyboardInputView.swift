@@ -19,7 +19,7 @@ final class HelpTagOwner: NSObject, NSViewToolTipOwner {
 
 /// The keyboard side of a hosting view. Keys go through the text input system, so that dead keys and input methods
 /// compose characters before they arrive. Objective-C members cannot be declared by a generic class, hence this one.
-open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
+open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenuItemValidation {
     /// The characters being composed, which are not shown yet.
     private var markedText = ""
 
@@ -202,6 +202,18 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient {
         default: return false
         }
         return true
+    }
+
+    /// Whether the Edit menu's items have something to act on.
+    public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(copy(_:)): selectedText() != nil
+        case #selector(cut(_:)): canEditText && selectedText() != nil
+        case #selector(paste(_:)): canEditText && pasteboard.string(forType: .string) != nil
+        case #selector(undo(_:)), #selector(redo(_:)): canEditText
+        case #selector(NSResponder.selectAll(_:)): hasKeyboard
+        default: true
+        }
     }
 
     /// Whether a text input has the keyboard.

@@ -167,6 +167,22 @@ extension View {
     public func menuStyle<S: MenuStyle>(_ style: S) -> some View {
         environment(\.menuStyle, style)
     }
+
+    /// Shows or hides the arrow of the menus in this view.
+    public func menuIndicator(_ visibility: Visibility) -> some View {
+        environment(\.menuIndicatorVisibility, visibility)
+    }
+}
+
+private struct MenuIndicatorVisibilityKey: EnvironmentKey {
+    static let defaultValue = Visibility.automatic
+}
+
+extension EnvironmentValues {
+    public internal(set) var menuIndicatorVisibility: Visibility {
+        get { self[MenuIndicatorVisibilityKey.self] }
+        set { self[MenuIndicatorVisibilityKey.self] = newValue }
+    }
 }
 
 // MARK: - MenuButtonStyle Protocol & Implementations

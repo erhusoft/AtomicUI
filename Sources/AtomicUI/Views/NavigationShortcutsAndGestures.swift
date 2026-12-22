@@ -422,6 +422,10 @@ public struct NSApplicationDelegateAdaptor<DelegateType: NSObject>: DynamicPrope
         self.wrappedValue = makeDelegate()
     }
 }
+
+extension NSApplicationDelegateAdaptor: _ApplicationDelegateProviding {
+    var _applicationDelegate: NSObject { wrappedValue }
+}
 #else
 public protocol _AppKitDelegate: AnyObject {
     init()

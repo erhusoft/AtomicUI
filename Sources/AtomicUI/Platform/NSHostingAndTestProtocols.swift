@@ -597,39 +597,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     private func openMenu(_ entries: [_MenuEntry]) {
-        var targets: [MenuChoice] = []
-        func build(_ entries: [_MenuEntry]) -> NSMenu {
-            let menu = NSMenu()
-            menu.autoenablesItems = false
-            for entry in entries {
-                switch entry {
-                case let .action(title, action):
-                    let target = MenuChoice(choose: { _ in action() })
-                    targets.append(target)
-                    let item = NSMenuItem(title: title, action: #selector(MenuChoice.pick(_:)), keyEquivalent: "")
-                    item.target = target
-                    menu.addItem(item)
-                case let .disabled(title):
-                    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-                    item.isEnabled = false
-                    menu.addItem(item)
-                case .separator:
-                    menu.addItem(.separator())
-                case let .header(title):
-                    menu.addItem(.sectionHeader(title: title))
-                case let .submenu(title, children):
-                    let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-                    item.submenu = build(children)
-                    menu.addItem(item)
-                }
-            }
-            return menu
-        }
-        let menu = build(entries)
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.items = _nativeMenuItems(for: entries)
         let location = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) } ?? .zero
-        withExtendedLifetime(targets) {
-            _ = menu.popUp(positioning: nil, at: location, in: self)
-        }
+        _ = menu.popUp(positioning: nil, at: location, in: self)
         needsLayout = true
         needsDisplay = true
     }

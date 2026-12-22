@@ -13,7 +13,7 @@ private final class MenuLog: @unchecked Sendable {
 private func outline(_ entries: [_MenuEntry]) -> [String] {
     entries.map { entry in
         switch entry {
-        case let .action(title, _): title
+        case let .action(title, _, _): title
         case let .disabled(title): "(\(title))"
         case .separator: "-"
         case let .header(title): "#\(title)"
@@ -25,7 +25,7 @@ private func outline(_ entries: [_MenuEntry]) -> [String] {
 private func run(_ title: String, in entries: [_MenuEntry]) {
     for entry in entries {
         switch entry {
-        case let .action(name, action) where name == title: action()
+        case let .action(name, action, _) where name == title: action()
         case let .submenu(_, children): run(title, in: children)
         default: break
         }
@@ -49,7 +49,7 @@ private struct FileMenu: View {
             }
             Text("fila")
                 .contextMenu {
-                    Button("Abrir") { log.ran.append("Abrir") }
+                    Button("Abrir", systemImage: "folder") { log.ran.append("Abrir") }
                     Divider()
                     Button("Borrar") { log.ran.append("Borrar") }
                 }
