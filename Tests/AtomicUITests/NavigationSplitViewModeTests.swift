@@ -144,8 +144,15 @@ private struct EmbeddedThreeColumn: View {
             }
         }
         let toolbarWindow = toolbarSplit.makeNativeWindow()
+        // The window keeps the automatic style, whose height follows the window's width.
+        #expect(toolbarWindow.toolbarStyle == .automatic)
+        let automaticInset = Double(toolbarWindow.contentView!.bounds.height - toolbarWindow.contentLayoutRect.height)
+        #expect(automaticInset > expectedPlainInset)
+
+        toolbarWindow.toolbarStyle = .unified
+        toolbarWindow.contentView?.layout()
         let unifiedInset = Double(toolbarWindow.contentView!.bounds.height - toolbarWindow.contentLayoutRect.height)
-        #expect(unifiedInset > expectedPlainInset)
+        #expect(unifiedInset >= automaticInset)
 
         toolbarWindow.toolbarStyle = .unifiedCompact
         toolbarWindow.contentView?.layout()
