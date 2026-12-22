@@ -45,13 +45,14 @@ public struct Menu<Label: View, Content: View>: View {
         return ZStack {
             Group {
                 if isBorderless {
-                    HStack(spacing: 4) {
+                    // The arrow sits small and close to the label, as in SwiftUI's toolbars.
+                    HStack(spacing: 3) {
                         styled
-                        Spacer(minLength: 4)
+                        Spacer(minLength: 0)
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 8.5, weight: .semibold))
+                            .font(.system(size: 7.5, weight: .semibold))
                     }
-                    .padding(.leading, 5)
+                    .padding(.leading, 2)
                     .padding(.trailing, 7)
                     .padding(.vertical, 3)
                     .frame(maxWidth: .infinity, alignment: .leading)
