@@ -7,6 +7,7 @@ public struct Menu<Label: View, Content: View>: View {
     @Environment(\.menuStyle) private var style
     @Environment(\.controlSize) private var controlSize
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\._isInToolbar) private var isInToolbar
     @State private var source = _MenuSource()
     @State private var isPressed = false
     @State private var isHovered = false
@@ -34,7 +35,8 @@ public struct Menu<Label: View, Content: View>: View {
         let source = self.source
         let configuration = MenuStyleConfiguration(label: AnyView(label), content: AnyView(content))
         let styled = AnyView(style.makeBody(configuration: configuration))
-        let isBorderless = style is BorderlessButtonMenuStyle
+        // In a toolbar the default style is an icon and a small arrow without a border, as SwiftUI draws it.
+        let isBorderless = style is BorderlessButtonMenuStyle || (isInToolbar && style is DefaultMenuStyle)
         let metrics = controlSize.popupMetrics
         let dark = colorScheme == .dark
         let borderlessHighlight = isPressed

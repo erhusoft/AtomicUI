@@ -50,6 +50,7 @@ import AtomicGraph
         hosts = entries.map { entry in
             let host = NSHostingView(rootView: entry.view, sharing: graph)
             host.graphHost?.data.environment.value._toolbarCompactSearch = isCompactSearch
+            host.graphHost?.data.environment.value._isInToolbar = true
             fit(host)
             return host
         }
