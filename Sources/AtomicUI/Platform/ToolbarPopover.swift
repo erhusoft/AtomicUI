@@ -48,9 +48,13 @@ struct _ToolbarPopover<Panel: View>: ViewModifier {
         }
 
         private func fit(_ hosting: NSHostingView<AnyView>) {
-            let size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
+            var size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
+            // A scroll view measures next to nothing without a size proposed to it, as its content is what sizes it.
+            if size.width < 120 || size.height < 60 {
+                size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: Self.defaultWidth, height: nil))
+            }
             let height = max(80, ceil(size.height))
-            let width = max(180, min(420, ceil(size.width)))
+            let width = max(180, ceil(size.width))
             hosting.frame = AppKit.NSRect(x: 0, y: 0, width: width, height: height)
             popover.contentSize = AppKit.NSSize(width: width, height: height)
         }
@@ -83,6 +87,9 @@ struct _ToolbarPopover<Panel: View>: ViewModifier {
             }
         }
     }
+
+    /// The width SwiftUI gives a popover whose content does not size itself.
+    private static let defaultWidth = 300.0
 
     let isPresented: Binding<Bool>
     let panel: () -> Panel
