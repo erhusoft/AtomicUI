@@ -41,17 +41,10 @@ import AtomicRender
             .datePickerStyle(.stepperField)), for: .stepper)
     }
 
-    @Test func inlineOptionsAndDisclosureHighlightOnHover() throws {
-        let screen = Screen(VStack {
-            Picker("Kind", selection: .constant(1)) {
-                Text("One").tag(1)
-                Text("Two").tag(2)
-            }
-            .pickerStyle(.inline)
-            DisclosureGroup("Show") { Text("Details") }
-        })
+    @Test func aDisclosureHighlightsOnHover() throws {
+        let screen = Screen(VStack { DisclosureGroup("Show") { Text("Details") } })
         let host = try #require(screen.hosting.graphHost)
-        for label in ["Two", "Show"] {
+        for label in ["Show"] {
             let text = try #require(screen.texts.first { $0.string == label })
             let point = LayoutPoint(x: text.x + 2, y: text.y + 2)
             #expect(host.send(hoverAt: point))

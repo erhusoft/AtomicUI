@@ -1,5 +1,5 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 // MARK: - RenameAction and RenameButton
 /// An action that triggers an inline rename operation (`SwiftUI.RenameAction`).
@@ -17,10 +17,13 @@ public struct RenameAction: Sendable {
 
 /// A button that triggers a rename action when pressed (`SwiftUI.RenameButton`).
 public struct RenameButton: View {
+    @Environment(\.rename) private var rename
+
     public init() {}
 
     public var body: some View {
-        Button(action: {}) {
+        let rename = rename
+        Button(action: { rename?() }) {
             Label("Rename", systemImage: "pencil")
         }
     }
@@ -96,8 +99,10 @@ public struct SceneLaunchBehavior: Sendable, Hashable {
         self.rawValue = rawValue
     }
 
-    public static let `default` = SceneLaunchBehavior(rawValue: 0)
-    public static let deferred = SceneLaunchBehavior(rawValue: 1)
+    /// The first scene of the app shows a window; the others wait to be opened.
+    public static let automatic = SceneLaunchBehavior(rawValue: 0)
+    public static let presented = SceneLaunchBehavior(rawValue: 1)
+    public static let suppressed = SceneLaunchBehavior(rawValue: 2)
 }
 
 /// Insets representing standard scene padding (`SwiftUI.ScenePadding`).
@@ -133,8 +138,12 @@ public struct ScrollAnchorRole: Sendable, Hashable {
         self.rawValue = rawValue
     }
 
-    public static let selection = ScrollAnchorRole(rawValue: 0)
-    public static let size = ScrollAnchorRole(rawValue: 1)
+    /// Where the content starts.
+    public static let initialOffset = ScrollAnchorRole(rawValue: 0)
+    /// What stays in place when the content or the scroll view change size.
+    public static let sizeChanges = ScrollAnchorRole(rawValue: 1)
+    /// Where content smaller than the scroll view goes.
+    public static let alignment = ScrollAnchorRole(rawValue: 2)
 }
 
 /// The bounce behavior of a scroll view (`SwiftUI.ScrollBounceBehavior`).
@@ -203,26 +212,82 @@ public struct ScrollInputKind: Sendable, Hashable {
 }
 
 /// Context information provided when the scroll phase changes (`SwiftUI.ScrollPhaseChangeContext`).
-public struct ScrollPhaseChangeContext: Sendable, Hashable {
-    public var oldPhase: ScrollPhase
-    public var newPhase: ScrollPhase
+public struct ScrollPhaseChangeContext {
+    /// How the content is placed when the phase changes.
+    public let geometry: ScrollGeometry
+    /// How fast it moves, when it does by itself.
+    public let velocity: CGVector?
 
-    public init(oldPhase: ScrollPhase, newPhase: ScrollPhase) {
-        self.oldPhase = oldPhase
-        self.newPhase = newPhase
+    init(geometry: ScrollGeometry, velocity: CGVector? = nil) {
+        self.geometry = geometry
+        self.velocity = velocity
     }
 }
 
 /// Configuration options for view transitions occurring during scrolling (`SwiftUI.ScrollTransitionConfiguration`).
-public struct ScrollTransitionConfiguration: Sendable, Hashable {
-    public let rawValue: Int
+public struct ScrollTransitionConfiguration: Sendable {
+    /// How much of a view has to be shown for its transition to be over (`SwiftUI.ScrollTransitionConfiguration.Threshold`).
+    public struct Threshold: Sendable, Hashable {
+        var fraction: Double
+        var inset = 0.0
 
-    public init(rawValue: Int) {
-        self.rawValue = rawValue
+        /// Fully shown.
+        public static let visible = Threshold(fraction: 1)
+        /// Just coming in or going out.
+        public static let hidden = Threshold(fraction: 0)
+        /// Half of it shown.
+        public static var centered: Threshold { visible(0.5) }
+
+        /// `amount` of it shown, from 0 to 1.
+        public static func visible(_ amount: Double) -> Threshold { Threshold(fraction: min(1, max(0, amount))) }
+
+        /// This threshold on the way to `other`.
+        public func interpolated(towards other: Threshold, amount: Double) -> Threshold {
+            Threshold(fraction: fraction + (other.fraction - fraction) * amount, inset: inset + (other.inset - inset) * amount)
+        }
+
+        /// This threshold measured `distance` further in from the edge.
+        public func inset(by distance: Double) -> Threshold { Threshold(fraction: fraction, inset: inset + distance) }
     }
 
-    public static let identity = ScrollTransitionConfiguration(rawValue: 0)
-    public static let animated = ScrollTransitionConfiguration(rawValue: 1)
+    enum Kind: Sendable { case identity, animated, interactive }
+    var kind: Kind
+    var threshold: Threshold
+    var animation: Animation?
+    var curve: UnitCurve = .linear
+
+    /// No transition on this side.
+    public static let identity = ScrollTransitionConfiguration(kind: .identity, threshold: .visible)
+    public static let animated = animated(.default)
+    /// Follows the scroll, eased at both ends.
+    public static let interactive = interactive(timingCurve: .easeInOut)
+
+    /// Goes from one phase to the other at once, with `animation`.
+    public static func animated(_ animation: Animation = .default) -> ScrollTransitionConfiguration {
+        ScrollTransitionConfiguration(kind: .animated, threshold: .visible(0.5), animation: animation)
+    }
+
+    public static func interactive(timingCurve: UnitCurve = .easeInOut) -> ScrollTransitionConfiguration {
+        ScrollTransitionConfiguration(kind: .interactive, threshold: .visible, curve: timingCurve)
+    }
+
+    public func animation(_ animation: Animation) -> ScrollTransitionConfiguration {
+        var copy = self
+        copy.animation = animation
+        return copy
+    }
+
+    public func threshold(_ threshold: Threshold) -> ScrollTransitionConfiguration {
+        var copy = self
+        copy.threshold = threshold
+        return copy
+    }
+
+    func side<Effect>(of type: Effect.Type) -> _ScrollTransitionModifier<Effect>.Side {
+        let curve = curve
+        return .init(visibleFraction: threshold.fraction, inset: threshold.inset, isInteractive: kind == .interactive,
+                     isIdentity: kind == .identity, animation: animation, curve: { curve.value(at: $0) })
+    }
 }
 
 // MARK: - ScrollViewProxy and ScrollViewReader
@@ -349,6 +414,10 @@ public struct SecureField<Label: View>: View {
         self.showsLabel = prompt != nil
     }
 
+    public init(text: Binding<String>, prompt: Text? = nil, @ViewBuilder label: () -> Label) {
+        self.init(label: label, text: text, prompt: prompt)
+    }
+
     public var body: some View {
         _LineEditor(label: label, showsLabel: showsLabel, text: text,
                     prompt: prompt?.storage.description ?? "", isSecure: true, state: $editor)
@@ -356,9 +425,18 @@ public struct SecureField<Label: View>: View {
 }
 
 public extension SecureField where Label == Text {
-    init(_ titleKey: String, text: Binding<String>, prompt: Text? = nil) {
-        self.init(label: { Text(titleKey) }, text: text, prompt: prompt)
+    private init(title: Text, _ text: Binding<String>, _ prompt: Text?) {
+        self.init(label: { title }, text: text, prompt: prompt)
         // Without a prompt the title is the placeholder of the empty box.
-        if prompt == nil { self.prompt = Text(titleKey) }
+        if prompt == nil { self.prompt = title }
+    }
+
+    init(_ titleKey: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil) {
+        self.init(title: Text(titleKey), text, prompt)
+    }
+
+    @_disfavoredOverload
+    init<S: StringProtocol>(_ title: S, text: Binding<String>, prompt: Text? = nil) {
+        self.init(title: Text(title), text, prompt)
     }
 }

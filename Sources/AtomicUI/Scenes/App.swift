@@ -25,11 +25,7 @@ extension App {
         #if os(macOS)
         _installApplicationDelegate(of: app)
         #endif
-        let windows = scene._makeAndPresentNativeWindows()
-        for window in windows {
-            window.center()
-            window.makeKeyAndOrderFront(nil)
-        }
+        _SceneRegistry.shared.launch(scene._sceneEntries())
         #if os(macOS)
         _MainMenu.shared.install()
         #endif

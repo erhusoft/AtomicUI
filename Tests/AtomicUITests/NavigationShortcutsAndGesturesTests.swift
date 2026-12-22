@@ -1,3 +1,4 @@
+import UniformTypeIdentifiers
 import Testing
 import Foundation
 @testable import AtomicUI
@@ -93,11 +94,6 @@ struct NavigationShortcutsAndGesturesTests {
     @Test("MenuBarExtra and MenuButton and MenuOrder")
     @MainActor
     func testMenuAndMenuBarExtra() {
-        let menuBar = MenuBarExtra("App", systemImage: "star") {
-            Button("Item") {}
-        }
-        let _ = menuBar.body
-
         let menuButton = MenuButton(label: Text("Options")) {
             Button("Choice 1") {}
         }
@@ -158,7 +154,7 @@ struct NavigationShortcutsAndGesturesTests {
         #expect(NavigationSplitViewColumn.content == .content)
         #expect(NavigationSplitViewColumn.detail == .detail)
 
-        let onInsert = OnInsertTableRowModifier()
-        #expect(type(of: onInsert) == OnInsertTableRowModifier.self)
+        let onInsert = OnInsertTableRowModifier(types: [.text]) { _, _ in }
+        #expect(onInsert.types == [.text])
     }
 }

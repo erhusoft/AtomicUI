@@ -11,7 +11,7 @@ extension TupleView: _ViewSequence {
     }
 }
 
-extension ForEach: _ViewSequence {
+extension ForEach: _ViewSequence where Content: View {
     func _sequence() -> [(view: Any, id: AnyHashable?)] {
         data.map { element in (content(element), idGenerator.map { AnyHashable(element[keyPath: $0]) }) }
     }
@@ -59,25 +59,31 @@ func modifiers(of view: Any) -> [Any] {
     return found
 }
 
-/// The views written in `content`, one by one, each with its `tag` or else the identifier its `ForEach` gave it. The
-/// content of the `body` of another view is not seen.
+/// The views written in `content`, one by one, each with its `tag` or else the identifier its `ForEach` gave it. A view of
+/// the app whose body gives several is opened, unless it has modifiers of its own.
 func listedViews(of content: Any) -> [(view: any View, tag: AnyHashable?)] {
     var views: [(view: any View, tag: AnyHashable?)] = []
     // Walked without recursion, keeping the order.
-    var pending: [(value: Any, tag: AnyHashable?)] = [(content, nil)]
-    while let (value, tag) = pending.popLast() {
+    var pending: [(value: Any, tag: AnyHashable?, path: [AnyHashable])] = [(content, nil, [])]
+    while let (value, tag, path) = pending.popLast() {
         if let many = value as? any _ViewSequence {
-            pending.append(contentsOf: many._sequence().reversed().map { ($0.view, $0.id ?? tag) })
+            pending.append(contentsOf: many._sequence().enumerated().reversed().map { index, element in
+                (element.view, element.id ?? tag, path + [element.id ?? AnyHashable(index)])
+            })
             continue
         }
         let mirror = Mirror(reflecting: value)
         if mirror.displayStyle == .optional {
             if let wrapped = mirror.children.first?.value {
-                pending.append((wrapped, tag))
+                pending.append((wrapped, tag, path))
             }
             continue
         }
         guard let view = value as? any View, !(value is EmptyView) else { continue }
+        if let body = _openedBody(of: view, at: path) {
+            pending.append((body, tag, path + ["body"]))
+            continue
+        }
         let own = listTag(of: view)
         views.append((view, own ?? tag))
     }

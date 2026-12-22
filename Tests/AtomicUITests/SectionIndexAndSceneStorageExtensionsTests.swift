@@ -17,8 +17,9 @@ struct SectionIndexAndSceneStorageExtensionsTests {
     func testTabViewCustomization() {
         var custom = TabViewCustomization()
         let section = custom[section: "main-section"]
-        #expect(section.isHidden == false)
-        custom[section: "main-section"] = TabViewCustomization.SectionCustomization(isHidden: true)
+        #expect(section.tabOrder == nil)
+        custom.resetSectionOrder(for: "main-section")
+        #expect(custom[sectionID: "main-section"] == nil)
     }
 
     @Test("Test SectionIndexLabel and Trait Keys")

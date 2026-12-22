@@ -30,7 +30,7 @@ extension EnvironmentValues {
 ///
 /// It goes past the window's edges, closes when the pointer is pressed anywhere else or when Escape is pressed, and
 /// follows the view it is attached to when the window moves or resizes.
-struct _SystemPopover<Panel: View>: ViewModifier, @unchecked Sendable {
+struct _SystemPopover<Panel: View>: ViewModifier, _AppliedOnce, @unchecked Sendable {
     let isPresented: Binding<Bool>
     let panel: () -> Panel
     let anchor: PopoverAttachmentAnchor

@@ -5,6 +5,8 @@ import AtomicRender
 
 /// Properties of a toggle being created (`SwiftUI.ToggleStyleConfiguration`).
 public struct ToggleStyleConfiguration {
+    /// The style that is drawing it.
+    var styleInUse: Any.Type?
     /// A type-erased label for the toggle.
     public struct Label: View {
         public typealias Body = AnyView
@@ -21,6 +23,11 @@ public struct ToggleStyleConfiguration {
     /// A view representing the label of the toggle.
     public let label: Label
 
+    /// Whether it stands for several values that are not the same.
+    public var isMixed = false
+    /// Whether the label may have more under its title.
+    var hasDetail = false
+
     public init(isOn: Binding<Bool>, label: Label) {
         self._isOn = isOn
         self.label = label
@@ -31,6 +38,7 @@ public struct ToggleStyleConfiguration {
 public protocol ToggleStyle: Sendable {
     /// A view that represents the appearance of a toggle.
     associatedtype Body: View
+    typealias Configuration = ToggleStyleConfiguration
 
     /// Creates a view that represents the body of a toggle.
     @ViewBuilder func makeBody(configuration: ToggleStyleConfiguration) -> Self.Body
@@ -42,7 +50,7 @@ public struct DefaultToggleStyle: ToggleStyle {
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
         #if os(macOS)
-        CheckboxToggleStyle().makeBody(configuration: configuration)
+        _DefaultToggle(configuration: configuration)
         #else
         SwitchToggleStyle().makeBody(configuration: configuration)
         #endif
@@ -127,9 +135,17 @@ private struct _NativeCheckbox: View {
     var body: some View {
         let isOn = configuration.$isOn
         let metrics = controlSize.checkboxMetrics
-        HStack(spacing: labelsHidden ? 0 : metrics.spacing) {
-            _NativeControlBezel(RenderControl(.checkbox, size: controlSize.renderSize, isOn: isOn.wrappedValue))
+        let box: RenderControl = {
+            var box = RenderControl(.checkbox, size: controlSize.renderSize, isOn: isOn.wrappedValue)
+            box.isMixed = configuration.isMixed
+            return box
+        }()
+        // On the line of the title when there is more under it.
+        HStack(alignment: configuration.hasDetail ? .firstTextBaseline : .center,
+               spacing: labelsHidden ? 0 : metrics.spacing) {
+            _NativeControlBezel(box)
                 .frame(width: metrics.box, height: metrics.box)
+                .alignmentGuide(.firstTextBaseline) { $0.height - 2 }
                 // A checkbox keeps the system accent whatever the tint, as on the Mac.
                 .tint(nil)
             configuration.label
@@ -139,19 +155,50 @@ private struct _NativeCheckbox: View {
     }
 }
 
+/// A checkbox, or in a grouped form a small switch at the end of its row.
+private struct _DefaultToggle: View {
+    let configuration: ToggleStyleConfiguration
+    @Environment(\._formLayout) private var form
+    @Environment(\.controlSize) private var controlSize
+
+    var body: some View {
+        if form == .grouped {
+            _NativeSwitch(configuration: configuration)
+                .controlSize(controlSize == .regular ? .mini : controlSize)
+        } else {
+            _NativeCheckbox(configuration: configuration)
+        }
+    }
+}
+
+/// A toggle that is a push button, filled while it is on.
+private struct _NativeToggleButton: View {
+    let configuration: ToggleStyleConfiguration
+    @State private var isPressed = false
+
+    var body: some View {
+        let isOn = configuration.$isOn
+        // The label is what the button shows, so hiding labels leaves it.
+        _PushButton(configuration: ButtonStyleConfiguration(
+            isPressed: isPressed,
+            label: ButtonStyleConfiguration.Label(configuration.label.environment(\.labelsHidden, false))),
+            isProminent: isOn.wrappedValue)
+            ._onPress(pressing: { isPressed = $0 }) { isOn.wrappedValue.toggle() }
+    }
+}
+
 /// A switch as the Mac draws it: the label, then the native switch, which alone toggles.
 private struct _NativeSwitch: View {
     let configuration: ToggleStyleConfiguration
     @Environment(\.controlSize) private var controlSize
-    @Environment(\.labelsHidden) private var labelsHidden
 
     var body: some View {
         let isOn = configuration.$isOn
         let size = controlSize.switchSize
-        HStack(spacing: labelsHidden ? 0 : 8) {
-            configuration.label
+        _LabeledControl(configuration.label) {
             _NativeControlBezel(RenderControl(.switch, size: controlSize.renderSize, isOn: isOn.wrappedValue))
                 .frame(width: size.width, height: size.height)
+                ._controlBaseline(controlSize == .mini ? 0 : max(0, size.height - 16) / 2)
                 ._onPress { isOn.wrappedValue.toggle() }
         }
     }
@@ -184,6 +231,9 @@ public struct ButtonToggleStyle: ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
+        #if os(macOS)
+        _NativeToggleButton(configuration: configuration)
+        #else
         let isOn = configuration.$isOn
         // The label is what the button shows, so hiding labels leaves it.
         configuration.label
@@ -198,6 +248,7 @@ public struct ButtonToggleStyle: ToggleStyle {
                 }
             )
             ._onPress { isOn.wrappedValue.toggle() }
+        #endif
     }
 }
 

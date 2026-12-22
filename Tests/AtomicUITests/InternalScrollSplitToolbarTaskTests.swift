@@ -103,11 +103,8 @@ struct InternalScrollSplitToolbarTaskTests {
         #expect(touchBarMod.identifier == "com.touchbar.main")
     }
 
-    @Test("Test _TypeSelectEquivalentTableRowModifier, _WKStoryboardContent, __DesignTimeSelectionIdentifier")
+    @Test("Test _WKStoryboardContent, __DesignTimeSelectionIdentifier")
     func testRowAndDesignTimeInfrastructure() {
-        let typeSelectMod = _TypeSelectEquivalentTableRowModifier(string: "Apple")
-        #expect(typeSelectMod.string == "Apple")
-
         let wkContent = _WKStoryboardContent(storyboardName: "MainStoryboard")
         #expect(wkContent.storyboardName == "MainStoryboard")
         _ = type(of: wkContent.body)

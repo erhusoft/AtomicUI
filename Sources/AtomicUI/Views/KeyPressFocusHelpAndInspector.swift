@@ -150,7 +150,7 @@ private func isUnfocused(_ value: Any) -> Bool {
 extension View {
     /// Shows `text` as a tooltip while the pointer rests on this view (`SwiftUI.View.help(_:)`).
     nonisolated public func help(_ textKey: LocalizedStringKey) -> some View {
-        _help(textKey.key)
+        _help(textKey.plainString)
     }
 
     /// Shows `text` as a tooltip while the pointer rests on this view (`SwiftUI.View.help(_:)`).

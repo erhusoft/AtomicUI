@@ -35,7 +35,7 @@ private func texts(_ hosting: NSHostingView<some View>) -> [String] {
         let hosting = NSHostingView(rootView: ZStack(alignment: .leading) {
             Color.gray.frame(height: 4)
             GeometryReader { proxy in
-                Color.blue.frame(width: proxy.size.width * 0.5, height: 4)
+                Color(red: 0, green: 0, blue: 1).frame(width: proxy.size.width * 0.5, height: 4)
             }
             .frame(height: 4)
         }.frame(width: 200))
@@ -43,7 +43,7 @@ private func texts(_ hosting: NSHostingView<some View>) -> [String] {
         hosting.layout()
         hosting.layout()
         let blue = items(hosting).first {
-            if case let .fillRect(r, g, b, _)? = $0.content { return r == Color.blue.red && g == Color.blue.green && b == Color.blue.blue }
+            if case let .fillRect(r, g, b, _)? = $0.content { return r == 0 && g == 0 && b == 1 }
             return false
         }
         #expect(blue?.size.width == 100)

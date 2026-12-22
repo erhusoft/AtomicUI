@@ -160,6 +160,22 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
         self.detail = detail()
     }
 
+    /// The Mac always shows its columns side by side, so the preferred one of a narrow window is not used.
+    public init(
+        columnVisibility: Binding<NavigationSplitViewVisibility>,
+        preferredCompactColumn: Binding<NavigationSplitViewColumn>,
+        @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder content: () -> Content, @ViewBuilder detail: () -> Detail
+    ) {
+        self.init(columnVisibility: columnVisibility, sidebar: sidebar, content: content, detail: detail)
+    }
+
+    public init(
+        preferredCompactColumn: Binding<NavigationSplitViewColumn>,
+        @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder content: () -> Content, @ViewBuilder detail: () -> Detail
+    ) {
+        self.init(sidebar: sidebar, content: content, detail: detail)
+    }
+
     private var visibility: NavigationSplitViewVisibility {
         externalVisibility?.wrappedValue ?? internalVisibility
     }
@@ -242,6 +258,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                         }
                     }
                     .clipped()
+                    .environment(\._isInSidebar, true)
                     .environment(\._isSceneRoot, false)
 
                 // Only the sidebar divider extends all the way to y = 0 through the titlebar.
@@ -355,5 +372,22 @@ extension NavigationSplitView where Content == EmptyView {
         self.sidebar = sidebar()
         self.content = EmptyView()
         self.detail = detail()
+    }
+}
+
+extension NavigationSplitView where Content == EmptyView {
+    public init(
+        columnVisibility: Binding<NavigationSplitViewVisibility>,
+        preferredCompactColumn: Binding<NavigationSplitViewColumn>,
+        @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: () -> Detail
+    ) {
+        self.init(columnVisibility: columnVisibility, sidebar: sidebar, detail: detail)
+    }
+
+    public init(
+        preferredCompactColumn: Binding<NavigationSplitViewColumn>,
+        @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: () -> Detail
+    ) {
+        self.init(sidebar: sidebar, detail: detail)
     }
 }

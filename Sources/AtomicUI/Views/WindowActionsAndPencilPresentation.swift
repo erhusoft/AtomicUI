@@ -3,32 +3,6 @@ import struct AtomicGraphics.CGPoint
 import AtomicCore
 
 // MARK: - OpenSettingsAction, OpenWindowAction, PushWindowAction, RefreshAction
-/// An action that opens the app settings (`SwiftUI.OpenSettingsAction`).
-public struct OpenSettingsAction: Sendable {
-    private let action: @Sendable () -> Void
-
-    public init(action: @escaping @Sendable () -> Void = {}) {
-        self.action = action
-    }
-
-    public func callAsFunction() {
-        action()
-    }
-}
-
-/// An action that opens a new window (`SwiftUI.OpenWindowAction`).
-public struct OpenWindowAction: Sendable {
-    private let action: @Sendable (String?) -> Void
-
-    public init(action: @escaping @Sendable (String?) -> Void = { _ in }) {
-        self.action = action
-    }
-
-    public func callAsFunction(id: String? = nil) {
-        action(id)
-    }
-}
-
 /// An action that pushes a new window onto the presentation stack (`SwiftUI.PushWindowAction`).
 public struct PushWindowAction: Sendable {
     private let action: @Sendable (String?) -> Void
@@ -105,88 +79,6 @@ public struct PresentedWindowContent: Sendable, Hashable {
     public init(id: String) {
         self.id = id
     }
-}
-
-// MARK: - OutlineGroup and OutlineSubgroupChildren
-/// A structure that computes views on demand from an underlying collection of tree-structured data (`SwiftUI.OutlineGroup`).
-public struct OutlineGroup<Data: RandomAccessCollection, ID: Hashable, RowContent: View>: View {
-    public var data: Data
-    public var childrenKeyPath: KeyPath<Data.Element, [Data.Element]?>
-    public var rowContent: (Data.Element) -> RowContent
-
-    public init(
-        _ data: Data,
-        id: KeyPath<Data.Element, ID>,
-        children: KeyPath<Data.Element, [Data.Element]?>,
-        @ViewBuilder content: @escaping (Data.Element) -> RowContent
-    ) {
-        self.data = data
-        self.childrenKeyPath = children
-        self.rowContent = content
-    }
-
-    public var body: AnyView {
-        let childrenKeyPath = self.childrenKeyPath
-        let rowContent = self.rowContent
-        return AnyView(
-            VStack(spacing: 8) {
-                ForEach(Array(data.enumerated()), id: \.offset) { _, item in
-                    if let children = item[keyPath: childrenKeyPath] {
-                        DisclosureGroup {
-                            _OutlineSubtree(items: children, childrenKeyPath: childrenKeyPath, rowContent: rowContent)
-                        } label: {
-                            rowContent(item)
-                        }
-                    } else {
-                        rowContent(item)
-                    }
-                }
-            }
-        )
-    }
-}
-
-private struct _OutlineSubtree<Element, RowContent: View>: View {
-    let items: [Element]
-    let childrenKeyPath: KeyPath<Element, [Element]?>
-    let rowContent: (Element) -> RowContent
-
-    var body: AnyView {
-        let childrenKeyPath = self.childrenKeyPath
-        let rowContent = self.rowContent
-        return AnyView(
-            VStack(spacing: 8) {
-                ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    if let children = item[keyPath: childrenKeyPath] {
-                        DisclosureGroup {
-                            _OutlineSubtree(items: children, childrenKeyPath: childrenKeyPath, rowContent: rowContent)
-                        } label: {
-                            rowContent(item)
-                        }
-                    } else {
-                        rowContent(item)
-                    }
-                }
-            }
-        )
-    }
-}
-
-public extension OutlineGroup where ID == Data.Element.ID, Data.Element: Identifiable {
-    init(
-        _ data: Data,
-        children: KeyPath<Data.Element, [Data.Element]?>,
-        @ViewBuilder content: @escaping (Data.Element) -> RowContent
-    ) {
-        self.data = data
-        self.childrenKeyPath = children
-        self.rowContent = content
-    }
-}
-
-/// Subgroup children for an outline group (`SwiftUI.OutlineSubgroupChildren`).
-public struct OutlineSubgroupChildren: Sendable, Hashable {
-    public init() {}
 }
 
 // MARK: - PalettePickerStyle, PaletteSelectionEffect, PopUpButtonPickerStyle
@@ -284,25 +176,6 @@ public struct PencilSqueezeGestureValue: Sendable, Hashable {
 }
 
 // MARK: - PlaceholderTextShapeStyle and PointerStyle
-/// A shape style representing placeholder text (`SwiftUI.PlaceholderTextShapeStyle`).
-public struct PlaceholderTextShapeStyle: ShapeStyle, Sendable {
-    public init() {}
-}
-
-/// The visual style of a pointer (`SwiftUI.PointerStyle`).
-public struct PointerStyle: Sendable, Hashable {
-    public let rawValue: Int
-
-    public init(rawValue: Int) {
-        self.rawValue = rawValue
-    }
-
-    public static let `default` = PointerStyle(rawValue: 0)
-    public static let horizontalText = PointerStyle(rawValue: 1)
-    public static let verticalText = PointerStyle(rawValue: 2)
-    public static let crosshair = PointerStyle(rawValue: 3)
-}
-
 // MARK: - PresentationAdaptation, BackgroundInteraction, and ContentInteraction
 /// Adaptation rules for presentations (`SwiftUI.PresentationAdaptation`).
 public struct PresentationAdaptation: Sendable, Hashable {

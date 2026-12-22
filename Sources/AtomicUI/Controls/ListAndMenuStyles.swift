@@ -9,16 +9,27 @@ public struct PlainListStyle: ListStyle {
     public init() {}
 }
 
-public struct BorderedListStyle: ListStyle {
-    public init() {}
+/// A style that can give every other row a background.
+protocol _AlternatingListStyle { var alternatesRowBackgrounds: Bool { get } }
+
+public struct BorderedListStyle: ListStyle, _AlternatingListStyle {
+    let alternatesRowBackgrounds: Bool
+
+    public init() { alternatesRowBackgrounds = false }
+    /// Every other row has a background of its own.
+    public init(alternatesRowBackgrounds: Bool) { self.alternatesRowBackgrounds = alternatesRowBackgrounds }
 }
 
 public struct GroupedListStyle: ListStyle {
     public init() {}
 }
 
-public struct InsetListStyle: ListStyle {
-    public init() {}
+public struct InsetListStyle: ListStyle, _AlternatingListStyle {
+    let alternatesRowBackgrounds: Bool
+
+    public init() { alternatesRowBackgrounds = false }
+    /// Every other row has a background of its own.
+    public init(alternatesRowBackgrounds: Bool) { self.alternatesRowBackgrounds = alternatesRowBackgrounds }
 }
 
 public struct InsetGroupedListStyle: ListStyle {
@@ -51,6 +62,9 @@ extension ListStyle where Self == PlainListStyle {
 
 extension ListStyle where Self == BorderedListStyle {
     public static var bordered: BorderedListStyle { BorderedListStyle() }
+    public static func bordered(alternatesRowBackgrounds: Bool) -> BorderedListStyle {
+        BorderedListStyle(alternatesRowBackgrounds: alternatesRowBackgrounds)
+    }
 }
 
 extension ListStyle where Self == GroupedListStyle {
@@ -59,6 +73,9 @@ extension ListStyle where Self == GroupedListStyle {
 
 extension ListStyle where Self == InsetListStyle {
     public static var inset: InsetListStyle { InsetListStyle() }
+    public static func inset(alternatesRowBackgrounds: Bool) -> InsetListStyle {
+        InsetListStyle(alternatesRowBackgrounds: alternatesRowBackgrounds)
+    }
 }
 
 extension ListStyle where Self == InsetGroupedListStyle {
@@ -93,6 +110,12 @@ extension View {
 // MARK: - MenuStyle Protocol & Implementations
 
 public struct MenuStyleConfiguration: @unchecked Sendable {
+    /// A type-erased part of the control.
+    public typealias Label = AnyView
+    /// A type-erased part of the control.
+    public typealias Content = AnyView
+    /// The style that is drawing it.
+    var styleInUse: Any.Type?
     public let label: AnyView
     public let content: AnyView
 
@@ -104,6 +127,7 @@ public struct MenuStyleConfiguration: @unchecked Sendable {
 
 public protocol MenuStyle: Sendable {
     associatedtype Body: View
+    typealias Configuration = MenuStyleConfiguration
 
     @ViewBuilder func makeBody(configuration: MenuStyleConfiguration) -> Self.Body
 }

@@ -17,8 +17,8 @@ struct WindowSystemAndInternalModifiersTests {
         #expect(level == .normal)
         #expect(WindowLevel.floating == .floating)
 
-        let role = WindowManagerRole.standard
-        #expect(role == .standard)
+        let role = WindowManagerRole.automatic
+        #expect(role == .automatic)
 
         let proxy = WindowProxy()
         #expect(type(of: proxy) == WindowProxy.self)

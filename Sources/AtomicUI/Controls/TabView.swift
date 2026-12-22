@@ -15,6 +15,8 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @State private var chosen = 0
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.tabViewStyle) private var style
+    @Environment(\._tabCustomization) private var customization
 
     public init(
         selection: Binding<SelectionValue>? = nil,
@@ -25,7 +27,15 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     }
 
     public var body: some View {
-        let tabs = tabEntries(of: content)
+        let entries = tabEntries(of: content).filter { tab in
+            !tab.isHidden && tab.customizationID.map { customization?.wrappedValue[sidebarVisibility: $0] != .hidden } ?? true
+        }
+        let tabs = entries.filter { !$0.isHeader }
+        let choose: (TabPage) -> Void = { page in
+            if page.entry.isDisabled { return }
+            chosen = page.id
+            if let selection, let value = page.entry.tag?.base as? SelectionValue { selection.wrappedValue = value }
+        }
         let current: Int = if let selection {
             tabs.firstIndex { $0.tag == AnyHashable(selection.wrappedValue) } ?? 0
         } else {
@@ -34,12 +44,20 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
         let pages = tabs.enumerated().map { index, tab in
             TabPage(id: index, entry: tab, isSelected: index == current)
         }
+        if style is SidebarAdaptableTabViewStyle {
+            var next = 0
+            let rows: [SidebarRow] = entries.enumerated().map { offset, entry in
+                defer { if !entry.isHeader { next += 1 } }
+                return SidebarRow(id: offset, entry: entry, page: entry.isHeader ? nil : pages[next])
+            }
+            return AnyView(sidebar(rows, pages, choose))
+        }
         #if os(macOS)
         let dark = colorScheme == .dark
         let paneFill = dark ? Color(white: 1, opacity: 0.04) : Color(white: 0, opacity: 0.03)
         let paneBorder = dark ? Color(white: 1, opacity: 0.10) : Color(white: 0, opacity: 0.075)
         let tabHeight = controlSize.segmentedMetrics.height
-        return ZStack(alignment: .top) {
+        return AnyView(ZStack(alignment: .top) {
             // Content pane sits below the midline of the top tab strip, matching macOS NSTabView.
             ZStack {
                 ForEach(pages) { page in
@@ -55,16 +73,13 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
             // Native segmented tab strip straddling the top border of the pane.
             HStack(spacing: 0) {
                 ForEach(pages) { page in
-                    page.entry.label
+                    // The Mac shows only the title of a tab here.
+                    page.entry.title
+                        .labelStyle(.titleOnly)
                         .font(.system(size: controlSize.segmentedMetrics.fontSize))
                         .padding(.horizontal, 16)
                         .frame(minWidth: 60, minHeight: tabHeight)
-                        ._onPress {
-                            chosen = page.id
-                            if let selection, let value = page.entry.tag?.base as? SelectionValue {
-                                selection.wrappedValue = value
-                            }
-                        }
+                        ._onPress { choose(page) }
                 }
             }
             .frame(height: tabHeight)
@@ -77,12 +92,12 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                         segments: max(1, pages.count), selectedSegment: current))
                 }
             )
-        }
+        })
         #else
-        return VStack(spacing: 8) {
+        return AnyView(VStack(spacing: 8) {
             HStack(spacing: 2) {
                 ForEach(pages) { page in
-                    page.entry.label
+                    page.entry.title
                         .padding(.horizontal, 10)
                         .padding(.vertical, 3)
                         .background(
@@ -91,12 +106,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                                     .fill(palette.segment.opacity(page.isSelected ? 1 : 0))
                             }
                         )
-                        ._onPress {
-                            chosen = page.id
-                            if let selection, let value = page.entry.tag?.base as? SelectionValue {
-                                selection.wrappedValue = value
-                            }
-                        }
+                        ._onPress { choose(page) }
                 }
             }
             .padding(2)
@@ -113,9 +123,52 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
+        })
         #endif
     }
+
+    /// The tabs in a sidebar, under the headers of their sections, beside the page of the chosen one.
+    private func sidebar(_ rows: [SidebarRow], _ pages: [TabPage], _ choose: @escaping (TabPage) -> Void) -> some View {
+        HStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(rows) { row in
+                        if let page = row.page {
+                            HStack(spacing: 0) {
+                                row.entry.decorated
+                                Spacer(minLength: 0)
+                                if let badge = row.entry.badge { badge.foregroundStyle(HierarchicalShapeStyle.secondary) }
+                            }
+                            .opacity(row.entry.isDisabled ? 0.4 : 1)
+                            .padding(.horizontal, 8)
+                            .frame(height: 24)
+                            .background(RoundedRectangle(cornerRadius: 5)
+                                .fill(_ControlPalette(colorScheme).rowSelection.opacity(page.isSelected ? 1 : 0)))
+                            ._onPress { choose(page) }
+                        } else {
+                            row.entry.label.font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(HierarchicalShapeStyle.secondary)
+                                .padding(.horizontal, 6)
+                                .padding(.top, 10)
+                        }
+                    }
+                }
+                .padding(8)
+            }
+            .frame(width: 200)
+            Divider()
+            ZStack {
+                ForEach(pages) { page in page.entry.view._page(isActive: page.isSelected) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+private struct SidebarRow: Identifiable {
+    let id: Int
+    let entry: TabEntry
+    let page: TabPage?
 }
 
 extension TabView where SelectionValue == Int {
@@ -156,6 +209,27 @@ struct TabEntry {
     var label: AnyView
     var tag: AnyHashable?
     var view: AnyView
+    var customizationID: String?
+    var badge: Text?
+    var isHidden = false
+    var isDisabled = false
+    var isHeader = false
+    var decorations: [(AnyView) -> AnyView] = []
+
+    var decorated: AnyView { decorations.reduce(label) { $1($0) } }
+
+    /// The label with its badge, dimmed when it cannot be chosen.
+    @MainActor @ViewBuilder var title: some View {
+        HStack(spacing: 4) {
+            decorated
+            if let badge {
+                badge.font(.system(size: 10, weight: .medium)).foregroundColor(.white)
+                    .padding(.horizontal, 5)
+                    .background(Capsule().fill(Color.red))
+            }
+        }
+        .opacity(isDisabled ? 0.4 : 1)
+    }
 }
 
 private struct TabPage: Identifiable {
@@ -166,7 +240,14 @@ private struct TabPage: Identifiable {
 
 /// The views of `content` that are one tab each, with what their modifiers say of them.
 private func tabEntries(of content: Any) -> [TabEntry] {
-    listedViews(of: content).enumerated().map { index, listed in
+    if let source = content as? any _TabSource {
+        return source.specs.map {
+            TabEntry(label: $0.label, tag: $0.tag, view: $0.content ?? AnyView(EmptyView()),
+                     customizationID: $0.customizationID, badge: $0.badge, isHidden: $0.isHidden,
+                     isDisabled: $0.isDisabled, isHeader: $0.isHeader, decorations: $0.decorations)
+        }
+    }
+    return listedViews(of: content).enumerated().map { index, listed in
         let label = modifiers(of: listed.view).lazy.compactMap { ($0 as? _TabItemModifier)?.label }.first
         return TabEntry(label: label ?? AnyView(Text("Tab \(index + 1)")), tag: listed.tag, view: AnyView(listed.view))
     }

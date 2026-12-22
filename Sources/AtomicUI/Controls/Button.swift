@@ -12,6 +12,8 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
     private let label: Label
     public let _buttonLabelText: String?
     private var role: ButtonRole?
+    /// The style that draws the button it was made from, if a style made it.
+    private var styleInUse: Any.Type?
     @Environment(\.buttonStyle) private var style
     @Environment(\.primitiveButtonStyle) private var primitiveStyle
     @State private var isPressed = false
@@ -22,17 +24,40 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
         self._buttonLabelText = nil
     }
 
-    public init(_ titleKey: String, action: @escaping () -> Void) where Label == Text {
-        self.action = action
-        self.label = Text(titleKey)
-        self._buttonLabelText = titleKey
-    }
-
-    public init(_ titleKey: String, role: ButtonRole?, action: @escaping () -> Void) where Label == Text {
+    private init(_ title: Text, _ label: Label, _ role: ButtonRole?, _ action: @escaping () -> Void) {
         self.role = role
         self.action = action
-        self.label = Text(titleKey)
-        self._buttonLabelText = titleKey
+        self.label = label
+        self._buttonLabelText = title.rawString
+    }
+
+    public init(_ titleKey: LocalizedStringKey, action: @escaping () -> Void) where Label == Text {
+        self.init(titleKey, role: nil, action: action)
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, action: @escaping () -> Void) where Label == Text {
+        self.init(title, role: nil, action: action)
+    }
+
+    public init(_ titleKey: LocalizedStringKey, role: ButtonRole?, action: @escaping () -> Void) where Label == Text {
+        let title = Text(titleKey)
+        self.init(title, title, role, action)
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, role: ButtonRole?, action: @escaping () -> Void) where Label == Text {
+        let title = Text(title)
+        self.init(title, title, role, action)
+    }
+
+    /// The button a style is given, to draw it with something around (`SwiftUI.Button.init(_:)`).
+    public init(_ configuration: PrimitiveButtonStyleConfiguration) where Label == PrimitiveButtonStyleConfiguration.Label {
+        self.role = configuration.role
+        self.action = configuration.trigger
+        self.label = configuration.label
+        self._buttonLabelText = nil
+        self.styleInUse = configuration.styleInUse
     }
 
     public init(role: ButtonRole?, action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
@@ -44,9 +69,10 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
 
     public var body: some View {
         // A primitive style draws the button and handles the interaction itself.
-        if let primitiveStyle {
-            return AnyView(Self.styled(primitiveStyle, PrimitiveButtonStyleConfiguration(
-                label: AnyView(label), role: role, trigger: action)))
+        if let primitiveStyle, styleInUse != type(of: primitiveStyle) {
+            var configuration = PrimitiveButtonStyleConfiguration(label: AnyView(label), role: role, trigger: action)
+            configuration.styleInUse = type(of: primitiveStyle)
+            return AnyView(Self.styled(primitiveStyle, configuration))
         }
         let config = ButtonStyleConfiguration(
             isPressed: isPressed,
@@ -67,16 +93,26 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
     }
 
     /// Creates a button with a title and a system symbol.
-    public init(_ titleKey: String, systemImage: String, action: @escaping () -> Void) where Label == AtomicUI.Label<Text, Image> {
+    public init(_ titleKey: LocalizedStringKey, systemImage: String, action: @escaping () -> Void)
+    where Label == AtomicUI.Label<Text, Image> {
         self.init(titleKey, systemImage: systemImage, role: nil, action: action)
     }
 
-    public init(_ titleKey: String, systemImage: String, role: ButtonRole?, action: @escaping () -> Void)
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, systemImage: String, action: @escaping () -> Void)
     where Label == AtomicUI.Label<Text, Image> {
-        self.role = role
-        self.action = action
-        self.label = AtomicUI.Label(titleKey, systemImage: systemImage)
-        self._buttonLabelText = titleKey
+        self.init(title, systemImage: systemImage, role: nil, action: action)
+    }
+
+    public init(_ titleKey: LocalizedStringKey, systemImage: String, role: ButtonRole?, action: @escaping () -> Void)
+    where Label == AtomicUI.Label<Text, Image> {
+        self.init(Text(titleKey), AtomicUI.Label(titleKey, systemImage: systemImage), role, action)
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, systemImage: String, role: ButtonRole?, action: @escaping () -> Void)
+    where Label == AtomicUI.Label<Text, Image> {
+        self.init(Text(title), AtomicUI.Label(title, systemImage: systemImage), role, action)
     }
 
     /// Invokes the button's action explicitly.

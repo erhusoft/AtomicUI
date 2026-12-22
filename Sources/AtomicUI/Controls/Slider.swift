@@ -4,41 +4,59 @@ import AtomicRender
 #endif
 
 /// A control for selecting a value from a bounded linear range of values (`SwiftUI.Slider`).
-public struct Slider<Label: View>: View {
+public struct Slider<Label: View, ValueLabel: View>: View {
     @Binding private var value: Double
     private let bounds: ClosedRange<Double>
     private let step: Double?
     private let label: Label
+    private let minimumValueLabel: ValueLabel?
+    private let maximumValueLabel: ValueLabel?
+    private let onEditingChanged: (Bool) -> Void
     @Environment(\.controlSize) private var controlSize
 
-    public init(
-        value: Binding<Double>,
-        in bounds: ClosedRange<Double> = 0.0...1.0,
-        step: Double? = nil,
-        @ViewBuilder label: () -> Label
+    fileprivate init<V: BinaryFloatingPoint>(
+        _ value: Binding<V>, _ bounds: ClosedRange<V>, _ step: Double?, _ label: Label,
+        _ minimum: ValueLabel?, _ maximum: ValueLabel?, _ onEditingChanged: @escaping (Bool) -> Void
     ) {
-        self._value = value
-        self.bounds = bounds
+        _value = value as? Binding<Double> ?? Binding(get: { Double(value.wrappedValue) }, set: { value.wrappedValue = V($0) })
+        self.bounds = Double(bounds.lowerBound)...Double(bounds.upperBound)
         self.step = step
-        self.label = label()
+        self.label = label
+        self.minimumValueLabel = minimum
+        self.maximumValueLabel = maximum
+        self.onEditingChanged = onEditingChanged
     }
 
-    public init(
-        value: Binding<Double>,
-        in bounds: ClosedRange<Double> = 0.0...1.0,
-        step: Double? = nil
-    ) where Label == EmptyView {
-        self._value = value
-        self.bounds = bounds
-        self.step = step
-        self.label = EmptyView()
+    public init<V: BinaryFloatingPoint>(
+        value: Binding<V>, in bounds: ClosedRange<V> = 0...1, @ViewBuilder label: () -> Label,
+        @ViewBuilder minimumValueLabel: () -> ValueLabel, @ViewBuilder maximumValueLabel: () -> ValueLabel,
+        onEditingChanged: @escaping (Bool) -> Void = { _ in }
+    ) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, nil, label(), minimumValueLabel(), maximumValueLabel(), onEditingChanged)
+    }
+
+    public init<V: BinaryFloatingPoint>(
+        value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride = 1, @ViewBuilder label: () -> Label,
+        @ViewBuilder minimumValueLabel: () -> ValueLabel, @ViewBuilder maximumValueLabel: () -> ValueLabel,
+        onEditingChanged: @escaping (Bool) -> Void = { _ in }
+    ) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, Double(step), label(), minimumValueLabel(), maximumValueLabel(), onEditingChanged)
     }
 
     public var body: some View {
-        HStack(spacing: 8) {
-            _HideableLabel(label)
-            track
+        _LabeledControl(label) {
+            HStack(spacing: 2) {
+                if let minimumValueLabel { Self.small(minimumValueLabel) }
+                track
+                if let maximumValueLabel { Self.small(maximumValueLabel) }
+            }
+            ._controlBaseline(1)
         }
+    }
+
+    /// The labels at the ends are smaller and fainter than the one of the slider, as on the Mac.
+    private static func small(_ label: ValueLabel) -> some View {
+        label.font(.system(size: 11)).foregroundStyle(HierarchicalShapeStyle.secondary)
     }
 
     private var track: _SliderTrack {
@@ -51,12 +69,14 @@ public struct Slider<Label: View>: View {
         }
         #if os(macOS)
         let metrics = controlSize.sliderMetrics
-        return _SliderTrack(fraction: fraction, native: RenderControl(.slider, size: controlSize.renderSize,
-                                                                      tickMarks: tickMarks),
-                            height: metrics.height, thumb: metrics.thumb, onChange: change)
+        var track = _SliderTrack(fraction: fraction, native: RenderControl(.slider, size: controlSize.renderSize,
+                                                                           tickMarks: tickMarks),
+                                 height: metrics.height, thumb: metrics.thumb, onChange: change)
         #else
-        return _SliderTrack(fraction: fraction, onChange: change)
+        var track = _SliderTrack(fraction: fraction, onChange: change)
         #endif
+        track.onEditingChanged = onEditingChanged
+        return track
     }
 
     /// The tick marks of a slider with a step, one for each value it stops on, as on the Mac.
@@ -83,6 +103,37 @@ public struct Slider<Label: View>: View {
         guard let step, step > 0 else { return clamped }
         let steps = ((clamped - bounds.lowerBound) / step).rounded()
         return min(bounds.lowerBound + steps * step, bounds.upperBound)
+    }
+}
+
+extension Slider where ValueLabel == EmptyView {
+    public init<V: BinaryFloatingPoint>(
+        value: Binding<V>, in bounds: ClosedRange<V> = 0...1, @ViewBuilder label: () -> Label,
+        onEditingChanged: @escaping (Bool) -> Void = { _ in }
+    ) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, nil, label(), nil, nil, onEditingChanged)
+    }
+
+    public init<V: BinaryFloatingPoint>(
+        value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride = 1, @ViewBuilder label: () -> Label,
+        onEditingChanged: @escaping (Bool) -> Void = { _ in }
+    ) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, Double(step), label(), nil, nil, onEditingChanged)
+    }
+}
+
+extension Slider where Label == EmptyView, ValueLabel == EmptyView {
+    public init<V: BinaryFloatingPoint>(
+        value: Binding<V>, in bounds: ClosedRange<V> = 0...1, onEditingChanged: @escaping (Bool) -> Void = { _ in }
+    ) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, nil, EmptyView(), nil, nil, onEditingChanged)
+    }
+
+    public init<V: BinaryFloatingPoint>(
+        value: Binding<V>, in bounds: ClosedRange<V>, step: V.Stride = 1,
+        onEditingChanged: @escaping (Bool) -> Void = { _ in }
+    ) where V.Stride: BinaryFloatingPoint {
+        self.init(value, bounds, Double(step), EmptyView(), nil, nil, onEditingChanged)
     }
 }
 

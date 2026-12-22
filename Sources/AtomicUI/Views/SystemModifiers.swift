@@ -1,0 +1,428 @@
+import Foundation
+@_spi(Host) import AtomicCore
+#if os(macOS)
+import AppKit
+import Observation
+#endif
+
+// MARK: - The buttons of the window
+
+/// What the views of a window let the user do with it.
+struct WindowBehaviors: Equatable {
+    var dismiss: WindowInteractionBehavior?
+    var minimize: WindowInteractionBehavior?
+    var fullScreen: WindowInteractionBehavior?
+    var resize: WindowInteractionBehavior?
+    var background: Color?
+}
+
+struct WindowBehaviorsKey: PreferenceKey {
+    static let defaultValue = WindowBehaviors()
+
+    static func reduce(value: inout WindowBehaviors, nextValue: () -> WindowBehaviors) {
+        let next = nextValue()
+        value.dismiss = value.dismiss ?? next.dismiss
+        value.minimize = value.minimize ?? next.minimize
+        value.fullScreen = value.fullScreen ?? next.fullScreen
+        value.resize = value.resize ?? next.resize
+        value.background = value.background ?? next.background
+    }
+}
+
+extension View {
+    nonisolated private func window(_ change: @escaping (inout WindowBehaviors) -> Void) -> some View {
+        transformPreference(WindowBehaviorsKey.self, change)
+    }
+
+    /// Whether the window can be closed (`SwiftUI.View.windowDismissBehavior(_:)`).
+    nonisolated public func windowDismissBehavior(_ behavior: WindowInteractionBehavior) -> some View {
+        window { $0.dismiss = behavior }
+    }
+
+    /// Whether the window can be minimized (`SwiftUI.View.windowMinimizeBehavior(_:)`).
+    nonisolated public func windowMinimizeBehavior(_ behavior: WindowInteractionBehavior) -> some View {
+        window { $0.minimize = behavior }
+    }
+
+    /// Whether the window can fill the screen (`SwiftUI.View.windowFullScreenBehavior(_:)`).
+    nonisolated public func windowFullScreenBehavior(_ behavior: WindowInteractionBehavior) -> some View {
+        window { $0.fullScreen = behavior }
+    }
+
+    /// Whether the window can change its size (`SwiftUI.View.windowResizeBehavior(_:)`).
+    nonisolated public func windowResizeBehavior(_ behavior: WindowInteractionBehavior) -> some View {
+        window { $0.resize = behavior }
+    }
+
+    /// Paints what is behind the views of a container (`SwiftUI.View.containerBackground(_:for:)`).
+    nonisolated public func containerBackground<S: ShapeStyle>(_ style: S, for container: ContainerBackgroundPlacement) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity).background(style)
+    }
+
+    nonisolated public func containerBackground<V: View>(
+        for container: ContainerBackgroundPlacement, alignment: Alignment = .center, @ViewBuilder content: () -> V
+    ) -> some View {
+        frame(maxWidth: .infinity, maxHeight: .infinity).background(content(), alignment: alignment)
+    }
+}
+
+// MARK: - URLs and activities
+
+#if os(macOS)
+/// The views that open the URLs and carry on the activities the system hands to the app.
+@MainActor final class _SystemEvents: NSObject {
+    static let shared = _SystemEvents()
+
+    private var urls: [(id: UUID, action: (URL) -> Void)] = []
+    private var activities: [(id: UUID, type: String, action: (NSUserActivity) -> Void)] = []
+    private var isInstalled = false
+
+    func add(_ id: UUID, open action: @escaping (URL) -> Void) {
+        urls.append((id, action))
+        guard !isInstalled else { return }
+        isInstalled = true
+        NSAppleEventManager.shared().setEventHandler(
+            self, andSelector: #selector(open(_:reply:)), forEventClass: AEEventClass(kInternetEventClass),
+            andEventID: AEEventID(kAEGetURL))
+    }
+
+    func add(_ id: UUID, type: String, continue action: @escaping (NSUserActivity) -> Void) {
+        activities.append((id, type, action))
+    }
+
+    func remove(_ id: UUID) {
+        urls.removeAll { $0.id == id }
+        activities.removeAll { $0.id == id }
+    }
+
+    @objc private func open(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard let text = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue,
+              let url = URL(string: text) else { return }
+        deliver(url)
+    }
+
+    func deliver(_ url: URL) { urls.forEach { $0.action(url) } }
+
+    /// Returns whether a view took it.
+    func deliver(_ activity: NSUserActivity) -> Bool {
+        let takers = activities.filter { $0.type == activity.activityType }
+        takers.forEach { $0.action(activity) }
+        return !takers.isEmpty
+    }
+}
+
+private struct _SystemEventModifier: ViewModifier, _AppliedOnce {
+    let register: @MainActor (UUID) -> Void
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        let (id, register) = (id, register)
+        content
+            .onAppear { MainActor.assumeIsolated { register(id) } }
+            .onDisappear { MainActor.assumeIsolated { _SystemEvents.shared.remove(id) } }
+    }
+}
+
+private struct _UserActivityModifier: ViewModifier {
+    let type: String
+    let isActive: Bool
+    let update: (NSUserActivity) -> Void
+    @State private var activity: NSUserActivity?
+
+    func body(content: Content) -> some View {
+        content.onChange(of: isActive, initial: true) { _, isActive in
+            guard isActive else {
+                activity?.invalidate()
+                activity = nil
+                return
+            }
+            let made = activity ?? NSUserActivity(activityType: type)
+            update(made)
+            made.becomeCurrent()
+            activity = made
+        }
+        .onDisappear { activity?.invalidate() }
+    }
+}
+
+extension View {
+    /// Runs an action when the system asks the app to open a URL (`SwiftUI.View.onOpenURL(perform:)`).
+    nonisolated public func onOpenURL(perform action: @escaping (URL) -> Void) -> some View {
+        nonisolated(unsafe) let action = action
+        return modifier(_SystemEventModifier { _SystemEvents.shared.add($0, open: action) })
+    }
+
+    /// Runs an action when an activity started somewhere else goes on here
+    /// (`SwiftUI.View.onContinueUserActivity(_:perform:)`).
+    nonisolated public func onContinueUserActivity(
+        _ activityType: String, perform action: @escaping (NSUserActivity) -> Void
+    ) -> some View {
+        nonisolated(unsafe) let action = action
+        return modifier(_SystemEventModifier { _SystemEvents.shared.add($0, type: activityType, continue: action) })
+    }
+
+    /// Tells the system what the user does in this view (`SwiftUI.View.userActivity(_:isActive:_:)`).
+    nonisolated public func userActivity(
+        _ activityType: String, isActive: Bool = true, _ update: @escaping (NSUserActivity) -> Void
+    ) -> some View {
+        modifier(_UserActivityModifier(type: activityType, isActive: isActive, update: update))
+    }
+
+    nonisolated public func userActivity<P>(
+        _ activityType: String, element: P?, _ update: @escaping (P, NSUserActivity) -> Void
+    ) -> some View {
+        userActivity(activityType, isActive: element != nil) { activity in
+            if let element { update(element, activity) }
+        }
+    }
+}
+
+// MARK: - Commands by selector
+
+/// What the views do when a menu, or a key, sends a selector to the window.
+struct CommandActions {
+    var actions: [Selector: () -> Void] = [:]
+}
+
+struct CommandActionsKey: PreferenceKey {
+    static var defaultValue: CommandActions { CommandActions() }
+
+    static func reduce(value: inout CommandActions, nextValue: () -> CommandActions) {
+        value.actions.merge(nextValue().actions) { mine, _ in mine }
+    }
+}
+
+extension View {
+    /// Runs an action when the app sends `selector` to the window of this view
+    /// (`SwiftUI.View.onCommand(_:perform:)`).
+    nonisolated public func onCommand(_ selector: Selector, perform action: (() -> Void)?) -> some View {
+        transformPreference(CommandActionsKey.self) { $0.actions[selector] = action }
+    }
+}
+#endif
+
+// MARK: - Renaming, tags and shortcuts
+
+private struct RenameKey: EnvironmentKey { static var defaultValue: RenameAction? { nil } }
+
+extension EnvironmentValues {
+    /// Starts to change the name of what the view shows (`SwiftUI.EnvironmentValues.rename`).
+    public var rename: RenameAction? {
+        get { self[RenameKey.self] }
+        set { self[RenameKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// What the rename buttons within do (`SwiftUI.View.renameAction(_:)`).
+    nonisolated public func renameAction(_ action: @escaping () -> Void) -> some View {
+        nonisolated(unsafe) let action = action
+        return environment(\.rename, RenameAction { action() })
+    }
+
+    /// Gives the keyboard to the field with the name (`SwiftUI.View.renameAction(_:)`).
+    nonisolated public func renameAction(_ isFocused: FocusState<Bool>.Binding) -> some View {
+        renameAction { isFocused.wrappedValue = true }
+    }
+
+    /// Tags the view for selection. A tag stands for the optional of its type too, as pickers compare them so
+    /// (`SwiftUI.View.tag(_:includeOptional:)`).
+    nonisolated public func tag<V: Hashable & Sendable>(_ tag: V, includeOptional: Bool) -> some View {
+        modifier(_TagTraitWritingModifier(tag: tag))
+    }
+
+    /// Presses the button in this view with the given keys. They are the same in every language
+    /// (`SwiftUI.View.keyboardShortcut(_:modifiers:localization:)`).
+    nonisolated public func keyboardShortcut(
+        _ key: KeyEquivalent, modifiers: EventModifiers = .command, localization: KeyboardShortcut.Localization
+    ) -> some View { keyboardShortcut(key, modifiers: modifiers) }
+
+    /// A menu of the view, whose preview only touch screens show (`SwiftUI.View.contextMenu(menuItems:preview:)`).
+    public func contextMenu<M: View, P: View>(
+        @ViewBuilder menuItems: @escaping () -> M, @ViewBuilder preview: () -> P
+    ) -> some View { contextMenu(menuItems: menuItems) }
+
+    /// Buttons for the section, after its content (`SwiftUI.View.sectionActions(content:)`).
+    public func sectionActions<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading) {
+            self
+            HStack { content() }
+        }
+    }
+}
+
+extension KeyboardShortcut {
+    /// Whether a shortcut changes with the keyboard of each language (`SwiftUI.KeyboardShortcut.Localization`).
+    public struct Localization: Hashable, Sendable {
+        private let kind: UInt8
+        public static let automatic = Localization(kind: 0)
+        public static let withoutMirroring = Localization(kind: 1)
+        public static let custom = Localization(kind: 2)
+    }
+
+    public init(_ key: KeyEquivalent, modifiers: EventModifiers = .command, localization: Localization) {
+        self.init(key, modifiers: modifiers)
+    }
+}
+
+// MARK: - Labeled content
+
+private struct LabeledContentStyleKey: EnvironmentKey {
+    static var defaultValue: (any LabeledContentStyle)? { nil }
+}
+
+extension EnvironmentValues {
+    var _labeledContentStyle: (any LabeledContentStyle)? {
+        get { self[LabeledContentStyleKey.self] }
+        set { self[LabeledContentStyleKey.self] = newValue }
+    }
+}
+
+extension View {
+    /// How the labeled contents within look (`SwiftUI.View.labeledContentStyle(_:)`).
+    nonisolated public func labeledContentStyle<S: LabeledContentStyle>(_ style: S) -> some View {
+        environment(\._labeledContentStyle, style)
+    }
+}
+
+// MARK: - What macOS, or a window drawn by the app, has no use for
+
+/// These say something only other systems act on: touch screens, spoken text of the system's own controls, the preview
+/// canvas or a Touch Bar. The views stay as they are, as they do in SwiftUI on a Mac without those.
+extension View {
+    nonisolated public func allowedDynamicRange(_ range: Image.DynamicRange?) -> some View { self }
+    nonisolated public func persistentSystemOverlays(_ visibility: Visibility) -> some View { self }
+    nonisolated public func speechAdjustedPitch(_ value: Double) -> some View { self }
+    nonisolated public func speechAlwaysIncludesPunctuation(_ value: Bool = true) -> some View { self }
+    nonisolated public func speechAnnouncementsQueued(_ value: Bool = true) -> some View { self }
+    nonisolated public func speechSpellsOutCharacters(_ value: Bool = true) -> some View { self }
+    nonisolated public func handGestureShortcut(_ shortcut: HandGestureShortcut, isEnabled: Bool = true) -> some View { self }
+    nonisolated public func onPencilDoubleTap(perform action: @escaping (_ value: PencilDoubleTapGestureValue) -> Void) -> some View { self }
+    nonisolated public func onPencilSqueeze(perform action: @escaping (_ phase: PencilSqueezeGesturePhase) -> Void) -> some View { self }
+    nonisolated public func previewDevice(_ value: PreviewDevice?) -> some View { self }
+    nonisolated public func previewContext<C: PreviewContext>(_ value: C) -> some View { self }
+    nonisolated public func previewInterfaceOrientation(_ value: InterfaceOrientation) -> some View { self }
+    nonisolated public func touchBar<Content: View>(@ViewBuilder content: () -> Content) -> some View { self }
+    nonisolated public func touchBar<Content: View>(_ touchBar: TouchBar<Content>) -> some View { self }
+    nonisolated public func touchBarCustomizationLabel(_ label: Text) -> some View { self }
+    nonisolated public func touchBarItemPresence(_ presence: TouchBarItemPresence) -> some View { self }
+    nonisolated public func touchBarItemPrincipal(_ principal: Bool = true) -> some View { self }
+    nonisolated public func writingToolsBehavior(_ behavior: WritingToolsBehavior) -> some View { self }
+    nonisolated public func writingToolsAffordanceVisibility(_ visibility: Visibility) -> some View { self }
+    nonisolated public func matchedTransitionSource(id: some Hashable, in namespace: Namespace.ID) -> some View { self }
+    nonisolated public func scrollInputBehavior(_ behavior: ScrollInputBehavior, for input: ScrollInputKind) -> some View { self }
+}
+
+#if os(macOS)
+extension View {
+    /// What the text is for, which the fields do not offer to complete yet (`SwiftUI.View.textContentType(_:)`).
+    nonisolated public func textContentType(_ textContentType: NSTextContentType?) -> some View { self }
+}
+#endif
+
+// MARK: - Settings the environment carries
+
+private struct AutocorrectionDisabledKey: EnvironmentKey { static let defaultValue = false }
+private struct MenuOrderKey: EnvironmentKey { static let defaultValue = MenuOrder.automatic }
+private struct SpringLoadingKey: EnvironmentKey { static let defaultValue = SpringLoadingBehavior.automatic }
+private struct LinkIndicatorKey: EnvironmentKey { static let defaultValue = Visibility.automatic }
+private struct MinRowHeightKey: EnvironmentKey { static let defaultValue: Double = 24 }
+private struct MinHeaderHeightKey: EnvironmentKey { static let defaultValue: Double? = nil }
+private struct LuminanceReducedKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Whether the system may correct what is typed (`SwiftUI.EnvironmentValues.autocorrectionDisabled`). The text
+    /// fields never do.
+    public var autocorrectionDisabled: Bool {
+        get { self[AutocorrectionDisabledKey.self] }
+        set { self[AutocorrectionDisabledKey.self] = newValue }
+    }
+
+    public var menuOrder: MenuOrder {
+        get { self[MenuOrderKey.self] }
+        set { self[MenuOrderKey.self] = newValue }
+    }
+
+    public var springLoadingBehavior: SpringLoadingBehavior {
+        get { self[SpringLoadingKey.self] }
+        set { self[SpringLoadingKey.self] = newValue }
+    }
+
+    public var navigationLinkIndicatorVisibility: Visibility {
+        get { self[LinkIndicatorKey.self] }
+        set { self[LinkIndicatorKey.self] = newValue }
+    }
+
+    /// The least height of the rows of a list (`SwiftUI.EnvironmentValues.defaultMinListRowHeight`).
+    public var defaultMinListRowHeight: Double {
+        get { self[MinRowHeightKey.self] }
+        set { self[MinRowHeightKey.self] = newValue }
+    }
+
+    /// The least height of the headers of a list (`SwiftUI.EnvironmentValues.defaultMinListHeaderHeight`).
+    public var defaultMinListHeaderHeight: Double? {
+        get { self[MinHeaderHeightKey.self] }
+        set { self[MinHeaderHeightKey.self] = newValue }
+    }
+
+    /// Whether the views look active: those of the window with the keyboard do
+    /// (`SwiftUI.EnvironmentValues.appearsActive`).
+    public var appearsActive: Bool { controlActiveState == .key }
+
+    /// Whether the screen is dimmed because no one uses it, which a Mac's never is.
+    public var isLuminanceReduced: Bool {
+        get { self[LuminanceReducedKey.self] }
+        set { self[LuminanceReducedKey.self] = newValue }
+    }
+
+    #if os(macOS)
+    /// The undo manager of the window of the view (`SwiftUI.EnvironmentValues.undoManager`).
+    public var undoManager: UndoManager? {
+        let window = _windowReference?.window
+        nonisolated(unsafe) let unsafeWindow = window
+        return MainActor.assumeIsolated { unsafeWindow?.undoManager }
+    }
+
+    /// The preferences of the user for the whole system (`SwiftUI.EnvironmentValues`).
+    public var accessibilityReduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+    public var accessibilityReduceTransparency: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
+    public var accessibilityDifferentiateWithoutColor: Bool { NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor }
+    public var accessibilityInvertColors: Bool { NSWorkspace.shared.accessibilityDisplayShouldInvertColors }
+    public var accessibilityVoiceOverEnabled: Bool { NSWorkspace.shared.isVoiceOverEnabled }
+    public var accessibilitySwitchControlEnabled: Bool { NSWorkspace.shared.isSwitchControlEnabled }
+    /// Whether something that reads the screen is running.
+    public var accessibilityEnabled: Bool { accessibilityVoiceOverEnabled || accessibilitySwitchControlEnabled }
+    public var accessibilityDimFlashingLights: Bool { false }
+    public var accessibilityPlayAnimatedImages: Bool { !accessibilityReduceMotion }
+    public var accessibilityQuickActionsEnabled: Bool { false }
+    public var accessibilityLargeContentViewerEnabled: Bool { false }
+    #endif
+}
+
+extension View {
+    /// Whether the system may correct what is typed within (`SwiftUI.View.autocorrectionDisabled(_:)`).
+    nonisolated public func autocorrectionDisabled(_ disable: Bool = true) -> some View {
+        environment(\.autocorrectionDisabled, disable)
+    }
+
+    /// In which order the menus within show their items. On a Mac it is always the given one
+    /// (`SwiftUI.View.menuOrder(_:)`).
+    nonisolated public func menuOrder(_ order: MenuOrder) -> some View { environment(\.menuOrder, order) }
+
+    /// Whether a menu closes when one of its items runs. On a Mac it always does
+    /// (`SwiftUI.View.menuActionDismissBehavior(_:)`).
+    nonisolated public func menuActionDismissBehavior(_ behavior: MenuActionDismissBehavior) -> some View { self }
+
+    /// Whether a control acts when something dragged stays over it (`SwiftUI.View.springLoadingBehavior(_:)`).
+    nonisolated public func springLoadingBehavior(_ behavior: SpringLoadingBehavior) -> some View {
+        environment(\.springLoadingBehavior, behavior)
+    }
+
+    /// Whether the links within show an arrow (`SwiftUI.View.navigationLinkIndicatorVisibility(_:)`).
+    nonisolated public func navigationLinkIndicatorVisibility(_ visibility: Visibility) -> some View {
+        environment(\.navigationLinkIndicatorVisibility, visibility)
+    }
+
+    /// The color scheme of a bar (`SwiftUI.View.toolbarColorScheme(_:for:)`). A window's bar follows the window's.
+    nonisolated public func toolbarColorScheme(_ colorScheme: ColorScheme?, for bars: ToolbarPlacement...) -> some View { self }
+}

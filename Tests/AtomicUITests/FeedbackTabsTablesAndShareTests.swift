@@ -62,13 +62,13 @@ struct FeedbackTabsTablesAndShareTests {
     func testShareLinkAndPreview() {
         let url = URL(string: "https://apple.com")!
         let preview = SharePreview("Apple", image: Image("logo"))
-        #expect(preview.title == "Apple")
+        #expect(preview.title.displayString == "Apple")
 
         let link = ShareLink(item: url, preview: preview)
-        let _ = link.body
+        #expect(link.content.items.count == 1 && link.content.items[0].title == "Apple")
 
-        let defaultLink = ShareLink("Share", item: url)
-        let _ = defaultLink.body
+        let defaultLink = ShareLink("Share", item: url, message: Text("Look"))
+        #expect(defaultLink.content.items[0].item as? URL == url && defaultLink.content.message == "Look")
     }
 
     @Test("SnapshotData and SnapshotResponse")
@@ -117,24 +117,23 @@ struct FeedbackTabsTablesAndShareTests {
         let tab1 = Tab("Home", systemImage: "house") { Text("Home") }
         let tab2 = Tab("Settings", systemImage: "gear") { Text("Settings") }
 
-        let group = TabContentBuilder.buildBlock(tab1, tab2)
-        _ = type(of: group)
+        let group = TabContentBuilder<Never>.buildBlock(tab1, tab2)
+        #expect(group._tabs().count == 2)
 
         let behavior = TabCustomizationBehavior.automatic
         #expect(behavior == .automatic)
 
         var customization = TabViewCustomization()
-        #expect(customization != nil)
+        customization[sidebarVisibility: "home"] = .hidden
+        #expect(customization[tab: "home"].sidebarVisibility == .hidden)
+        customization.resetVisibility()
+        #expect(customization[sidebarVisibility: "home"] == .automatic)
     }
 
     @Test("TableColumnCustomization, TableColumnCustomizationBehavior, TableColumnForEach")
     @MainActor
     func testTableColumns() {
-        let colCustomization = TableColumnCustomization.automatic
-        #expect(colCustomization == .automatic)
-
-        let behavior = TableColumnCustomizationBehavior.automatic
-        #expect(behavior == .automatic)
+        #expect(TableColumnCustomizationBehavior.all.contains(.resize))
 
         struct Item: Identifiable {
             let id: Int
@@ -147,6 +146,11 @@ struct FeedbackTabsTablesAndShareTests {
                 Text(row.title)
             }
         }
-        #expect(forEachCol.data.count == 2)
+        #expect(forEachCol._tableColumns().count == 2)
+
+        var choices = TableColumnCustomization<Item>()
+        choices[visibility: "title"] = .hidden
+        #expect(choices[visibility: "title"] == .hidden)
+        #expect(choices[visibility: "other"] == .automatic)
     }
 }

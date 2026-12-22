@@ -28,8 +28,9 @@ struct InternalUIAndScrollInfrastructureTests {
         let hoverRegion = _HoverRegionModifier(isEnabled: true)
         #expect(hoverRegion.isEnabled == true)
 
-        let hoverTableRow = _HoverTableRowModifier()
-        #expect(type(of: hoverTableRow) == _HoverTableRowModifier.self)
+        var isOver = false
+        _HoverTableRowModifier { isOver = $0 }.action(true)
+        #expect(isOver)
     }
 
     @Test("_IdentifiedModifier, _IdentifiedViewsKey, _IndefiniteSymbolEffectModifier")

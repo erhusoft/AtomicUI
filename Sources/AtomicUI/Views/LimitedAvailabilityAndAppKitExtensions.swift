@@ -1,5 +1,5 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
 #if os(macOS)
 import AppKit
 #endif
@@ -57,7 +57,7 @@ open class LimitedAvailabilityTableColumnContentStorageBase<TableRowValue: Ident
 
 /// Table column content with limited platform availability (`SwiftUI.LimitedAvailabilityTableColumnContent`).
 public struct LimitedAvailabilityTableColumnContent<TableRowValue: Identifiable, TableColumnSortComparator: SortComparator>: TableColumnContent, Sendable {
-    public typealias RowValue = TableRowValue
+    public typealias TableColumnBody = Never
     public let storage: LimitedAvailabilityTableColumnContentStorageBase<TableRowValue, TableColumnSortComparator>
 
     public init(storage: LimitedAvailabilityTableColumnContentStorageBase<TableRowValue, TableColumnSortComparator> = LimitedAvailabilityTableColumnContentStorageBase()) {
@@ -162,8 +162,23 @@ public struct MinimumValueLabel: View, Sendable {
 
 #if os(macOS)
 extension Color {
+    /// The color of AppKit, in the light and in the dark (`SwiftUI.Color.init(nsColor:)`).
     public init(nsColor: NSColor) {
-        self.init(.sRGB, red: 0, green: 0, blue: 0, opacity: 1)
+        func color(_ name: NSAppearance.Name) -> Color {
+            var result = Color.clear
+            NSAppearance(named: name)?.performAsCurrentDrawingAppearance { result = Color(cgColor: (nsColor.usingColorSpace(.extendedSRGB) ?? nsColor).cgColor) }
+            return result
+        }
+        self.init(_light: color(.aqua), dark: color(.darkAqua))
+    }
+
+    public init(_ color: NSColor) {
+        self.init(nsColor: color)
+    }
+
+    /// The color called `name` in the asset catalog of `bundle` (`SwiftUI.Color.init(_:bundle:)`).
+    public init(_ name: String, bundle: Bundle? = nil) {
+        self = NSColor(named: name, bundle: bundle).map { Color(nsColor: $0) } ?? .clear
     }
 }
 

@@ -33,6 +33,7 @@ public struct ButtonStyleConfiguration {
 public protocol ButtonStyle: Sendable {
     /// A view that represents the appearance of a button.
     associatedtype Body: View
+    typealias Configuration = ButtonStyleConfiguration
 
     /// Creates a view that represents the body of a button.
     @ViewBuilder func makeBody(configuration: ButtonStyleConfiguration) -> Self.Body
@@ -81,6 +82,8 @@ public struct BorderlessButtonStyle: ButtonStyle {
         #if os(macOS)
         // On the Mac its label is secondary text, whatever the role.
         configuration.label
+            ._controlFont()
+            ._standardSpacing()
             .foregroundStyle(.secondary)
             .opacity(configuration.isPressed ? 0.6 : 1.0)
         #else
@@ -96,6 +99,7 @@ public struct PlainButtonStyle: ButtonStyle {
 
     public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
         configuration.label
+            ._controlFont()
             .opacity(configuration.isPressed ? 0.8 : 1.0)
     }
 }
@@ -135,7 +139,7 @@ extension EnvironmentValues {
 
 /// A push button as the Mac draws it: the label in the system font of the control's size, with room around it, on the
 /// native bezel. Inside a `ControlGroup`, the group draws one unified bezel around all buttons.
-private struct _PushButton: View {
+struct _PushButton: View {
     let configuration: ButtonStyleConfiguration
     let isProminent: Bool
     @Environment(\.controlSize) private var controlSize
@@ -156,6 +160,7 @@ private struct _PushButton: View {
                 .font(font ?? .system(size: metrics.fontSize))
                 .offset(y: metrics.labelOffset)
                 .padding(.horizontal, metrics.horizontalPadding)
+                .padding(.vertical, metrics.verticalPadding)
                 .frame(maxWidth: .infinity, minHeight: metrics.height)
                 .opacity(configuration.isPressed ? 0.6 : 1.0)
         } else {
@@ -163,6 +168,7 @@ private struct _PushButton: View {
                 .font(font ?? .system(size: metrics.fontSize))
                 .offset(y: metrics.labelOffset)
                 .padding(.horizontal, metrics.horizontalPadding)
+                .padding(.vertical, metrics.verticalPadding)
                 .frame(minHeight: metrics.height)
                 .background(_NativeControlBezel(RenderControl(
                     .pushButton, size: controlSize.renderSize, isPressed: configuration.isPressed,
@@ -172,18 +178,49 @@ private struct _PushButton: View {
 }
 
 extension ControlSize {
-    /// The font size, the room on each side of the label, the height of a push button and how far its label sits from
-    /// the middle, as SwiftUI sets them on the Mac.
-    var pushButtonMetrics: (fontSize: Double, horizontalPadding: Double, height: Double, labelOffset: Double) {
+    /// The font size, the room on each side of the label and above and below it, the least height of a push button and
+    /// how far its label sits from the middle, as SwiftUI sets them on the Mac.
+    var pushButtonMetrics: (fontSize: Double, horizontalPadding: Double, verticalPadding: Double, height: Double,
+                            labelOffset: Double) {
         switch self {
-        case .mini: (9, 5, 13, -1)
-        case .small: (11, 6, 16, 0)
-        case .regular: (13, 8, 20, -1)
-        case .large, .extraLarge: (13, 8, 28, -1)
+        case .mini: (9, 5, 1, 13, -1)
+        case .small: (11, 6, 1, 16, 0)
+        case .regular: (13, 8, 1, 20, -1)
+        case .large, .extraLarge: (13, 8, 2, 28, -1)
         }
     }
 }
 #endif
+
+/// The font of the texts of a control that has none of its own, which follows the size of the control on the Mac.
+private struct _ControlFont: ViewModifier {
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.font) private var font
+
+    func body(content: Content) -> some View {
+        content.font(font ?? controlSize.controlFont)
+    }
+}
+
+extension ControlSize {
+    /// The font of the texts of a control of this size; `nil` is the default one.
+    var controlFont: Font? {
+        #if os(macOS)
+        switch self {
+        case .mini: .system(size: 9)
+        case .small: .system(size: 11)
+        case .regular, .large, .extraLarge: nil
+        }
+        #else
+        nil
+        #endif
+    }
+}
+
+extension View {
+    /// Shows the texts inside in the font of the control's size, unless one was set.
+    func _controlFont() -> some View { modifier(_ControlFont()) }
+}
 
 extension ControlSize {
     var renderSize: RenderControl.Size {

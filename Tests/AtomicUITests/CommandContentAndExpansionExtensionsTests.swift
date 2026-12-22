@@ -36,9 +36,10 @@ struct CommandContentAndExpansionExtensionsTests {
 
     @Test("Test TextSelection Indices")
     func testTextSelectionIndices() {
-        let indices = TextSelection.Indices(start: 2, end: 8)
-        #expect(indices.start == 2)
-        #expect(indices.end == 8)
+        let text = "Hello world"
+        let range = text.startIndex..<text.index(text.startIndex, offsetBy: 5)
+        #expect(TextSelection(range: range).indices == .selection(range))
+        #expect(TextSelection(ranges: RangeSet(range)).indices == .multiSelection(RangeSet(range)))
     }
 
     @Test("Test Binding Toggle Extension")

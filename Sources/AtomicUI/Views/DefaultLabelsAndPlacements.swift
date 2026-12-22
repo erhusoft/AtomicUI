@@ -13,9 +13,21 @@ public struct DefaultButtonLabel: View {
 
 /// The default label used for a date progress view (`SwiftUI.DefaultDateProgressLabel`).
 public struct DefaultDateProgressLabel: View {
-    public init() {}
+    private var timerInterval: ClosedRange<Date>
+    private var countsDown: Bool
+
+    init(timerInterval: ClosedRange<Date>, countsDown: Bool) {
+        self.timerInterval = timerInterval
+        self.countsDown = countsDown
+    }
+
+    public init() {
+        let now = Date()
+        self.init(timerInterval: now...now, countsDown: true)
+    }
+
     public var body: some View {
-        Text("Date Progress")
+        Text(timerInterval: timerInterval, countsDown: countsDown)
     }
 }
 
@@ -29,17 +41,27 @@ public struct DefaultSettingsLinkLabel: View {
 
 /// The default label for share link items (`SwiftUI.DefaultShareLinkLabel`).
 public struct DefaultShareLinkLabel: View {
+    private var title = Text("Share...")
+
     public init() {}
+    init(_ titleKey: LocalizedStringKey) { title = Text(titleKey) }
+    init<S: StringProtocol>(_ title: S) { self.title = Text(title) }
+    init(_ title: Text) { self.title = title }
+
     public var body: some View {
-        Label("Share...", systemImage: "square.and.arrow.up")
+        Label { title } icon: { Image(systemName: "square.and.arrow.up") }
     }
 }
 
 /// The default label for tab items (`SwiftUI.DefaultTabLabel`).
 public struct DefaultTabLabel: View {
+    private var label: AnyView?
+
+    init(_ title: Text, _ image: Image) { label = AnyView(Label { title } icon: { image }) }
+
     public init() {}
     public var body: some View {
-        Text("Tab")
+        if let label { label } else { Text("Tab") }
     }
 }
 
@@ -60,7 +82,14 @@ public struct ContainerBackgroundPlacement: Sendable, Equatable, Hashable {
 
 /// Placement options for content margins (`SwiftUI.ContentMarginPlacement`).
 public struct ContentMarginPlacement: Sendable, Equatable, Hashable {
-    public init() {}
+    private let rawValue: Int
+    private init(rawValue: Int) { self.rawValue = rawValue }
+
+    public init() { rawValue = 0 }
+
+    public static let automatic = ContentMarginPlacement(rawValue: 0)
+    public static let scrollContent = ContentMarginPlacement(rawValue: 1)
+    public static let scrollIndicators = ContentMarginPlacement(rawValue: 2)
 }
 
 /// Placement options for content toolbars (`SwiftUI.ContentToolbarPlacement`).
@@ -70,7 +99,15 @@ public struct ContentToolbarPlacement: Sendable, Equatable, Hashable {
 
 /// Placement options for search fields (`SwiftUI.SearchFieldPlacement`).
 public struct SearchFieldPlacement: Sendable, Equatable, Hashable {
-    public init() {}
+    private let rawValue: Int
+
+    private init(rawValue: Int) { self.rawValue = rawValue }
+    public init() { rawValue = 0 }
+
+    public static let automatic = SearchFieldPlacement(rawValue: 0)
+    public static let toolbar = SearchFieldPlacement(rawValue: 1)
+    public static let sidebar = SearchFieldPlacement(rawValue: 2)
+    public static let toolbarPrincipal = SearchFieldPlacement(rawValue: 3)
 }
 
 /// Placement options for search suggestions (`SwiftUI.SearchSuggestionsPlacement`).
@@ -85,14 +122,28 @@ public struct TextInputFormattingControlPlacement: Sendable, Equatable, Hashable
 
 /// Severity classification for dialog presentations (`SwiftUI.DialogSeverity`).
 public struct DialogSeverity: Sendable, Equatable, Hashable {
-    public init() {}
+    private let rawValue: Int
+
+    private init(rawValue: Int) { self.rawValue = rawValue }
+    public init() { rawValue = 0 }
+
+    public static let automatic = DialogSeverity(rawValue: 0)
+    public static let critical = DialogSeverity(rawValue: 1)
+    public static let standard = DialogSeverity(rawValue: 2)
 }
 
 // MARK: - Toolbar Default Item
 
 /// An internal kind indicator for default toolbar items (`SwiftUI.ToolbarDefaultItemKind`).
 public struct ToolbarDefaultItemKind: Sendable, Equatable, Hashable {
-    public init() {}
+    private let rawValue: Int
+
+    private init(rawValue: Int) { self.rawValue = rawValue }
+    public init() { rawValue = 0 }
+
+    public static let sidebarToggle = ToolbarDefaultItemKind(rawValue: 1)
+    public static let title = ToolbarDefaultItemKind(rawValue: 2)
+    public static let search = ToolbarDefaultItemKind(rawValue: 3)
 }
 
 /// A default item in a toolbar (`SwiftUI.DefaultToolbarItem`).

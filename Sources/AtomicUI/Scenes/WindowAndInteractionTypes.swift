@@ -1,34 +1,5 @@
 import AtomicCore
 
-// MARK: - FrameResizeDirection
-
-/// A direction along which a frame can be resized (`SwiftUI.FrameResizeDirection`).
-public enum FrameResizeDirection: String, Sendable, Hashable, CaseIterable {
-    case leading
-    case trailing
-    case top
-    case bottom
-    case topLeading
-    case topTrailing
-    case bottomLeading
-    case bottomTrailing
-}
-
-// MARK: - FrameResizePosition
-
-/// A position on the frame used for resizing or anchoring (`SwiftUI.FrameResizePosition`).
-public enum FrameResizePosition: String, Sendable, Hashable, CaseIterable {
-    case topLeading
-    case top
-    case topTrailing
-    case leading
-    case center
-    case trailing
-    case bottomLeading
-    case bottom
-    case bottomTrailing
-}
-
 // MARK: - TouchBarItemPresence
 
 /// The presence requirement of a Touch Bar item (`SwiftUI.TouchBarItemPresence`).

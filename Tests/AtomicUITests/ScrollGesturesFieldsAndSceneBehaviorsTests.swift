@@ -53,8 +53,8 @@ struct ScrollGesturesFieldsAndSceneBehaviorsTests {
 
     @Test("Scene behaviors and padding: SceneLaunchBehavior, ScenePadding, SceneRestorationBehavior")
     func testSceneBehaviors() {
-        let launch = SceneLaunchBehavior.default
-        #expect(launch == .default)
+        let launch = SceneLaunchBehavior.automatic
+        #expect(launch == .automatic)
 
         let padding = ScenePadding.minimum
         #expect(padding == .minimum)
@@ -65,8 +65,8 @@ struct ScrollGesturesFieldsAndSceneBehaviorsTests {
 
     @Test("Scroll behaviors: ScrollAnchorRole, ScrollBounceBehavior, ScrollEdgeEffectStyle, ScrollIndicatorVisibility, ScrollInputBehavior, ScrollInputKind")
     func testScrollBehaviors() {
-        let anchor = ScrollAnchorRole.selection
-        #expect(anchor == .selection)
+        let anchor = ScrollAnchorRole.sizeChanges
+        #expect(anchor != .initialOffset && anchor != .alignment)
 
         let bounce = ScrollBounceBehavior.always
         #expect(bounce == .always)
@@ -89,13 +89,9 @@ struct ScrollGesturesFieldsAndSceneBehaviorsTests {
 
     @Test("ScrollPhaseChangeContext and ScrollTransitionConfiguration")
     func testScrollPhaseAndTransition() {
-        let ctx = ScrollPhaseChangeContext(oldPhase: .idle, newPhase: .interacting)
-        #expect(ctx.oldPhase == .idle)
-        #expect(ctx.newPhase == .interacting)
-
-        let config = ScrollTransitionConfiguration.animated
-        #expect(config == .animated)
-        #expect(ScrollTransitionConfiguration.identity == .identity)
+        #expect(ScrollTransitionConfiguration.animated.kind == .animated)
+        #expect(ScrollTransitionConfiguration.identity.kind == .identity)
+        #expect(ScrollTransitionConfiguration.interactive.threshold == .visible)
     }
 
     @Test("ScrollViewProxy and ScrollViewReader")

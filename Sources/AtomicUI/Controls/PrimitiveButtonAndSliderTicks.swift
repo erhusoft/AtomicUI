@@ -4,6 +4,10 @@ import AtomicCore
 
 /// The properties of a primitive button instance being styled (`SwiftUI.PrimitiveButtonStyleConfiguration`).
 public struct PrimitiveButtonStyleConfiguration: @unchecked Sendable {
+    /// A type-erased part of the control.
+    public typealias Label = AnyView
+    /// The style that is drawing it.
+    var styleInUse: Any.Type?
     public let label: AnyView
     /// The role of the button, such as `.destructive`.
     public let role: ButtonRole?
@@ -24,6 +28,7 @@ public struct PrimitiveButtonStyleConfiguration: @unchecked Sendable {
 /// A type that applies custom interaction behavior and visual styling to all buttons within a view hierarchy (`SwiftUI.PrimitiveButtonStyle`).
 public protocol PrimitiveButtonStyle: Sendable {
     associatedtype Body: View
+    typealias Configuration = PrimitiveButtonStyleConfiguration
 
     @ViewBuilder func makeBody(configuration: PrimitiveButtonStyleConfiguration) -> Self.Body
 }

@@ -36,6 +36,7 @@ public struct DatePickerStyleConfiguration: @unchecked Sendable {
 /// A type that specifies the appearance and interaction of all date pickers within a view hierarchy (`SwiftUI.DatePickerStyle`).
 public protocol DatePickerStyle: Sendable {
     associatedtype Body: View
+    typealias Configuration = DatePickerStyleConfiguration
 
     @ViewBuilder func makeBody(configuration: DatePickerStyleConfiguration) -> Self.Body
 }
@@ -161,7 +162,8 @@ public struct DatePicker<Label: View>: View {
     public let displayedComponents: DatePickerComponents
     private let bounds: _DateBounds
     @Environment(\.datePickerStyle) private var style
-    @Environment(\.labelsHidden) private var labelsHidden
+    @Environment(\._formLayout) private var form
+    @Environment(\.controlSize) private var controlSize
     @State private var showsCalendar = false
     @State private var showsTime = false
 
@@ -237,8 +239,7 @@ public struct DatePicker<Label: View>: View {
             }
         }
         return AnyView(
-            HStack(spacing: labelsHidden ? 0 : 8) {
-                _HideableLabel(label)
+            _LabeledControl(label) {
                 HStack(spacing: 3) {
                     HStack(spacing: 0) {
                         if components.contains(.date) {
@@ -270,13 +271,15 @@ public struct DatePicker<Label: View>: View {
                     .lineLimit(1)
                     .padding(.horizontal, 4)
                     .frame(minWidth: components == .all ? 150 : 78, alignment: .leading)
-                    .frame(height: showsStepper ? 24 : 21)
+                    .frame(height: form == .grouped ? 19 : showsStepper ? 24 : 21)
                     .background(_NativeControlBezel(RenderControl(.textField)))
                     if showsStepper {
                         _InteractiveStepper(step: step)
+                            .controlSize(form == .grouped ? .small : controlSize)
                     }
                 }
             }
+            ._standardSpacing()
         )
         #else
         if style is FieldDatePickerStyle || style is StepperFieldDatePickerStyle {

@@ -7,26 +7,14 @@ import AtomicCore
 @MainActor
 struct WindowAndInteractionTypesTests {
 
-    @Test("FrameResizeDirection cases and raw values")
-    func frameResizeDirectionCases() {
-        let directions: [FrameResizeDirection] = [
-            .leading, .trailing, .top, .bottom,
-            .topLeading, .topTrailing, .bottomLeading, .bottomTrailing
-        ]
-        #expect(directions.count == 8)
-        #expect(FrameResizeDirection.leading.rawValue == "leading")
-        #expect(FrameResizeDirection.trailing.rawValue == "trailing")
-    }
-
-    @Test("FrameResizePosition cases and coordinates")
-    func frameResizePositionCases() {
-        let positions: [FrameResizePosition] = [
-            .topLeading, .top, .topTrailing,
-            .leading, .center, .trailing,
-            .bottomLeading, .bottom, .bottomTrailing
-        ]
-        #expect(positions.count == 9)
-        #expect(FrameResizePosition.center.rawValue == "center")
+    @Test("The directions and positions of a frame being resized, and their pointers")
+    func frameResizing() {
+        #expect(FrameResizeDirection.allCases == [.inward, .outward])
+        #expect(FrameResizeDirection.Set.all == [.inward, .outward])
+        #expect(FrameResizePosition.allCases.count == 8)
+        #expect(PointerStyle.frameResize(position: .top) == .rowResize)
+        #expect(PointerStyle.frameResize(position: .leading) == .columnResize)
+        #expect(PointerStyle.columnResize(directions: .leading) != .columnResize)
     }
 
     @Test("TouchBarItemPresence cases")

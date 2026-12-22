@@ -47,11 +47,13 @@ public struct ColorPicker<Label: View>: View {
         self.supportsOpacity = supportsOpacity
     }
 
-    @Environment(\.labelsHidden) private var labelsHidden
+    @Environment(\._formLayout) private var form
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.controlSize) private var controlSize
     @State private var showsPanel = false
 
     public var body: AnyView {
+        let well = controlSize.colorWellSize
         let selection = selection
         let supportsOpacity = supportsOpacity
         let showsPanel = $showsPanel
@@ -61,8 +63,7 @@ public struct ColorPicker<Label: View>: View {
         let wellBorder = dark ? Color(white: 1, opacity: 0.18) : Color(white: 0, opacity: 0.16)
         let swatchBorder = dark ? Color(white: 0, opacity: 0.45) : Color(white: 0, opacity: 0.35)
         return AnyView(
-            HStack(spacing: labelsHidden ? 0 : 8) {
-                _HideableLabel(label)
+            _LabeledControl(label) {
                 Button {
                     showsPanel.wrappedValue = true
                 } label: {
@@ -83,14 +84,28 @@ public struct ColorPicker<Label: View>: View {
                             )
                             .padding(3)
                     }
-                    .frame(width: 44, height: 23)
+                    .frame(width: well.width, height: form == .grouped ? well.height - 2 : well.height)
                 }
                 .buttonStyle(.plain)
+                ._controlBaseline(form == .grouped ? 0 : 2)
                 ._anchoredPopover(isPresented: showsPanel) {
                     _ColorPickerPanel(selection: selection, supportsOpacity: supportsOpacity)
                 }
             }
+            ._standardSpacing()
         )
+    }
+}
+
+extension ControlSize {
+    /// The size of the button of a color picker, as on the Mac.
+    fileprivate var colorWellSize: (width: Double, height: Double) {
+        switch self {
+        case .mini: (29, 15)
+        case .small: (33, 17)
+        case .regular: (44, 23)
+        case .large, .extraLarge: (55, 29)
+        }
     }
 }
 
@@ -528,22 +543,21 @@ public struct PaletteControlGroupStyle: ControlGroupStyle {
 // MARK: - LabeledControlGroupContent
 
 /// Content wrapper for labeled control groups (`SwiftUI.LabeledControlGroupContent`).
-public struct LabeledControlGroupContent<Label: View, Content: View>: View {
-    public let label: Label
+public struct LabeledControlGroupContent<Content: View, Label: View>: View {
     public let content: Content
+    /// What names the group where it turns into a menu; it does not show beside the controls.
+    public let label: Label
 
-    public init(label: Label, content: Content) {
-        self.label = label
+    public init(content: Content, label: Label) {
         self.content = content
+        self.label = label
     }
 
-    public var body: some View {
-        HStack {
-            label
-            content
-        }
-    }
+    public var body: some View { content }
 }
+
+private protocol _LabeledGroupContent { var controls: AnyView { get } }
+extension LabeledControlGroupContent: _LabeledGroupContent { fileprivate var controls: AnyView { AnyView(content) } }
 
 // MARK: - ControlGroup
 
@@ -551,30 +565,73 @@ public struct LabeledControlGroupContent<Label: View, Content: View>: View {
 public struct ControlGroup<Content: View>: View {
     public let content: Content
     @Environment(\.controlSize) private var controlSize
+    @Environment(\.controlGroupStyle) private var style
+    /// The style that draws the group it was made from, if a style made it.
+    private var styleInUse: Any.Type?
 
     public init(@ViewBuilder content: () -> Content) {
         self.content = content()
     }
 
+    /// The group a style is given, to draw it with something around (`SwiftUI.ControlGroup.init(_:)`).
+    public init(_ configuration: ControlGroupStyleConfiguration) where Content == ControlGroupStyleConfiguration.Content {
+        self.content = configuration.content
+        self.styleInUse = configuration.styleInUse
+    }
+
+    /// A group with a label, which only shows where the group turns into a menu (`SwiftUI.ControlGroup.init(content:label:)`).
+    public init<C: View, L: View>(@ViewBuilder content: () -> C, @ViewBuilder label: () -> L)
+    where Content == LabeledControlGroupContent<C, L> {
+        self.content = LabeledControlGroupContent(content: content(), label: label())
+    }
+
+    public init<C: View>(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> C)
+    where Content == LabeledControlGroupContent<C, Text> {
+        self.init(content: content) { Text(titleKey) }
+    }
+
+    @_disfavoredOverload
+    public init<C: View, S: StringProtocol>(_ title: S, @ViewBuilder content: () -> C)
+    where Content == LabeledControlGroupContent<C, Text> {
+        self.init(content: content) { Text(title) }
+    }
+
+    public init<C: View>(_ titleKey: LocalizedStringKey, systemImage: String, @ViewBuilder content: () -> C)
+    where Content == LabeledControlGroupContent<C, Label<Text, Image>> {
+        self.init(content: content) { Label(titleKey, systemImage: systemImage) }
+    }
+
+    @_disfavoredOverload
+    public init<C: View, S: StringProtocol>(_ title: S, systemImage: String, @ViewBuilder content: () -> C)
+    where Content == LabeledControlGroupContent<C, Label<Text, Image>> {
+        self.init(content: content) { Label(title, systemImage: systemImage) }
+    }
+
     public var body: AnyView {
+        if !(style is AutomaticControlGroupStyle), styleInUse != type(of: style) {
+            var configuration = ControlGroupStyleConfiguration(content: .init(content))
+            configuration.styleInUse = type(of: style)
+            func open<S: ControlGroupStyle>(_ style: S) -> AnyView { AnyView(style.makeBody(configuration: configuration)) }
+            return _openExistential(style, do: open)
+        }
         #if os(macOS)
         let size = controlSize
         return AnyView(
-            Group(subviews: content) { subviews in
-                let count = max(1, subviews.count)
+            Group(subviews: (content as? any _LabeledGroupContent)?.controls ?? AnyView(content)) { subviews in
                 HStack(spacing: 0) {
-                    ForEach(subviews) { subview in
-                        subview
+                    ForEach(subviews.indices, id: \.self) { index in
+                        if index > 0 { _SegmentLine() }
+                        subviews[index]
                             .frame(maxWidth: .infinity)
+                            .offset(y: 1)
                     }
                 }
                 .environment(\._inControlGroup, true)
-                .frame(height: size.segmentedMetrics.height)
-                .background(
-                    _NativeControlBezel(RenderControl(
-                        .segmentedPicker, size: size.renderSize,
-                        segments: count, selectedSegment: -1))
-                )
+                .frame(height: size.popupMetrics.height)
+                .background(alignment: .top) {
+                    _NativeControlBezel(.plainBezel(size: size.renderSize))
+                        .frame(height: size.popupMetrics.height)
+                }
             }
         )
         #else
@@ -586,6 +643,26 @@ public struct ControlGroup<Content: View>: View {
         #endif
     }
 }
+
+#if os(macOS)
+extension RenderControl {
+    /// The bezel of a control made of several pieces.
+    static func plainBezel(size: RenderControl.Size, isPressed: Bool = false) -> RenderControl {
+        var control = RenderControl(.pullDownButton, size: size, isPressed: isPressed)
+        control.showsIndicator = false
+        return control
+    }
+}
+
+/// The line between two pieces of a control that share a border.
+struct _SegmentLine: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Rectangle().fill(Color(white: colorScheme == .dark ? 1 : 0, opacity: 0.12)).frame(width: 1, height: 13)
+    }
+}
+#endif
 
 // MARK: - DisclosureGroup
 
@@ -645,6 +722,7 @@ public struct DisclosureGroup<Label: View, Content: View>: View {
     }
 
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.controlSize) private var controlSize
 
     public var body: AnyView {
         let expanded = isExpanded
@@ -652,18 +730,22 @@ public struct DisclosureGroup<Label: View, Content: View>: View {
             ? Color(white: 1, opacity: 0.35)
             : Color(white: 0, opacity: 0.28)
         return AnyView(
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 0) {
                 Button {
                     expanded.wrappedValue.toggle()
                 } label: {
-                    HStack(spacing: 2) {
+                    HStack(spacing: 0) {
                         Image(systemName: expanded.wrappedValue ? "chevron.down" : "chevron.right")
                             .font(.system(size: 10, weight: .semibold))
                             .foregroundColor(chevronColor)
-                            .frame(width: 10)
+                            .frame(width: controlSize == .mini ? 5 : 10)
                         label
+                            ._controlFont()
+                            .padding(.leading, 2)
                         Spacer(minLength: 0)
                     }
+                    .padding(.trailing, 3.5)
+                    .padding(.vertical, 4)
                 }
                 .buttonStyle(.plain)
                 ._controlHoverHighlight()
@@ -674,7 +756,7 @@ public struct DisclosureGroup<Label: View, Content: View>: View {
                     .frame(maxWidth: .infinity)
                 }
             }
-            .padding(.top, expanded.wrappedValue ? 4 : 0)
+            ._standardSpacing()
         )
     }
 }
@@ -717,29 +799,49 @@ public struct ContentUnavailableView<LabelView: View, Description: View, Actions
         self.actions = EmptyView()
     }
 
-    @Environment(\.colorScheme) private var colorScheme
-
-    public var body: AnyView {
-        let secondary = colorScheme == .dark
-            ? Color(white: 1, opacity: 0.50)
-            : Color(white: 0, opacity: 0.50)
-        return AnyView(
-            VStack(spacing: 10) {
-                label
-                    .labelStyle(.titleOnly)
-                    .font(.system(size: 26, weight: .bold))
-                    .foregroundColor(secondary)
-                if Description.self != EmptyView.self {
-                    description
-                        .font(.system(size: 13))
-                        .foregroundColor(secondary)
-                }
-                if Actions.self != EmptyView.self {
-                    actions
-                }
+    public var body: some View {
+        // The icon goes away when there is no room for it, and the rest scrolls.
+        ViewThatFits(in: .vertical) {
+            parts(showsIcon: true)
+            ScrollView {
+                parts(showsIcon: false)
             }
-            .padding(.bottom, 40)
-        )
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private func parts(showsIcon: Bool) -> some View {
+        VStack(spacing: 12) {
+            label
+                .labelStyle(_UnavailableLabelStyle(showsIcon: showsIcon))
+                .font(.largeTitle)
+            description
+            // Without actions, the room before them stays.
+            VStack { actions }
+                .frame(minWidth: 1)
+        }
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
+        .padding(20)
+        .frame(maxWidth: 400)
+        .frame(maxWidth: .infinity)
+    }
+}
+
+/// The label of a view that has nothing to show: a large icon over a large title.
+private struct _UnavailableLabelStyle: LabelStyle {
+    let showsIcon: Bool
+
+    func makeBody(configuration: LabelStyleConfiguration) -> some View {
+        VStack(spacing: 22) {
+            if showsIcon {
+                configuration.icon
+                    .font(.system(size: 36))
+                    .foregroundStyle(.tertiary)
+            }
+            configuration.title
+                .font(.largeTitle.bold())
+        }
     }
 }
 
@@ -765,27 +867,6 @@ public struct ContextMenu<MenuItems: View>: View {
 
     public var body: some View {
         menuItems
-    }
-}
-
-/// Modifiers for context menus on table rows.
-public struct _ContextMenuTableRowModifier<Value: Identifiable>: _TableRowContentModifier {
-    public typealias Content = TableRow<Value>
-    public typealias Body = TableRow<Value>
-
-    public init() {}
-    public func body(content: TableRow<Value>) -> TableRow<Value> {
-        content
-    }
-}
-
-public struct _ContextMenuPreviewTableRowModifier<Value: Identifiable>: _TableRowContentModifier {
-    public typealias Content = TableRow<Value>
-    public typealias Body = TableRow<Value>
-
-    public init() {}
-    public func body(content: TableRow<Value>) -> TableRow<Value> {
-        content
     }
 }
 

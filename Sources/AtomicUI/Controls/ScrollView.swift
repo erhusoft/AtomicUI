@@ -50,6 +50,7 @@ public struct ScrollView<Content: View>: View {
             }
         }
         return stacked.environment(\._scrollPositionRequest, nil).environment(\._scrollGeometryObservers, [])
+            .environment(\._scrollSettings, _ScrollSettings())
             ._scrollable(axes, showsIndicators: showsIndicators, position: $offset, isDisabled: !isScrollEnabled,
                          indicatorAxes: indicatorAxes, hasBar: hasBar, settle: settle)
     }

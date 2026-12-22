@@ -89,15 +89,15 @@ private struct SamplePreviewLocator: _PreviewProviderLocator {}
         let builtScene = SceneBuilder.buildBlock(WindowGroup("Main") { Text("Hi") })
         _ = builtScene
 
-        let col0 = TableColumn<SampleItem, Text>("ID") { Text("\($0.id)") }
-        let col1 = TableColumn<SampleItem, Text>("Name") { Text($0.name) }
-        let tupleCols = TableColumnBuilder<SampleItem>.buildBlock(col0, col1)
-        #expect(type(of: tupleCols) == TupleTableColumnContent<SampleItem, TableColumn<SampleItem, Text>, TableColumn<SampleItem, Text>>.self)
+        let col0 = TableColumn<SampleItem, Never, Text, Text>("ID") { Text("\($0.id)") }
+        let col1 = TableColumn<SampleItem, Never, Text, Text>("Name") { Text($0.name) }
+        let tupleCols = TableColumnBuilder<SampleItem, Never>.buildBlock(col0, col1)
+        #expect(tupleCols._tableColumns().count == 2)
 
         let row0 = TableRow(SampleItem(id: 1, name: "A"))
         let row1 = TableRow(SampleItem(id: 2, name: "B"))
         let tupleRows = TableRowBuilder<SampleItem>.buildBlock(row0, row1)
-        #expect(type(of: tupleRows) == TupleTableRowContent<SampleItem, TableRow<SampleItem>, TableRow<SampleItem>>.self)
+        #expect(tupleRows._tableRows().map(\.id) == [AnyHashable(1), AnyHashable(2)])
 
         let tick0 = SliderTick(at: 0.0)
         let tick1 = SliderTick(at: 1.0)
@@ -106,14 +106,12 @@ private struct SamplePreviewLocator: _PreviewProviderLocator {}
         let eachTicks = SliderTickContentForEach([0.0, 0.5, 1.0]) { SliderTick(at: $0) }
         #expect(eachTicks.data.count == 3)
 
-        let tab = AnyTabContent()
-        _ = tab
+        let tab = AnyTabContent(Tab("Home", systemImage: "house", value: 1) { Text("Hi") })
+        #expect(tab._tabs().map(\.tag) == [AnyHashable(1)])
 
         _ = ControlWidgetConfigurationBuilder.self
         _ = ControlWidgetTemplateBuilder.self
         _ = _ButtonGesture.self
-        _ = _ContextMenuTableRowModifier<SampleItem>.self
-        _ = _ContextMenuPreviewTableRowModifier<SampleItem>.self
         _ = _MenuButtonStyleConfiguration()
         _ = _TexturedPullDownMenuButtonStyle()
         _ = __UniversalListStyle()

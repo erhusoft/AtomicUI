@@ -29,21 +29,9 @@ public struct _HoverRegionModifier: ViewModifier, Sendable {
     }
 }
 
-/// A modifier applied to hoverable table rows (`SwiftUI._HoverTableRowModifier`).
-public struct _HoverTableRowModifier: _TableRowContentModifier, Sendable {
-    public typealias Content = TableRow<AnyIdentifiable>
-    public typealias Body = TableRow<AnyIdentifiable>
-
-    public init() {}
-
-    public func body(content: TableRow<AnyIdentifiable>) -> TableRow<AnyIdentifiable> {
-        content
-    }
-}
-
 // MARK: - _IdentifiedModifier, _IdentifiedViewsKey, _IndefiniteSymbolEffectModifier
 /// A view modifier tagging content with an identifier (`SwiftUI._IdentifiedModifier`).
-public struct _IdentifiedModifier: ViewModifier, @unchecked Sendable {
+public struct _IdentifiedModifier: ViewModifier, _AppliedOnce, @unchecked Sendable {
     public var identifier: AnyHashable
 
     public init(identifier: AnyHashable) {

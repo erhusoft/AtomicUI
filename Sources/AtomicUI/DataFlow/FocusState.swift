@@ -1,4 +1,5 @@
 import AtomicCore
+import AtomicGraph
 
 /// A property wrapper type that can read and write a value that SwiftUI updates as the system focus changes (`SwiftUI.FocusState`).
 @propertyWrapper
@@ -20,8 +21,11 @@ public struct FocusState<Value>: DynamicProperty {
     }
 
     /// The value itself, which can be read back as soon as it is written. Only used on the main thread.
-    private final class Box: @unchecked Sendable {
+    private final class Box: ComparedByContent, @unchecked Sendable {
         var value: Value
+        /// Whether it is the one a place in the view tree keeps, and not one made to begin with.
+        var isKept = false
+        var comparedContent: Any? { isKept ? ObjectIdentifier(self) : nil }
         var writes = 0
         init(_ value: Value) { self.value = value }
     }
@@ -58,7 +62,9 @@ public struct FocusState<Value>: DynamicProperty {
     }
 
     private var storage: Unchecked {
-        Unchecked(box: box, writes: _writes)
+        let box = box
+        box.isKept = true
+        return Unchecked(box: box, writes: _writes)
     }
 
     public var wrappedValue: Value {

@@ -71,6 +71,38 @@ import AtomicRender
 }
 #endif
 
+#if os(macOS)
+/// Keeps the layer AppKit makes for a view from drawing through the GPU.
+///
+/// AppKit turns that on by itself once a view draws many things, which loads all the shaders of the system in the memory
+/// of the app, some 60 MB. The class of the layer is private, so a subclass that cannot be turned on is made from it.
+private enum MainThreadLayer {
+    @MainActor private static var classes: [ObjectIdentifier: AnyClass] = [:]
+
+    @MainActor static func convert(_ layer: CALayer) {
+        guard let original = object_getClass(layer) else { return }
+        if let made = classes[ObjectIdentifier(original)] {
+            object_setClass(layer, made)
+            return
+        }
+        guard let made = objc_allocateClassPair(original, "AtomicMainThread_" + NSStringFromClass(original), 0) else {
+            return
+        }
+        let isOn: @convention(block) (CALayer) -> Bool = { _ in false }
+        let turnOn: @convention(block) (CALayer, Bool) -> Void = { _, _ in }
+        for (selector, block) in [(#selector(getter: CALayer.drawsAsynchronously), isOn as Any),
+                                  (#selector(setter: CALayer.drawsAsynchronously), turnOn as Any)] {
+            guard let method = class_getInstanceMethod(CALayer.self, selector) else { continue }
+            class_addMethod(made, selector, imp_implementationWithBlock(block), method_getTypeEncoding(method))
+        }
+        objc_registerClassPair(made)
+        classes[ObjectIdentifier(original)] = made
+        object_setClass(layer, made)
+    }
+}
+#endif
+
+
 /// An AppKit view that hosts a SwiftUI view hierarchy (`SwiftUI.NSHostingView`).
 @MainActor
 open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable {
@@ -117,6 +149,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         fatalError("init(frame:) has not been implemented. Use init(rootView:)")
     }
 
+    #if os(macOS)
+    open override func makeBackingLayer() -> CALayer {
+        let layer = super.makeBackingLayer()
+        MainThreadLayer.convert(layer)
+        return layer
+    }
+    #endif
+
     private func setupHost(sharedGraph: Graph) {
         let host = GraphHost(sharedGraph: sharedGraph)
         self.graphHost = host
@@ -125,6 +165,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         // Lay text out with the fonts it is drawn with.
         host.data.environment.value.textMeasurer = AppKitTextMeasurer()
         host.data.environment.value.colorScheme = systemColorScheme
+        host.data.environment.value._systemAccent = Color(nsColor: .controlAccentColor)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(systemColorsChanged), name: NSColor.systemColorsDidChangeNotification, object: nil)
         host.data.environment.value.imageProvider = AppKitImages()
         host.data.environment.value._scrollIndicatorThickness = 8
         host.data.environment.value._scrollerGutter = Self.scrollerGutter
@@ -264,6 +307,18 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         return LayoutPoint(x: corner.x, y: window.frame.height - corner.y)
     }
 
+    /// Whether drawing it again would change nothing, as far as its graph and its place in the window tell.
+    var isUpToDate: Bool {
+        guard let host = graphHost, !needsLayout else { return false }
+        return !host.hasPendingTransactions && !host.needsTransaction && host.rootOrigin == originInWindow
+    }
+
+    /// How the content was last laid out.
+    var layoutComputer: LayoutComputer? {
+        guard let host = graphHost, let output = currentLayoutOutput else { return nil }
+        return host.readWeakRootOutput(output)
+    }
+
     /// Shows the menus of pickers. Tests replace it.
     var optionMenuPresenter: _OptionMenuPresenter? {
         didSet {
@@ -391,6 +446,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             updateControlActiveState()
         }
         updateDisplayScale()
+        windowReference.window = window
+        if let host = graphHost, host.data.environment.value._windowReference == nil {
+            host.data.environment.value._windowReference = windowReference
+        }
         if window == nil {
             graphHost?.cancelLongPress()
             _ = graphHost?.cancelGestureInteractions()
@@ -488,7 +547,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     open override var fittingSize: NSSize {
-        calculateFittingSize(proposal: ProposedLayoutSize(width: frame.size.width, height: nil))
+        let size = calculateFittingSize(proposal: ProposedLayoutSize(width: frame.size.width, height: nil))
+        return NSSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
     }
 
     open override var isFlipped: Bool {
@@ -512,6 +572,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let scheme = systemColorScheme
         guard let host = graphHost, host.data.environment.value.colorScheme != scheme else { return }
         host.data.environment.value.colorScheme = scheme
+        needsLayout = true
+        needsDisplay = true
+    }
+
+    /// The accent color was changed in System Settings.
+    @objc private func systemColorsChanged(_ notification: Notification) {
+        let accent = Color(nsColor: .controlAccentColor)
+        guard let host = graphHost, host.data.environment.value._systemAccent != accent else { return }
+        host.data.environment.value._systemAccent = accent
         needsLayout = true
         needsDisplay = true
     }
@@ -567,6 +636,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         case .resizeUpDown: AtomicKit.NSCursor.resizeUpDown.set()
         case .openHand: AtomicKit.NSCursor.openHand.set()
         case .closedHand: AtomicKit.NSCursor.closedHand.set()
+        case .verticalIBeam: AppKit.NSCursor.iBeamCursorForVerticalLayout.set()
+        case .crosshair: AppKit.NSCursor.crosshair.set()
+        case .zoomIn: AppKit.NSCursor.zoomIn.set()
+        case .zoomOut: AppKit.NSCursor.zoomOut.set()
+        case .resizeLeft: AppKit.NSCursor.resizeLeft.set()
+        case .resizeRight: AppKit.NSCursor.resizeRight.set()
+        case .resizeUp: AppKit.NSCursor.resizeUp.set()
+        case .resizeDown: AppKit.NSCursor.resizeDown.set()
+        case .hidden: AppKit.NSCursor.setHiddenUntilMouseMoves(true)
         }
     }
 
@@ -733,6 +811,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         graphHost?.selectedText()
     }
 
+    override var hasFocusedView: Bool {
+        graphHost.map { $0.hasFocusedView && !$0.hasKeyboardFocus } ?? false
+    }
+
     override var hasKeyboard: Bool {
         graphHost?.hasKeyboardFocus ?? false
     }
@@ -813,7 +895,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     open override var fittingSize: NSSize {
-        calculateFittingSize(proposal: ProposedLayoutSize(width: frame.size.width, height: nil))
+        let size = calculateFittingSize(proposal: ProposedLayoutSize(width: frame.size.width, height: nil))
+        return NSSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
     }
 
     open override func mouseDown(with event: NSEvent) {
@@ -936,8 +1019,51 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         graphHost?.readRootPreference(ToolbarItemsKey.self) ?? []
     }
 
+    /// The window, for the actions of the environment.
+    private let windowReference = _WindowReference()
+    private var appliedBehaviors = WindowBehaviors()
+
+    /// Turns off the buttons of the window its views do not want.
+    private func updateWindowBehaviors(_ window: AppKit.NSWindow) {
+        let wanted = graphHost?.readRootPreference(WindowBehaviorsKey.self) ?? WindowBehaviors()
+        guard wanted != appliedBehaviors else { return }
+        func set(_ mask: AppKit.NSWindow.StyleMask, _ behavior: WindowInteractionBehavior?, _ last: WindowInteractionBehavior?) {
+            guard behavior != last else { return }
+            if behavior == .disabled { window.styleMask.remove(mask) } else { window.styleMask.insert(mask) }
+        }
+        set(.closable, wanted.dismiss, appliedBehaviors.dismiss)
+        set(.miniaturizable, wanted.minimize, appliedBehaviors.minimize)
+        set(.resizable, wanted.resize, appliedBehaviors.resize)
+        if wanted.fullScreen != appliedBehaviors.fullScreen {
+            window.collectionBehavior.remove([.fullScreenPrimary, .fullScreenNone])
+            if let behavior = wanted.fullScreen, behavior != .automatic {
+                window.collectionBehavior.insert(behavior == .disabled ? .fullScreenNone : .fullScreenPrimary)
+            }
+        }
+        appliedBehaviors = wanted
+    }
+
+    override func commandAction(for selector: Selector) -> (() -> Void)? {
+        graphHost?.readRootPreference(CommandActionsKey.self)?.actions[selector]
+    }
+
     private var toolbarController: _WindowToolbarController?
     private var appliedSplitWindowChrome = false
+    private var appliedToolbarSettings = ToolbarSettings()
+    private var appliedTitle: (title: String, subtitle: String, document: URL?) = ("", "", nil)
+
+    /// Gives the window the title, the second line and the file its views ask for.
+    private func updateWindowTitle(_ window: AppKit.NSWindow) {
+        guard let host = graphHost else { return }
+        let title = host.readRootPreference(NavigationTitleKey.self) ?? ""
+        let subtitle = host.readRootPreference(NavigationSubtitleKey.self) ?? ""
+        let document = host.readRootPreference(NavigationDocumentKey.self) ?? nil
+        guard title != appliedTitle.title || subtitle != appliedTitle.subtitle || document != appliedTitle.document else { return }
+        if !title.isEmpty { window.title = title }
+        window.subtitle = subtitle
+        if document != appliedTitle.document { window.representedURL = document }
+        appliedTitle = (title, subtitle, document)
+    }
 
     /// Syncs the hosting window's actual titlebar/toolbar height (`bounds.height - contentLayoutRect.height`)
     /// into the environment so scene-root `NavigationSplitView` adapts to `.unified`, `.unifiedCompact`,
@@ -957,6 +1083,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// Switches the hosting window between full-width standard titlebar and full-size split-view titlebar
     /// when a `NavigationSplitView` is at the root of the scene. Embedded split views do not emit this preference.
+    private func registerCommands() {
+        for selector in graphHost?.readRootPreference(CommandActionsKey.self)?.actions.keys.map({ $0 }) ?? [] {
+            Self.addCommand(selector)
+        }
+    }
+
     private func updateWindowSplitChrome() {
         guard let window, window.contentView === self else { return }
         let splitChrome = graphHost?.readRootPreference(_SplitViewWindowChromeKey.self).flatMap { $0 }
@@ -984,7 +1116,16 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// items, and views inside other views, leave the window's toolbar alone.
     private func updateWindowToolbar() {
         guard let window, window.contentView === self else { return }
-        let entries = toolbarEntries
+        updateWindowTitle(window)
+        updateWindowBehaviors(window)
+        registerCommands()
+        let settings = graphHost?.readRootPreference(ToolbarSettingsKey.self) ?? ToolbarSettings()
+        if settings != appliedToolbarSettings {
+            window.titlebarAppearsTransparent = settings.hidesBackground || appliedSplitWindowChrome
+            window.titleVisibility = settings.hidesTitle || appliedSplitWindowChrome ? .hidden : .visible
+            appliedToolbarSettings = settings
+        }
+        let entries = settings.isHidden ? [] : toolbarEntries
         if entries.isEmpty {
             toolbarController?.detach(from: window)
             toolbarController = nil
@@ -1030,11 +1171,6 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let renderer = NativeMacRenderer(imageResolver: { source in
             if case .encoded(let data) = source { return DecodedImages.image(for: data) }
             return nil
-        }, textColorResolver: { color in
-            guard color.red == 0, color.green == 0, color.blue == 0,
-                  let label = NSColor.labelColor.usingColorSpace(.sRGB) else { return color }
-            return RenderColor(red: label.redComponent, green: label.greenComponent,
-                               blue: label.blueComponent, alpha: label.alphaComponent * color.alpha)
         }, shadowOffsetYSign: window != nil && cgContext.data != nil ? 1 : -1)
         do {
             let list = try items.renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)

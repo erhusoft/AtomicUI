@@ -38,6 +38,7 @@ public enum AsyncImagePhase {
 public struct AsyncImage<Content: View>: View {
     public let url: URL?
     public let scale: Double
+    private let transaction: Transaction
     private let content: (AsyncImagePhase) -> Content
     /// What arrived, and the address it came from.
     @State private var loaded: (url: URL, phase: AsyncImagePhase)?
@@ -45,10 +46,12 @@ public struct AsyncImage<Content: View>: View {
     public init(
         url: URL?,
         scale: Double = 1,
+        transaction: Transaction = Transaction(),
         @ViewBuilder content: @escaping (AsyncImagePhase) -> Content
     ) {
         self.url = url
         self.scale = scale
+        self.transaction = transaction
         self.content = content
     }
 
@@ -64,9 +67,9 @@ public struct AsyncImage<Content: View>: View {
         do {
             let image = try await _ImageLoader.image(from: url, scale: scale)
             // A task that has been replaced has nothing to say.
-            if !Task.isCancelled { loaded = (url, .success(image)) }
+            if !Task.isCancelled { withTransaction(transaction) { loaded = (url, .success(image)) } }
         } catch {
-            if !Task.isCancelled { loaded = (url, .failure(error)) }
+            if !Task.isCancelled { withTransaction(transaction) { loaded = (url, .failure(error)) } }
         }
     }
 }

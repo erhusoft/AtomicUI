@@ -13,22 +13,19 @@ struct TableTextTimelineAndWindowTests {
         struct RowItem: Identifiable {
             let id: Int
             let title: String
+            var inside: [RowItem]?
         }
 
-        let forEachContent = TableForEachContent(data: [RowItem(id: 1, title: "Row1")]) { item in
-            TableRow(item)
-        }
-        _ = type(of: forEachContent)
+        let forEachContent = TableForEachContent([RowItem(id: 1, title: "Row1")])
+        #expect(forEachContent._tableRows().map(\.id) == [AnyHashable(1)])
 
-        let headerRow = TableHeaderRowContent {
-            Text("Header")
-        }
-        _ = type(of: headerRow)
+        let section = Section("Header") { TableRow(RowItem(id: 2, title: "Row2")) }
+        #expect(section._tableRows().first?.header != nil)
+        #expect(section._tableRows().first?.children?().map(\.id) == [AnyHashable(2)])
 
-        let outlineContent = TableOutlineGroupContent(data: [RowItem(id: 1, title: "Node")]) { item in
-            TableRow(item)
-        }
-        _ = type(of: outlineContent)
+        let child = RowItem(id: 4, title: "Leaf")
+        let tree = TableOutlineGroupContent([RowItem(id: 3, title: "Node", inside: [child]), child], children: \.inside)
+        #expect(tree._tableRows().map { $0.children?().count } == [1, nil])
     }
 
     @Test("TextEditorStyleConfiguration, TextFieldLink, TextInputDictation, TextSelection")
@@ -48,8 +45,12 @@ struct TableTextTimelineAndWindowTests {
         let dictationBehavior = TextInputDictationBehavior.automatic
         #expect(dictationBehavior == .automatic)
 
-        let selection = TextSelection(range: 0..<5)
-        #expect(selection.range == 0..<5)
+        let text = "Hello world"
+        let range = text.startIndex..<text.index(text.startIndex, offsetBy: 5)
+        let selection = TextSelection(range: range)
+        #expect(selection.indices == .selection(range))
+        #expect(!selection.isInsertion)
+        #expect(TextSelection(insertionPoint: text.endIndex).isInsertion)
     }
 
     @Test("TimelineView with periodic schedule")
@@ -104,7 +105,7 @@ struct TableTextTimelineAndWindowTests {
             Text("Large Description String")
             Text("Short")
         }
-        let _ = fits.body
+        #expect(type(of: fits).Body.self == Never.self)
 
         let viewpoint = Viewpoint3D.front
         #expect(viewpoint == .front)

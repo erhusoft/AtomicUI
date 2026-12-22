@@ -62,8 +62,8 @@ struct FocusedAndDataControlsTests {
         let row = DisclosureTableRow(parent) {
             TableRow(child)
         }
-        #expect(row.value.id == 1)
-        let _ = row.body
+        #expect(row._tableRows().first?.id == AnyHashable(1))
+        #expect(row._tableRows().first?.children?().map(\.id) == [AnyHashable(2)])
     }
 
     @Test("GestureState property wrapper and GestureStateGesture")
@@ -97,12 +97,12 @@ struct FocusedAndDataControlsTests {
         #expect(values[TestKey.self] == "FocusedHello")
 
         let focusedVal = FocusedValue(\FocusedValues.testString)
-        #expect(focusedVal.keyPath == \FocusedValues.testString)
+        #expect(focusedVal.wrappedValue == nil)
 
         let focusedBind = FocusedBinding(\FocusedValues.testBinding)
         #expect(focusedBind.keyPath == \FocusedValues.testBinding)
 
-        final class ObservableModel {
+        final class ObservableModel: ObservableObject {
             var title = "Test"
         }
         let focusedObj = FocusedObject(ObservableModel.self)
@@ -144,10 +144,10 @@ struct FocusedAndDataControlsTests {
     func testFileDialogBrowserOptions() {
         var options: FileDialogBrowserOptions = []
         #expect(options.isEmpty)
-        options.insert(.allowsMultipleSelection)
-        options.insert(.showsHiddenFiles)
-        #expect(options.contains(.allowsMultipleSelection))
-        #expect(options.contains(.showsHiddenFiles))
+        options.insert(.enumeratePackages)
+        options.insert(.includeHiddenFiles)
+        #expect(options.contains(.enumeratePackages))
+        #expect(options.contains(.includeHiddenFiles))
     }
 
     @Test("FindContext structure")
@@ -160,8 +160,7 @@ struct FocusedAndDataControlsTests {
 
     @Test("FillShapeStyle struct")
     func testFillShapeStyle() {
-        let fill = FillShapeStyle(style: Color.red, fillStyle: FillStyle(eoFill: true, antialiased: true))
-        #expect(fill.fillStyle.isEOFilled == true)
-        #expect(fill.fillStyle.isAntialiased == true)
+        let fill: some ShapeStyle = .fill
+        #expect(type(of: fill) == FillShapeStyle.self)
     }
 }

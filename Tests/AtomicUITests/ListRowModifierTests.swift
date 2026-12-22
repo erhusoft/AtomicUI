@@ -42,7 +42,7 @@ private func redFills<V: View>(_ screen: Screen<V>) -> [(x: Double, y: Double, w
         let screen = Screen(Rows(), width: 300, height: 200)
         let plain = try #require(screen.texts.first { $0.string == "plain" })
         let wide = try #require(screen.texts.first { $0.string == "wide" })
-        #expect(wide.x - plain.x == 40 - 6)
+        #expect(wide.x - plain.x == 40)
     }
 
     @Test func aBadgeShowsAtTheTrailingEndOfItsRow() throws {

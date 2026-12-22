@@ -4,28 +4,6 @@ import struct AtomicGraphics.CGPoint
 import class AtomicKit.NSWindow
 @_spi(Host) import AtomicCore
 
-// MARK: - SelectionShapeStyle
-/// A shape style representing the selection appearance (`SwiftUI.SelectionShapeStyle`).
-public struct SelectionShapeStyle: ShapeStyle, Sendable {
-    public init() {}
-}
-
-// MARK: - SensoryFeedback
-/// A type that represents haptic or sensory feedback patterns (`SwiftUI.SensoryFeedback`).
-public struct SensoryFeedback: Sendable, Hashable {
-    public let rawValue: Int
-
-    public init(rawValue: Int) {
-        self.rawValue = rawValue
-    }
-
-    public static let success = SensoryFeedback(rawValue: 0)
-    public static let warning = SensoryFeedback(rawValue: 1)
-    public static let error = SensoryFeedback(rawValue: 2)
-    public static let selection = SensoryFeedback(rawValue: 3)
-    public static let impact = SensoryFeedback(rawValue: 4)
-}
-
 // MARK: - SequenceGesture
 /// A gesture that is a sequence of two gestures (`SwiftUI.SequenceGesture`).
 public struct SequenceGesture<First: Gesture, Second: Gesture>: Gesture {
@@ -283,81 +261,6 @@ public extension SettingsLink where Label == DefaultSettingsLinkLabel {
     }
 }
 
-// MARK: - ShareLink and SharePreview
-/// A representation of item preview data used in share links (`SwiftUI.SharePreview`).
-public struct SharePreview<PreviewImage: View, PreviewIcon: View>: @unchecked Sendable {
-    public var title: String
-    public var image: PreviewImage
-    public var icon: PreviewIcon
-
-    public init(_ titleKey: String, image: PreviewImage, icon: PreviewIcon) {
-        self.title = titleKey
-        self.image = image
-        self.icon = icon
-    }
-}
-
-public extension SharePreview where PreviewIcon == EmptyView {
-    init(_ titleKey: String, image: PreviewImage) {
-        self.title = titleKey
-        self.image = image
-        self.icon = EmptyView()
-    }
-}
-
-public extension SharePreview where PreviewImage == EmptyView, PreviewIcon == EmptyView {
-    init(_ titleKey: String) {
-        self.title = titleKey
-        self.image = EmptyView()
-        self.icon = EmptyView()
-    }
-}
-
-/// A control that presents a share interface for sharing data (`SwiftUI.ShareLink`).
-public struct ShareLink<Data: Sendable, Label: View, PreviewImage: View, PreviewIcon: View>: View {
-    public var item: Data
-    public var preview: SharePreview<PreviewImage, PreviewIcon>?
-    public var label: Label
-
-    public init(
-        item: Data,
-        preview: SharePreview<PreviewImage, PreviewIcon>,
-        @ViewBuilder label: () -> Label
-    ) {
-        self.item = item
-        self.preview = preview
-        self.label = label()
-    }
-
-    public var body: some View {
-        Button(action: {}) {
-            label
-        }
-    }
-}
-
-public extension ShareLink where Label == DefaultShareLinkLabel, PreviewImage == EmptyView, PreviewIcon == EmptyView {
-    init(item: Data) {
-        self.item = item
-        self.preview = nil
-        self.label = DefaultShareLinkLabel()
-    }
-
-    init(_ titleKey: String, item: Data) {
-        self.item = item
-        self.preview = nil
-        self.label = DefaultShareLinkLabel()
-    }
-}
-
-public extension ShareLink where Label == DefaultShareLinkLabel {
-    init(item: Data, preview: SharePreview<PreviewImage, PreviewIcon>) {
-        self.item = item
-        self.preview = preview
-        self.label = DefaultShareLinkLabel()
-    }
-}
-
 // MARK: - SnapshotData and SnapshotResponse
 /// Snapshot rendering data (`SwiftUI.SnapshotData`).
 public struct SnapshotData: Sendable, Hashable {
@@ -425,6 +328,7 @@ public struct SubmitTriggers: OptionSet, Sendable, Hashable {
     }
 
     public static let text = SubmitTriggers(rawValue: 1 << 0)
+    public static let search = SubmitTriggers(rawValue: 1 << 1)
 }
 
 // MARK: - SubscriptionView, SurroundingsEffect, SymbolEffectTransition
@@ -458,115 +362,3 @@ public struct SymbolEffectTransition: Sendable, Hashable {
     public init() {}
 }
 
-// MARK: - TabContentBuilder, TabCustomizationBehavior, TabViewCustomization
-/// A result builder for constructing tab contents (`SwiftUI.TabContentBuilder`).
-public struct TupleTabContent<T0: TabContent, T1: TabContent>: TabContent {
-    public var t0: T0
-    public var t1: T1
-
-    public init(_ t0: T0, _ t1: T1) {
-        self.t0 = t0
-        self.t1 = t1
-    }
-}
-
-public struct TabContentBuilder {
-    public static func buildBlock<T: TabContent>(_ tab: T) -> T {
-        tab
-    }
-
-    public static func buildBlock<T0: TabContent, T1: TabContent>(_ t0: T0, _ t1: T1) -> TupleTabContent<T0, T1> {
-        TupleTabContent(t0, t1)
-    }
-}
-
-/// The customization behavior of tabs (`SwiftUI.TabCustomizationBehavior`).
-public struct TabCustomizationBehavior: Sendable, Hashable {
-    public let rawValue: Int
-
-    public init(rawValue: Int) {
-        self.rawValue = rawValue
-    }
-
-    public static let automatic = TabCustomizationBehavior(rawValue: 0)
-    public static let disabled = TabCustomizationBehavior(rawValue: 1)
-}
-
-/// Customization state for an individual tab (`SwiftUI.TabViewCustomization.TabCustomization`).
-public struct TabCustomization: Sendable, Hashable {
-    public var isHidden: Bool
-
-    public init(isHidden: Bool = false) {
-        self.isHidden = isHidden
-    }
-}
-
-/// An object representing tab view customization state (`SwiftUI.TabViewCustomization`).
-public struct TabViewCustomization: Sendable, Hashable {
-    private var sections: [String: SectionCustomization] = [:]
-    private var tabs: [String: TabCustomization] = [:]
-
-    public init() {}
-
-    /// Customization options for tab view sections (`SwiftUI.TabViewCustomization.SectionCustomization`).
-    public struct SectionCustomization: Sendable, Hashable {
-        public var isHidden: Bool
-
-        public init(isHidden: Bool = false) {
-            self.isHidden = isHidden
-        }
-    }
-
-    public subscript(section id: String) -> SectionCustomization {
-        get { sections[id] ?? SectionCustomization() }
-        set { sections[id] = newValue }
-    }
-
-    public subscript(tab id: String) -> TabCustomization {
-        get { tabs[id] ?? TabCustomization() }
-        set { tabs[id] = newValue }
-    }
-
-    public mutating func resetVisibility() {
-        sections.removeAll()
-        tabs.removeAll()
-    }
-}
-
-// MARK: - TableColumnCustomization, TableColumnCustomizationBehavior, TableColumnForEach
-/// Customization state of a table column (`SwiftUI.TableColumnCustomization`).
-public struct TableColumnCustomization: Sendable, Hashable {
-    public let rawValue: Int
-
-    public init(rawValue: Int) {
-        self.rawValue = rawValue
-    }
-
-    public static let automatic = TableColumnCustomization(rawValue: 0)
-    public static let disabled = TableColumnCustomization(rawValue: 1)
-}
-
-/// Customization behavior of a table column (`SwiftUI.TableColumnCustomizationBehavior`).
-public struct TableColumnCustomizationBehavior: Sendable, Hashable {
-    public let rawValue: Int
-
-    public init(rawValue: Int) {
-        self.rawValue = rawValue
-    }
-
-    public static let automatic = TableColumnCustomizationBehavior(rawValue: 0)
-    public static let disabled = TableColumnCustomizationBehavior(rawValue: 1)
-}
-
-/// A structure that computes columns on demand from an underlying collection of data (`SwiftUI.TableColumnForEach`).
-public struct TableColumnForEach<Data: RandomAccessCollection, Content: TableColumnContent<Data.Element>>: TableColumnContent {
-    public typealias RowValue = Data.Element
-
-    public var data: Data
-    public var content: (Data.Element) -> Content
-
-    public init(_ data: Data, @TableColumnBuilder<Data.Element> content: @escaping (Data.Element) -> Content) {
-        self.data = data
-        self.content = content
-    }
-}

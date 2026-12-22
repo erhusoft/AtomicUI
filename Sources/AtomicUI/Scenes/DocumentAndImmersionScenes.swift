@@ -23,9 +23,9 @@ public struct FocusedValues: @unchecked Sendable {
         }
     }
 
-    public subscript<Value>(dynamicMember keyPath: KeyPath<FocusedValues, Value?>) -> Value? {
-        nil
-    }
+    func object<T: AnyObject>(_ type: T.Type) -> T? { storage[ObjectIdentifier(type)] as? T }
+
+    mutating func setObject<T: AnyObject>(_ object: T?) { storage[ObjectIdentifier(T.self)] = object }
 }
 
 // MARK: - ImmersionStyle Protocol & Implementations

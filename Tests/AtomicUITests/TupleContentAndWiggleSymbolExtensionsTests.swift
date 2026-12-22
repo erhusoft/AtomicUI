@@ -25,8 +25,6 @@ struct TupleContentAndWiggleSymbolExtensionsTests {
         let scene = _TupleScene("Scene Tuple")
         _ = type(of: scene.body)
 
-        let tabContent = _TupleTabContent("Tab Tuple")
-        #expect(tabContent.value == "Tab Tuple")
     }
 
     @Test("Test TypeSelectEquivalentKey Trait")
@@ -36,12 +34,9 @@ struct TupleContentAndWiggleSymbolExtensionsTests {
 
     @Test("Test ScrollTransitionConfiguration Threshold")
     func testScrollTransitionThreshold() {
-        let thresh = ScrollTransitionConfiguration.Threshold.fullyVisible
-        #expect(thresh.ratio == 1)
-
-        var config = ScrollTransitionConfiguration(rawValue: 0)
-        config = config.threshold(thresh)
-        #expect(type(of: config) == ScrollTransitionConfiguration.self)
+        #expect(ScrollTransitionConfiguration.Threshold.visible(0.5) == .centered)
+        #expect(ScrollTransitionConfiguration.Threshold.hidden.interpolated(towards: .visible, amount: 0.5) == .centered)
+        #expect(ScrollTransitionConfiguration.animated.threshold(.hidden).threshold == .hidden)
     }
 
     @Test("Test WiggleSymbolEffect")

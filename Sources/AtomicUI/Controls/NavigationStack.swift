@@ -1,3 +1,4 @@
+import Foundation
 import AtomicCore
 
 /// A view that displays a root view and enables you to present additional views over the root view (`SwiftUI.NavigationStack`).
@@ -13,6 +14,8 @@ public struct NavigationStack<Root: View>: View {
     /// The types of value that have a destination, to draw the pages again when one appears.
     @State private var destinationTypes: Set<ObjectIdentifier> = []
     @State private var navigator = Navigator()
+    /// The pages that do not show the button that goes back.
+    @State private var hidesBack: Set<AnyHashable> = []
 
     public init(@ViewBuilder root: () -> Root) {
         self.root = root()
@@ -54,7 +57,8 @@ public struct NavigationStack<Root: View>: View {
         var entries: [(id: AnyHashable, view: AnyView)] = []
         for depth in 0...path.count {
             for page in pushed where page.depth == depth {
-                entries.append((AnyHashable(page.id), page.view))
+                let view = page.presentation.flatMap { navigator.presented[$0] } ?? page.view
+                entries.append((AnyHashable(page.id), view))
             }
             if depth < path.count {
                 let value = path[depth]
@@ -68,6 +72,17 @@ public struct NavigationStack<Root: View>: View {
             let id = (viewPages.last?.id ?? 0) + 1
             viewPages = pushed + [ViewPage(id: id, depth: path.count, view: view)]
         }
+        navigator.present = { presentation, dismissed in
+            guard !viewPages.contains(where: { $0.presentation == presentation }) else { return }
+            let id = (viewPages.last?.id ?? 0) + 1
+            viewPages = pushed + [ViewPage(id: id, depth: path.count, view: AnyView(EmptyView()), presentation: presentation,
+                                           dismissed: dismissed)]
+        }
+        navigator.withdraw = { presentation in
+            if viewPages.contains(where: { $0.presentation == presentation }) {
+                viewPages.removeAll { $0.presentation == presentation }
+            }
+        }
         navigator.pushValue = { value in
             viewPages = pushed
             if let external {
@@ -79,6 +94,7 @@ public struct NavigationStack<Root: View>: View {
         navigator.pop = {
             if let last = pushed.last, last.depth == path.count {
                 viewPages = pushed.dropLast()
+                last.dismissed()
             } else if !path.isEmpty {
                 viewPages = pushed
                 if let external {
@@ -94,7 +110,7 @@ public struct NavigationStack<Root: View>: View {
         return VStack(spacing: 0) {
             if !pages.isEmpty || !title.isEmpty {
                 HStack(spacing: 8) {
-                    if !pages.isEmpty {
+                    if !pages.isEmpty, !hidesBack.contains(top ?? AnyHashable(RootPage())) {
                         Button("‹ Back") { navigator.pop() }
                             .buttonStyle(.borderless)
                     }
@@ -114,6 +130,9 @@ public struct NavigationStack<Root: View>: View {
                             MainActor.assumeIsolated { navigator.pop() }
                         })
                         .onPreferenceChange(NavigationTitleKey.self) { titles[page.id] = $0 }
+                        .onPreferenceChange(BackButtonHiddenKey.self) {
+                            if $0 { hidesBack.insert(page.id) } else { hidesBack.remove(page.id) }
+                        }
                         ._page(isActive: page.isActive)
                 }
             }
@@ -144,6 +163,8 @@ private struct ViewPage {
     /// How many values the path had under it.
     let depth: Int
     let view: AnyView
+    var presentation: UUID?
+    var dismissed: () -> Void = {}
 }
 
 /// A destination that has been presented.
@@ -158,6 +179,10 @@ final class Navigator: @unchecked Sendable {
     var push: (AnyView) -> Void = { _ in }
     var pushValue: (AnyHashable) -> Void = { _ in }
     var pop: () -> Void = {}
+    /// The pages shown while a state says so, and what tells that state that the page has gone.
+    var presented: [UUID: AnyView] = [:]
+    var present: (UUID, @escaping () -> Void) -> Void = { _, _ in }
+    var withdraw: (UUID) -> Void = { _ in }
     /// How to show each type of value, as the last `navigationDestination` for it said.
     var destinations: [ObjectIdentifier: (Any) -> AnyView] = [:]
 }

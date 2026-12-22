@@ -2,6 +2,11 @@
 import Foundation
 import UniformTypeIdentifiers
 import AtomicKit
+#if os(macOS)
+import class AppKit.NSOpenPanel
+import protocol AppKit.NSOpenSavePanelDelegate
+import struct AppKit.NSUserInterfaceItemIdentifier
+#endif
 import AtomicCore
 
 /// Shows the open and save panels of the file importers and exporters.
@@ -14,6 +19,10 @@ enum FilePanel {
         var types: [UTType]
         var allowsMultipleSelection = false
         var defaultFilename: String?
+        /// What the button that accepts says, unless the views ask for something else.
+        var confirmation: String?
+        /// What the views around it ask for.
+        var settings = FileDialogSettings()
         /// Takes the chosen files, or `nil` when the user cancelled.
         var complete: ([URL]?) -> Void
     }
@@ -23,36 +32,77 @@ enum FilePanel {
 
     /// Shows a file panel through `AtomicKit`, attached to the key window when there is one.
     static func presentNative(_ request: Request) {
-        let panel: NSSavePanel
+        let panel: AtomicKit.NSSavePanel
         if request.isSave {
-            panel = NSSavePanel()
+            panel = AtomicKit.NSSavePanel()
             panel.nameFieldStringValue = request.defaultFilename ?? ""
         } else {
-            let open = NSOpenPanel()
+            let open = AtomicKit.NSOpenPanel()
             open.allowsMultipleSelection = request.allowsMultipleSelection
             open.canChooseFiles = true
             open.canChooseDirectories = request.types.contains { $0.conforms(to: .folder) }
             panel = open
         }
+        #if os(macOS)
+        panel.configure = { native in
+            let settings = request.settings
+            native.message = settings.message ?? ""
+            if let prompt = settings.confirmationLabel ?? request.confirmation { native.prompt = prompt }
+            if let label = settings.filenameLabel { native.nameFieldLabel = label }
+            if let directory = settings.directory { native.directoryURL = directory }
+            if let id = settings.customizationID { native.identifier = NSUserInterfaceItemIdentifier(id) }
+            native.showsHiddenFiles = settings.options.contains(.includeHiddenFiles)
+            native.treatsFilePackagesAsDirectories = settings.options.contains(.enumeratePackages)
+            native.isExtensionHidden = !settings.options.contains(.displayFileExtensions)
+            native.canCreateDirectories = true
+            if let open = native as? AppKit.NSOpenPanel { open.resolvesAliases = !settings.keepsAliases }
+            if let isEnabled = settings.isEnabled {
+                let filter = FilePanelFilter(isEnabled)
+                native.delegate = filter
+                // The panel holds its delegate weakly.
+                objc_setAssociatedObject(native, &FilePanelFilter.key, filter, .OBJC_ASSOCIATION_RETAIN)
+            }
+        }
+        #endif
         if !request.types.isEmpty { panel.allowedContentTypes = request.types }
         panel.beginModalOrSheetForKeyWindow { response in
             guard response == .OK else { return request.complete(nil) }
-            if let open = panel as? NSOpenPanel { request.complete(open.urls) } else { request.complete(panel.url.map { [$0] }) }
+            if let open = panel as? AtomicKit.NSOpenPanel { request.complete(open.urls) } else { request.complete(panel.url.map { [$0] }) }
         }
     }
 }
 
+#if os(macOS)
+/// Lets only some files be chosen; the folders can always be opened.
+private final class FilePanelFilter: NSObject, NSOpenSavePanelDelegate {
+    nonisolated(unsafe) static var key: UInt8 = 0
+    private let isEnabled: (URL) -> Bool
+
+    init(_ isEnabled: @escaping (URL) -> Bool) { self.isEnabled = isEnabled }
+
+    func panel(_ sender: Any, shouldEnable url: URL) -> Bool { url.hasDirectoryPath || isEnabled(url) }
+}
+#endif
+
 /// Shows a file panel each time `isPresented` becomes true, and hides it, setting `isPresented` back to false,
 /// once the user is done.
-private struct FilePanelModifier: ViewModifier {
+struct FilePanelModifier: ViewModifier, _AppliedOnce {
     @Binding var isPresented: Bool
+    @Environment(\._fileDialog) private var settings
     let request: (_ done: @escaping () -> Void) -> FilePanel.Request
+
+    nonisolated init(isPresented: Binding<Bool>, request: @escaping (_ done: @escaping () -> Void) -> FilePanel.Request) {
+        _isPresented = isPresented
+        self.request = request
+    }
 
     func body(content: Content) -> some View {
         content.onChange(of: isPresented, initial: true) { _, presented in
             guard presented else { return }
             let isPresented = $isPresented
-            nonisolated(unsafe) let request = request { isPresented.wrappedValue = false }
+            var made = request { isPresented.wrappedValue = false }
+            made.settings = settings
+            nonisolated(unsafe) let request = made
             // Out of the update that changed the value.
             DispatchQueue.main.async { MainActor.assumeIsolated { FilePanel.present(request) } }
         }

@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import AtomicUI
+@_spi(Host) @testable import AtomicUI
 import AtomicCore
 
 private final class Box<T>: @unchecked Sendable {
@@ -25,7 +25,7 @@ struct WindowActionsAndPencilPresentationTests {
         #expect(openedSettings.value == true)
 
         let openedWindowId = Box<String?>(nil)
-        let windowAction = OpenWindowAction { id in
+        let windowAction = OpenWindowAction { id, _ in
             openedWindowId.value = id
         }
         windowAction(id: "main-window")
@@ -72,10 +72,9 @@ struct WindowActionsAndPencilPresentationTests {
         let outline = OutlineGroup([root], children: \.children) { node in
             Text(node.name)
         }
-        let _ = outline.body
-
-        let subgroup = OutlineSubgroupChildren()
-        #expect(type(of: subgroup) == OutlineSubgroupChildren.self)
+        #expect(outline.nodes.map(\.id) == [AnyHashable(1)])
+        #expect(outline.nodes[0].children?().map(\.id) == [AnyHashable(2)])
+        #expect(outline.nodes[0].children?()[0].children == nil)
     }
 
     @Test("PalettePickerStyle, PaletteSelectionEffect, and PopUpButtonPickerStyle")

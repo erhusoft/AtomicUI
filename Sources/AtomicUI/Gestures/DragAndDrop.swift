@@ -17,6 +17,8 @@ func itemProviders(of payload: _DragPayload) -> [NSItemProvider] {
     }
 }
 
+func itemProvider(for value: any Transferable & Sendable) -> NSItemProvider { provider(for: value) }
+
 private func provider<T: Transferable & Sendable>(for value: T) -> NSItemProvider {
     let provider = NSItemProvider()
     provider.register(value)
@@ -29,7 +31,7 @@ private func providers(_ providers: [NSItemProvider], conformingTo types: [UTTyp
 }
 
 /// The types a value of `T` can be read from.
-private func contentTypes<T: Transferable>(of type: T.Type) -> [UTType] {
+func contentTypes<T: Transferable>(of type: T.Type) -> [UTType] {
     if #available(macOS 15.2, *) { return T.importedContentTypes() }
     switch type {
     case is String.Type: return [.utf8PlainText]
@@ -39,7 +41,7 @@ private func contentTypes<T: Transferable>(of type: T.Type) -> [UTType] {
 }
 
 /// Reads a value of `T` from each provider that has one, then hands them to `done` on the main actor.
-private func load<T: Transferable>(_ type: T.Type, from providers: [NSItemProvider], done: @escaping @MainActor ([T]) -> Void) {
+func load<T: Transferable>(_ type: T.Type, from providers: [NSItemProvider], done: @escaping @MainActor ([T]) -> Void) {
     guard !providers.isEmpty else { return }
     let results = LoadResults<T>(providers.count)
     for (index, provider) in providers.enumerated() {

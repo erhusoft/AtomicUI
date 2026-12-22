@@ -1,7 +1,7 @@
 import Testing
 import Foundation
 import AtomicCore
-@testable import AtomicUI
+@_spi(Host) @testable import AtomicUI
 
 @Suite("Actions, Drag/Drop Sessions, and EquatableView Tests")
 @MainActor
@@ -13,9 +13,9 @@ struct ActionsAndDragDropSessionsTests {
     }
 
     @Test("DismissWindowAction, DismissSearchAction, and DismissBehavior")
-    func dismissActionsBasics() {
+    @MainActor func dismissActionsBasics() {
         let box = Box<String?>(nil)
-        let dismissWindow = DismissWindowAction { id in
+        let dismissWindow = DismissWindowAction { id, _ in
             box.value = id
         }
         dismissWindow(id: "win-1")
@@ -61,15 +61,12 @@ struct ActionsAndDragDropSessionsTests {
 
     @Test("EditActions, EditButton, and EditableCollectionContent")
     func editActionsBasics() {
-        let allActions = EditActions.all
+        let allActions = EditActions<[Int]>.all
         #expect(allActions.contains(.delete))
         #expect(allActions.contains(.move))
 
         let editBtn = EditButton()
         _ = type(of: editBtn.body)
-
-        let editableContent = EditableCollectionContent()
-        #expect(type(of: editableContent) == EditableCollectionContent.self)
     }
 
     @Test("EquatableView, DisplayProxy, and DocumentGroupLaunchScene")
@@ -83,7 +80,8 @@ struct ActionsAndDragDropSessionsTests {
         }
 
         let eqView = EquatableView(content: NumberView(number: 42))
-        _ = type(of: eqView.body)
+        #expect(type(of: eqView).Body.self == Never.self)
+        #expect(eqView.content.number == 42)
 
         let displayProxy = DisplayProxy()
         #expect(type(of: displayProxy) == DisplayProxy.self)

@@ -1,5 +1,5 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
 import struct AtomicKit.NSColor
 
 /// Properties of a progress view being created (`SwiftUI.ProgressViewStyleConfiguration`).
@@ -30,6 +30,9 @@ public struct ProgressViewStyleConfiguration {
     /// A view representing the label of the progress view.
     public let label: Label?
 
+    /// The style that is drawing it.
+    var styleInUse: Any.Type?
+
     /// A view representing the current value label of the progress view.
     public let currentValueLabel: CurrentValueLabel?
 
@@ -48,6 +51,7 @@ public struct ProgressViewStyleConfiguration {
 public protocol ProgressViewStyle: Sendable {
     /// A view that represents the appearance of a progress view.
     associatedtype Body: View
+    typealias Configuration = ProgressViewStyleConfiguration
 
     /// Creates a view that represents the body of a progress view.
     @ViewBuilder func makeBody(configuration: ProgressViewStyleConfiguration) -> Self.Body
@@ -163,7 +167,7 @@ private struct _MacLinearProgress: View {
                         // light gray of the track, and over any other background it keeps that hue.
                         context.fill(capsule(x: 0, y: y, width: size.width, height: barHeight),
                                      with: .color(Color(red: 0, green: 0, blue: 0, opacity: 0.045)))
-                        context.fill(capsule(x: 0, y: y, width: max(barHeight, size.width * fraction), height: barHeight),
+                        context.fill(capsule(x: 0, y: y, width: barHeight + (size.width - barHeight) * min(max(fraction, 0), 1), height: barHeight),
                                      with: .color(colors.fill))
                     }
                 } else {
@@ -173,11 +177,13 @@ private struct _MacLinearProgress: View {
                     }
                 }
             }
+            .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity)
             .frame(height: frameHeight)
             if let valueLabel = configuration.currentValueLabel {
-                valueLabel
+                valueLabel.font(.system(size: 11)).foregroundStyle(HierarchicalShapeStyle.secondary)
             }
         }
+        ._controlFont()
     }
 
 }
@@ -245,7 +251,7 @@ public struct CircularProgressViewStyle: ProgressViewStyle {
                 }
             }
             if let label = configuration.label {
-                label
+                label._controlFont()
             }
         }
         #endif
@@ -256,6 +262,8 @@ public struct CircularProgressViewStyle: ProgressViewStyle {
 /// ring, and where each ray of the indeterminate spinner starts and ends.
 struct _CircularProgressMetrics {
     let size: Double
+    /// The room between the ring and its label.
+    let spacing: Double
     let stroke: Double
     let rayInner: Double
     let rayOuter: Double
@@ -266,10 +274,12 @@ extension ControlSize {
     /// The metrics of the circular progress of this size, as macOS sets them.
     var circularProgressMetrics: _CircularProgressMetrics {
         switch self {
-        case .mini, .small:
-            _CircularProgressMetrics(size: 16, stroke: 2, rayInner: 3.5, rayOuter: 7.5, rayWidth: 1.8)
+        case .mini:
+            _CircularProgressMetrics(size: 10, spacing: 3.9, stroke: 1.25, rayInner: 2.2, rayOuter: 4.7, rayWidth: 1.1)
+        case .small:
+            _CircularProgressMetrics(size: 16, spacing: 4.32, stroke: 2, rayInner: 3.5, rayOuter: 7.5, rayWidth: 1.8)
         case .regular, .large, .extraLarge:
-            _CircularProgressMetrics(size: 32, stroke: 3, rayInner: 6.5, rayOuter: 14.4, rayWidth: 3.2)
+            _CircularProgressMetrics(size: 32, spacing: 4.74, stroke: 3, rayInner: 6.5, rayOuter: 14.4, rayWidth: 3.2)
         }
     }
 
@@ -293,7 +303,7 @@ private struct _MacCircularProgress: View {
     var body: some View {
         let colors = _ProgressColors(dark: colorScheme == .dark, active: activeState == .key, tint: tint)
         let metrics = controlSize.circularProgressMetrics
-        VStack(spacing: 6) {
+        VStack(spacing: metrics.spacing) {
             if let fraction = configuration.fractionCompleted {
                 Canvas { context, size in
                     let center = CGPoint(x: size.width / 2, y: size.height / 2)
@@ -325,7 +335,7 @@ private struct _MacCircularProgress: View {
                 .frame(width: metrics.size, height: metrics.size)
             }
             if let label = configuration.label {
-                label
+                label._controlFont()
             }
         }
     }

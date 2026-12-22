@@ -15,6 +15,7 @@ struct TableRowContentAndScrollableTests {
     struct MyDynamicRows: DynamicTableRowContent {
         typealias TableRowValue = Person
         typealias TableRowBody = EmptyTableRowContent<Person>
+        let data: [Person] = []
 
         var tableRowBody: EmptyTableRowContent<Person> {
             EmptyTableRowContent<Person>()
@@ -22,9 +23,7 @@ struct TableRowContentAndScrollableTests {
     }
 
     struct MyRowModifier: _TableRowContentModifier {
-        func body(content: TableRow<Person>) -> TableRow<Person> {
-            content
-        }
+        func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int) { row.isSelectionDisabled = true }
     }
 
     @Test("DynamicTableRowContent and _TableRowContentModifier")
@@ -34,8 +33,9 @@ struct TableRowContentAndScrollableTests {
 
         let row = TableRow(Person(id: 1, name: "Alice"))
         let modifier = MyRowModifier()
-        let modified = modifier.body(content: row)
-        #expect(modified.value.name == "Alice")
+        let modified = ModifiedContent(content: row, modifier: modifier)._tableRows()
+        #expect(modified.first?.value?.name == "Alice")
+        #expect(modified.first?.isSelectable == false)
     }
 
     struct MyScrollableContentProvider: _ScrollableContentProvider {

@@ -15,6 +15,11 @@ public struct AccessibilityAttachmentModifier: ViewModifier {
     var removedTraits: AccessibilityTraits = []
     var textContentType: AccessibilityTextContentType?
     var customContent: [_AccessibilityCustomContent] = []
+    var actions: [_AccessibilityAction] = []
+    var adjust: ((_ isIncrement: Bool) -> Void)?
+    var sortPriority: Double?
+    var inputLabels: [String] = []
+    var activationPoint: _AccessibilityPoint?
     #if canImport(Accessibility)
     var chart: _AccessibilityChart?
     #endif
@@ -42,7 +47,8 @@ public struct AccessibilityAttachmentModifier: ViewModifier {
     }
 
     public func body(content: Content) -> some View {
-        content._accessibilityPresentation(label: label?.rawString, hidden: isHidden == true, details: details)
+        content._accessibilityPresentation(label: label?.rawString, hidden: isHidden == true, details: details,
+                                            children: childBehavior == .combine ? .combined : childBehavior == .ignore ? .replaced : .separate)
     }
 
     /// What this modifier tells besides the label.
@@ -56,6 +62,11 @@ public struct AccessibilityAttachmentModifier: ViewModifier {
         details.headingLevel = headingLevel
         details.textContentType = textContentType
         details.customContent = customContent
+        details.actions = actions
+        details.adjust = adjust
+        details.sortPriority = sortPriority
+        details.inputLabels = inputLabels
+        details.activationPoint = activationPoint
         #if canImport(Accessibility)
         details.chart = chart
         #endif
@@ -112,7 +123,7 @@ public struct AccessibilityActionCategory: Equatable, Sendable {
     }
 
     public init(_ nameKey: LocalizedStringKey) {
-        self.name = nameKey.key
+        self.name = nameKey.plainString
     }
 
     public init(_ name: some StringProtocol) {

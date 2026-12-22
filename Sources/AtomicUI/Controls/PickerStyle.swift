@@ -77,12 +77,7 @@ public struct MenuPickerStyle: PickerStyle {
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
         #if os(macOS)
-        HStack(spacing: 8) {
-            configuration.label
-            // The titles come from the options themselves; the pop up button takes the width that is left.
-            configuration.content
-                ._optionMenu()
-        }
+        _MenuPicker(configuration: configuration)
         #else
         HStack(spacing: 8) {
             configuration.label
@@ -102,8 +97,7 @@ public struct SegmentedPickerStyle: PickerStyle {
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
         #if os(macOS)
-        HStack(spacing: 8) {
-            configuration.label
+        _LabeledControl(configuration.label) {
             configuration.content
                 ._segmentedChrome()
         }
@@ -131,11 +125,7 @@ public struct RadioGroupPickerStyle: PickerStyle {
     public init() {}
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            configuration.label
-            configuration.content
-                .environment(\._optionAppearance, .radio)
-        }
+        _RadioGroup(configuration: configuration)
     }
 }
 
@@ -144,10 +134,14 @@ public struct InlinePickerStyle: PickerStyle {
     public init() {}
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
+        #if os(macOS)
+        _RadioGroup(configuration: configuration)
+        #else
         HStack(spacing: 8) {
             configuration.label
             configuration.content
         }
+        #endif
     }
 }
 
@@ -188,3 +182,44 @@ extension View {
         environment(\.pickerStyle, style)
     }
 }
+
+/// The choices of a radio group, one under another unless `horizontalRadioGroupLayout()` puts them side by side.
+struct _RadioGroup: View {
+    let configuration: PickerStyleConfiguration
+    @Environment(\._isRadioGroupHorizontal) private var isHorizontal
+    @Environment(\._formLayout) private var form
+
+    var body: some View {
+        // A grouped form has one line for each control.
+        let layout = isHorizontal || form == .grouped ? AnyLayout(HStackLayout(spacing: form == .grouped ? 16 : 10))
+            : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+        _LabeledControl(configuration.label) {
+            layout { configuration.content.environment(\._optionAppearance, .radio) }
+        }
+    }
+}
+
+#if os(macOS)
+/// A picker that opens a menu: a pop up button, or the value with a small box in a grouped form.
+struct _MenuPicker: View {
+    let configuration: PickerStyleConfiguration
+    @Environment(\._formLayout) private var form
+
+    var body: some View {
+        _LabeledControl(configuration.label) {
+            // The titles come from the options themselves; the pop up button takes the width that is left.
+            if form == .grouped {
+                configuration.content
+                    ._optionMenu(isPlain: true)
+                    .fixedSize()
+                    .overlay(alignment: .trailing) {
+                        _MenuArrow(symbol: "chevron.up.chevron.down").allowsHitTesting(false)
+                    }
+            } else {
+                configuration.content
+                    ._optionMenu()
+            }
+        }
+    }
+}
+#endif

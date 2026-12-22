@@ -18,5 +18,20 @@ struct AppKitTextMeasurer: PlatformTextMeasurer {
         let size = NativeMacRenderer.size(of: text.renderText, width: width)
         return LayoutSize(width: Double(size.width), height: Double(size.height))
     }
+
+    func spacing(of text: Text) -> TextSpacing? {
+        let text = text.renderText
+        guard !text.string.isEmpty else { return TextSpacing(above: 0, below: 0) }
+        let spacing = NativeMacRenderer.spacing(of: text)
+        return TextSpacing(above: spacing.above, below: spacing.below, leading: spacing.leading)
+    }
+
+    func capHeight(of font: Font?) -> Double? {
+        NativeMacRenderer.capHeight(of: Text(verbatim: "").font(font).renderText)
+    }
+
+    func baselines(of text: Text, width: Double) -> (first: Double, last: Double)? {
+        NativeMacRenderer.baselines(of: text.renderText, width: max(1, width))
+    }
 }
 #endif

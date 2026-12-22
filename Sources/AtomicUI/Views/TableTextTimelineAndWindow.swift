@@ -4,42 +4,6 @@ import class AtomicKit.NSWindow
 import class AtomicKit.NSPanel
 import AtomicCore
 
-// MARK: - Table Row Contents
-/// A table row content container produced from a for-each sequence (`SwiftUI.TableForEachContent`).
-public struct TableForEachContent<Data: RandomAccessCollection, Content: TableRowContent<Data.Element>>: TableRowContent {
-    public typealias Value = Data.Element
-
-    public var data: Data
-    public var content: (Data.Element) -> Content
-
-    public init(data: Data, @TableRowBuilder<Data.Element> content: @escaping (Data.Element) -> Content) {
-        self.data = data
-        self.content = content
-    }
-}
-
-/// A row content container representing a table header row (`SwiftUI.TableHeaderRowContent`).
-public struct TableHeaderRowContent<Content: View>: @unchecked Sendable {
-    public var content: Content
-
-    public init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
-}
-
-/// An outline row content container for hierarchical tables (`SwiftUI.TableOutlineGroupContent`).
-public struct TableOutlineGroupContent<Data: RandomAccessCollection, Content: TableRowContent<Data.Element>>: TableRowContent {
-    public typealias Value = Data.Element
-
-    public var data: Data
-    public var content: (Data.Element) -> Content
-
-    public init(data: Data, @TableRowBuilder<Data.Element> content: @escaping (Data.Element) -> Content) {
-        self.data = data
-        self.content = content
-    }
-}
-
 // MARK: - TextEditorStyleConfiguration and TextFieldLink
 /// Properties of a text editor instance being styled (`SwiftUI.TextEditorStyleConfiguration`).
 public struct TextEditorStyleConfiguration: Sendable {
@@ -91,26 +55,6 @@ public struct TextInputDictationBehavior: Sendable, Hashable {
 
     public static let automatic = TextInputDictationBehavior(rawValue: 0)
     public static let inline = TextInputDictationBehavior(rawValue: 1)
-}
-
-/// A selection of characters in a text field or document (`SwiftUI.TextSelection`).
-public struct TextSelection: Sendable, Hashable {
-    public var range: Range<Int>
-
-    public init(range: Range<Int>) {
-        self.range = range
-    }
-
-    /// Indices collection within a text selection (`SwiftUI.TextSelection.Indices`).
-    public struct Indices: Sendable, Hashable {
-        public var start: Int
-        public var end: Int
-
-        public init(start: Int = 0, end: Int = 0) {
-            self.start = start
-            self.end = end
-        }
-    }
 }
 
 // MARK: - TimelineView
@@ -308,19 +252,6 @@ public struct VSplitView<Content: View>: View {
     }
 }
 
-/// A view that adapts to available space by picking the first child that fits (`SwiftUI.ViewThatFits`).
-public struct ViewThatFits<Content: View>: View {
-    public var content: Content
-
-    public init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
-
-    public var body: some View {
-        content
-    }
-}
-
 /// The viewpoint for 3D content presentation (`SwiftUI.Viewpoint3D`).
 public struct Viewpoint3D: Sendable, Hashable {
     public let rawValue: Int
@@ -423,11 +354,6 @@ public struct Window<Content: View>: Scene, _SceneInternal {
     #endif
 }
 
-/// A shape style representing the window background (`SwiftUI.WindowBackgroundShapeStyle`).
-public struct WindowBackgroundShapeStyle: ShapeStyle, Sendable {
-    public init() {}
-}
-
 /// A gesture for moving or dragging a window (`SwiftUI.WindowDragGesture`).
 public struct WindowDragGesture: Gesture {
     public typealias Value = Void
@@ -460,4 +386,5 @@ public struct WindowInteractionBehavior: Sendable, Hashable {
 
     public static let automatic = WindowInteractionBehavior(rawValue: 0)
     public static let disabled = WindowInteractionBehavior(rawValue: 1)
+    public static let enabled = WindowInteractionBehavior(rawValue: 2)
 }

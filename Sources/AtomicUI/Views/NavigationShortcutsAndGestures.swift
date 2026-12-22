@@ -1,5 +1,5 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
 import class AtomicKit.NSWorkspace
 import class AtomicKit.NSStatusBar
 import class AtomicKit.NSStatusItem
@@ -83,18 +83,67 @@ public struct LabeledContent<Label: View, Content: View>: View {
         self.label = label()
     }
 
+    @Environment(\._labeledContentStyle) private var style
+    @Environment(\._formLayout) private var form
+
+    /// The style that draws the content it was made from, if a style made it.
+    private var styleInUse: Any.Type?
+
+    private func configuration(in style: Any.Type) -> LabeledContentStyleConfiguration {
+        var configuration = LabeledContentStyleConfiguration(label: AnyView(label), content: AnyView(content))
+        configuration.styleInUse = style
+        return configuration
+    }
+
     public var body: some View {
-        HStack(spacing: 8) {
-            label
-            content
+        if let style, styleInUse != type(of: style) {
+            AnyView(style.makeBody(configuration: configuration(in: type(of: style))))
+        } else {
+            _LabeledControl(label) {
+                if form == .grouped {
+                    content.foregroundStyle(HierarchicalShapeStyle.secondary)
+                } else {
+                    content
+                }
+            }
+            ._standardSpacing(form == .none)
         }
     }
 }
 
 public extension LabeledContent where Label == Text, Content == Text {
-    init(_ titleKey: String, value: String) {
+    init<S: StringProtocol>(_ titleKey: LocalizedStringKey, value: S) {
         self.label = Text(titleKey)
         self.content = Text(value)
+    }
+
+    @_disfavoredOverload
+    init<S1: StringProtocol, S2: StringProtocol>(_ title: S1, value: S2) {
+        self.label = Text(title)
+        self.content = Text(value)
+    }
+
+    init<F: FormatStyle>(_ titleKey: LocalizedStringKey, value: F.FormatInput, format: F)
+    where F.FormatInput: Equatable, F.FormatOutput == String {
+        self.label = Text(titleKey)
+        self.content = Text(value, format: format)
+    }
+
+    @_disfavoredOverload
+    init<S: StringProtocol, F: FormatStyle>(_ title: S, value: F.FormatInput, format: F)
+    where F.FormatInput: Equatable, F.FormatOutput == String {
+        self.label = Text(title)
+        self.content = Text(value, format: format)
+    }
+}
+
+public extension LabeledContent
+where Label == LabeledContentStyleConfiguration.Label, Content == LabeledContentStyleConfiguration.Content {
+    /// The content a style is given, to draw it with something around (`SwiftUI.LabeledContent.init(_:)`).
+    init(_ configuration: LabeledContentStyleConfiguration) {
+        self.label = configuration.label
+        self.content = configuration.content
+        self.styleInUse = configuration.styleInUse
     }
 }
 
@@ -201,6 +250,8 @@ private struct _LinkLabel: View {
             ? Color(red: 65.0 / 255.0, green: 156.0 / 255.0, blue: 1.0)
             : Color(red: 0.0, green: 104.0 / 255.0, blue: 218.0 / 255.0)
         configuration.label
+            ._controlFont()
+            ._standardSpacing()
             .foregroundColor(linkColor)
             .opacity(configuration.isPressed ? 0.6 : 1.0)
     }
@@ -208,11 +259,6 @@ private struct _LinkLabel: View {
 
 public extension ButtonStyle where Self == LinkButtonStyle {
     static var link: LinkButtonStyle { LinkButtonStyle() }
-}
-
-/// A shape style representing the link color (`SwiftUI.LinkShapeStyle`).
-public struct LinkShapeStyle: ShapeStyle, Sendable {
-    public init() {}
 }
 
 // MARK: - ListItemTint and ListSectionSpacing
@@ -292,99 +338,7 @@ public struct MagnifyGesture: _TrackpadGestureProviding {
     }
 }
 
-// MARK: - MenuBarExtra, MenuButton, MenuOrder
-#if os(macOS)
-/// Hosts a `MenuBarExtra` via `AtomicKit.NSStatusItem` with a transient `AtomicKit.NSPopover`.
-@MainActor final class _MenuBarExtraController {
-    static var activeControllers: [_MenuBarExtraController] = []
-
-    let statusItem: AtomicKit.NSStatusItem
-    let popover: AtomicKit.NSPopover
-
-    init<Content: View>(title: String, systemImage: String?, content: Content) {
-        self.statusItem = AtomicKit.NSStatusBar.system.statusItem(withLength: AtomicKit.NSStatusItem.variableLength)
-        self.popover = AtomicKit.NSPopover()
-
-        statusItem.configureButton(title: title, systemImage: systemImage)
-        statusItem.onAction = { [weak self] in
-            self?.togglePopover(nil)
-        }
-
-        let controller = AtomicKit.NSViewController()
-        let hosting = NSHostingView(rootView: content)
-        let fitting = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
-        let width = max(180.0, ceil(fitting.width))
-        let height = max(80.0, ceil(fitting.height))
-        hosting.frame.origin = .zero
-        hosting.frame.size.width = width
-        hosting.frame.size.height = height
-        popover.contentSize.width = width
-        popover.contentSize.height = height
-        popover.behavior = .transient
-        popover.contentViewController = controller
-        popover.contentView = hosting
-    }
-
-    func togglePopover(_ sender: Any?) {
-        if popover.isShown {
-            popover.performClose(sender)
-        } else {
-            popover.show(relativeTo: statusItem, preferredEdge: .minY)
-        }
-    }
-
-    func remove() {
-        popover.close()
-        AtomicKit.NSStatusBar.system.removeStatusItem(statusItem)
-        Self.activeControllers.removeAll { $0 === self }
-    }
-}
-#endif
-
-/// An entry in the system menu bar (`SwiftUI.MenuBarExtra`).
-public struct MenuBarExtra<Content: View, Label: View>: Scene, _SceneInternal {
-    public var title: String
-    public var systemImage: String?
-    public var content: Content
-    public var label: Label
-
-    public init(_ title: String, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) {
-        self.title = title
-        self.systemImage = nil
-        self.content = content()
-        self.label = label()
-    }
-
-    public init(_ title: String, systemImage: String, @ViewBuilder content: () -> Content) where Label == Image {
-        self.title = title
-        self.systemImage = systemImage
-        self.content = content()
-        self.label = Image(systemName: systemImage)
-    }
-
-    public var body: some Scene {
-        WindowGroup(title) {
-            content
-        }
-    }
-
-    #if os(macOS)
-    @MainActor func makeStatusBarController() -> _MenuBarExtraController {
-        _MenuBarExtraController(title: title, systemImage: systemImage, content: content)
-    }
-
-    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
-        let controller = makeStatusBarController()
-        _MenuBarExtraController.activeControllers.append(controller)
-        return []
-    }
-    #elseif os(Windows)
-    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
-        []
-    }
-    #endif
-}
-
+// MARK: - MenuButton, MenuOrder
 /// A button that displays a menu of choices (`SwiftUI.MenuButton`).
 public struct MenuButton<Label: View, Content: View>: View {
     public var label: Label
@@ -547,14 +501,3 @@ public enum NavigationSplitViewColumn: Sendable, Hashable {
     case detail
 }
 
-/// A table row modifier for handling insertion of elements (`SwiftUI.OnInsertTableRowModifier`).
-public struct OnInsertTableRowModifier: _TableRowContentModifier, Sendable {
-    public typealias Content = TableRow<AnyIdentifiable>
-    public typealias Body = TableRow<AnyIdentifiable>
-
-    public init() {}
-
-    public func body(content: TableRow<AnyIdentifiable>) -> TableRow<AnyIdentifiable> {
-        content
-    }
-}

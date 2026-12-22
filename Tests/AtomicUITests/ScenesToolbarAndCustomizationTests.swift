@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import Observation
 import Testing
 @_spi(Host) @testable import AtomicUI
 @_spi(Host) import AtomicCore
@@ -63,14 +64,30 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
 
     @Test func menuBarExtraCreatesStatusItemAndPopoverWithoutOpeningRegularWindow() {
         let extra = MenuBarExtra("Status", systemImage: "star.fill") {
-            Text("Menu Bar Content")
+            Button("First") {}
+            Divider()
+            Button("Second") {}
         }
-        let controller = extra.makeStatusBarController()
+        let controller = _MenuBarExtraController(extra)
         defer { controller.remove() }
 
-        #expect(controller.statusItem.button?.image != nil)
-        #expect(controller.popover.behavior == .transient)
-        #expect(controller.popover.contentViewController != nil)
+        #expect(controller.statusItem?.button?.image != nil)
+        #expect(!controller.opensWindow)
+        #expect(_MenuEntry.actions(in: controller.entries()).map(\.title) == ["First", "Second"])
+        let window = _MenuBarExtraController(extra, environment: { $0._menuBarExtraStyle = WindowMenuBarExtraStyle() })
+        defer { window.remove() }
+        #expect(window.opensWindow)
+    }
+
+    @Test func menuBarExtraFollowsWhetherItIsInserted() async throws {
+        let model = ShownModel()
+        let extra = MenuBarExtra("Status", isInserted: Binding(get: { model.isShown }, set: { model.isShown = $0 })) { Text("a") }
+        let controller = _MenuBarExtraController(extra)
+        defer { controller.remove() }
+        #expect(controller.statusItem == nil)
+        model.isShown = true
+        for _ in 0..<50 where controller.statusItem == nil { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(controller.statusItem?.title == "Status")
     }
 
     @Test func customPresentationDetentResolvesHeight() {
@@ -84,17 +101,14 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
 
     @Test func tabCustomizationPersistsAndResetsVisibility() {
         var customization = TabViewCustomization()
-        #expect(!customization[tab: "inbox"].isHidden)
-        #expect(!customization[section: "tools"].isHidden)
+        #expect(customization[tab: "home"].sidebarVisibility == .automatic)
+        #expect(customization[section: "main"].tabOrder == nil)
 
-        customization[tab: "inbox"] = TabCustomization(isHidden: true)
-        customization[section: "tools"].isHidden = true
-        #expect(customization[tab: "inbox"].isHidden)
-        #expect(customization[section: "tools"].isHidden)
+        customization[tab: "home"].sidebarVisibility = .hidden
+        #expect(customization[sidebarVisibility: "home"] == .hidden)
 
         customization.resetVisibility()
-        #expect(!customization[tab: "inbox"].isHidden)
-        #expect(!customization[section: "tools"].isHidden)
+        #expect(customization[tab: "home"].sidebarVisibility == .automatic)
     }
 
     @Test func utilityWindowCreatesFloatingUtilityPanel() {
@@ -176,4 +190,6 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
         _SingleWindowManager.shared.reset()
     }
 }
+
+@Observable private final class ShownModel { var isShown = false }
 #endif

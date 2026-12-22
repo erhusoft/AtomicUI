@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import AtomicUI
 import AtomicCore
@@ -8,8 +9,11 @@ struct LayoutHoverAndSystemTypesTests {
 
     @Test("AttributedTextSelection range and properties")
     func testAttributedTextSelection() {
-        let selection = AttributedTextSelection(range: 0..<5)
-        #expect(selection.range == 0..<5)
+        let text = AttributedString("Hello world")
+        let end = text.characters.index(text.startIndex, offsetBy: 5)
+        let selection = AttributedTextSelection(range: text.startIndex..<end)
+        #expect(selection.indices(in: text) == .ranges(RangeSet(text.startIndex..<end)))
+        #expect(AttributedTextSelection().indices(in: text) == .insertionPoint(text.endIndex))
     }
 
     @Test("GlassButtonStyle and GlassProminentButtonStyle")
@@ -90,10 +94,10 @@ struct LayoutHoverAndSystemTypesTests {
 
     @Test("IndexedIdentifierCollection collection")
     func testIndexedIdentifierCollection() {
-        let col = IndexedIdentifierCollection(["one", "two", "three"])
+        let col = IndexedIdentifierCollection(base: ["one", "two", "three"], id: \.self)
         #expect(col.count == 3)
-        #expect(col[0] == "one")
-        #expect(col[2] == "three")
+        #expect(col[0].id == "one")
+        #expect(col[2].id == "three" && col[2].index == 2)
     }
 
     @Test("InterfaceOrientation enum values and properties")
@@ -109,8 +113,9 @@ struct LayoutHoverAndSystemTypesTests {
 
     @Test("ItemProviderTableRowModifier structure")
     func testItemProviderTableRowModifier() {
-        let modifier = ItemProviderTableRowModifier()
-        #expect(type(of: modifier) == ItemProviderTableRowModifier.self)
+        struct Item: Identifiable { let id: Int }
+        let row = TableRow(Item(id: 1)).itemProvider { nil }
+        #expect(row._tableRows().first?.decorations.count == 1)
     }
 
     @Test("KeyEquivalent and standard keys")

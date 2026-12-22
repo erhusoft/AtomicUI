@@ -77,56 +77,6 @@ extension View {
     }
 }
 
-// MARK: - Tab Content Protocol & Implementations
-
-public protocol TabContent: Sendable {}
-
-public struct AnyTabContent: TabContent, Sendable {
-    public init() {}
-}
-
-public struct Tab<Content: View>: View {
-    public let title: Text
-    public let image: Image?
-    public let content: Content
-
-    public init<S: StringProtocol>(_ title: S, image: Image? = nil, @ViewBuilder content: () -> Content) {
-        self.title = Text(title)
-        self.image = image
-        self.content = content()
-    }
-
-    public init<S: StringProtocol>(_ title: S, systemImage: String, @ViewBuilder content: () -> Content) {
-        self.title = Text(title)
-        self.image = Image(systemName: systemImage)
-        self.content = content()
-    }
-
-    public var body: AnyView {
-        AnyView(content)
-    }
-}
-
-extension Tab: @unchecked Sendable {}
-extension Tab: TabContent {}
-
-public struct TabSection<Content: View>: View {
-    public let title: Text
-    public let content: Content
-
-    public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
-        self.title = Text(title)
-        self.content = content()
-    }
-
-    public var body: AnyView {
-        AnyView(content)
-    }
-}
-
-extension TabSection: @unchecked Sendable {}
-extension TabSection: TabContent {}
-
 // MARK: - Tab Configuration Types
 
 public struct TabBarMinimizeBehavior: Sendable, Equatable, Hashable {
@@ -158,6 +108,8 @@ public struct TabPlacement: Sendable, Equatable, Hashable {
         self.rawValue = rawValue
     }
 
+    public static let automatic = TabPlacement(rawValue: "automatic")
+    public static let sidebarOnly = TabPlacement(rawValue: "sidebarOnly")
     public static let sidebar = TabPlacement(rawValue: "sidebar")
     public static let pinned = TabPlacement(rawValue: "pinned")
     public static let optional = TabPlacement(rawValue: "optional")

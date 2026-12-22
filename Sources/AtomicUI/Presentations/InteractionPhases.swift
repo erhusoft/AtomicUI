@@ -119,15 +119,4 @@ extension View {
     public func sidebarRowSize(_ size: SidebarRowSize) -> some View {
         environment(\.sidebarRowSize, size)
     }
-
-    /// Configures transition effects as this view scrolls in and out of the visible area.
-    public func scrollTransition(transition: @escaping (EmptyView, ScrollTransitionPhase) -> some View) -> some View {
-        modifier(_ScrollTransitionModifier())
-    }
-}
-
-private struct _ScrollTransitionModifier: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-    }
 }

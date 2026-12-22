@@ -62,7 +62,7 @@ import AtomicRender
         #expect(value.frame.x - (label.frame.x + label.size.width) < 16)
     }
 
-    @Test func controlGroupDrawsUnifiedMomentarySegmentedBezelAndButtonsStillFire() throws {
+    @Test func controlGroupDrawsOneBezelAndButtonsStillFire() throws {
         final class Counter: @unchecked Sendable { var clicks = 0 }
         let counter = Counter()
         let screen = Screen(ControlGroup {
@@ -72,7 +72,7 @@ import AtomicRender
         let controls = screen.hosting.presentedItems.compactMap { item -> RenderControl? in
             if case let .control(control)? = item.content { return control } else { return nil }
         }
-        #expect(controls.contains { $0.kind == .segmentedPicker && $0.segments == 2 && $0.selectedSegment == -1 })
+        #expect(controls.contains { $0.kind == .pullDownButton && !$0.showsIndicator })
         #expect(!controls.contains { $0.kind == .pushButton })
         try screen.click("Izq")
         try screen.click("Der")

@@ -42,7 +42,7 @@ import AtomicRender
         let screen = Screen(TextField("Nombre", text: .constant("")).frame(width: 180))
         let prompts = try texts("Nombre", in: screen)
         #expect(prompts.count == 1)
-        #expect(abs(prompts[0].alpha - 0.25) < 0.02)
+        #expect(abs(prompts[0].alpha - 0.25 * 216 / 255) < 0.02)
     }
 
     @Test func theTextAndThePlaceholderUseTheFontOfTheirControlSize() throws {

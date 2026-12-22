@@ -4,6 +4,8 @@ import AtomicCore
 
 /// Properties of a control group being created (`SwiftUI.ControlGroupStyleConfiguration`).
 public struct ControlGroupStyleConfiguration {
+    /// The style that is drawing it.
+    var styleInUse: Any.Type?
     /// A type-erased content view for the control group.
     public struct Content: View {
         public typealias Body = AnyView
@@ -26,6 +28,7 @@ public struct ControlGroupStyleConfiguration {
 public protocol ControlGroupStyle: Sendable {
     /// A view representing the appearance of a control group.
     associatedtype Body: View
+    typealias Configuration = ControlGroupStyleConfiguration
 
     /// Creates a view that represents the body of a control group.
     @ViewBuilder func makeBody(configuration: ControlGroupStyleConfiguration) -> Self.Body
@@ -107,6 +110,7 @@ public struct DisclosureGroupStyleConfiguration {
 public protocol DisclosureGroupStyle: Sendable {
     /// A view representing the appearance of a disclosure group.
     associatedtype Body: View
+    typealias Configuration = DisclosureGroupStyleConfiguration
 
     /// Creates a view that represents the body of a disclosure group.
     @ViewBuilder func makeBody(configuration: DisclosureGroupStyleConfiguration) -> Self.Body

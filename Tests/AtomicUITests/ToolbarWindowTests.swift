@@ -28,6 +28,14 @@ private struct StatePage: View {
     }
 }
 
+private struct GrowingPage: View {
+    let title: String
+    let other: Int
+    var body: some View {
+        Text("página \(other)").toolbar { ToolbarItem(placement: .primaryAction) { Text(title) } }
+    }
+}
+
 private struct SearchPage: View {
     @State private var query: String
     let prompt: String?
@@ -82,6 +90,40 @@ private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Dou
         let toolbar = try #require(window.toolbar)
         #expect(toolbar.items.map(\.itemIdentifier.rawValue)
                 == ["atomic.toolbar.0", NSToolbarItem.Identifier.flexibleSpace.rawValue, "atomic.toolbar.1"])
+    }
+
+    @Test func anItemIsMeasuredAgainOnlyWhenItsContentChanges() throws {
+        let hosting = NSHostingView(rootView: GrowingPage(title: "Uno", other: 0))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
+                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        defer { window.close() }
+        // The items are only in place once the window is on the screen.
+        window.orderFrontRegardless()
+        hosting.layout()
+        hosting.layout()
+        let item = try #require(window.toolbar?.items.compactMap { $0.view as? NSHostingView<AnyView> }.first)
+        #expect(texts(item).map(\.0) == ["Uno"])
+        let width = item.frame.size.width
+        // The toolbar moves its items when it takes them, and those are measured once more.
+        for other in 1...3 {
+            window.layoutIfNeeded()
+            hosting.rootView = GrowingPage(title: "Uno", other: other)
+            hosting.layout()
+        }
+        // Each time it is measured, it is held at the size that it came to.
+        let held = try #require(item.constraints.first { $0.firstAttribute == .width })
+        held.constant = 7
+        hosting.rootView = GrowingPage(title: "Uno", other: 9)
+        hosting.layout()
+        #expect(texts(hosting).map(\.0) == ["página 9"])
+        #expect(held.constant == 7)
+        hosting.rootView = GrowingPage(title: "Uno bastante más largo", other: 9)
+        hosting.layout()
+        #expect(texts(item).map(\.0) == ["Uno bastante más largo"])
+        #expect(held.constant > width * 2)
+        #expect(item.frame.size.width == held.constant)
     }
 
     @Test func clickingAToolbarItemRunsItsAction() throws {

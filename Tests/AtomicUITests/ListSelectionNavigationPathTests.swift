@@ -138,8 +138,9 @@ private struct OwnPathStack: View {
     private func highlighted<V: View>(_ screen: Screen<V>) -> [String] {
         let items = screen.hosting.presentedItems
         let marks = items.filter {
-            guard case .roundedRect(_, let red, _, let blue, let alpha)? = $0.content, alpha > 0 else { return false }
-            return blue == 1 && red == 0.8
+            // The accent while the keyboard is on the list, and gray otherwise.
+            guard case let .path(_, red, _, blue, alpha, false, _, _)? = $0.content, alpha > 0 else { return false }
+            return blue > red + 0.3 || abs(red - 220 / 255) < 0.01
         }
         return screen.texts.filter { text in
             marks.contains { text.y >= $0.frame.y && text.y < $0.frame.y + $0.size.height }

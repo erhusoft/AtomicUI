@@ -8,13 +8,16 @@ import AtomicGraph
 /// Shows the toolbar items of a window's root view in the window's native toolbar.
 ///
 /// Each item is hosted by an `NSHostingView` of its own. Items placed as `.navigation` go first, then a flexible space,
-/// then the others. While the placements stay the same, the items keep their hosting views and only their content is
-/// replaced, so that the toolbar is not rebuilt on every frame.
+/// then the others. While the placements stay the same, the items keep their hosting views, and only the content that
+/// changed is replaced and measured again: the window's view asks for its toolbar on every frame.
 @MainActor final class _WindowToolbarController: NSToolbarDelegate {
     static let prefix = "atomic.toolbar."
 
     let toolbar = NSToolbar(identifier: "atomic.toolbar.\(UUID().uuidString)")
     private var hosts: [NSHostingView<AnyView>] = []
+    /// How the content of each host was laid out when the host took its size.
+    private var fitted: [ObjectIdentifier: LayoutComputer] = [:]
+    private var isCompactSearch = false
     private var identifiers: [NSToolbarItem.Identifier] = []
     private var placements: [ToolbarItemPlacement] = []
 
@@ -40,12 +43,20 @@ import AtomicGraph
         let newPlacements = entries.map(\.placement)
         guard newPlacements != placements || !toolbar.isAttached(toNativeWindow: attachTarget) else {
             for (host, entry) in zip(hosts, entries) {
-                host.graphHost?.data.environment.value._toolbarCompactSearch = isCompactSearch
+                if isCompactSearch != self.isCompactSearch {
+                    host.graphHost?.data.environment.value._toolbarCompactSearch = isCompactSearch
+                } else if haveSameContent(host.rootView, entry.view), host.isUpToDate,
+                          let layout = host.layoutComputer, layout == fitted[ObjectIdentifier(host)] {
+                    continue
+                }
                 host.rootView = entry.view
                 fit(host)
             }
+            self.isCompactSearch = isCompactSearch
             return
         }
+        self.isCompactSearch = isCompactSearch
+        fitted = [:]
         placements = newPlacements
         hosts = entries.map { entry in
             let host = NSHostingView(rootView: entry.view, sharing: graph)
@@ -102,7 +113,9 @@ import AtomicGraph
         host.frame.size = roundedSize.platformValue
         host.holdSize(roundedSize.platformValue)
         host.layout()
+        host.needsLayout = false
         host.needsDisplay = true
+        fitted[ObjectIdentifier(host)] = host.layoutComputer
     }
 
     func toolbar(

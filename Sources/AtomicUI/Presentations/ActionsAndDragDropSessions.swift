@@ -3,19 +3,6 @@ import AtomicCore
 
 // MARK: - Dismiss Actions & Behaviors
 
-/// An action that closes or dismisses a window (`SwiftUI.DismissWindowAction`).
-public struct DismissWindowAction: Sendable {
-    private let action: @Sendable (String?) -> Void
-
-    public init(action: @escaping @Sendable (String?) -> Void = { _ in }) {
-        self.action = action
-    }
-
-    public func callAsFunction(id: String? = nil) {
-        action(id)
-    }
-}
-
 /// An action that dismisses a search interaction (`SwiftUI.DismissSearchAction`).
 public struct DismissSearchAction: Sendable {
     private let action: @Sendable () -> Void
@@ -88,45 +75,12 @@ public struct _DraggingModifier: ViewModifier, Sendable {
 
 // MARK: - Edit Actions & Controls
 
-/// Available editing actions for a collection view (`SwiftUI.EditActions`).
-public struct EditActions: OptionSet, Sendable {
-    public let rawValue: UInt32
-
-    public init(rawValue: UInt32) {
-        self.rawValue = rawValue
-    }
-
-    public static let delete = EditActions(rawValue: 1 << 0)
-    public static let move = EditActions(rawValue: 1 << 1)
-    public static let all: EditActions = [.delete, .move]
-}
-
 /// A button that triggers editing mode (`SwiftUI.EditButton`).
 public struct EditButton: View {
     public init() {}
 
     public var body: some View {
         Button("Edit") {}
-    }
-}
-
-/// Content representation for editable collections (`SwiftUI.EditableCollectionContent`).
-public struct EditableCollectionContent: Sendable {
-    public init() {}
-}
-
-// MARK: - EquatableView
-
-/// A view wrapper that compares its content for equality before re-evaluating body (`SwiftUI.EquatableView`).
-public struct EquatableView<Content: View & Equatable>: View {
-    public let content: Content
-
-    public init(content: Content) {
-        self.content = content
-    }
-
-    public var body: Content {
-        content
     }
 }
 

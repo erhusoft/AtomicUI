@@ -185,7 +185,7 @@ private struct Lists: View {
         model.rows.insert(contentsOf: [5000, 5001], at: 1)
         screen.settle()
         let order = screen.texts.filter { $0.string.hasPrefix("row ") }.sorted { $0.y < $1.y }.map(\.string)
-        #expect(order.prefix(4) == ["row 0", "row 5000", "row 5001", "row 1"])
+        #expect(order.prefix(4) == ["row 0", "row 5,000", "row 5,001", "row 1"])
         model.rows.removeFirst(990)
         screen.settle()
         #expect(screen.strings.contains("row 988") && screen.strings.contains("row 997") && !screen.strings.contains("row 0"))
@@ -209,7 +209,7 @@ private struct Lists: View {
                     Button("twice") { proxy.scrollTo(10, anchor: .top); proxy.scrollTo(70, anchor: .top) }
                     Button("change") { asked += 1 }
                     ScrollView {
-                        VStack(spacing: 0) { ForEach(rows, id: \.self) { Text("row \($0)").frame(height: 20) } }
+                        VStack(spacing: 0) { ForEach(rows, id: \.self) { Text(verbatim: "row \($0)").frame(height: 20) } }
                     }.frame(height: 200)
                 }
                 .onChange(of: asked) { proxy.scrollTo(30, anchor: .top) }

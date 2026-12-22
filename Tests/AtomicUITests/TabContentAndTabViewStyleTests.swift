@@ -39,14 +39,14 @@ struct TabContentAndTabViewStyleTests {
         let tab1 = Tab("Home", systemImage: "house") {
             Text("Home View")
         }
-        #expect(type(of: tab1.body) == AnyView.self)
+        #expect(tab1._tabs().count == 1)
 
         let section = TabSection("Favorites") {
             Tab("Starred", systemImage: "star") {
                 Text("Starred View")
             }
         }
-        #expect(type(of: section.body) == AnyView.self)
+        #expect(section._tabs().map(\.isHeader) == [true, false])
     }
 
     // 3. TabBarMinimizeBehavior, TabPlacement, TabRole, TabSearchActivation

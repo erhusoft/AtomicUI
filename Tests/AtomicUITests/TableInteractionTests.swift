@@ -73,7 +73,8 @@ private struct Selecting: View {
             let first = try #require(at[person.name]), second = try #require(at[person.city])
             let third = try #require(at["\(person.age)"])
             #expect(first.y > name.y && first.y == second.y && second.y == third.y)
-            #expect(first.x == name.x && second.x == city.x && third.x == age.x)
+            // The titles go two points further than the cells, as on the Mac.
+            #expect(first.x == name.x - 2 && second.x == city.x - 2 && third.x == age.x - 2)
         }
         #expect(try #require(at["Bruno"]).y > (try #require(at["Ana"]).y))
         #expect(!at.keys.contains { $0.hasPrefix("Table with") })
@@ -81,7 +82,7 @@ private struct Selecting: View {
 
     @Test func aColumnKeepsTheWidthItIsGiven() throws {
         let at = places(Screen(Fixed(), width: 360, height: 240))
-        #expect(try #require(at["City"]).x - (try #require(at["Name"]).x) == 90)
+        #expect(try #require(at["City"]).x - (try #require(at["Name"]).x) == 102)
     }
 
     @Test func aClickSelectsTheRow() throws {

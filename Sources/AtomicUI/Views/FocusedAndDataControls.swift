@@ -3,39 +3,80 @@ import AtomicCore
 
 // MARK: - Gauge
 /// A view that shows a value within a range (`SwiftUI.Gauge`).
-public struct Gauge<Label: View, CurrentValueLabel: View, MinimumValueLabel: View, MaximumValueLabel: View>: View {
+public struct Gauge<Label: View, CurrentValueLabel: View, BoundsLabel: View, MarkedValueLabels: View>: View {
     @Environment(\.gaugeStyle) private var gaugeStyle: any GaugeStyle
     public var value: Double
     public var bounds: ClosedRange<Double>
     public var label: Label
     public var currentValueLabel: CurrentValueLabel
-    public var minimumValueLabel: MinimumValueLabel
-    public var maximumValueLabel: MaximumValueLabel
+    public var minimumValueLabel: BoundsLabel
+    public var maximumValueLabel: BoundsLabel
+    public var markedValueLabels: MarkedValueLabels
 
-    public init(
-        value: Double,
-        in bounds: ClosedRange<Double> = 0.0...1.0,
-        @ViewBuilder label: () -> Label,
-        @ViewBuilder currentValueLabel: () -> CurrentValueLabel,
-        @ViewBuilder minimumValueLabel: () -> MinimumValueLabel,
-        @ViewBuilder maximumValueLabel: () -> MaximumValueLabel
-    ) {
+    private init(_ value: Double, _ bounds: ClosedRange<Double>, _ label: Label, _ current: CurrentValueLabel,
+                 _ minimum: BoundsLabel, _ maximum: BoundsLabel, _ marked: MarkedValueLabels) {
         self.value = value
         self.bounds = bounds
-        self.label = label()
-        self.currentValueLabel = currentValueLabel()
-        self.minimumValueLabel = minimumValueLabel()
-        self.maximumValueLabel = maximumValueLabel()
+        self.label = label
+        currentValueLabel = current
+        minimumValueLabel = minimum
+        maximumValueLabel = maximum
+        markedValueLabels = marked
+    }
+
+    public init<V: BinaryFloatingPoint>(
+        value: V, in bounds: ClosedRange<V> = 0...1, @ViewBuilder label: () -> Label
+    )
+    where CurrentValueLabel == EmptyView, BoundsLabel == EmptyView, MarkedValueLabels == EmptyView {
+        self.init(Double(value), Double(bounds.lowerBound)...Double(bounds.upperBound), label(), EmptyView(), EmptyView(), EmptyView(), EmptyView())
+    }
+
+    public init<V: BinaryFloatingPoint>(
+        value: V, in bounds: ClosedRange<V> = 0...1, @ViewBuilder label: () -> Label,
+        @ViewBuilder currentValueLabel: () -> CurrentValueLabel
+    )
+    where BoundsLabel == EmptyView, MarkedValueLabels == EmptyView {
+        self.init(Double(value), Double(bounds.lowerBound)...Double(bounds.upperBound), label(), currentValueLabel(), EmptyView(), EmptyView(), EmptyView())
+    }
+
+    public init<V: BinaryFloatingPoint>(
+        value: V, in bounds: ClosedRange<V> = 0...1, @ViewBuilder label: () -> Label,
+        @ViewBuilder currentValueLabel: () -> CurrentValueLabel,
+        @ViewBuilder markedValueLabels: () -> MarkedValueLabels
+    )
+    where BoundsLabel == EmptyView {
+        self.init(Double(value), Double(bounds.lowerBound)...Double(bounds.upperBound), label(), currentValueLabel(), EmptyView(), EmptyView(), markedValueLabels())
+    }
+
+    public init<V: BinaryFloatingPoint>(
+        value: V, in bounds: ClosedRange<V> = 0...1, @ViewBuilder label: () -> Label,
+        @ViewBuilder currentValueLabel: () -> CurrentValueLabel,
+        @ViewBuilder minimumValueLabel: () -> BoundsLabel,
+        @ViewBuilder maximumValueLabel: () -> BoundsLabel
+    )
+    where MarkedValueLabels == EmptyView {
+        self.init(Double(value), Double(bounds.lowerBound)...Double(bounds.upperBound), label(), currentValueLabel(), minimumValueLabel(), maximumValueLabel(), EmptyView())
+    }
+
+    public init<V: BinaryFloatingPoint>(
+        value: V, in bounds: ClosedRange<V> = 0...1, @ViewBuilder label: () -> Label,
+        @ViewBuilder currentValueLabel: () -> CurrentValueLabel,
+        @ViewBuilder minimumValueLabel: () -> BoundsLabel,
+        @ViewBuilder maximumValueLabel: () -> BoundsLabel,
+        @ViewBuilder markedValueLabels: () -> MarkedValueLabels
+    ) {
+        self.init(Double(value), Double(bounds.lowerBound)...Double(bounds.upperBound), label(), currentValueLabel(), minimumValueLabel(), maximumValueLabel(), markedValueLabels())
     }
 
     public var body: some View {
         let span = bounds.upperBound - bounds.lowerBound
         let normalized = span > 0 ? min(max((value - bounds.lowerBound) / span, 0), 1) : 0
+        let hasBounds = BoundsLabel.self != EmptyView.self
         let configuration = GaugeStyleConfiguration(
             value: normalized,
             currentValueLabel: CurrentValueLabel.self == EmptyView.self ? nil : AnyView(currentValueLabel),
-            minimumValueLabel: MinimumValueLabel.self == EmptyView.self ? nil : AnyView(minimumValueLabel),
-            maximumValueLabel: MaximumValueLabel.self == EmptyView.self ? nil : AnyView(maximumValueLabel),
+            minimumValueLabel: hasBounds ? AnyView(minimumValueLabel) : nil,
+            maximumValueLabel: hasBounds ? AnyView(maximumValueLabel) : nil,
             label: Label.self == EmptyView.self ? nil : AnyView(label)
         )
         return AnyView(gaugeStyle.makeBody(configuration: configuration))
@@ -49,21 +90,6 @@ private extension GaugeStyle {
             AnyView(style.makeBody(configuration: configuration))
         }
         return _openExistential(erased, do: open)
-    }
-}
-
-public extension Gauge where CurrentValueLabel == EmptyView, MinimumValueLabel == EmptyView, MaximumValueLabel == EmptyView {
-    init(
-        value: Double,
-        in bounds: ClosedRange<Double> = 0.0...1.0,
-        @ViewBuilder label: () -> Label
-    ) {
-        self.value = value
-        self.bounds = bounds
-        self.label = label()
-        self.currentValueLabel = EmptyView()
-        self.minimumValueLabel = EmptyView()
-        self.maximumValueLabel = EmptyView()
     }
 }
 
@@ -84,24 +110,6 @@ public struct LinearGaugeStyle: GaugeStyle {
 public extension GaugeStyleConfiguration {
     static var linear: LinearGaugeStyle {
         LinearGaugeStyle()
-    }
-}
-
-// MARK: - DisclosureTableRow
-/// A table row that can be expanded to show child rows (`SwiftUI.DisclosureTableRow`).
-public struct DisclosureTableRow<Value: Identifiable, Content: TableRowContent<Value>>: TableRowContent {
-    public typealias TableRowValue = Value
-
-    public var value: Value
-    public var content: Content
-
-    public init(_ value: Value, @TableRowBuilder<Value> content: () -> Content) {
-        self.value = value
-        self.content = content()
-    }
-
-    public var body: some TableRowContent<Value> {
-        content
     }
 }
 
@@ -160,48 +168,6 @@ public extension Gesture {
 }
 
 // MARK: - FocusedValue, FocusedBinding, FocusedObject
-/// A property wrapper for reading a value from the current focus state (`SwiftUI.FocusedValue`).
-@propertyWrapper
-public struct FocusedValue<Value>: DynamicProperty {
-    public var keyPath: KeyPath<FocusedValues, Value?>
-
-    public init(_ keyPath: KeyPath<FocusedValues, Value?>) {
-        self.keyPath = keyPath
-    }
-
-    public var wrappedValue: Value? {
-        nil
-    }
-}
-
-/// A property wrapper for reading and writing a binding from the current focus state (`SwiftUI.FocusedBinding`).
-@propertyWrapper
-public struct FocusedBinding<Value>: DynamicProperty {
-    public var keyPath: KeyPath<FocusedValues, Binding<Value>?>
-
-    public init(_ keyPath: KeyPath<FocusedValues, Binding<Value>?>) {
-        self.keyPath = keyPath
-    }
-
-    public var wrappedValue: Binding<Value>? {
-        nil
-    }
-}
-
-/// A property wrapper for an observable object in focus (`SwiftUI.FocusedObject`).
-@propertyWrapper
-public struct FocusedObject<ObjectType: AnyObject>: DynamicProperty {
-    public var objectType: ObjectType.Type
-
-    public init(_ objectType: ObjectType.Type) {
-        self.objectType = objectType
-    }
-
-    public var wrappedValue: ObjectType? {
-        nil
-    }
-}
-
 // MARK: - FocusInteractions
 /// Options for configuring focus interactions (`SwiftUI.FocusInteractions`).
 public struct FocusInteractions: OptionSet, Sendable, Hashable {
@@ -306,8 +272,9 @@ public struct FileDialogBrowserOptions: OptionSet, Sendable, Hashable {
         self.rawValue = rawValue
     }
 
-    public static let allowsMultipleSelection = FileDialogBrowserOptions(rawValue: 1 << 0)
-    public static let showsHiddenFiles = FileDialogBrowserOptions(rawValue: 1 << 1)
+    public static let enumeratePackages = FileDialogBrowserOptions(rawValue: 1 << 0)
+    public static let includeHiddenFiles = FileDialogBrowserOptions(rawValue: 1 << 1)
+    public static let displayFileExtensions = FileDialogBrowserOptions(rawValue: 1 << 2)
 }
 
 // MARK: - FindContext
@@ -324,14 +291,3 @@ public struct FindContext: Sendable, Hashable {
     }
 }
 
-// MARK: - FillShapeStyle
-/// A shape style that wraps another shape style with a fill configuration (`SwiftUI.FillShapeStyle`).
-public struct FillShapeStyle<S: ShapeStyle>: ShapeStyle, Sendable where S: Sendable {
-    public var style: S
-    public var fillStyle: FillStyle
-
-    public init(style: S, fillStyle: FillStyle = FillStyle()) {
-        self.style = style
-        self.fillStyle = fillStyle
-    }
-}

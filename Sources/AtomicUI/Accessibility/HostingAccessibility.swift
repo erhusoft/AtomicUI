@@ -86,8 +86,16 @@ import Accessibility
             }
         }
         var updated: [Key: HostingAccessibilityElement] = [:]
+        func priority(_ key: Key) -> Double { records[key]?.details?.sortPriority ?? 0 }
+        if order.contains(where: { priority($0) != 0 }) {
+            order = order.enumerated().sorted { a, b in
+                let (first, second) = (priority(a.element), priority(b.element))
+                return first != second ? first > second : a.offset < b.offset
+            }.map(\.element)
+        }
         let children = order.compactMap { key -> NSAccessibilityElement? in
-            guard let record = records[key], !record.label.isEmpty else { return nil }
+            guard let record = records[key],
+                  !record.label.isEmpty || record.details?.value != nil || record.details?.actions.isEmpty == false else { return nil }
             let element = elements[key] ?? HostingAccessibilityElement()
             element.setAccessibilityElement(true)
             let details = record.details ?? _AccessibilityDetails()
@@ -114,8 +122,23 @@ import Accessibility
             var frame = record.rect
             if host.isFlipped { frame.origin.y = host.bounds.height - frame.maxY }
             element.setAccessibilityFrameInParentSpace(frame)
-            element.activate = record.action.map { action in
+            let press = details.actions.last { $0.name.isEmpty }?.handler
+            element.activate = (press.map { action in { action(); return true } } ?? record.action).map { action in
                 { guard action() else { return false }; didActivate(); return true }
+            }
+            element.adjust = details.adjust.map { adjust in { adjust($0); didActivate() } }
+            let named = details.actions.filter { !$0.name.isEmpty }
+            element.setAccessibilityCustomActions(named.isEmpty ? nil : named.map { action in
+                NSAccessibilityCustomAction(name: action.name) { action.handler(); didActivate(); return true }
+            })
+            element.setAccessibilityUserInputLabels(details.inputLabels.isEmpty ? nil : details.inputLabels)
+            if let point = details.activationPoint, let window = host.window {
+                let local = switch point {
+                case .unit(let unit): CGPoint(x: record.rect.minX + record.rect.width * unit.x,
+                                              y: record.rect.minY + record.rect.height * unit.y)
+                case .absolute(let x, let y): CGPoint(x: x, y: y)
+                }
+                element.setAccessibilityActivationPoint(window.convertPoint(toScreen: host.convert(local, to: nil)))
             }
             updated[key] = element
             return element
@@ -153,6 +176,7 @@ import Accessibility
 
 @MainActor private final class HostingAccessibilityElement: NSAccessibilityElement, @preconcurrency AXCustomContentProvider, @preconcurrency AXChart {
     var activate: (() -> Bool)?
+    var adjust: ((_ isIncrement: Bool) -> Void)?
     var accessibilityCustomContent: [AXCustomContent]! = []
     /// The chart whose description the element keeps: the first one, brought up to date by the next.
     private var chart: _AccessibilityChart?
@@ -172,6 +196,26 @@ import Accessibility
         } else {
             chart = latest
         }
+    }
+
+    override func accessibilityPerformIncrement() -> Bool { step(true) }
+    override func accessibilityPerformDecrement() -> Bool { step(false) }
+
+    private nonisolated func step(_ isIncrement: Bool) -> Bool {
+        nonisolated(unsafe) let element = self
+        return MainActor.assumeIsolated {
+            guard let adjust = element.adjust else { return false }
+            adjust(isIncrement)
+            return true
+        }
+    }
+
+    override func isAccessibilitySelectorAllowed(_ selector: Selector) -> Bool {
+        nonisolated(unsafe) let element = self
+        if selector == #selector(accessibilityPerformIncrement) || selector == #selector(accessibilityPerformDecrement) {
+            return MainActor.assumeIsolated { element.adjust != nil }
+        }
+        return super.isAccessibilitySelectorAllowed(selector)
     }
 
     override func accessibilityPerformPress() -> Bool {

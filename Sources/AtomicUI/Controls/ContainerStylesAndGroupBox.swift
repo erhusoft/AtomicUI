@@ -1,9 +1,15 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 // MARK: - LabelStyle
 
 /// The properties of a label instance being styled (`SwiftUI.LabelStyleConfiguration`).
 public struct LabelStyleConfiguration: @unchecked Sendable {
+    /// A type-erased part of the control.
+    public typealias Title = AnyView
+    /// A type-erased part of the control.
+    public typealias Icon = AnyView
+    /// The style that is drawing it.
+    var styleInUse: Any.Type?
     public let title: AnyView
     public let icon: AnyView
 
@@ -16,6 +22,7 @@ public struct LabelStyleConfiguration: @unchecked Sendable {
 /// A type that applies standard appearance and interaction behavior to all labels within a view hierarchy (`SwiftUI.LabelStyle`).
 public protocol LabelStyle: Sendable {
     associatedtype Body: View
+    typealias Configuration = LabelStyleConfiguration
 
     @ViewBuilder func makeBody(configuration: LabelStyleConfiguration) -> Self.Body
 }
@@ -23,7 +30,7 @@ public protocol LabelStyle: Sendable {
 public struct TitleAndIconLabelStyle: LabelStyle {
     public init() {}
     public func makeBody(configuration: LabelStyleConfiguration) -> AnyView {
-        AnyView(HStack { configuration.icon; configuration.title })
+        AnyView(HStack(alignment: ._capitalCenter) { configuration.icon; configuration.title })
     }
 }
 
@@ -51,7 +58,7 @@ public struct ToolbarLabelStyle: LabelStyle {
 public struct DefaultLabelStyle: LabelStyle {
     public init() {}
     public func makeBody(configuration: LabelStyleConfiguration) -> AnyView {
-        AnyView(HStack { configuration.icon; configuration.title })
+        AnyView(HStack(alignment: ._capitalCenter) { configuration.icon; configuration.title })
     }
 }
 
@@ -91,6 +98,12 @@ extension View {
 // MARK: - GroupBox and GroupBoxStyle
 
 public struct GroupBoxStyleConfiguration: @unchecked Sendable {
+    /// A type-erased part of the control.
+    public typealias Label = AnyView
+    /// A type-erased part of the control.
+    public typealias Content = AnyView
+    /// The style that is drawing it.
+    var styleInUse: Any.Type?
     public let label: AnyView
     public let content: AnyView
     /// False when the group box was made without a label, so that a style leaves no room for one.
@@ -109,6 +122,7 @@ public struct GroupBoxStyleConfiguration: @unchecked Sendable {
 
 public protocol GroupBoxStyle: Sendable {
     associatedtype Body: View
+    typealias Configuration = GroupBoxStyleConfiguration
 
     @ViewBuilder func makeBody(configuration: GroupBoxStyleConfiguration) -> Self.Body
 }
@@ -175,6 +189,8 @@ public struct GroupBox<LabelContent: View, Content: View>: View {
     public let label: LabelContent
     public let content: Content
     private let hasLabel: Bool
+    /// The style that draws the group box it was made from, if a style made it.
+    private var styleInUse: Any.Type?
 
     public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> LabelContent) {
         self.content = content()
@@ -202,12 +218,24 @@ public struct GroupBox<LabelContent: View, Content: View>: View {
     }
 
     public var body: AnyView {
-        let configuration = GroupBoxStyleConfiguration(
+        var configuration = GroupBoxStyleConfiguration(
             label: AnyView(label), content: AnyView(content), hasLabel: hasLabel)
+        let style: any GroupBoxStyle = styleInUse == type(of: style) ? DefaultGroupBoxStyle() : style
+        configuration.styleInUse = type(of: style)
         func open<S: GroupBoxStyle>(_ style: S) -> AnyView {
             AnyView(style.makeBody(configuration: configuration))
         }
         return _openExistential(style, do: open)
+    }
+}
+
+extension GroupBox where LabelContent == GroupBoxStyleConfiguration.Label, Content == GroupBoxStyleConfiguration.Content {
+    /// The group box a style is given, to draw it with something around (`SwiftUI.GroupBox.init(_:)`).
+    public init(_ configuration: GroupBoxStyleConfiguration) {
+        self.label = configuration.label
+        self.content = configuration.content
+        self.hasLabel = configuration.hasLabel
+        self.styleInUse = configuration.styleInUse
     }
 }
 
@@ -223,6 +251,10 @@ extension GroupBox where LabelContent == EmptyView {
 // MARK: - FormStyle
 
 public struct FormStyleConfiguration: @unchecked Sendable {
+    /// A type-erased part of the control.
+    public typealias Content = AnyView
+    /// The style that is drawing it.
+    var styleInUse: Any.Type?
     public let content: AnyView
 
     public init(content: AnyView) {
@@ -232,6 +264,7 @@ public struct FormStyleConfiguration: @unchecked Sendable {
 
 public protocol FormStyle: Sendable {
     associatedtype Body: View
+    typealias Configuration = FormStyleConfiguration
 
     @ViewBuilder func makeBody(configuration: FormStyleConfiguration) -> Self.Body
 }
@@ -278,6 +311,12 @@ extension View {
 // MARK: - LabeledContentStyle
 
 public struct LabeledContentStyleConfiguration: @unchecked Sendable {
+    /// A type-erased part of the control.
+    public typealias Label = AnyView
+    /// A type-erased part of the control.
+    public typealias Content = AnyView
+    /// The style that is drawing it.
+    var styleInUse: Any.Type?
     public let label: AnyView
     public let content: AnyView
 
@@ -289,6 +328,7 @@ public struct LabeledContentStyleConfiguration: @unchecked Sendable {
 
 public protocol LabeledContentStyle: Sendable {
     associatedtype Body: View
+    typealias Configuration = LabeledContentStyleConfiguration
 
     @ViewBuilder func makeBody(configuration: LabeledContentStyleConfiguration) -> Self.Body
 }
@@ -301,6 +341,7 @@ public struct _IndexViewStyleConfiguration: @unchecked Sendable {
 
 public protocol IndexViewStyle: Sendable {
     associatedtype Body: View
+    typealias Configuration = _IndexViewStyleConfiguration
 
     @ViewBuilder func makeBody(configuration: _IndexViewStyleConfiguration) -> Self.Body
 }

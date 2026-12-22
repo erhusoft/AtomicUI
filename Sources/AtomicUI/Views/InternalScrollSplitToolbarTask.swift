@@ -167,7 +167,7 @@ public struct _TableRowOutputs: Sendable {
 }
 
 /// Modifier that runs an async task.
-public struct _TaskModifier: ViewModifier, Sendable {
+public struct _TaskModifier: ViewModifier, _AppliedOnce, Sendable {
     public var priority: TaskPriority
     public var action: @Sendable () async -> Void
 
@@ -182,7 +182,7 @@ public struct _TaskModifier: ViewModifier, Sendable {
 }
 
 /// Modifier that runs an async task triggered by a value change.
-public struct _TaskValueModifier<V: Equatable & Sendable>: ViewModifier, Sendable {
+public struct _TaskValueModifier<V: Equatable & Sendable>: ViewModifier, _AppliedOnce, Sendable {
     public var value: V
     public var priority: TaskPriority
     public var action: @Sendable (V) async -> Void
@@ -248,15 +248,6 @@ public struct _TouchBarModifier: ViewModifier, Sendable {
 
     public func body(content: Content) -> some View {
         content
-    }
-}
-
-/// Modifier for type-select equivalent behavior on table rows.
-public struct _TypeSelectEquivalentTableRowModifier: Sendable {
-    public var string: String
-
-    public init(string: String) {
-        self.string = string
     }
 }
 

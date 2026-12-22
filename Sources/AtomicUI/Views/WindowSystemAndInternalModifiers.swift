@@ -22,6 +22,7 @@ public struct WindowLevel: Sendable, Hashable {
     public static let normal = WindowLevel(rawValue: 0)
     public static let floating = WindowLevel(rawValue: 1)
     public static let modalPanel = WindowLevel(rawValue: 2)
+    public static let desktop = WindowLevel(rawValue: 3)
 }
 
 /// The role of a window within the window manager (`SwiftUI.WindowManagerRole`).
@@ -32,8 +33,9 @@ public struct WindowManagerRole: Sendable, Hashable {
         self.rawValue = rawValue
     }
 
-    public static let standard = WindowManagerRole(rawValue: 0)
-    public static let auxiliary = WindowManagerRole(rawValue: 1)
+    public static let automatic = WindowManagerRole(rawValue: 0)
+    public static let principal = WindowManagerRole(rawValue: 1)
+    public static let associated = WindowManagerRole(rawValue: 2)
 }
 
 /// A proxy value representing a window instance (`SwiftUI.WindowProxy`).

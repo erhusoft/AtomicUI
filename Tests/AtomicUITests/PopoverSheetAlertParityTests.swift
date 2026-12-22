@@ -53,7 +53,7 @@ private struct StyledAlert: View {
 }
 
 @MainActor @Suite(.serialized) struct PopoverSheetAlertParityTests {
-    private func calloutPaths<V: View>(in screen: Screen<V>) -> [(description: String, isStroke: Bool, elements: [Path.Element], frame: LayoutRect)] {
+    private func calloutPaths<V: View>(in screen: Screen<V>) -> [(description: String, isStroke: Bool, elements: [Path.Segment], frame: LayoutRect)] {
         screen.hosting.presentedItems.compactMap { item in
             guard case let .path(desc, _, _, _, _, isStroke, _, elements)? = item.content,
                   desc == "popover-callout" || desc == "popover-border" else { return nil }

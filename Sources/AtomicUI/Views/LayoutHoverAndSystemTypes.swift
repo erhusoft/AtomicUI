@@ -1,16 +1,6 @@
 import Foundation
 import AtomicCore
 
-// MARK: - AttributedTextSelection
-/// A range selection within attributed text (`SwiftUI.AttributedTextSelection`).
-public struct AttributedTextSelection: Sendable, Hashable {
-    public var range: Range<Int>
-
-    public init(range: Range<Int>) {
-        self.range = range
-    }
-}
-
 // MARK: - GlassButtonStyle and GlassProminentButtonStyle
 /// A button style that displays a button with a translucent glass appearance (`SwiftUI.GlassButtonStyle`).
 public struct GlassButtonStyle: ButtonStyle {
@@ -209,25 +199,6 @@ public struct ImmersiveSpaceViewContent: Sendable, Hashable {
     }
 }
 
-// MARK: - IndexedIdentifierCollection
-/// An indexed collection of unique identifiers (`SwiftUI.IndexedIdentifierCollection`).
-public struct IndexedIdentifierCollection<Element: Hashable & Sendable>: RandomAccessCollection, Sendable {
-    public typealias Index = Int
-
-    public var elements: [Element]
-
-    public init(_ elements: [Element] = []) {
-        self.elements = elements
-    }
-
-    public var startIndex: Int { elements.startIndex }
-    public var endIndex: Int { elements.endIndex }
-
-    public subscript(position: Int) -> Element {
-        elements[position]
-    }
-}
-
 // MARK: - InterfaceOrientation
 /// The orientation of the user interface (`SwiftUI.InterfaceOrientation`).
 public enum InterfaceOrientation: Sendable, Hashable {
@@ -242,19 +213,6 @@ public enum InterfaceOrientation: Sendable, Hashable {
 
     public var isLandscape: Bool {
         self == .landscapeLeft || self == .landscapeRight
-    }
-}
-
-// MARK: - ItemProviderTableRowModifier
-/// A table row modifier that provides items for dragging or sharing (`SwiftUI.ItemProviderTableRowModifier`).
-public struct ItemProviderTableRowModifier: _TableRowContentModifier, Sendable {
-    public typealias Content = TableRow<AnyIdentifiable>
-    public typealias Body = TableRow<AnyIdentifiable>
-
-    public init() {}
-
-    public func body(content: TableRow<AnyIdentifiable>) -> TableRow<AnyIdentifiable> {
-        content
     }
 }
 

@@ -22,27 +22,36 @@ private struct PresentationChrome<Content: View>: View {
     let dismissesOnEscape: Bool
     let dismiss: () -> Void
     let content: Content
+    @State private var settings = PresentationSettings()
+
+    /// Closes it as the user asks without its controls: after confirming it, or not at all.
+    private func leave() {
+        if let confirm = settings.confirm { confirm() } else if !settings.isDismissDisabled { dismiss() }
+    }
 
     var body: some View {
         let isDark = colorScheme == .dark
         let surface = Color(white: isDark ? 0.16 : 0.945)
         let border = Color(white: isDark ? 1 : 0, opacity: isDark ? 0.16 : 0.14)
         let shadow = Color(white: 0, opacity: isDark ? 0.55 : 0.28)
+        let radius = settings.cornerRadius ?? 10
         return ZStack {
             Color(white: 0, opacity: isDark ? 0.38 : 0.20)
-                ._barrier(cancel: dismissesOnEscape ? dismiss : nil) {
-                    if dismissesOutside { dismiss() }
+                ._barrier(cancel: dismissesOnEscape ? leave : nil) {
+                    if dismissesOutside { leave() }
                 }
             content
+                .onPreferenceChange(PresentationSettingsKey.self) { settings = $0 }
                 .padding(16)
                 .frame(width: width)
+                .background { settings.background.map { $0.clipShape(RoundedRectangle(cornerRadius: radius)) } }
                 .background(
-                    RoundedRectangle(cornerRadius: 10)
+                    RoundedRectangle(cornerRadius: radius)
                         .fill(surface)
                         .shadow(color: shadow, radius: 18, x: 0, y: 8)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10)
+                    RoundedRectangle(cornerRadius: radius)
                         .stroke(border, lineWidth: 1)
                 )
                 // A click on the card itself goes nowhere.
@@ -157,7 +166,7 @@ extension View {
     }
 
     /// The title, message and buttons of an alert or a dialog. Any button closes it.
-    private func choices<Actions: View, Message: View>(
+    func _choices<Actions: View, Message: View>(
         _ title: Text,
         isPresented: Binding<Bool>,
         dismissesOutside: Bool,
@@ -168,6 +177,7 @@ extension View {
         presentation(isPresented: isPresented, width: 260, dismissesOutside: dismissesOutside,
                      dismissesOnEscape: dismissesOutside) {
             VStack(spacing: 10) {
+                _DialogIcon()
                 title.font(.system(size: 13, weight: .bold))
                 message.font(.system(size: 11))
                 Group {
@@ -192,6 +202,7 @@ extension View {
                 ._accentForeground()
                 .buttonStyle(_DialogButtonStyle())
                 ._afterPress { isPresented.wrappedValue = false }
+                _DialogSuppression()
             }
         }
     }
@@ -203,7 +214,7 @@ extension View {
         @ViewBuilder actions: () -> Actions,
         @ViewBuilder message: () -> Message
     ) -> some View {
-        choices(Text(titleKey), isPresented: isPresented, dismissesOutside: false,
+        _choices(Text(titleKey), isPresented: isPresented, dismissesOutside: false,
                 actions: actions(), message: message())
     }
 
@@ -213,7 +224,7 @@ extension View {
         isPresented: Binding<Bool>,
         @ViewBuilder actions: () -> Actions
     ) -> some View {
-        choices(Text(titleKey), isPresented: isPresented, dismissesOutside: false,
+        _choices(Text(titleKey), isPresented: isPresented, dismissesOutside: false,
                 actions: actions(), message: EmptyView())
     }
 
@@ -259,7 +270,7 @@ extension View {
         isPresented: Binding<Bool>,
         @ViewBuilder actions: () -> Actions
     ) -> some View {
-        choices(title, isPresented: isPresented, dismissesOutside: true, actions: actions(), message: EmptyView())
+        _choices(title, isPresented: isPresented, dismissesOutside: true, actions: actions(), message: EmptyView())
     }
 
     /// Presents a confirmation dialog with a plain title.
@@ -272,7 +283,7 @@ extension View {
     }
 }
 
-private struct AttachedPopover<Panel: View>: ViewModifier {
+private struct AttachedPopover<Panel: View>: ViewModifier, _AppliedOnce {
     @Environment(\.colorScheme) private var colorScheme
     let isPresented: Binding<Bool>
     let anchor: PopoverAttachmentAnchor

@@ -38,7 +38,7 @@ struct StandardControlsTests {
         let config = ControlGroupStyleConfiguration(content: ControlGroupStyleConfiguration.Content(Text("Items")))
         #expect(config.content != nil)
 
-        let labeledContent = LabeledControlGroupContent(label: Text("Label"), content: Text("Content"))
+        let labeledContent = LabeledControlGroupContent(content: Text("Content"), label: Text("Label"))
         _ = type(of: labeledContent.body)
     }
 

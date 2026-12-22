@@ -1,12 +1,23 @@
 @_spi(Host) import AtomicCore
 
 /// A container view that you can use to add hierarchy to certain collection views (`SwiftUI.Section`).
-public struct Section<Parent: View, Content: View, Footer: View>: View {
-    public typealias Body = VStack<TupleView<(Parent, Content, Footer)>>
-
+public struct Section<Parent, Content, Footer> {
     public let header: Parent
     public let content: Content
     public let footer: Footer
+    /// Whether its rows show, when that can change.
+    var isExpanded: Binding<Bool>?
+
+    init(_header header: Parent, content: Content, footer: Footer, isExpanded: Binding<Bool>? = nil) {
+        self.header = header
+        self.content = content
+        self.footer = footer
+        self.isExpanded = isExpanded
+    }
+}
+
+extension Section: View where Parent: View, Content: View, Footer: View {
+    public typealias Body = TupleView<(Parent, Content, Footer)>
 
     public init(
         @ViewBuilder content: () -> Content,
@@ -18,21 +29,13 @@ public struct Section<Parent: View, Content: View, Footer: View>: View {
         self.footer = footer()
     }
 
-    public var body: VStack<TupleView<(Parent, Content, Footer)>> {
-        VStack(alignment: .leading, spacing: 0) {
-            header
-            content
-            footer
-        }
-    }
-
-    /// A section of a lazy stack makes its rows as they are needed, as the stack does.
-    nonisolated public static func _makeView(view: _GraphValue<Self>, inputs: _ViewInputs) -> _ViewOutputs {
-        _makeBody(view: view, inputs: inputs.passingLaziness())
+    /// Its pieces are arranged by the container around it, one after another.
+    public var body: TupleView<(Parent, Content, Footer)> {
+        ViewBuilder.buildBlock(header, content, footer)
     }
 }
 
-extension Section where Parent == EmptyView, Footer == EmptyView {
+extension Section where Parent == EmptyView, Content: View, Footer == EmptyView {
     public init(@ViewBuilder content: () -> Content) {
         self.header = EmptyView()
         self.content = content()
@@ -40,27 +43,49 @@ extension Section where Parent == EmptyView, Footer == EmptyView {
     }
 }
 
-extension Section where Footer == EmptyView {
-    public init(
-        @ViewBuilder header: () -> Parent,
-        @ViewBuilder content: () -> Content
-    ) {
-        self.header = header()
-        self.content = content()
-        self.footer = EmptyView()
-    }
-
-    public init(
-        _ titleKey: String,
-        @ViewBuilder content: () -> Content
-    ) where Parent == Text {
-        self.header = Text(titleKey)
-        self.content = content()
-        self.footer = EmptyView()
+extension Section where Parent == EmptyView, Content: View, Footer: View {
+    public init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.init(content: content, header: { EmptyView() }, footer: footer)
     }
 }
 
-extension Section: _SectionProducing {
+extension Section where Parent: View, Content: View, Footer == EmptyView {
+    public init(@ViewBuilder header: () -> Parent, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: header, footer: { EmptyView() })
+    }
+
+    public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Parent) {
+        self.init(content: content, header: header, footer: { EmptyView() })
+    }
+
+    public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) where Parent == Text {
+        self.init(content: content, header: { Text(titleKey) }, footer: { EmptyView() })
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Parent == Text {
+        self.init(content: content, header: { Text(title) }, footer: { EmptyView() })
+    }
+
+    /// A section that a list can open and close (`SwiftUI.Section.init(isExpanded:content:header:)`).
+    public init(isExpanded: Binding<Bool>, @ViewBuilder content: () -> Content, @ViewBuilder header: () -> Parent) {
+        self.init(content: content, header: header, footer: { EmptyView() })
+        self.isExpanded = isExpanded
+    }
+
+    public init(_ titleKey: LocalizedStringKey, isExpanded: Binding<Bool>, @ViewBuilder content: () -> Content)
+    where Parent == Text {
+        self.init(isExpanded: isExpanded, content: content) { Text(titleKey) }
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, isExpanded: Binding<Bool>, @ViewBuilder content: () -> Content)
+    where Parent == Text {
+        self.init(isExpanded: isExpanded, content: content) { Text(title) }
+    }
+}
+
+extension Section: _SectionProducing where Parent: View, Content: View, Footer: View {
     public var _sectionHeader: any View { header }
     public var _sectionContent: any View { content }
     public var _sectionFooter: any View { footer }

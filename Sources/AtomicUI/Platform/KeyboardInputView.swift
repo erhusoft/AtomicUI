@@ -17,6 +17,13 @@ final class HelpTagOwner: NSObject, NSViewToolTipOwner {
     }
 }
 
+extension _KeyInput {
+    /// What a view hears when the Edit menu, or its shortcut, asks for a command.
+    static func command(_ key: Character) -> _KeyInput {
+        _KeyInput(key: key, characters: String(key), modifiers: .command, phase: .down)
+    }
+}
+
 /// The keyboard side of a hosting view. Keys go through the text input system, so that dead keys and input methods
 /// compose characters before they arrive. Objective-C members cannot be declared by a generic class, hence this one.
 open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenuItemValidation {
@@ -40,6 +47,27 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenu
 
     /// Lets the views hear a key, and returns whether one took it.
     func sendKey(_ input: _KeyInput) -> Bool { false }
+
+    /// What a view does when the app sends it `selector`.
+    func commandAction(for selector: Selector) -> (() -> Void)? { nil }
+
+    /// The selectors some view has an action for, which every hosting view then has a method for.
+    private static var commands: Set<Selector> = []
+
+    /// Makes the class answer to `selector`, so that menus find it in the responder chain.
+    static func addCommand(_ selector: Selector) {
+        guard !commands.contains(selector), !instancesRespond(to: selector) else { return }
+        commands.insert(selector)
+        let perform: @convention(block) (_KeyboardInputView, Any?) -> Void = { view, _ in
+            MainActor.assumeIsolated { view.commandAction(for: selector)?() }
+        }
+        class_addMethod(_KeyboardInputView.self, selector, imp_implementationWithBlock(perform), "v@:@")
+    }
+
+    open override func responds(to selector: Selector!) -> Bool {
+        if let selector, Self.commands.contains(selector) { return MainActor.assumeIsolated { commandAction(for: selector) != nil } }
+        return super.responds(to: selector)
+    }
 
     /// Offers a drag from another app to the views, and returns whether one takes it.
     func sendDrag(_ event: _DragEvent) -> Bool { false }
@@ -144,13 +172,19 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenu
     }
 
     @objc public func copy(_ sender: Any?) {
-        guard let selected = selectedText() else { return }
+        guard let selected = selectedText() else {
+            _ = sendKey(.command("c"))
+            return
+        }
         pasteboard.clearContents()
         pasteboard.setString(selected, forType: .string)
     }
 
     @objc public func cut(_ sender: Any?) {
-        guard canEditText, selectedText() != nil else { return }
+        guard canEditText, selectedText() != nil else {
+            _ = sendKey(.command("x"))
+            return
+        }
         copy(sender)
         deliver(.deleteBackward)
     }
@@ -158,6 +192,8 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenu
     @objc public func paste(_ sender: Any?) {
         if canEditText, let string = pasteboard.string(forType: .string) {
             deliver(.paste(string))
+        } else {
+            _ = sendKey(.command("v"))
         }
     }
 
@@ -207,9 +243,9 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenu
     /// Whether the Edit menu's items have something to act on.
     public func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
-        case #selector(copy(_:)): selectedText() != nil
-        case #selector(cut(_:)): canEditText && selectedText() != nil
-        case #selector(paste(_:)): canEditText && pasteboard.string(forType: .string) != nil
+        case #selector(copy(_:)): selectedText() != nil || hasFocusedView
+        case #selector(cut(_:)): canEditText && selectedText() != nil || hasFocusedView
+        case #selector(paste(_:)): canEditText && pasteboard.string(forType: .string) != nil || hasFocusedView
         case #selector(undo(_:)), #selector(redo(_:)): canEditText
         case #selector(NSResponder.selectAll(_:)): hasKeyboard
         default: true
@@ -219,6 +255,8 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenu
     /// Whether a text input has the keyboard.
     var hasKeyboard: Bool { false }
     var canEditText: Bool { hasKeyboard }
+    /// Whether a view that is not a text input has it, which may copy and paste things of its own.
+    var hasFocusedView: Bool { false }
 
     public func insertText(_ string: Any, replacementRange: NSRange) {
         markedText = ""

@@ -83,12 +83,34 @@ struct _ListRowDecoration {
     var leadingActions: [AnyView]?
     var trailingActions: [AnyView]?
     var badge: Text?
+    var separator: (top: Visibility, bottom: Visibility) = (.automatic, .automatic)
+    var separatorTint: (top: Color?, bottom: Color?) = (nil, nil)
+    var tint: Color?
+    var isMoveDisabled = false
+    var isDeleteDisabled = false
+    var isSelectionDisabled = false
+    private var hasTraits = false
 
     init(of view: Any) {
         for modifier in modifiers(of: view).reversed() {
             if let row = modifier as? _ListRowBackgroundModifier, background == nil { background = row.background }
             if let row = modifier as? _ListRowInsetsModifier, insets == nil { insets = row.insets }
             if let row = modifier as? _BadgeModifier, badge == nil { badge = row.label }
+            if let row = modifier as? _ListRowTraitModifier {
+                hasTraits = true
+                switch row.trait {
+                case let .separator(visibility, edges):
+                    if edges.contains(.top), separator.top == .automatic { separator.top = visibility }
+                    if edges.contains(.bottom), separator.bottom == .automatic { separator.bottom = visibility }
+                case let .separatorTint(color, edges):
+                    if edges.contains(.top) { separatorTint.top = separatorTint.top ?? color }
+                    if edges.contains(.bottom) { separatorTint.bottom = separatorTint.bottom ?? color }
+                case let .itemTint(color): tint = tint ?? color
+                case let .deleteDisabled(disabled): isDeleteDisabled = isDeleteDisabled || disabled
+                case let .moveDisabled(disabled): isMoveDisabled = isMoveDisabled || disabled
+                case let .selectionDisabled(disabled): isSelectionDisabled = isSelectionDisabled || disabled
+                }
+            }
             if let row = modifier as? _SwipeActionsModifier {
                 if row.edge == .leading, leadingActions == nil { leadingActions = row.actions }
                 if row.edge == .trailing, trailingActions == nil { trailingActions = row.actions }
@@ -96,7 +118,7 @@ struct _ListRowDecoration {
         }
     }
 
-    var isEmpty: Bool { background == nil && insets == nil && !hasSwipeActions && badge == nil }
+    var isEmpty: Bool { background == nil && insets == nil && !hasSwipeActions && badge == nil && !hasTraits }
 
     var hasSwipeActions: Bool { leadingActions != nil || trailingActions != nil }
 }
