@@ -1,11 +1,12 @@
 #if os(macOS)
 import AppKit
+import Observation
 import Testing
 @_spi(Host) import AtomicCore
 @_spi(Host) @testable import AtomicUI
 
 /// The popover on macOS is the system's: attached to its view with the system's arrow, closed by a press elsewhere.
-@MainActor struct SystemPopoverTests {
+@MainActor @Suite(.serialized) struct SystemPopoverTests {
     private struct Panel: View {
         var body: some View {
             VStack(alignment: .leading) {
@@ -16,9 +17,14 @@ import Testing
         }
     }
 
+    private final class PresentingWindow: NSWindow {
+        var reportsKey = false
+        override var isKeyWindow: Bool { reportsKey || super.isKeyWindow }
+    }
+
     /// A window with a button-sized anchor view in it, as the presenting view leaves behind itself.
-    private func makeWindow() -> (NSWindow, _PopoverAnchorView) {
-        let window = NSWindow(contentRect: NSRect(x: 200, y: 200, width: 340, height: 240),
+    private func makeWindow() -> (PresentingWindow, _PopoverAnchorView) {
+        let window = PresentingWindow(contentRect: NSRect(x: 200, y: 200, width: 340, height: 240),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let content = AppKit.NSView(frame: NSRect(x: 0, y: 0, width: 340, height: 240))
@@ -44,9 +50,7 @@ import Testing
         coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.zero), edge: nil, isDark: false))
         try await Task.sleep(for: .milliseconds(300))
         #expect(popover.isShown)
-        // The panel's own size plus its padding; the system draws the arrow around it.
-        #expect(popover.contentSize.width >= 284)
-        #expect(popover.contentSize.height >= 144)
+        #expect(popover.contentSize == NSSize(width: 260, height: 120))
         #expect(popover.behavior == .transient, "a press anywhere else closes it")
 
         // The system closing the popover, as it does when pressed elsewhere, turns the binding off.
@@ -66,6 +70,135 @@ import Testing
         for _ in 0..<40 where popover.isShown { try await Task.sleep(for: .milliseconds(100)) }
         #expect(!popover.isShown)
         window.close()
+    }
+
+    @Test func aFixedScrollPanelKeepsItsSizeAndAnOutsideClickClosesIt() async throws {
+        let (window, anchor) = makeWindow()
+        defer { window.close() }
+        var shown = true
+        let binding = Binding(get: { shown }, set: { shown = $0 })
+        anchor.isPresented = binding
+        let coordinator = anchor.coordinator
+        coordinator.attach(to: anchor)
+        coordinator.popover.animates = false
+        window.reportsKey = true
+        let modifier = _SystemPopover(isPresented: binding, panel: {
+            ScrollView {
+                VStack {
+                    Text("Graph Options")
+                    Button("Run Force Layout") {}.buttonStyle(.borderedProminent)
+                    Toggle("All Declarations", isOn: .constant(true)).toggleStyle(.checkbox)
+                    Slider(value: .constant(0.5))
+                    ForEach(0..<40) { Text("Option \($0)") }
+                }
+                .padding(16)
+            }
+                .frame(width: 300, height: 420)
+        }, anchor: .rect(.zero), edge: nil, isDark: true)
+        coordinator.update(modifier)
+
+        let hosting = try #require(coordinator.hosting)
+        let panelWindow = try #require(hosting.window)
+        #expect(coordinator.popover.contentSize == NSSize(width: 300, height: 420))
+        hosting.layout()
+        let controls = hosting.presentedItems.compactMap {
+            if case let .control(control)? = $0.content { return control }
+            return nil
+        }
+        #expect(controls.contains { $0.kind == .pushButton && $0.isProminent && $0.isActive && $0.isDark })
+        #expect(controls.contains { $0.kind == .checkbox && $0.isOn && $0.isActive && $0.isDark })
+        #expect(controls.contains { $0.kind == .slider && $0.isActive && $0.isDark })
+
+        func titleY(in hosting: AtomicUI.NSHostingView<AnyView>) throws -> Double {
+            try #require(hosting.presentedItems.first {
+                if case let .text(title, _, _, _, _, _, _, _, _)? = $0.content { return title == "Graph Options" }
+                return false
+            }).frame.y
+        }
+
+        let initialTitleY = try titleY(in: hosting)
+        #expect(initialTitleY >= 0)
+        _ = hosting.graphHost?.send(scrollAt: LayoutPoint(x: 140, y: 180), deltaX: 0, deltaY: -180)
+        hosting.layout()
+        #expect(try titleY(in: hosting) < initialTitleY)
+
+        func press(in target: NSWindow, at point: NSPoint) throws {
+            let event = try #require(AppKit.NSEvent.mouseEvent(
+                with: .leftMouseDown, location: point, modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: target.windowNumber,
+                context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+            ))
+            AppKit.NSApplication.shared.sendEvent(event)
+        }
+
+        try press(in: panelWindow, at: NSPoint(x: 20, y: 20))
+        #expect(shown && coordinator.popover.isShown)
+
+        try press(in: window, at: NSPoint(x: 20, y: 20))
+        for _ in 0..<20 where shown { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(!shown)
+        #expect(!coordinator.popover.isShown)
+
+        shown = true
+        coordinator.update(modifier)
+        let reopened = try #require(coordinator.hosting)
+        reopened.layout()
+        #expect(try titleY(in: reopened) == initialTitleY)
+    }
+
+    @Observable final class ToolbarState {
+        var showsOptions = false
+    }
+
+    private struct ToolbarContent: View {
+        @Bindable var state: ToolbarState
+
+        var body: some View {
+            Color.clear.toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Graph Options") { state.showsOptions.toggle() }
+                        .popover(isPresented: $state.showsOptions) {
+                            ScrollView { Text("Display") }.frame(width: 300, height: 420)
+                        }
+                }
+            }
+        }
+    }
+
+    @Test func aToolbarPopoverMountsItsAnchorInTheNativeWindowAndDismisses() async throws {
+        let state = ToolbarState()
+        let hostingWindow = WindowGroup("Toolbar popover") { ToolbarContent(state: state) }.makeNativeWindow()
+        let window = try #require(hostingWindow.nativeAppKitWindow)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.orderFrontRegardless()
+
+        func anchors(in view: AppKit.NSView) -> [_PopoverAnchorView] {
+            if let anchor = view as? _PopoverAnchorView { return [anchor] }
+            return view.subviews.flatMap { anchors(in: $0) }
+        }
+
+        state.showsOptions = true
+        var anchor: _PopoverAnchorView?
+        for _ in 0..<40 {
+            window.contentView?.layout()
+            for item in window.toolbar?.items ?? [] { item.view?.layout() }
+            anchor = window.toolbar?.items.compactMap(\.view).flatMap { anchors(in: $0) }
+                .first { $0.coordinator.popover.isShown }
+            if anchor != nil { break }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        let popover = try #require(anchor?.coordinator.popover)
+        #expect(popover.contentSize == NSSize(width: 300, height: 420))
+        let event = try #require(AppKit.NSEvent.mouseEvent(
+            with: .leftMouseDown, location: NSPoint(x: 100, y: 100), modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        ))
+        AppKit.NSApplication.shared.sendEvent(event)
+        for _ in 0..<40 where state.showsOptions { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(!state.showsOptions)
+        #expect(!popover.isShown)
     }
 
     private static var shown = false

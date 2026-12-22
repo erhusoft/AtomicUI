@@ -45,6 +45,21 @@ private func capsules<V: View>(_ screen: Screen<V>) -> Int {
         #expect(capsules(Screen(view)) == 1)
     }
 
+    @Test func macOSIndicatorsUseTheSameThicknessOnBothAxes() throws {
+        let screen = Screen(ScrollView([.horizontal, .vertical]) {
+            Color.clear.frame(width: 400, height: 600)
+        }, width: 200, height: 120)
+        let thumbs = screen.hosting.presentedItems.filter {
+            if case .capsule? = $0.content { return true }
+            return false
+        }
+        #expect(thumbs.count == 2)
+        let vertical = try #require(thumbs.first { $0.size.width < $0.size.height })
+        let horizontal = try #require(thumbs.first { $0.size.height < $0.size.width })
+        #expect(vertical.size.width == 8 && vertical.frame.x == 190)
+        #expect(horizontal.size.height == 8 && horizontal.frame.y == 110)
+    }
+
     @Test func draggingTheScrollbarScrollsTheContent() throws {
         let screen = Screen(LongList(), width: 200, height: 120)
         #expect(screen.strings.contains("line 1"))

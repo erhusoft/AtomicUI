@@ -8,19 +8,59 @@ private enum _SystemPopoverMetrics {
     static let minimumHeight = 80.0
 }
 
+@MainActor final class _SystemPopoverHost {
+    weak var view: AppKit.NSView?
+
+    init(view: AppKit.NSView) { self.view = view }
+}
+
+private struct _SystemPopoverHostKey: EnvironmentKey {
+    static let defaultValue: _SystemPopoverHost? = nil
+}
+
+extension EnvironmentValues {
+    var _systemPopoverHost: _SystemPopoverHost? {
+        get { self[_SystemPopoverHostKey.self] }
+        set { self[_SystemPopoverHostKey.self] = newValue }
+    }
+}
+
 /// A popover on macOS: the system's transient `NSPopover`, attached to the presenting view with its arrow.
 ///
 /// It goes past the window's edges, closes when the pointer is pressed anywhere else or when Escape is pressed, and
 /// follows the view it is attached to when the window moves or resizes.
-struct _SystemPopover<Panel: View>: ViewModifier {
+struct _SystemPopover<Panel: View>: ViewModifier, @unchecked Sendable {
     let isPresented: Binding<Bool>
     let panel: () -> Panel
     let anchor: PopoverAttachmentAnchor
     let edge: Edge?
     let isDark: Bool
 
+    @Environment(\._systemPopoverHost) private var host
+    @State private var attachment = _SystemPopoverAttachment()
+
+    private struct Placement: Equatable {
+        let frame: LayoutRect
+        let isPresented: Bool
+        let isDark: Bool
+    }
+
     func body(content: Content) -> some View {
-        content.background(_PopoverAnchor(owner: self))
+        let presented = isPresented.wrappedValue
+        let host = host
+        let attachment = attachment
+        let owner = self
+        return content.onGeometryChange(for: Placement.self) {
+            Placement(frame: $0.frame(in: CoordinateSpace.global), isPresented: presented, isDark: isDark)
+        } action: { placement in
+            MainActor.assumeIsolated {
+                guard let source = host?.view else { return }
+                attachment.update(owner, frame: placement.frame, in: source)
+            }
+        }
+        .onDisappear {
+            MainActor.assumeIsolated { attachment.remove() }
+        }
     }
 
     /// The part of the presenting view the popover attaches to, in the view's own coordinates.
@@ -48,28 +88,51 @@ private func _systemPopoverEdge(_ edge: Edge?) -> AppKit.NSRectEdge {
     }
 }
 
-/// Fills the presenting view behind it and gives the popover the place to attach to; the clicks pass through.
-private struct _PopoverAnchor<Panel: View>: NSViewRepresentable {
-    let owner: _SystemPopover<Panel>
+/// Installs the anchor in the actual hosting view, including independent hosts in a toolbar.
+private final class _SystemPopoverAttachment: @unchecked Sendable {
+    @MainActor private var anchor: _PopoverAnchorView?
 
-    func makeNSView(context: Context) -> _PopoverAnchorView { _PopoverAnchorView() }
-
-    func updateNSView(_ nsView: _PopoverAnchorView, context: Context) {
-        // `updateNSView` runs on the main thread; the view values are only read there.
-        nonisolated(unsafe) let modifier = owner
-        MainActor.assumeIsolated {
-            nsView.isPresented = modifier.isPresented
-            nsView.coordinator.attach(to: nsView)
-            nsView.coordinator.update(modifier)
+    @MainActor func update<Panel: View>(_ owner: _SystemPopover<Panel>, frame: LayoutRect, in source: AppKit.NSView) {
+        guard owner.isPresented.wrappedValue || anchor != nil else { return }
+        let view = anchor ?? _PopoverAnchorView()
+        anchor = view
+        let y = source.isFlipped ? frame.minY : source.bounds.maxY - frame.maxY
+        view.frame = AppKit.NSRect(x: frame.minX, y: y, width: frame.width, height: frame.height)
+        view.isPresented = owner.isPresented
+        view.coordinator.attach(to: view)
+        if view.superview !== source { source.addSubview(view) }
+        if view.window != nil {
+            view.coordinator.update(owner)
+        } else {
+            // Toolbar hosts can be measured before AppKit installs the toolbar item in a window.
+            view.onAttach = { [weak view] in view?.coordinator.update(owner) }
         }
+    }
+
+    @MainActor func remove() {
+        anchor?.onAttach = nil
+        anchor?.removeFromSuperview()
+        anchor = nil
     }
 }
 
 @MainActor final class _PopoverAnchorView: AppKit.NSView {
     var isPresented: Binding<Bool>?
+    var onAttach: (() -> Void)?
     let coordinator = _SystemPopoverCoordinator()
 
     override func hitTest(_ point: AppKit.NSPoint) -> AppKit.NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil {
+            coordinator.detach()
+        } else {
+            let action = onAttach
+            onAttach = nil
+            action?()
+        }
+    }
 }
 
 @MainActor final class _SystemPopoverCoordinator: NSObject, NSPopoverDelegate {
@@ -78,6 +141,7 @@ private struct _PopoverAnchor<Panel: View>: NSViewRepresentable {
     /// True while the coordinator closes the popover itself, so that the closing is not reported as the user's.
     var closing = false
     var shown = false
+    private var clickMonitor: Any?
 
     override init() {
         super.init()
@@ -88,16 +152,18 @@ private struct _PopoverAnchor<Panel: View>: NSViewRepresentable {
     func update<Panel: View>(_ modifier: _SystemPopover<Panel>) {
         nonisolated(unsafe) let presented = modifier.isPresented
         if presented.wrappedValue {
+            guard let anchor = anchorView, let presentingWindow = anchor.window else { return }
             let content = AnyView(modifier.panel()
-                .padding(12)
                 .environment(\._isSceneRoot, false)
                 .environment(\.dismiss, DismissAction { presented.wrappedValue = false }))
-            if let hosting {
-                // The content changes while it is shown, as the toggles of the panel are pressed.
+            if shown, let hosting {
+                hosting.appearance = AppKit.NSAppearance(named: modifier.isDark ? .darkAqua : .aqua)
                 hosting.rootView = content
                 fit(hosting)
             } else {
+                // Start a new presentation with fresh view state, including its initial scroll position.
                 let hosting = NSHostingView(rootView: content)
+                hosting.controlActivationWindow = presentingWindow
                 hosting.appearance = AppKit.NSAppearance(named: modifier.isDark ? .darkAqua : .aqua)
                 self.hosting = hosting
                 fit(hosting)
@@ -105,22 +171,63 @@ private struct _PopoverAnchor<Panel: View>: NSViewRepresentable {
                 controller.view = hosting
                 popover.contentViewController = controller
             }
-            // Shown once per turn of the binding: it may have been closed and be asked for again.
-            guard !shown, let anchor = anchorView, let source = anchor.superview, anchor.window != nil else { return }
-            popover.show(relativeTo: modifier.positioningRect(in: anchor.frame), of: source,
+            guard !shown else { return }
+            popover.show(relativeTo: modifier.positioningRect(in: anchor.bounds), of: anchor,
                          preferredEdge: _systemPopoverEdge(modifier.edge))
-            shown = true
+            shown = popover.isShown
+            if shown { monitorOutsideClicks() }
         } else if shown, !closing {
-            closing = true
-            popover.close()
-            closing = false
-            shown = false
+            closeFromBinding()
         }
     }
 
     private weak var anchorView: _PopoverAnchorView?
 
     func attach(to anchor: _PopoverAnchorView) { anchorView = anchor }
+
+    func detach() {
+        closeFromBinding()
+    }
+
+    private func closeFromBinding() {
+        stopMonitoringClicks()
+        guard shown else { return }
+        closing = true
+        popover.close()
+        closing = false
+        shown = false
+    }
+
+    private func monitorOutsideClicks() {
+        guard clickMonitor == nil else { return }
+        clickMonitor = AppKit.NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] event in
+            MainActor.assumeIsolated {
+                self?.dismissIfOutside(event)
+            }
+            return event
+        }
+    }
+
+    private func dismissIfOutside(_ event: AppKit.NSEvent) {
+        guard popover.isShown, let panelWindow = hosting?.window, event.window !== panelWindow else { return }
+
+        // Let the trigger process its click, so a button with a toggle binding can close the popover once.
+        if let anchor = anchorView, let anchorWindow = anchor.window, event.window === anchorWindow,
+           anchor.bounds.contains(anchor.convert(event.locationInWindow, from: nil)) {
+            return
+        }
+
+        // Transient popovers can keep focus when a click is dispatched inside the presenting host.
+        popover.performClose(nil)
+    }
+
+    private func stopMonitoringClicks() {
+        guard let clickMonitor else { return }
+        AppKit.NSEvent.removeMonitor(clickMonitor)
+        self.clickMonitor = nil
+    }
 
     private func fit(_ hosting: NSHostingView<AnyView>) {
         var size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
@@ -135,6 +242,7 @@ private struct _PopoverAnchor<Panel: View>: NSViewRepresentable {
     }
 
     func popoverDidClose(_ notification: Notification) {
+        stopMonitoringClicks()
         shown = false
         guard !closing, let isPresented = anchorView?.isPresented else { return }
         if isPresented.wrappedValue { isPresented.wrappedValue = false }

@@ -37,12 +37,14 @@ public struct Menu<Label: View, Content: View>: View {
         let configuration = MenuStyleConfiguration(label: AnyView(label), content: AnyView(content))
         let styled = AnyView(style.makeBody(configuration: configuration))
         // In a toolbar the default style is an icon and a small arrow without a border, as SwiftUI draws it.
-        let isBorderless = style is BorderlessButtonMenuStyle || (isInToolbar && style is DefaultMenuStyle)
+        let isAutomaticToolbarMenu = isInToolbar && style is DefaultMenuStyle
+        let isBorderless = style is BorderlessButtonMenuStyle || isAutomaticToolbarMenu
         let metrics = controlSize.popupMetrics
         let dark = colorScheme == .dark
         let borderlessHighlight = isPressed
             ? Color(white: dark ? 1 : 0, opacity: dark ? 0.16 : 0.10)
-            : (isHovered ? Color(white: dark ? 1 : 0, opacity: dark ? 0.08 : 0.05) : Color.clear)
+            : (isHovered && !isAutomaticToolbarMenu
+                ? Color(white: dark ? 1 : 0, opacity: dark ? 0.08 : 0.05) : Color.clear)
         return ZStack {
             Group {
                 if isBorderless {
@@ -55,6 +57,7 @@ public struct Menu<Label: View, Content: View>: View {
                                 .font(.system(size: 7.5, weight: .semibold))
                         }
                     }
+                    .foregroundStyle(isAutomaticToolbarMenu ? HierarchicalShapeStyle.secondary : .primary)
                     .padding(.leading, 2)
                     .padding(.trailing, indicator == .hidden ? 2 : 7)
                     .padding(.vertical, 3)

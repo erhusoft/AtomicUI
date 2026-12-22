@@ -126,6 +126,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         host.data.environment.value.textMeasurer = AppKitTextMeasurer()
         host.data.environment.value.colorScheme = systemColorScheme
         host.data.environment.value.imageProvider = AppKitImages()
+        host.data.environment.value._scrollIndicatorThickness = 8
+        host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: self)
         host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, choose in
             MainActor.assumeIsolated {
                 self?.presentMenu(titles, selected: selected, choose: choose)
@@ -286,6 +288,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     #if os(macOS)
+    /// A transient presentation can share the control emphasis of its presenting window.
+    weak var controlActivationWindow: AppKit.NSWindow?
+
     open override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
@@ -301,6 +306,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 name: NSWindow.didBecomeKeyNotification, object: window)
             NotificationCenter.default.addObserver(self, selector: #selector(windowActivationChanged),
                 name: NSApplication.didBecomeActiveNotification, object: nil)
+            if let presenter = controlActivationWindow, presenter !== window {
+                NotificationCenter.default.addObserver(self, selector: #selector(windowActivationChanged),
+                    name: NSWindow.didBecomeKeyNotification, object: presenter)
+                NotificationCenter.default.addObserver(self, selector: #selector(windowActivationChanged),
+                    name: NSWindow.didResignKeyNotification, object: presenter)
+            }
             updateControlActiveState()
         }
         updateDisplayScale()
@@ -326,7 +337,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var setsWindowAppearance = false
 
     @objc private func windowActivationChanged(_ notification: Notification) {
-        if updateControlActiveState() { needsLayout = true }
+        if updateControlActiveState() { needsLayout = true; needsDisplay = true }
     }
 
     /// The state of the controls in a window: of the key window, of another window of the app that is in front, or of
@@ -354,7 +365,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     @discardableResult
     func updateControlActiveState() -> Bool {
         guard let window, let host = graphHost else { return false }
-        let state = Self.controlActiveState(isKeyWindow: window.isKeyWindow, isAppActive: NSApp?.isActive ?? false)
+        let isKey = window.isKeyWindow || controlActivationWindow?.isKeyWindow == true
+        let state = Self.controlActiveState(isKeyWindow: isKey, isAppActive: NSApp?.isActive ?? false)
         guard host.data.environment.value.controlActiveState != state else { return false }
         host.data.environment.value.controlActiveState = state
         return true

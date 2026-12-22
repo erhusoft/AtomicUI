@@ -59,6 +59,44 @@ private struct PositionedPopover: View {
         #expect(opened == [["Save"]])
     }
 
+    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
+    func toolbarMenuUsesTheSameSymbolEmphasisAsItsNeighborWithoutAHoverBezel(appearance: NSAppearance.Name) throws {
+        let screen = Screen(HStack {
+            Menu { Button("Save") {} } label: { Image(systemName: "tray.and.arrow.down") }
+            Button {} label: { Image(systemName: "plus") }
+                .buttonStyle(.borderless)
+        }.environment(\._isInToolbar, true))
+        screen.hosting.appearance = NSAppearance(named: appearance)
+        screen.hosting.viewDidChangeEffectiveAppearance()
+        screen.settle()
+
+        func symbol(_ name: String) -> (item: DisplayListItem, alpha: Double)? {
+            for item in screen.hosting.presentedItems {
+                if case let .symbol(symbolName, _, _, _, _, alpha, _)? = item.content, symbolName == name {
+                    return (item, alpha)
+                }
+            }
+            return nil
+        }
+
+        let menuIcon = try #require(symbol("tray.and.arrow.down"))
+        let arrow = try #require(symbol("chevron.down"))
+        let buttonIcon = try #require(symbol("plus"))
+        #expect(menuIcon.alpha == buttonIcon.alpha)
+        #expect(arrow.alpha == buttonIcon.alpha)
+
+        let point = NSPoint(x: menuIcon.item.frame.x + 2, y: menuIcon.item.frame.y + 2)
+        let move = try #require(NSEvent.mouseEvent(
+            with: .mouseMoved, location: screen.hosting.convert(point, to: nil), modifierFlags: [],
+            timestamp: 0, windowNumber: 0, context: nil, eventNumber: 0, clickCount: 0, pressure: 0))
+        screen.hosting.mouseMoved(with: move)
+        screen.settle()
+        #expect(!screen.hosting.presentedItems.contains {
+            if case let .path(_, _, _, _, alpha, _, _, _)? = $0.content { return alpha > 0 }
+            return false
+        })
+    }
+
     @Test func controlSizeChangesTheDrawnButtonAndItsPressArea() throws {
         func heights<V: View>(of screen: Screen<V>) -> (paint: Double?, press: Double?) {
             let items = screen.hosting.presentedItems
