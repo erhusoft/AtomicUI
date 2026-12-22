@@ -867,11 +867,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             if !window.styleMask.contains(.fullSizeContentView) {
                 window.styleMask.insert(.fullSizeContentView)
             }
+            // As SwiftUI does with a split view at the root: the title shows over the sidebar, and the window keeps
+            // the automatic toolbar style, which leaves the sidebar's titlebar without the toolbar's material.
             window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-            if !appliedSplitWindowChrome && window.toolbarStyle == .automatic {
-                window.toolbarStyle = .unified
-            }
+            window.titleVisibility = .visible
             window.titlebarSeparatorStyle = .none
             appliedSplitWindowChrome = true
         } else if appliedSplitWindowChrome {

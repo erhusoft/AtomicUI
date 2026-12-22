@@ -52,8 +52,9 @@ private struct EmbeddedThreeColumn: View {
         let window = scene.makeNativeWindow()
         #expect(window.styleMask.contains(.fullSizeContentView))
         #expect(window.titlebarAppearsTransparent)
-        #expect(window.titleVisibility == .hidden)
-        #expect(window.toolbarStyle == .unified)
+        // As in SwiftUI: the title shows over the sidebar, and the toolbar style stays automatic.
+        #expect(window.titleVisibility == .visible)
+        #expect(window.toolbarStyle == .automatic)
     }
 
     @Test func embeddedSplitViewDoesNotAddTitlebarOffsetOrPhantomColumn() throws {
