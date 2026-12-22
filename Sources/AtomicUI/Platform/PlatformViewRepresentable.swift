@@ -1,5 +1,5 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 /// Layout options for platform view representables.
 public struct _PlatformViewRepresentableLayoutOptions: OptionSet, Sendable {
@@ -42,27 +42,35 @@ public protocol NSViewRepresentable: View {
 
     typealias Context = NSViewRepresentableContext<Self>
 
-    func makeNSView(context: Context) -> NSViewType
-    func updateNSView(_ nsView: NSViewType, context: Context)
-    static func dismantleNSView(_ nsView: NSViewType, coordinator: Coordinator)
-    func makeCoordinator() -> Coordinator
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSViewType, context: Context) -> CGSize?
+    @MainActor @preconcurrency func makeNSView(context: Context) -> NSViewType
+    @MainActor @preconcurrency func updateNSView(_ nsView: NSViewType, context: Context)
+    @MainActor @preconcurrency static func dismantleNSView(_ nsView: NSViewType, coordinator: Coordinator)
+    @MainActor @preconcurrency func makeCoordinator() -> Coordinator
+    @MainActor @preconcurrency func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSViewType, context: Context) -> CGSize?
 }
 
 public extension NSViewRepresentable {
-    static func dismantleNSView(_ nsView: NSViewType, coordinator: Coordinator) {}
+    @MainActor static func dismantleNSView(_ nsView: NSViewType, coordinator: Coordinator) {}
 
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSViewType, context: Context) -> CGSize? {
+    @MainActor func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSViewType, context: Context) -> CGSize? {
         nil
     }
 
     var body: AnyView {
-        AnyView(EmptyView())
+        #if os(macOS)
+        return AnyView(_PlatformViewPrimitive(self) { given in
+            // The hierarchy is made on the main thread.
+            nonisolated(unsafe) let (view, environment) = (self, given)
+            return MainActor.assumeIsolated { _HostedViewRepresentable(view, environment: environment) }
+        })
+        #else
+        return AnyView(EmptyView())
+        #endif
     }
 }
 
 public extension NSViewRepresentable where Coordinator == Void {
-    func makeCoordinator() -> Coordinator {
+    @MainActor func makeCoordinator() -> Coordinator {
         ()
     }
 }
@@ -95,27 +103,35 @@ public protocol NSViewControllerRepresentable: View {
 
     typealias Context = NSViewControllerRepresentableContext<Self>
 
-    func makeNSViewController(context: Context) -> NSViewControllerType
-    func updateNSViewController(_ nsViewController: NSViewControllerType, context: Context)
-    static func dismantleNSViewController(_ nsViewController: NSViewControllerType, coordinator: Coordinator)
-    func makeCoordinator() -> Coordinator
-    func sizeThatFits(_ proposal: ProposedViewSize, nsViewController: NSViewControllerType, context: Context) -> CGSize?
+    @MainActor @preconcurrency func makeNSViewController(context: Context) -> NSViewControllerType
+    @MainActor @preconcurrency func updateNSViewController(_ nsViewController: NSViewControllerType, context: Context)
+    @MainActor @preconcurrency static func dismantleNSViewController(_ nsViewController: NSViewControllerType, coordinator: Coordinator)
+    @MainActor @preconcurrency func makeCoordinator() -> Coordinator
+    @MainActor @preconcurrency func sizeThatFits(_ proposal: ProposedViewSize, nsViewController: NSViewControllerType, context: Context) -> CGSize?
 }
 
 public extension NSViewControllerRepresentable {
-    static func dismantleNSViewController(_ nsViewController: NSViewControllerType, coordinator: Coordinator) {}
+    @MainActor static func dismantleNSViewController(_ nsViewController: NSViewControllerType, coordinator: Coordinator) {}
 
-    func sizeThatFits(_ proposal: ProposedViewSize, nsViewController: NSViewControllerType, context: Context) -> CGSize? {
+    @MainActor func sizeThatFits(_ proposal: ProposedViewSize, nsViewController: NSViewControllerType, context: Context) -> CGSize? {
         nil
     }
 
     var body: AnyView {
-        AnyView(EmptyView())
+        #if os(macOS)
+        return AnyView(_PlatformViewPrimitive(self) { given in
+            // The hierarchy is made on the main thread.
+            nonisolated(unsafe) let (view, environment) = (self, given)
+            return MainActor.assumeIsolated { _HostedViewControllerRepresentable(view, environment: environment) }
+        })
+        #else
+        return AnyView(EmptyView())
+        #endif
     }
 }
 
 public extension NSViewControllerRepresentable where Coordinator == Void {
-    func makeCoordinator() -> Coordinator {
+    @MainActor func makeCoordinator() -> Coordinator {
         ()
     }
 }

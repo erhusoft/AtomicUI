@@ -108,10 +108,9 @@ extension View {
         }
     }
 
-    /// Applies a continuous hover action to this view. Places are given within the view, whatever
-    /// `coordinateSpace` asks for.
+    /// Applies a continuous hover action to this view, with places in `coordinateSpace`.
     public func onContinuousHover(coordinateSpace: CoordinateSpace = .local, perform action: @escaping (HoverPhase) -> Void) -> some View {
-        _onHover { place, _ in
+        _onHover(in: coordinateSpace) { place, _ in
             action(place.map { .active(CGPoint(x: $0.x, y: $0.y)) } ?? .ended)
         }
     }

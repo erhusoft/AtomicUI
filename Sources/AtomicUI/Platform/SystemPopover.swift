@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+@_spi(Host) import AtomicCore
 
 private enum _SystemPopoverMetrics {
     /// The width SwiftUI gives a popover whose content does not size itself.
@@ -51,7 +52,7 @@ struct _SystemPopover<Panel: View>: ViewModifier, @unchecked Sendable {
         let attachment = attachment
         let owner = self
         return content.onGeometryChange(for: Placement.self) {
-            Placement(frame: $0.frame(in: CoordinateSpace.global), isPresented: presented, isDark: isDark)
+            Placement(frame: $0.frameInRoot, isPresented: presented, isDark: isDark)
         } action: { placement in
             MainActor.assumeIsolated {
                 guard let source = host?.view else { return }

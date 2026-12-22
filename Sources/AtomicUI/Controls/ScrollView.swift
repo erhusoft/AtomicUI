@@ -33,6 +33,7 @@ public struct ScrollView<Content: View>: View {
         var indicatorAxes: Axis.Set = []
         if verticalIndicator.isShown { indicatorAxes.insert(.vertical) }
         if horizontalIndicator.isShown { indicatorAxes.insert(.horizontal) }
+        let hasBar = (axes == .vertical ? verticalIndicator : horizontalIndicator) != .never
         let settle: _ScrollTargetResolver? = targetBehavior.map { behavior in
             { proposed, movement, geometry, targets in
                 let velocity = AtomicGraphics.CGVector(dx: movement.x, dy: movement.y)
@@ -50,7 +51,7 @@ public struct ScrollView<Content: View>: View {
         }
         return stacked.environment(\._scrollPositionRequest, nil).environment(\._scrollGeometryObservers, [])
             ._scrollable(axes, showsIndicators: showsIndicators, position: $offset, isDisabled: !isScrollEnabled,
-                         indicatorAxes: indicatorAxes, settle: settle)
+                         indicatorAxes: indicatorAxes, hasBar: hasBar, settle: settle)
     }
 
     /// Several views side by side are laid out along the axis that scrolls.

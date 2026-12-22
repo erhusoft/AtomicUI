@@ -100,6 +100,7 @@ import AtomicGraph
         let size = host.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
         let roundedSize = AtomicGraphics.CGSize(width: ceil(size.width), height: ceil(size.height))
         host.frame.size = roundedSize.platformValue
+        host.holdSize(roundedSize.platformValue)
         host.layout()
         host.needsDisplay = true
     }

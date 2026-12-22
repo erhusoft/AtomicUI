@@ -127,6 +127,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         host.data.environment.value.colorScheme = systemColorScheme
         host.data.environment.value.imageProvider = AppKitImages()
         host.data.environment.value._scrollIndicatorThickness = 8
+        host.data.environment.value._scrollerGutter = Self.scrollerGutter
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(scrollerStyleChanged), name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
         host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: self)
         host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, choose in
             MainActor.assumeIsolated {
@@ -186,10 +189,79 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private let hostingAccessibility = HostingAccessibility()
 
     open override func accessibilityChildren() -> [Any]? {
-        hostingAccessibility.children(of: self, items: presentedItems) { [weak self] in
+        let drawn: [Any] = hostingAccessibility.children(of: self, items: presentedItems) { [weak self] in
             self?.renderPass()
             self?.needsDisplay = true
         }
+        return drawn + platformViews.accessibilityChildren
+    }
+
+    /// The AppKit views in the hierarchy.
+    private let platformViews = _PlatformViewStack()
+    /// What of `presentedItems` this view draws itself: all of it, or only what is behind the AppKit views.
+    private var backItems: [DisplayListItem] = []
+
+    /// Moves the AppKit views to where `presentedItems` has them.
+    private func placePlatformViews() {
+        backItems = platformViews.update(presentedItems, in: self) { [weak self] list in self?.render(list) }
+    }
+
+    open override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        guard let hit, hit !== self, !platformViews.isEmpty else { return hit }
+        let place = convert(point, from: superview)
+        // What is drawn in front of an AppKit view and takes the pointer is found before it.
+        let found = graphHost?.platformView(at: LayoutPoint(x: place.x, y: place.y)) as? _HostedPlatformView
+        guard let view = found?.view, hit.isDescendant(of: view) else { return self }
+        return hit
+    }
+
+    /// The room the scroll bars of the system take beside what they scroll: none when they float over it.
+    private static var scrollerGutter: Double {
+        let style = NSScroller.preferredScrollerStyle
+        return style == .legacy ? NSScroller.scrollerWidth(for: .regular, scrollerStyle: style) : 0
+    }
+
+    @objc private func scrollerStyleChanged(_ notification: Notification) {
+        graphHost?.data.environment.value._scrollerGutter = Self.scrollerGutter
+        renderPassFresh = false
+        needsLayout = true
+        needsDisplay = true
+    }
+
+    /// Whether it was in a window or in another view and is not any more, so that its views are gone too.
+    private var hasLeft = false
+
+    /// Tells the views that they went away when nothing holds this view any more, as SwiftUI does. Closing or hiding the
+    /// window does not.
+    private func updatePresence(isHeld: Bool) {
+        if isHeld {
+            guard hasLeft else { return }
+            hasLeft = false
+            renderPassFresh = false
+            needsLayout = true
+        } else if !hasLeft {
+            hasLeft = true
+            graphHost?.endLifecycle()
+        }
+    }
+
+    open override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        updatePresence(isHeld: superview != nil)
+    }
+
+    open override func setFrameOrigin(_ newOrigin: NSPoint) {
+        super.setFrameOrigin(newOrigin)
+        // The global coordinate space starts at the corner of the window.
+        needsLayout = true
+    }
+
+    /// Where the top left corner is from that of the window, title bar included.
+    private var originInWindow: LayoutPoint {
+        guard let window else { return .zero }
+        let corner = convert(NSPoint.zero, to: nil)
+        return LayoutPoint(x: corner.x, y: window.frame.height - corner.y)
     }
 
     /// Shows the menus of pickers. Tests replace it.
@@ -253,6 +325,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
            let list = host.readWeakRootOutput(weakDisplayList) {
             presentedItems = animator.items(for: list.items, transaction: Transaction(), at: animationClock())
         }
+
+        #if os(macOS)
+        placePlatformViews()
+        #endif
 
         if animator.isAnimating || host.isScrolling {
             guard animationTimer == nil else { return }
@@ -320,6 +396,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             _ = graphHost?.cancelGestureInteractions()
             scheduleLongPress()
         }
+        updatePresence(isHeld: window != nil)
         if window != nil {
             layout()
             // What asked for the focus before there was a window.
@@ -479,6 +556,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             renderPass()
             needsDisplay = true
         }
+        // An AppKit view under the pointer sets its own.
+        if let point, !platformViews.isEmpty, graphHost?.platformView(at: point) != nil { return }
         let cursor = point.flatMap { graphHost?.cursor(at: $0) } ?? .arrow
         switch cursor {
         case .arrow: AtomicKit.NSCursor.arrow.set()
@@ -796,6 +875,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// Performs the synchronous graph rendering and layout update pass.
     private func renderPass() {
         graphHost?.setViewportSize(LayoutSize(width: frame.size.width, height: frame.size.height))
+        #if os(macOS)
+        graphHost?.setRootOrigin(originInWindow)
+        #endif
         guard let renderer = rendererHost else { return }
         graphHost?.advanceScrolls(at: animationClock())
         if let host = graphHost, host.drawHiddenViewsBeforeAnimating(at: Time(seconds: 0)),
@@ -810,7 +892,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         var focusMoved = false
         for _ in 0..<8 {
             guard let host = graphHost else { break }
+            #if os(macOS)
+            let ran = !hasLeft && host.processLifecycle()
+            #else
             let ran = host.processLifecycle()
+            #endif
             let moved = host.reconcileFocus()
             focusMoved = focusMoved || moved
             let hovered = host.reconcileHover()
@@ -930,6 +1016,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
         renderPassFresh = false
         #if os(macOS)
+        render(DisplayList(items: backItems))
+        #elseif os(Windows)
+        drawForWindows(dirtyRect)
+        #endif
+    }
+
+    #if os(macOS)
+    private func render(_ items: DisplayList) {
         guard let nsContext = NSGraphicsContext.current else { return }
         let cgContext = nsContext.cgContext
         
@@ -943,14 +1037,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                                blue: label.blueComponent, alpha: label.alphaComponent * color.alpha)
         }, shadowOffsetYSign: window != nil && cgContext.data != nil ? 1 : -1)
         do {
-            let list = try DisplayList(items: presentedItems)
-                .renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
+            let list = try items.renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
             try renderer.render(list, in: cgContext)
             renderingError = nil
         } catch {
             renderingError = String(describing: error)
         }
-        #elseif os(Windows)
+    }
+    #elseif os(Windows)
+    private func drawForWindows(_ dirtyRect: NSRect) {
         // Legacy Direct2D / DirectWrite path. The AtomicRender Windows executor is pending.
         let targetBackend = window?.renderTarget
         let cgContext = CGContext(bounds: CGRect(x: dirtyRect.origin.x, y: dirtyRect.origin.y, width: dirtyRect.size.width, height: dirtyRect.size.height), renderTarget: targetBackend)
@@ -1012,7 +1107,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 case .encodedImage, .control:
                     // This legacy renderer has no image decoder or native control executor.
                     break
-                case .hitRegion, .lifecycle, .beginClip, .beginMask, .beginBlend, .beginShadow, .beginBlur, .beginColorMatrix, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .beginTransform, .endEffect, .overlay:
+                case .hitRegion, .lifecycle, .beginClip, .beginMask, .beginBlend, .beginShadow, .beginBlur, .beginColorMatrix, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .beginTransform, .endEffect, .overlay, .platformView:
                     break
                 case .layer(let opacity, _):
                     cgContext.setAlpha(opacity)
@@ -1022,8 +1117,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             }
         }
         cgContext.flush()
-        #endif
     }
+    #endif
 
     /// Measures the hosted hierarchy for a given proposed layout size.
     public func sizeThatFits(in proposal: ProposedViewSize) -> CGSize {
