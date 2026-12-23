@@ -2,6 +2,7 @@
 import AppKit
 import AtomicGraph
 import AtomicRender
+import Observation
 import Testing
 @_spi(Host) @testable import AtomicCore
 @testable import AtomicUI
@@ -38,6 +39,64 @@ import Testing
         stage.settle()
         stage.hosting.display()
         #expect(drawn(stage.hosting).isEmpty)
+    }
+
+    @MainActor @Observable final class Model {
+        var number = 0
+        var isWide = false
+    }
+
+    struct Panel: View {
+        let model: Model
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Título").font(.title)
+                HStack {
+                    RoundedRectangle(cornerRadius: 6).fill(.blue).frame(width: model.isWide ? 60 : 30, height: 20).shadow(radius: 3)
+                    Button("Aceptar") {}.buttonStyle(.bordered)
+                }
+                Text("Número \(model.number)").padding(4).background(.yellow)
+                Image(systemName: "star.fill").foregroundStyle(.pink)
+                Color.green.opacity(0.4).frame(height: 14)
+            }
+            .padding(8).frame(width: 200, height: 160, alignment: .topLeading)
+        }
+    }
+
+    /// The pixels a layer shows.
+    private func pixels(_ layer: CALayer) throws -> [UInt8] {
+        let (width, height) = (Int(layer.bounds.width), Int(layer.bounds.height))
+        let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                             space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        layer.render(in: context)
+        return Array(UnsafeRawBufferPointer(start: context.data, count: width * height * 4))
+    }
+
+    @Test func onlyWhatChangesIsDrawnAgain() throws {
+        let model = Model()
+        let stage = Stage(Panel(model: model), width: 200, height: 160, isShown: true)
+        defer { stage.window.close() }
+        stage.hosting.wantsLayer = true
+        stage.hosting.display()
+        let layer = try #require(drawn(stage.hosting).first)
+        for step in 1...6 {
+            let before = try pixels(layer)
+            if step % 3 == 0 { model.isWide.toggle() } else { model.number += 7 }
+            stage.settle()
+            stage.hosting.display()
+            let part = try pixels(layer)
+            let area = stage.hosting.paintedAreas.reduce(0) { $0 + $1.width * $1.height }
+            #expect(area > 0 && area < 200 * 160 * 0.6)
+            #expect(part != before)
+            // The same as when all is drawn.
+            stage.hosting.viewDidChangeBackingProperties()
+            stage.hosting.display()
+            let worst = zip(part, try pixels(layer)).lazy.map { abs(Int($0) - Int($1)) }.max() ?? 0
+            #expect(worst <= 4, "step \(step)")
+        }
+        stage.hosting.display()
+        #expect(stage.hosting.paintedAreas.isEmpty)
     }
 
     @Test func aPictureOfTheViewIsDrawnWhereItWasAsked() throws {

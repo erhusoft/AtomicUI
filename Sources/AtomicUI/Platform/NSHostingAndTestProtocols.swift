@@ -135,6 +135,8 @@ enum MainThreadLayer {
 /// How far the content of a window goes is known, so it is drawn at once.
 private final class _WindowContentLayer: CALayer {
     var paint: ((CoreGraphics.CGContext) -> Void)?
+    /// What it shows, or `nil` when all of it has to be drawn again.
+    var shown: RenderDisplayList?
     /// Whether the view has just drawn the same in a picture of it, which AppKit adds its layers to.
     var isInPicture = false
 
@@ -585,6 +587,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     open override func viewDidChangeBackingProperties() {
         super.viewDidChangeBackingProperties()
+        drawAllAgain()
         if updateDisplayScale() { needsLayout = true; needsDisplay = true }
     }
 
@@ -817,6 +820,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     open override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
+        drawAllAgain()
         let scheme = systemColorScheme
         guard let host = graphHost, host.data.environment.value.colorScheme != scheme else { return }
         host.data.environment.value.colorScheme = scheme
@@ -826,6 +830,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// The accent color was changed in System Settings.
     @objc private func systemColorsChanged(_ notification: Notification) {
+        drawAllAgain()
         let accent = Color(nsColor: .controlAccentColor)
         guard let host = graphHost, host.data.environment.value._systemAccent != accent else { return }
         host.data.environment.value._systemAccent = accent
@@ -1457,6 +1462,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     #if os(macOS)
     private var windowLayer: _WindowContentLayer?
+    /// Where the last frame was drawn again in the layer of the window.
+    private(set) var paintedAreas: [RenderRect] = []
+
+    /// Has the next frame drawn whole: the same things look different.
+    private func drawAllAgain() {
+        guard let windowLayer else { return }
+        windowLayer.shown = nil
+        needsDisplay = true
+    }
 
     /// Draws the content of a window in a layer of its own, when it goes to the screen. Returns whether it did.
     private func drawInWindowLayer() -> Bool {
@@ -1475,40 +1489,90 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         if content.superlayer !== layer {
             layer.insertSublayer(content, at: 0)
             windowLayer = content
+            content.shown = nil
         }
         // What is drawn above the view shows through the title bar.
         let area = convert(frameView.bounds, from: frameView)
-        content.frame = convertToLayer(area)
-        content.contentsScale = window.backingScaleFactor
-        content.paint = { [unowned self] target in
-            if target.ctm.d > 0 {
-                target.translateBy(x: 0, y: area.height)
-                target.scaleBy(x: 1, y: -1)
-            }
-            target.translateBy(x: -area.minX, y: -area.minY)
-            let outer = NSGraphicsContext.current
-            NSGraphicsContext.current = NSGraphicsContext(cgContext: target, flipped: true)
-            render(DisplayList(items: backItems))
-            NSGraphicsContext.current = outer
+        let frame = convertToLayer(area), scale = window.backingScaleFactor
+        if content.frame != frame || content.contentsScale != scale {
+            content.frame = frame
+            content.contentsScale = scale
+            content.shown = nil
         }
+        guard let list = renderList(of: backItems) else {
+            content.shown = nil
+            return true
+        }
+        /// Draws in the layer, in the coordinates of the view.
+        func paint(_ draw: @escaping (NativeMacRenderer, CoreGraphics.CGContext) throws -> Void) {
+            content.paint = { [unowned self] target in
+                if target.ctm.d > 0 {
+                    target.translateBy(x: 0, y: area.height)
+                    target.scaleBy(x: 1, y: -1)
+                }
+                target.translateBy(x: -area.minX, y: -area.minY)
+                let outer = NSGraphicsContext.current
+                NSGraphicsContext.current = NSGraphicsContext(cgContext: target, flipped: true)
+                render { try draw($0, target) }
+                NSGraphicsContext.current = outer
+            }
+            content.displayIfNeeded()
+            content.paint = nil
+        }
+        // The pixels of the layer are those of the view.
+        let isAligned = [area.minX, area.minY, area.width, area.height].allSatisfy { ($0 * scale).rounded() == $0 * scale }
+        if let shown = content.shown, isAligned, renderingError == nil {
+            let bounds = RenderRect(x: area.minX, y: area.minY, width: area.width, height: area.height)
+            let changes = NativeMacRenderer(imageResolver: Self.image).changes(in: list, from: shown, in: bounds, pixelScale: scale)
+            paintedAreas = changes
+            guard !changes.isEmpty else { return true }
+            if changes != [bounds] {
+                let isFlipped = content.contentsAreFlipped()
+                for change in changes {
+                    let top = change.y - bounds.y
+                    content.setNeedsDisplay(CoreGraphics.CGRect(x: change.x - bounds.x, y: isFlipped ? top : bounds.height - top - change.height,
+                                                                width: change.width, height: change.height))
+                }
+                paint { renderer, target in
+                    for change in changes { try renderer.render(list, onlyIn: change, of: target) }
+                }
+                content.shown = list
+                return true
+            }
+        }
+        paintedAreas = [RenderRect(x: area.minX, y: area.minY, width: area.width, height: area.height)]
         content.setNeedsDisplay()
-        content.displayIfNeeded()
-        content.paint = nil
+        paint { try $0.render(list, in: $1) }
+        content.shown = list
         return true
     }
 
-    private func render(_ items: DisplayList) {
-        guard let nsContext = NSGraphicsContext.current else { return }
-        let cgContext = nsContext.cgContext
-        
-        let renderer = NativeMacRenderer(imageResolver: { source in
-            if case .encoded(let data) = source { return DecodedImages.image(for: data) }
+    private static func image(_ source: RenderImage.Source) -> CGImage? {
+        if case .encoded(let data) = source { DecodedImages.image(for: data) } else { nil }
+    }
+
+    /// What draws `items`; `nil` when they cannot be drawn, which `renderingError` tells.
+    private func renderList(of items: [DisplayListItem]) -> RenderDisplayList? {
+        do { return try DisplayList(items: items).renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale) }
+        catch {
+            renderingError = String(describing: error)
             return nil
-        }, shadowOffsetYSign: window != nil && cgContext.data != nil ? 1 : -1,
-        effectColorSpace: nsContext.isDrawingToScreen ? cgContext.colorSpace ?? window?.colorSpace?.cgColorSpace : nil)
+        }
+    }
+
+    private func render(_ items: DisplayList) {
+        guard let list = renderList(of: items.items), let context = NSGraphicsContext.current?.cgContext else { return }
+        render { try $0.render(list, in: context) }
+    }
+
+    /// Draws in the current context.
+    private func render(_ draw: (NativeMacRenderer) throws -> Void) {
+        guard let context = NSGraphicsContext.current else { return }
+        let space = context.isDrawingToScreen ? context.cgContext.colorSpace ?? window?.colorSpace?.cgColorSpace : nil
+        let renderer = NativeMacRenderer(imageResolver: Self.image, shadowOffsetYSign: window != nil && context.cgContext.data != nil ? 1 : -1,
+                                         effectColorSpace: space)
         do {
-            let list = try items.renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
-            try renderer.render(list, in: cgContext)
+            try draw(renderer)
             renderingError = nil
         } catch {
             renderingError = String(describing: error)
