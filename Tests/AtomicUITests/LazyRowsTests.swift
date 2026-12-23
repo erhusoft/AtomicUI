@@ -40,11 +40,23 @@ private struct Field: View {
     }
 }
 
+private struct Holding: View {
+    final class Note { var text = "" }
+    let index: Int
+    let built: Built
+    @State private var note = Note()
+
+    var body: some View {
+        let _ = built.rows.insert(index)
+        Text(verbatim: "row \(index)\(note.text)").frame(height: 20)
+    }
+}
+
 /// Of each height, so that the rows not made are not as long as they are taken to be.
 private func varied(_ index: Int) -> Double { Double(20 + (index * 37) % 60) }
 
 private struct Lists: View {
-    enum Kind { case plain, varied, sections, grid, tiles, columns, fields, group, eager }
+    enum Kind { case plain, varied, sections, grid, tiles, columns, fields, objects, group, eager }
     let model: Model
     let built: Built
     let kind: Kind
@@ -79,6 +91,8 @@ private struct Lists: View {
             }
         case .fields:
             LazyVStack(spacing: 0) { ForEach(model.rows, id: \.self) { Field(index: $0, built: built) } }
+        case .objects:
+            LazyVStack(spacing: 0) { ForEach(model.rows, id: \.self) { Holding(index: $0, built: built) } }
         case .group:
             LazyVStack(spacing: 0) { VStack(spacing: 0) { ForEach(model.rows, id: \.self) { Row(index: $0, built: built) } } }
         case .eager:
@@ -141,6 +155,75 @@ private struct Remembering: View {
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 0) { ForEach(away.rows, id: \.self) { Row(index: $0, away: away, diary: diary) } }
+        }.frame(height: 200)
+    }
+}
+
+private final class Tally: ObservableObject {
+    @Published var count = 0
+}
+
+@Observable private final class Plan {
+    var isOn = true
+    var items = ["x", "y"]
+}
+
+private final class Later {
+    var writes: [Int: (String) -> Void] = [:]
+}
+
+/// Rows with state in all the parts that a row may have.
+private struct Parts: View {
+    struct Counter: View {
+        let name: String
+        @State private var count = 0
+
+        var body: some View { Button("\(name) \(count)") { count += 1 }.buttonStyle(.plain).frame(width: 60) }
+    }
+
+    struct Row: View {
+        let index: Int
+        let plan: Plan
+        let later: Later
+        @StateObject private var tally = Tally()
+        @State private var word = "early"
+
+        var body: some View {
+            HStack(spacing: 0) {
+                Counter(name: "a\(index)")
+                if plan.isOn { Counter(name: "on\(index)") } else { Counter(name: "off\(index)") }
+                ForEach(plan.items, id: \.self) { Counter(name: "\($0)\(index)") }
+                Button("tally\(index) \(tally.count)") { tally.count += 1 }.buttonStyle(.plain).frame(width: 60)
+                Text(verbatim: "\(word)\(index)").frame(width: 60)
+            }
+            .frame(height: 20)
+            .onAppear { later.writes[index] = { word = $0 } }
+        }
+    }
+
+    let plan: Plan
+    let later: Later
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) { ForEach(0..<1000, id: \.self) { Row(index: $0, plan: plan, later: later) } }
+        }.frame(height: 200)
+    }
+}
+
+/// Lazy rows inside those of another lazy stack.
+private struct Shelves: View {
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(0..<300, id: \.self) { shelf in
+                    ScrollView(.horizontal) {
+                        LazyHStack(spacing: 0) {
+                            ForEach(0..<100, id: \.self) { Parts.Counter(name: "s\(shelf)-\($0)") }
+                        }
+                    }.frame(height: 40)
+                }
+            }
         }.frame(height: 200)
     }
 }
@@ -264,7 +347,7 @@ private struct Coming: View {
     }
 
     /// However many rows were seen, there are only those around what is shown.
-    @Test(arguments: [Lists.Kind.plain, .varied, .sections, .grid, .tiles, .columns, .fields])
+    @Test(arguments: [Lists.Kind.plain, .varied, .sections, .grid, .tiles, .columns, .fields, .objects])
     private func rowsFarAwayAreReleased(_ kind: Lists.Kind) throws {
         let built = Built()
         let screen = screen(kind, Model(), built)
@@ -349,6 +432,73 @@ private struct Coming: View {
         screen.hosting.insertText("typed", replacementRange: NSRange(location: NSNotFound, length: 0))
         screen.settle()
         #expect(screen.strings.contains("typed"))
+    }
+
+    private func away<Content: View>(_ screen: Screen<Content>, back: Bool = false) {
+        for _ in 0..<60 {
+            screen.scroll(y: back ? 100 : -100)
+            screen.settle()
+        }
+    }
+
+    @Test func whatIsInEachPartOfARowGoesBackToItsPlace() throws {
+        let plan = Plan()
+        let screen = Screen(Parts(plan: plan, later: Later()), width: 500, height: 300)
+        for name in ["a3 0", "on3 0", "on3 1", "y3 0", "tally3 0"] { try screen.click(name) }
+        let nodes = try #require(screen.hosting.graphHost?.data.graph.counter(for: .nodes))
+        away(screen)
+        #expect(!screen.strings.contains { $0.hasPrefix("a3 ") })
+        // The row is not there, and its parts are others when it is made again.
+        #expect(try #require(screen.hosting.graphHost?.data.graph.counter(for: .nodes)) < nodes * 8)
+        plan.items = ["z", "y", "x"]
+        away(screen, back: true)
+        for text in ["a3 1", "on3 2", "x3 0", "y3 1", "z3 0", "tally3 1"] { #expect(screen.strings.contains(text), "\(text)") }
+        // What was given back works as before.
+        for name in ["a3 1", "y3 1", "tally3 1"] { try screen.click(name) }
+        for text in ["a3 2", "y3 2", "tally3 2", "a2 0", "a4 0"] { #expect(screen.strings.contains(text), "\(text)") }
+    }
+
+    @Test func anAlternativeThatWasNotTakenBeginsAfresh() throws {
+        let plan = Plan()
+        let screen = Screen(Parts(plan: plan, later: Later()), width: 500, height: 300)
+        try screen.click("on3 0")
+        try screen.click("a3 0")
+        away(screen)
+        plan.isOn = false
+        away(screen, back: true)
+        #expect(screen.strings.contains("off3 0") && screen.strings.contains("a3 1"))
+        plan.isOn = true
+        screen.settle()
+        #expect(screen.strings.contains("on3 0") && screen.strings.contains("a3 1"))
+    }
+
+    /// As when a row asks for an image that comes once it is far away.
+    @Test func whatIsWrittenWhileARowIsAwayIsThereWhenItComesBack() throws {
+        let later = Later()
+        let screen = Screen(Parts(plan: Plan(), later: later), width: 500, height: 300)
+        #expect(screen.strings.contains("early3"))
+        let write = try #require(later.writes[3])
+        away(screen)
+        write("late")
+        screen.settle()
+        away(screen, back: true)
+        #expect(screen.strings.contains("late3") && screen.strings.contains("early4"))
+        write("last")
+        screen.settle()
+        #expect(screen.strings.contains("last3"))
+    }
+
+    @Test func lazyRowsInsideOthersRememberToo() throws {
+        let screen = Screen(Shelves(), width: 300, height: 300)
+        try screen.click("s2-1 0")
+        away(screen)
+        away(screen, back: true)
+        let few = try #require(screen.hosting.graphHost?.data.graph.counter(for: .nodes))
+        #expect(screen.strings.contains("s2-1 1") && screen.strings.contains("s1-1 0"))
+        try screen.click("s2-1 1")
+        #expect(screen.strings.contains("s2-1 2"))
+        away(screen)
+        #expect(try #require(screen.hosting.graphHost?.data.graph.counter(for: .nodes)) < few * 2)
     }
 
     @Test func aRowAppearsAndGoesOnceEachTime() {
