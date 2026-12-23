@@ -22,9 +22,19 @@ public protocol _ViewTest {
 // MARK: - Enums
 
 /// An internal identified tree of views (`SwiftUI._IdentifiedViewTree`).
-public enum _IdentifiedViewTree: Sendable, Equatable, Hashable {
+public enum _IdentifiedViewTree: Sendable, Equatable {
     case empty
-    case tree(String)
+    case proxy(_IdentifiedViewProxy)
+    case array([_IdentifiedViewTree])
+
+    /// Calls `body` with each of the identified views there are.
+    public func forEach(_ body: (_IdentifiedViewProxy) -> Void) {
+        switch self {
+        case .empty: break
+        case .proxy(let proxy): body(proxy)
+        case .array(let trees): trees.forEach { $0.forEach(body) }
+        }
+    }
 }
 
 /// Internal application wrapper enumeration (`SwiftUI.__App`).
