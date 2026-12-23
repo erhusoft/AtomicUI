@@ -248,6 +248,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private func setupHost() {
         let host = GraphHost(sharedGraph: _HostedGraph.shared)
         self.graphHost = host
+        connectPresentation(to: host)
         self.rendererHost = HeadlessViewRenderer(host: host)
         #if os(macOS)
         _setHeldModifiers { EventModifiers(NSEvent.modifierFlags) }
@@ -469,6 +470,29 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         animationTimer != nil
     }
 
+    /// Makes the items to draw from the drawing there is now, with the animation its changes were made with.
+    private func present(_ displayList: DisplayList, of host: GraphHost) {
+        animator.waits = host.isMoving
+        presentedItems = animator.items(
+            for: displayList.items, transaction: host.takeChangeTransaction(), at: animationClock())
+    }
+
+    /// Lets the host tell the views that leave with an animation once it is over, and the changes made in different
+    /// transactions be animated each its own way.
+    private func connectPresentation(to host: GraphHost) {
+        host.presentation = DrawingPresentation(show: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, let host = self.graphHost, let output = self.currentDisplayListOutput,
+                      let list: DisplayList = host.readWeakRootOutput(output) else { return }
+                self.present(list, of: host)
+            }
+        }, isLeaving: { [weak self] view in
+            MainActor.assumeIsolated { self?.animator.isLeaving(view) ?? false }
+        }, leaving: { [weak self] in
+            MainActor.assumeIsolated { self?.animator.leaving }
+        })
+    }
+
     /// Brings `presentedItems` up to date, and keeps a clock running while they move.
     private func advanceAnimations() {
         guard let host = graphHost,
@@ -476,13 +500,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
               let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) else {
             return
         }
-        animator.waits = host.isMoving
-        presentedItems = animator.items(
-            for: displayList.items, transaction: host.takeChangeTransaction(), at: animationClock())
+        present(displayList, of: host)
         if !animator.isAnimating, host.stopDrawingHiddenViews(at: Time(seconds: 0)),
            let list = host.readWeakRootOutput(weakDisplayList) {
             presentedItems = animator.items(for: list.items, transaction: Transaction(), at: animationClock())
         }
+        host.finishDepartures()
 
         #if os(macOS)
         placePlatformViews()
