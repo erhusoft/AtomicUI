@@ -51,11 +51,22 @@ extension _SystemButtonStyle {
         Button(configuration).buttonStyle(self)
     }
 
-    var _asButtonStyle: any ButtonStyle { _SystemLook(style: self) }
+    var _asButtonStyle: any ButtonStyle {
+        self is PlainButtonStyle ? _SystemLook(style: self) : _FramedSystemLook(style: self)
+    }
 }
 
 /// What a style of the system draws, for a button to use it as one of the app.
 private struct _SystemLook<Style: _SystemButtonStyle>: ButtonStyle {
+    let style: Style
+
+    func makeBody(configuration: ButtonStyleConfiguration) -> some View { style._look(configuration) }
+}
+
+/// The look of a button that is pressed anywhere in its frame.
+protocol _FramedLook {}
+
+private struct _FramedSystemLook<Style: _SystemButtonStyle>: ButtonStyle, _FramedLook {
     let style: Style
 
     func makeBody(configuration: ButtonStyleConfiguration) -> some View { style._look(configuration) }

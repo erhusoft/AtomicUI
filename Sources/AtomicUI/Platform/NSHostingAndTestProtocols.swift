@@ -364,12 +364,13 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     open override func hitTest(_ point: NSPoint) -> NSView? {
         let hit = super.hitTest(point)
-        guard let hit, hit !== self, !platformViews.isEmpty else { return hit }
+        guard let hit, !platformViews.isEmpty else { return hit }
         let place = convert(point, from: superview)
         // What is drawn in front of an AppKit view and takes the pointer is found before it.
         let found = graphHost?.platformView(at: LayoutPoint(x: place.x, y: place.y)) as? _HostedPlatformView
-        guard let view = found?.view, hit.isDescendant(of: view) else { return self }
-        return hit
+        guard let view = found?.view else { return self }
+        // A clip does not take it from the pointer, though the views that make the clip do.
+        return hit.isDescendant(of: view) ? hit : view.hitTest(view.superview?.convert(place, from: self) ?? place) ?? self
     }
 
     /// The room the scroll bars of the system take beside what they scroll: none when they float over it.
@@ -940,16 +941,26 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         if !openContextMenu(event) { super.rightMouseDown(with: event) }
     }
 
+    open override func menu(for event: NSEvent) -> NSMenu? {
+        contextMenu(at: event).map(nativeMenu) ?? super.menu(for: event)
+    }
+
     /// Opens the menu of what was clicked, and returns whether it had one.
     private func openContextMenu(_ event: NSEvent) -> Bool {
+        guard let entries = contextMenu(at: event) else { return false }
+        presentEntries(entries)
+        return true
+    }
+
+    /// The menu of what was clicked, if it has one.
+    private func contextMenu(at event: NSEvent) -> [_MenuEntry]? {
         let location = convert(event.locationInWindow, from: nil)
         renderPass()
         guard let host = graphHost,
-              let click = host.secondaryClick(at: LayoutPoint(x: location.x, y: location.y)) else { return false }
-        let entries: [_MenuEntry]
+              let click = host.secondaryClick(at: LayoutPoint(x: location.x, y: location.y)) else { return nil }
         switch click {
         case .menu(let menu):
-            entries = menu
+            return menu
         case .textInput:
             renderPass()
             needsDisplay = true
@@ -964,10 +975,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 editing.append(.action(title: "Paste", action: { [weak self] in self?.paste(nil) }))
             }
             editing.append(.action(title: "Select All", action: { [weak self] in self?.selectAll(nil) }))
-            entries = editing
+            return editing
         }
-        presentEntries(entries)
-        return true
     }
 
     open override func mouseUp(with event: NSEvent) {
@@ -1066,10 +1075,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         RunLoop.main.perform { MainActor.assumeIsolated { open() } }
     }
 
-    private func openMenu(_ entries: [_MenuEntry]) {
+    private func nativeMenu(_ entries: [_MenuEntry]) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.items = _nativeMenuItems(for: entries)
+        return menu
+    }
+
+    private func openMenu(_ entries: [_MenuEntry]) {
+        let menu = nativeMenu(entries)
         let location = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) } ?? .zero
         _ = menu.popUp(positioning: nil, at: location, in: self)
         needsLayout = true

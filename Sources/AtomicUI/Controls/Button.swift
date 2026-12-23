@@ -82,9 +82,9 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
             label: ButtonStyleConfiguration.Label(label),
             role: role
         )
-        // The press area takes all that the style draws.
+        // It is pressed on what the style draws, and those of the system anywhere in their frame.
         return AnyView(Self.styled(style, config)
-            ._onPress(isCancel: role == .cancel, pressing: { isPressed = $0 }, perform: action))
+            ._onPress(isCancel: role == .cancel, isOnContent: !(style is any _FramedLook), pressing: { isPressed = $0 }, perform: action))
     }
 
     private static func styled<S: PrimitiveButtonStyle>(_ style: S, _ configuration: PrimitiveButtonStyleConfiguration) -> AnyView {

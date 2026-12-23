@@ -334,7 +334,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                         .frame(width: scrolls ? columnWidths.total : nil)
                         .offset(x: scrolls ? -across : 0)
                         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-                        .clipped()
+                        ._clippedContainer()
                         .overlay(alignment: .bottom) { Divider() }
                 }
                 ScrollViewReader { proxy in

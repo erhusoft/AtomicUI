@@ -8,7 +8,7 @@ import Testing
     private func checkMagnification<G: Gesture>(_ gesture: G) throws where G.Value == Double {
         var changes: [Double] = []
         var ends: [Double] = []
-        let screen = Screen(Color.clear.gesture(AnyGesture(gesture
+        let screen = Screen(Color.red.gesture(AnyGesture(gesture
             .onChanged { changes.append($0) }
             .onEnded { ends.append($0) })), width: 160, height: 80)
         let host = try #require(screen.hosting.graphHost)
@@ -26,7 +26,7 @@ import Testing
     private func checkRotation<G: Gesture>(_ gesture: G) throws where G.Value == Angle {
         var changes: [Angle] = []
         var ends: [Angle] = []
-        let screen = Screen(Color.clear.gesture(gesture
+        let screen = Screen(Color.red.gesture(gesture
             .onChanged { changes.append($0) }
             .onEnded { ends.append($0) }), width: 160, height: 80)
         let host = try #require(screen.hosting.graphHost)
@@ -54,14 +54,14 @@ import Testing
         var ends = 0
         let gesture = RotateGesture().onChanged { _ in changes += 1 }.onEnded { _ in ends += 1 }
         let covered = Screen(ZStack {
-            Color.clear.gesture(gesture)
+            Color.red.gesture(gesture)
             Color.clear._barrier {}
         }, width: 160, height: 80)
         let coveredHost = try #require(covered.hosting.graphHost)
         #expect(!coveredHost.send(trackpad: .rotation, at: center, delta: 10, phase: .began))
         #expect(changes == 0)
 
-        let screen = Screen(Color.clear.gesture(gesture), width: 160, height: 80)
+        let screen = Screen(Color.red.gesture(gesture), width: 160, height: 80)
         let host = try #require(screen.hosting.graphHost)
         #expect(host.send(trackpad: .rotation, at: center, delta: 10, phase: .began))
         #expect(host.send(trackpad: .rotation, at: center, delta: 0, phase: .cancelled))

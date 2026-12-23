@@ -303,7 +303,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                         Color.clear.frame(height: titlebarH).windowDragHandle()
                     }
                 }
-                .clipped()
+                ._clippedContainer()
                 ._toolbarColumn(0)
                 .environment(\._isInSidebar, true)
                 .environment(\.navigator, sidebarNavigator)
@@ -345,7 +345,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                             .frame(minWidth: contentMinimum, maxHeight: .infinity)
                             .frame(width: contentWidth)
                             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measuredContent = $0 }
-                            .clipped()
+                            ._clippedContainer()
                             ._toolbarColumn(1)
                             .environment(\._isSceneRoot, false)
                             .onPreferenceChange(NavigationTitleKey.self) { contentTitle = $0 }
@@ -365,7 +365,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                         .onPreferenceChange(SplitColumnWidthPreference.self) { detailBounds = $0 }
                         .frame(minWidth: showsContent ? detailMinimum : nil, maxWidth: .infinity,
                                maxHeight: .infinity)
-                        .clipped()
+                        ._clippedContainer()
                         ._toolbarColumn(nil)
                         .transformPreference(NavigationTitleKey.self) { if showsContent, !contentTitle.isEmpty { $0 = "" } }
                         .environment(\._isSceneRoot, false)
@@ -382,7 +382,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                         .allowsHitTesting(false)
                 }
             }
-            .clipped()
+            ._clippedContainer()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 

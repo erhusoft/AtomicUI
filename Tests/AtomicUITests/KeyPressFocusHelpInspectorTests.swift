@@ -240,8 +240,8 @@ private struct Defaulted: View {
     @Test func focusStateMovesTheKeyboardToAFocusableView() {
         let view = Mounted(Requested())
         #expect(view.text("state") == "state off")
-        // Inside the button, under the label of one line.
-        view.click(20, 28)
+        // The button is under the label.
+        view.click(50, 40)
         #expect(view.text("state") == "state on")
         #expect(view.text("focused") == "focused yes")
     }
