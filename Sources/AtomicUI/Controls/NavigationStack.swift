@@ -25,7 +25,7 @@ public struct NavigationStack<Root: View>: View {
     public init(path: Binding<NavigationPath>, @ViewBuilder root: () -> Root) {
         self.root = root()
         self.external = _NavigationPathBinding(
-            values: { path.wrappedValue.values },
+            values: { path.wrappedValue.values(of: $0) },
             append: { path.wrappedValue.append(anyValue: $0) },
             keep: { path.wrappedValue.removeLast(max(0, path.wrappedValue.count - $0)) })
     }
@@ -36,7 +36,7 @@ public struct NavigationStack<Root: View>: View {
     ) where Data.Element: Hashable {
         self.root = root()
         self.external = _NavigationPathBinding(
-            values: { path.wrappedValue.map { AnyHashable($0) } },
+            values: { _ in path.wrappedValue.map { AnyHashable($0) } },
             append: { value in
                 if let element = value.base as? Data.Element {
                     path.wrappedValue.append(element)
@@ -51,7 +51,7 @@ public struct NavigationStack<Root: View>: View {
 
     public var body: some View {
         let navigator = self.navigator
-        let path = external?.values() ?? ownPath
+        let path = external?.values(navigator.valueTypes) ?? ownPath
         // A page pushed by a link stays while the values under it do.
         let pushed = viewPages.filter { $0.depth <= path.count }
         var entries: [(id: AnyHashable, view: AnyView)] = []
@@ -105,7 +105,12 @@ public struct NavigationStack<Root: View>: View {
             }
         }
         let top = entries.last?.id
+        #if os(macOS)
+        // On the Mac the title is the one of the window.
+        let title = ""
+        #else
         let title = titles[top ?? AnyHashable(RootPage())] ?? ""
+        #endif
         let pages = entries.map { NavigationPage(id: $0.id, view: $0.view, isActive: $0.id == top) }
         return VStack(spacing: 0) {
             if !pages.isEmpty || !title.isEmpty {
@@ -137,7 +142,6 @@ public struct NavigationStack<Root: View>: View {
                 }
             }
             .onPreferenceChange(NavigationDestinationsKey.self) { destinationTypes = $0 }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .environment(\.navigator, navigator)
     }
@@ -145,7 +149,7 @@ public struct NavigationStack<Root: View>: View {
 
 /// The path of an app, whatever its type.
 struct _NavigationPathBinding {
-    let values: () -> [AnyHashable]
+    let values: ([String: Any.Type]) -> [AnyHashable]
     let append: (AnyHashable) -> Void
     /// Removes what is beyond the first values of the path.
     let keep: (Int) -> Void
@@ -179,12 +183,16 @@ final class Navigator: @unchecked Sendable {
     var push: (AnyView) -> Void = { _ in }
     var pushValue: (AnyHashable) -> Void = { _ in }
     var pop: () -> Void = {}
+    /// Whether what it shows takes the place of the next column, instead of covering what has the link.
+    var isColumn = false
     /// The pages shown while a state says so, and what tells that state that the page has gone.
     var presented: [UUID: AnyView] = [:]
     var present: (UUID, @escaping () -> Void) -> Void = { _, _ in }
     var withdraw: (UUID) -> Void = { _ in }
     /// How to show each type of value, as the last `navigationDestination` for it said.
     var destinations: [ObjectIdentifier: (Any) -> AnyView] = [:]
+    /// Those types, by the name they are saved under in a path.
+    var valueTypes: [String: Any.Type] = [:]
 }
 
 private struct NavigatorKey: EnvironmentKey {
@@ -215,6 +223,7 @@ public struct _NavigationDestination<Content: View, Value: Hashable, Destination
     public var body: some View {
         let destination = destination
         let type = ObjectIdentifier(Value.self as Any.Type)
+        navigator?.valueTypes[NavigationPath.name(of: Value.self)] = Value.self
         navigator?.destinations[type] = { value in
             if let value = value as? Value {
                 AnyView(destination(value))
@@ -238,8 +247,6 @@ extension View {
 
 /// A view that controls a navigation presentation (`SwiftUI.NavigationLink`).
 public struct NavigationLink<Label: View, Destination: View>: View {
-    public typealias Body = Button<Label>
-
     @Environment(\.navigator) private var navigator: Navigator?
     private let destination: Destination?
     private let value: AnyHashable?
@@ -254,13 +261,9 @@ public struct NavigationLink<Label: View, Destination: View>: View {
         self.label = label()
     }
 
-    public init(
-        _ titleKey: String,
-        destination: Destination
-    ) where Label == Text {
-        self.destination = destination
-        self.value = nil
-        self.label = Text(titleKey)
+    /// A link to what `destination` makes (`SwiftUI.NavigationLink.init(destination:label:)`).
+    public init(@ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) {
+        self.init(destination: destination(), label: label)
     }
 
     /// A link that adds a value to the path, for `navigationDestination` to show.
@@ -273,27 +276,86 @@ public struct NavigationLink<Label: View, Destination: View>: View {
         self.label = label()
     }
 
-    public init<Value: Hashable>(
-        _ titleKey: String,
-        value: Value?
-    ) where Label == Text, Destination == Never {
-        self.destination = nil
-        self.value = value.map { AnyHashable($0) }
-        self.label = Text(titleKey)
+    @Environment(\._formLayout) private var form
+    @Environment(\._rowLinks) private var row
+
+    public var body: some View {
+        let navigator = navigator
+        let isEnabled = _isEnabled(navigator)
+        if let row {
+            // The row does what a click on it asks for.
+            let _ = row.links.found[row.tag] = self
+            label.opacity(isEnabled || row.isSelectable && value != nil ? 1 : 0.5)
+                .environment(\._rowLinks, nil)
+        } else if form == .listRow {
+            Button { _follow(navigator) } label: { label }
+                .buttonStyle(.plain)
+                .disabled(!isEnabled)
+        } else {
+            Button { _follow(navigator) } label: { label }
+                .disabled(!isEnabled)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// The row of a list that is this link, and follows it when it is chosen.
+    @Entry var _rowLinks: _RowLinkPlace?
+}
+
+/// The links that are rows of a list, by the tags of the rows.
+final class _RowLinks: @unchecked Sendable {
+    var found: [AnyHashable: any _RowLink] = [:]
+}
+
+struct _RowLinkPlace {
+    let links: _RowLinks
+    let tag: AnyHashable
+    /// Whether the list has something that the value of the link selects.
+    let isSelectable: Bool
+}
+
+extension NavigationLink: _RowLink {
+    var _linkedValue: AnyHashable? { value }
+
+    func _isEnabled(_ navigator: Navigator?) -> Bool { navigator != nil && (destination != nil || value != nil) }
+
+    func _follow(_ navigator: Navigator?) {
+        if let destination {
+            navigator?.push(AnyView(destination))
+        } else if let value {
+            navigator?.pushValue(value)
+        }
+    }
+}
+
+extension NavigationLink where Label == Text {
+    public init(_ titleKey: LocalizedStringKey, @ViewBuilder destination: () -> Destination) {
+        self.init(destination: destination()) { Text(titleKey) }
     }
 
-    public var body: Button<Label> {
-        let navigator = self.navigator
-        let destination = self.destination
-        let value = self.value
-        return Button(action: {
-            if let destination {
-                navigator?.push(AnyView(destination))
-            } else if let value {
-                navigator?.pushValue(value)
-            }
-        }) {
-            label
-        }
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, @ViewBuilder destination: () -> Destination) {
+        self.init(destination: destination()) { Text(title) }
+    }
+
+    public init(_ titleKey: LocalizedStringKey, destination: Destination) {
+        self.init(destination: destination) { Text(titleKey) }
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, destination: Destination) {
+        self.init(destination: destination) { Text(title) }
+    }
+}
+
+extension NavigationLink where Label == Text, Destination == Never {
+    public init<Value: Hashable>(_ titleKey: LocalizedStringKey, value: Value?) {
+        self.init(value: value) { Text(titleKey) }
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol, Value: Hashable>(_ title: S, value: Value?) {
+        self.init(value: value) { Text(title) }
     }
 }

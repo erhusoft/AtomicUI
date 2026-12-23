@@ -40,77 +40,71 @@ private struct Picker: View {
 }
 
 @MainActor @Suite(.serialized) struct DatePickerInteractionTests {
-    private func shown(_ date: Date) -> (date: String, time: String) {
-        (date.formatted(date: .numeric, time: .omitted), date.formatted(date: .omitted, time: .shortened))
+    /// The date picker of AppKit in `screen`.
+    private func picker<Content: View>(in screen: Screen<Content>) throws -> AppKit.NSDatePicker {
+        func find(_ view: AppKit.NSView) -> AppKit.NSDatePicker? {
+            view as? AppKit.NSDatePicker ?? view.subviews.lazy.compactMap(find).first
+        }
+        return try #require(find(screen.hosting))
     }
 
-    @Test func itShowsTheDateAndTimeAsPeopleReadThem() {
+    /// Chooses `date` as someone does in the picker.
+    private func choose(_ date: Date, in picker: AppKit.NSDatePicker) {
+        picker.dateValue = date
+        picker.sendAction(picker.action, to: picker.target)
+    }
+
+    @Test func itShowsTheDateBesideItsLabel() throws {
         let box = Box(day(2027, 1, 15))
         let screen = Screen(Picker(box: box), width: 320, height: 360)
-        let expected = shown(box.date)
+        let picker = try picker(in: screen)
         #expect(screen.strings.contains("When"))
-        #expect(screen.strings.contains(expected.date) && screen.strings.contains(expected.time))
-        #expect(!screen.strings.contains { $0.contains("+0000") })
+        #expect(picker.dateValue == box.date)
+        #expect(picker.datePickerStyle == .textFieldAndStepper)
+        #expect(picker.datePickerElements == [.yearMonthDay, .hourMinute])
         let onlyTime = Screen(Picker(box: box, components: .hourAndMinute), width: 320, height: 360)
-        #expect(!onlyTime.strings.contains(expected.date) && onlyTime.strings.contains(expected.time))
+        #expect(try self.picker(in: onlyTime).datePickerElements == .hourMinute)
     }
 
-    @Test func graphicalDatePickerShowsTheCalendarInlineAndUpdatesTheSelection() throws {
+    @Test func eachStyleIsOneOfThePickers() throws {
         let box = Box(day(2027, 1, 15))
-        let screen = Screen(Picker(box: box, components: .date).datePickerStyle(.graphical), width: 320, height: 360)
-        #expect(screen.strings.contains(box.date.formatted(.dateTime.month(.wide).year())))
-        try screen.click("20")
-        #expect(box.date == day(2027, 1, 20))
-        #expect(screen.strings.contains("21"))
+        let calendar = Screen(Picker(box: box, components: .date).datePickerStyle(.graphical), width: 320, height: 360)
+        #expect(try picker(in: calendar).datePickerStyle == .clockAndCalendar)
+        let field = Screen(Picker(box: box, components: .date).datePickerStyle(.field), width: 320, height: 360)
+        #expect(try picker(in: field).datePickerStyle == .textField)
     }
 
-    @Test func aDayChosenInTheCalendarKeepsTheTime() throws {
-        let box = Box(day(2027, 1, 15))
-        let screen = Screen(Picker(box: box), width: 320, height: 360)
-        try screen.click(shown(box.date).date)
-        let month = box.date.formatted(.dateTime.month(.wide).year())
-        #expect(screen.strings.contains(month))
-        try screen.click("20")
-        #expect(box.date == day(2027, 1, 20))
-        #expect(screen.strings.contains(shown(box.date).date))
-    }
-
-    @Test func theCalendarTurnsItsMonths() throws {
+    @Test func theDateChosenIsTheOneOfTheBinding() throws {
         let box = Box(day(2027, 1, 15))
         let screen = Screen(Picker(box: box), width: 320, height: 360)
-        try screen.click(shown(box.date).date)
-        try screen.click("›")
-        #expect(screen.strings.contains(day(2027, 2, 1).formatted(.dateTime.month(.wide).year())))
-        try screen.click("3")
+        let picker = try picker(in: screen)
+        choose(day(2027, 2, 3), in: picker)
         #expect(box.date == day(2027, 2, 3))
-        try screen.click(shown(box.date).date)
-        try screen.click("‹")
-        try screen.click("‹")
-        #expect(screen.strings.contains(day(2026, 12, 1).formatted(.dateTime.month(.wide).year())))
+        screen.hosting.layout()
+        #expect(try self.picker(in: screen) === picker)
+        #expect(picker.dateValue == box.date)
     }
 
-    @Test func theTimeStepsItsHoursAndMinutes() throws {
-        let box = Box(day(2027, 1, 15, 23, 59))
-        let screen = Screen(Picker(box: box), width: 320, height: 360)
-        try screen.click(shown(box.date).time)
-        let pluses = screen.texts.filter { $0.string == "+" }.sorted { $0.y < $1.y }
-        try #require(pluses.count == 2)
-        screen.click(x: pluses[1].x + 2, y: pluses[1].y + 2)
-        // The minutes go round without changing the hour or the day.
-        #expect(box.date == day(2027, 1, 15, 23, 0))
-        screen.click(x: pluses[0].x + 2, y: pluses[0].y + 2)
-        #expect(box.date == day(2027, 1, 15, 0, 0))
+    @Test func aDateThatIsNotKeptGoesBack() throws {
+        let kept = day(2027, 1, 15)
+        let screen = Screen(DatePicker("When", selection: .constant(kept)), width: 320, height: 360)
+        let picker = try picker(in: screen)
+        choose(day(2027, 2, 3), in: picker)
+        #expect(picker.dateValue == kept)
     }
 
-    @Test func daysOutsideTheRangeCannotBeChosen() throws {
+    @Test func theRangeAndTheEnvironmentReachThePicker() throws {
         let box = Box(day(2027, 1, 15))
-        let screen = Screen(Picker(box: box, range: day(2027, 1, 10, 0, 0)...day(2027, 1, 18, 23, 59)),
-                            width: 320, height: 360)
-        try screen.click(shown(box.date).date)
-        try screen.click("25")
-        #expect(box.date == day(2027, 1, 15))
-        try screen.click("12")
-        #expect(box.date == day(2027, 1, 12))
+        let range = day(2027, 1, 10, 0, 0)...day(2027, 1, 18, 23, 59)
+        let zone = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        let screen = Screen(
+            Picker(box: box, range: range).disabled(true).controlSize(.small)
+                .environment(\.locale, Locale(identifier: "ja_JP")).environment(\.timeZone, zone),
+            width: 320, height: 360)
+        let picker = try picker(in: screen)
+        #expect(picker.minDate == range.lowerBound && picker.maxDate == range.upperBound)
+        #expect(!picker.isEnabled && picker.controlSize == .small)
+        #expect(picker.locale?.identifier == "ja_JP" && picker.timeZone == zone)
     }
 
     @Test func multiDatePickerTogglesMultipleDays() throws {

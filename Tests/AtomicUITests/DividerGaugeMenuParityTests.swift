@@ -48,7 +48,8 @@ private struct CustomGaugeStyle: GaugeStyle {
         let borderless = items(Menu("Opciones") { Button("Uno") {} }.menuStyle(.borderlessButton))
         #expect(!borderless.contains { if case .control? = $0.content { true } else { false } })
         #expect(borderless.contains {
-            if case let .symbol(name, _, _, _, _, _, _)? = $0.content { return name == "chevron.down" }
+            // The arrow is drawn with two strokes.
+            if case .path? = $0.content { return $0.size.width < 9 && $0.size.height < 6 }
             return false
         })
     }

@@ -52,7 +52,8 @@ private struct EmbeddedThreeColumn: View {
         let window = scene.makeNativeWindow()
         #expect(window.styleMask.contains(.fullSizeContentView))
         #expect(window.titlebarAppearsTransparent)
-        #expect(window.titleVisibility == .hidden)
+        // The title is that of the window, after the divider of the sidebar.
+        #expect(window.titleVisibility == .visible)
         #expect(window.toolbarStyle == .unified)
     }
 
@@ -61,17 +62,18 @@ private struct EmbeddedThreeColumn: View {
         let sidebar = try #require(screen.texts.first { $0.string == "SidebarText" })
         let detail = try #require(screen.texts.first { $0.string == "DetailText" })
 
-        // Embedded split view starts near y=0 (no 38pt traffic-light inset) and has no sidebar.left titlebar toggle.
-        #expect(sidebar.y < 20)
-        #expect(detail.y < 20)
+        // Its panes start at the top (no 38pt traffic-light inset), so what they hold is in the middle of the height,
+        // and there is no sidebar.left titlebar toggle.
+        #expect(sidebar.y == 142)
+        #expect(detail.y == 142)
         let sidebarToggleCount = screen.hosting.presentedItems.filter {
             if case .symbol("sidebar.left", _, _, _, _, _, _)? = $0.content { return true }
             return false
         }.count
         #expect(sidebarToggleCount == 0)
 
-        // Two-column mode places detail right after the 200pt sidebar + 1pt divider (no phantom 260pt middle column).
-        #expect(detail.x >= 200 && detail.x < 220)
+        // The detail has all that is left after the 140pt sidebar and its divider (no phantom middle column).
+        #expect(detail.x > 320 && detail.x < 370)
     }
 
     @Test func sceneRootSplitViewAddsTitlebarInsetAndPreventsNestedSplitFromClaimingIt() throws {
@@ -91,12 +93,12 @@ private struct EmbeddedThreeColumn: View {
         // Scene-root sidebar clears the 38pt titlebar region.
         #expect(outerSidebar.y >= 38)
 
-        // Only the outer scene-root split view emits a sidebar toggle; the nested one is embedded.
+        // The button of the sidebar is in the toolbar of the window, not among the views.
         let toggleCount = screen.hosting.presentedItems.filter {
             if case .symbol("sidebar.left", _, _, _, _, _, _)? = $0.content { return true }
             return false
         }.count
-        #expect(toggleCount == 1)
+        #expect(toggleCount == 0)
     }
 
     @Test func columnVisibilityControlsVisibleColumns() {
@@ -117,7 +119,7 @@ private struct EmbeddedThreeColumn: View {
     }
 
     @Test func sceneRootSplitViewTracksDynamicWindowTitlebarHeight() throws {
-        // Without a toolbar, NSWindow's titlebar inset is ~28pt (much shorter than unified toolbar's 52pt).
+        // A split view always has a toolbar, with the button of its sidebar.
         let plainSplit = WindowGroup("NoToolbar") {
             NavigationSplitView {
                 Text("SidebarNoToolbar")
@@ -127,9 +129,9 @@ private struct EmbeddedThreeColumn: View {
         }
         let plainWindow = plainSplit.makeNativeWindow()
         let expectedPlainInset = Double(plainWindow.contentView!.bounds.height - plainWindow.contentLayoutRect.height)
-        #expect(expectedPlainInset >= 24 && expectedPlainInset <= 36)
+        #expect(expectedPlainInset == 52)
 
-        // With a toolbar, NSWindow's unified toolbar inset grows to ~52pt, and compact shrinks it.
+        // More items leave it as high as it was, and the compact style makes it lower.
         let toolbarSplit = WindowGroup("WithToolbar") {
             NavigationSplitView {
                 Text("SidebarWithToolbar")
@@ -144,7 +146,7 @@ private struct EmbeddedThreeColumn: View {
         }
         let toolbarWindow = toolbarSplit.makeNativeWindow()
         let unifiedInset = Double(toolbarWindow.contentView!.bounds.height - toolbarWindow.contentLayoutRect.height)
-        #expect(unifiedInset > expectedPlainInset)
+        #expect(unifiedInset == expectedPlainInset)
 
         toolbarWindow.toolbarStyle = .unifiedCompact
         toolbarWindow.contentView?.layout()

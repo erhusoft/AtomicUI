@@ -1,4 +1,4 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
 #if os(macOS)
 import AtomicRender
 #endif
@@ -43,20 +43,48 @@ public struct Slider<Label: View, ValueLabel: View>: View {
         self.init(value, bounds, Double(step), label(), minimumValueLabel(), maximumValueLabel(), onEditingChanged)
     }
 
+    @Environment(\._isInMenu) private var isInMenu
+
     public var body: some View {
-        _LabeledControl(label) {
-            HStack(spacing: 2) {
+        if isInMenu {
+            // A tenth of the way at a time when it has no steps.
+            let change = { (sign: Double) in updateValue(value + sign * (step ?? (bounds.upperBound - bounds.lowerBound) / 10)) }
+            _Submenu {
+                Button("Decrement") { change(-1) }
+                Button("Increment") { change(1) }
+            } label: { EmptyView() }
+        } else {
+            slider
+        }
+    }
+
+    private var slider: some View {
+        _LabeledControl(label._bodyLabel()) {
+            HStack(spacing: 4) {
                 if let minimumValueLabel { Self.small(minimumValueLabel) }
-                track
+                accessibleTrack._controlBaseline(_ControlBaseline.slider[controlSize])
                 if let maximumValueLabel { Self.small(maximumValueLabel) }
             }
-            ._controlBaseline(1)
         }
+        ._standardSpacing()
     }
 
     /// The labels at the ends are smaller and fainter than the one of the slider, as on the Mac.
     private static func small(_ label: ValueLabel) -> some View {
-        label.font(.system(size: 11)).foregroundStyle(HierarchicalShapeStyle.secondary)
+        label.font(.caption).foregroundStyle(HierarchicalShapeStyle.secondary)
+    }
+
+    private var accessibleTrack: some View {
+        let value = _value, bounds = bounds, step = step
+        return track._accessibility(.slider, children: .replaced) {
+            $0.number = value.wrappedValue
+            $0.range = bounds
+            // Without a step it goes a tenth of the way.
+            let amount = step ?? (bounds.upperBound - bounds.lowerBound) / 10
+            $0.adjust = { isIncrement in
+                value.wrappedValue = Self.fitted(value.wrappedValue + (isIncrement ? amount : -amount), to: bounds, step: step)
+            }
+        }
     }
 
     private var track: _SliderTrack {
@@ -93,7 +121,7 @@ public struct Slider<Label: View, ValueLabel: View>: View {
     }
 
     /// Sets the value, clamping to `bounds` and snapping to `step` if provided.
-    @MainActor
+    @MainActor @preconcurrency
     public func updateValue(_ newValue: Double) {
         value = Self.fitted(newValue, to: bounds, step: step)
     }

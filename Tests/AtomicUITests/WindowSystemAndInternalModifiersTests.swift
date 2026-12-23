@@ -34,7 +34,7 @@ struct WindowSystemAndInternalModifiersTests {
         let visibility = WindowToolbarFullScreenVisibility.automatic
         #expect(visibility == .automatic)
 
-        let toggle = WindowVisibilityToggle()
+        let toggle = WindowVisibilityToggle(windowID: "notes")
         let _ = toggle.body
     }
 
@@ -50,16 +50,9 @@ struct WindowSystemAndInternalModifiersTests {
         #expect(writingTools == .default)
     }
 
-    @Test("_AccessibilityIgnoresInvertColorsViewModifier, RotorEntryInputs, and Outputs")
-    func testAccessibilityModifiersAndRotorEntries() {
+    @Test func invertedColorsCanBeIgnored() {
         let mod = _AccessibilityIgnoresInvertColorsViewModifier(active: true)
         #expect(mod.active == true)
-
-        let inputs = _AccessibilityRotorEntryInputs()
-        #expect(type(of: inputs) == _AccessibilityRotorEntryInputs.self)
-
-        let outputs = _AccessibilityRotorEntryOutputs()
-        #expect(type(of: outputs) == _AccessibilityRotorEntryOutputs.self)
     }
 
     @Test("_AligningContentProvider, _ContainedScrollViewKey, _DisclosureIndicator")

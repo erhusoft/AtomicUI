@@ -68,3 +68,17 @@ extension SceneStorage where Value: ExpressibleByNilLiteral {
     public init<R: RawRepresentable>(_ key: String) where Value == R?, R.RawValue == String { self.init(key, nil, .optional(.raw)) }
     public init<R: RawRepresentable>(_ key: String) where Value == R?, R.RawValue == Int { self.init(key, nil, .optional(.raw)) }
 }
+
+extension SceneStorage {
+    /// Keeps what the person chose about the tabs of a window (`SwiftUI.SceneStorage.init(wrappedValue:_:store:)`).
+    public init(wrappedValue: Value = TabViewCustomization(), _ key: String, store: UserDefaults? = nil)
+    where Value == TabViewCustomization {
+        self.init(key, wrappedValue, .coded)
+    }
+
+    /// Keeps what the person chose about the columns of a table.
+    public init<RowValue: Identifiable>(wrappedValue: Value = TableColumnCustomization<RowValue>(), _ key: String)
+    where Value == TableColumnCustomization<RowValue> {
+        self.init(key, wrappedValue, .coded)
+    }
+}

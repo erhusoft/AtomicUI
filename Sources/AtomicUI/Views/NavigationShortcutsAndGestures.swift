@@ -63,16 +63,29 @@ extension View {
     /// Presses the button in this view with the given keys.
     nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command)
         -> some View {
-        _keyShortcut(_KeyShortcut(key.character, modifiers: modifiers))
+        keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers))
     }
 
     /// Presses the button in this view with a shortcut, or with none when it is `nil`.
     nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View {
-        _keyShortcut(shortcut.map { _KeyShortcut($0.key.character, modifiers: $0.modifiers) })
+        environment(\._viewShortcut, shortcut)
+            ._keyShortcut(shortcut.map { _KeyShortcut($0.key.character, modifiers: $0.modifiers) })
     }
 }
 
-// MARK: - LabeledContent and LabeledToolbarItemGroupContent
+private struct ViewShortcutKey: EnvironmentKey { static var defaultValue: KeyboardShortcut? { nil } }
+
+extension EnvironmentValues {
+    fileprivate var _viewShortcut: KeyboardShortcut? {
+        get { self[ViewShortcutKey.self] }
+        set { self[ViewShortcutKey.self] = newValue }
+    }
+
+    /// The keys that press the button the view is in (`SwiftUI.EnvironmentValues.keyboardShortcut`).
+    public var keyboardShortcut: KeyboardShortcut? { _viewShortcut }
+}
+
+// MARK: - LabeledContent
 /// A container that presents content alongside a label (`SwiftUI.LabeledContent`).
 public struct LabeledContent<Label: View, Content: View>: View {
     public var label: Label
@@ -99,8 +112,8 @@ public struct LabeledContent<Label: View, Content: View>: View {
         if let style, styleInUse != type(of: style) {
             AnyView(style.makeBody(configuration: configuration(in: type(of: style))))
         } else {
-            _LabeledControl(label) {
-                if form == .grouped {
+            _LabeledControl(label._bodyLabel()) {
+                if form == .grouped || form == .listRow {
                     content.foregroundStyle(HierarchicalShapeStyle.secondary)
                 } else {
                     content
@@ -159,17 +172,6 @@ public extension LabeledContent where Label == Text {
     }
 }
 
-/// Content for a labeled toolbar item group (`SwiftUI.LabeledToolbarItemGroupContent`).
-public struct LabeledToolbarItemGroupContent: @unchecked Sendable {
-    public var label: AnyView
-    public var content: AnyView
-
-    public init(label: AnyView, content: AnyView) {
-        self.label = label
-        self.content = content
-    }
-}
-
 // MARK: - LiftHoverEffect and LimitedAvailabilityConfiguration
 /// A hover effect that elevates the hovered view (`SwiftUI.LiftHoverEffect`).
 public struct LiftHoverEffect: Sendable, Hashable {
@@ -208,6 +210,7 @@ public struct Link<Label: View>: View {
             label
         }
         .buttonStyle(.link)
+        ._accessibility(.link)
         ._pointerCursor(.pointingHand)
     }
 }
@@ -226,17 +229,17 @@ public extension Link where Label == Text {
 
 /// Opens URLs in their default app. Tests replace it.
 public enum _SystemURLOpener {
-    @MainActor public static var open: (URL) -> Void = { url in
+    @MainActor @preconcurrency public static var open: (URL) -> Void = { url in
         AtomicKit.NSWorkspace.shared.open(url)
     }
 }
 
 /// A button style that styles a button as a hyperlink (`SwiftUI.LinkButtonStyle`): the label in the system link color,
 /// dimmed while pressed.
-public struct LinkButtonStyle: ButtonStyle {
+public struct LinkButtonStyle: _SystemButtonStyle {
     public init() {}
 
-    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+    public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
         _LinkLabel(configuration: configuration)
     }
 }
@@ -249,15 +252,12 @@ private struct _LinkLabel: View {
         let linkColor = colorScheme == .dark
             ? Color(red: 65.0 / 255.0, green: 156.0 / 255.0, blue: 1.0)
             : Color(red: 0.0, green: 104.0 / 255.0, blue: 218.0 / 255.0)
-        configuration.label
-            ._controlFont()
-            ._standardSpacing()
-            .foregroundColor(linkColor)
-            .opacity(configuration.isPressed ? 0.6 : 1.0)
+        _DimmingLabel(content: configuration.label.multilineTextAlignment(.center)._standardSpacing().foregroundColor(linkColor),
+                      opacity: configuration.isPressed ? 0.6 : 1)
     }
 }
 
-public extension ButtonStyle where Self == LinkButtonStyle {
+public extension PrimitiveButtonStyle where Self == LinkButtonStyle {
     static var link: LinkButtonStyle { LinkButtonStyle() }
 }
 
@@ -278,7 +278,7 @@ public struct ListItemTint: Sendable, Hashable {
         ListItemTint(color: color)
     }
 
-    public static let monochrome = ListItemTint(color: nil)
+    public static let monochrome = ListItemTint(color: .secondary)
 }
 
 /// The spacing applied between sections in a list (`SwiftUI.ListSectionSpacing`).
@@ -294,47 +294,6 @@ public struct ListSectionSpacing: Sendable, Hashable {
 
     public static func custom(_ value: Double) -> ListSectionSpacing {
         ListSectionSpacing(value: value)
-    }
-}
-
-// MARK: - MagnificationGesture and MagnifyGesture
-/// A gesture that recognizes pinch-to-zoom magnification (`SwiftUI.MagnificationGesture`).
-public struct MagnificationGesture: _TrackpadGestureProviding {
-    public typealias Value = Double
-
-    public var minimumScaleDelta: Double
-
-    public init(minimumScaleDelta: Double = 0.01) {
-        self.minimumScaleDelta = minimumScaleDelta
-    }
-
-    public func _trackpad(changed: @escaping (Value) -> Void, ended: @escaping (Value) -> Void) -> _TrackpadSettings? {
-        _TrackpadSettings(kind: .magnification, minimumDelta: minimumScaleDelta,
-                         changed: changed, ended: ended)
-    }
-
-    public var body: Never {
-        fatalError("MagnificationGesture cannot evaluate body directly")
-    }
-}
-
-/// A gesture that recognizes magnification events (`SwiftUI.MagnifyGesture`).
-public struct MagnifyGesture: _TrackpadGestureProviding {
-    public typealias Value = Double
-
-    public var minimumScaleDelta: Double
-
-    public init(minimumScaleDelta: Double = 0.01) {
-        self.minimumScaleDelta = minimumScaleDelta
-    }
-
-    public func _trackpad(changed: @escaping (Value) -> Void, ended: @escaping (Value) -> Void) -> _TrackpadSettings? {
-        _TrackpadSettings(kind: .magnification, minimumDelta: minimumScaleDelta,
-                         changed: changed, ended: ended)
-    }
-
-    public var body: Never {
-        fatalError("MagnifyGesture cannot evaluate body directly")
     }
 }
 
@@ -409,7 +368,11 @@ public struct NSHostingSceneBridgingOptions: OptionSet, Sendable, Hashable {
         self.rawValue = rawValue
     }
 
-    public static let sceneHierarchy = NSHostingSceneBridgingOptions(rawValue: 1 << 0)
+    /// The title and the subtitle of the window.
+    public static let title = NSHostingSceneBridgingOptions(rawValue: 1 << 0)
+    /// The items of the toolbar of the window.
+    public static let toolbars = NSHostingSceneBridgingOptions(rawValue: 1 << 1)
+    public static let all: NSHostingSceneBridgingOptions = [.title, .toolbars]
 }
 
 /// Options for sizing NSHostingView or NSHostingController (`SwiftUI.NSHostingSizingOptions`).
@@ -423,6 +386,10 @@ public struct NSHostingSizingOptions: OptionSet, Sendable, Hashable {
     public static let minSize = NSHostingSizingOptions(rawValue: 1 << 0)
     public static let intrinsicContentSize = NSHostingSizingOptions(rawValue: 1 << 1)
     public static let maxSize = NSHostingSizingOptions(rawValue: 1 << 2)
+    /// The `preferredContentSize` of a view controller follows its content.
+    public static let preferredContentSize = NSHostingSizingOptions(rawValue: 1 << 4)
+    /// The least, the ideal and the largest size.
+    public static let standardBounds: NSHostingSizingOptions = [.minSize, .intrinsicContentSize, .maxSize]
 }
 
 // MARK: - NavigationBarItem and NavigationLinkPickerStyle
@@ -443,23 +410,102 @@ public struct NavigationLinkPickerStyle: PickerStyle {
 // MARK: - NavigationPath, NavigationView, NavigationSplitViewColumn, OnInsertTableRowModifier
 /// A type-erased list of data representing the content of a navigation stack (`SwiftUI.NavigationPath`).
 public struct NavigationPath: Equatable, @unchecked Sendable {
-    private var elements: [AnyHashable] = []
+    /// A value, or one that was read from a saved path and is not yet known to be of any type of the app.
+    private enum Element: Equatable {
+        case value(AnyHashable)
+        case saved(type: String, json: String)
+    }
+
+    private var elements: [Element] = []
 
     public init() {}
 
     public init<S: Sequence>(_ elements: S) where S.Element: Hashable {
-        self.elements = elements.map { AnyHashable($0) }
+        self.elements = elements.map { .value(AnyHashable($0)) }
+    }
+
+    /// The path that was saved (`SwiftUI.NavigationPath.init(_:)`).
+    public init(_ codable: CodableRepresentation) {
+        elements = codable.items.map { .saved(type: $0.type, json: $0.json) }
     }
 
     public var count: Int {
         elements.count
     }
 
-    /// The values, for the stack that shows them.
-    var values: [AnyHashable] { elements }
+    /// What saves the path, or `nil` when one of its values cannot be saved (`SwiftUI.NavigationPath.codable`).
+    public var codable: CodableRepresentation? {
+        var items: [CodableRepresentation.Item] = []
+        for element in elements {
+            switch element {
+            case let .saved(type, json): items.append(.init(type: type, json: json))
+            case let .value(value):
+                guard let base = value.base as? any (Codable & Hashable), let data = try? JSONEncoder().encode(base),
+                      let json = String(data: data, encoding: .utf8) else { return nil }
+                items.append(.init(type: Self.name(of: Swift.type(of: base)), json: json))
+            }
+        }
+        return CodableRepresentation(items: items)
+    }
+
+    /// The name a type is saved under, with that of its module.
+    static func name(of type: Any.Type) -> String { _typeName(type, qualified: true) }
+
+    /// A path as it is saved: the types and the values, from the last one to the first
+    /// (`SwiftUI.NavigationPath.CodableRepresentation`).
+    public struct CodableRepresentation: Codable, Equatable, Sendable {
+        struct Item: Equatable, Sendable {
+            let type: String
+            let json: String
+        }
+
+        let items: [Item]
+
+        init(items: [Item]) { self.items = items }
+
+        public init(from decoder: any Decoder) throws {
+            var container = try decoder.unkeyedContainer()
+            var items: [Item] = []
+            while !container.isAtEnd {
+                let type = try container.decode(String.self)
+                items.append(Item(type: type, json: try container.decode(String.self)))
+            }
+            self.items = items.reversed()
+        }
+
+        public func encode(to encoder: any Encoder) throws {
+            var container = encoder.unkeyedContainer()
+            for item in items.reversed() {
+                try container.encode(item.type)
+                try container.encode(item.json)
+            }
+        }
+    }
+
+    /// The value of a saved path whose type the stack does not know yet.
+    struct Unknown: Hashable {
+        let type: String
+        let json: String
+    }
+
+    /// The values, for the stack that shows them. The ones of a saved path are read with the types that have a
+    /// destination, given by their names.
+    func values(of types: [String: Any.Type] = [:]) -> [AnyHashable] {
+        elements.map { element in
+            switch element {
+            case let .value(value): return value
+            case let .saved(name, json):
+                func read<V: Decodable & Hashable>(_ type: V.Type) -> AnyHashable? {
+                    (try? JSONDecoder().decode(V.self, from: Data(json.utf8))).map { AnyHashable($0) }
+                }
+                if let type = types[name] as? any (Decodable & Hashable).Type, let value = read(type) { return value }
+                return AnyHashable(Unknown(type: name, json: json))
+            }
+        }
+    }
 
     mutating func append(anyValue value: AnyHashable) {
-        elements.append(value)
+        elements.append(.value(value))
     }
 
     public var isEmpty: Bool {
@@ -467,15 +513,11 @@ public struct NavigationPath: Equatable, @unchecked Sendable {
     }
 
     public mutating func append<V: Hashable>(_ value: V) {
-        elements.append(AnyHashable(value))
+        elements.append(.value(AnyHashable(value)))
     }
 
     public mutating func removeLast(_ k: Int = 1) {
         elements.removeLast(k)
-    }
-
-    public static func == (lhs: NavigationPath, rhs: NavigationPath) -> Bool {
-        lhs.elements == rhs.elements
     }
 }
 

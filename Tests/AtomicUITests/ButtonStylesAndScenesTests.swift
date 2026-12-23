@@ -44,10 +44,8 @@ struct ButtonStylesAndScenesTests {
     @Test("AlertScene, BackgroundTask, AssistiveAccess, ContentHoverEffect")
     @MainActor
     func scenesAndEffectsBasics() {
-        let alertScene = AlertScene {
-            Text("Alert Body")
-        }
-        #expect(type(of: alertScene) == AlertScene<Text>.self)
+        let alertScene = AlertScene("Alert", isPresented: .constant(false)) { Button("OK") {} }
+        #expect(alertScene.title == Text("Alert"))
 
         let task = BackgroundTask()
         #expect(type(of: task) == BackgroundTask.self)

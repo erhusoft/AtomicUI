@@ -1,5 +1,5 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 // MARK: - GaugeStyleConfiguration
 
@@ -339,36 +339,35 @@ struct _LinearCapacityGaugeBody: View {
         let track = dark ? Color(white: 1, opacity: 0.10) : Color(white: 0, opacity: 0.072)
         let border = dark ? Color(white: 1, opacity: 0.15) : Color(white: 0, opacity: 0.13)
 
-        VStack(spacing: 4) {
-            VStack(spacing: 8) {
-                if let label = configuration.label {
-                    label
+        VStack {
+            if let label = configuration.label {
+                label
+            }
+            HStack(spacing: 8) {
+                if let minLabel = configuration.minimumValueLabel {
+                    minLabel
                 }
-                HStack(spacing: 8) {
-                    if let minLabel = configuration.minimumValueLabel {
-                        minLabel
+                Canvas { context, size in
+                    let rect = LayoutRect(x: 0, y: 0, width: size.width, height: size.height)
+                    let outer = RoundedRectangle(cornerRadius: 3).path(in: rect)
+                    context.fill(outer, with: .color(track))
+                    if fraction > 0 {
+                        let fillWidth = size.width * fraction
+                        var clipped = context
+                        clipped.clip(to: outer)
+                        clipped.fill(Path(LayoutRect(x: 0, y: 0, width: fillWidth, height: size.height)),
+                                     with: .color(fill))
                     }
-                    Canvas { context, size in
-                        let rect = LayoutRect(x: 0, y: 0, width: size.width, height: size.height)
-                        let outer = RoundedRectangle(cornerRadius: 3).path(in: rect)
-                        context.fill(outer, with: .color(track))
-                        if fraction > 0 {
-                            let fillWidth = size.width * fraction
-                            var clipped = context
-                            clipped.clip(to: outer)
-                            clipped.fill(Path(LayoutRect(x: 0, y: 0, width: fillWidth, height: size.height)),
-                                         with: .color(fill))
-                        }
-                        let inset = LayoutRect(x: 0.5, y: 0.5, width: max(0, size.width - 1), height: max(0, size.height - 1))
-                        context.stroke(RoundedRectangle(cornerRadius: 2.5).path(in: inset),
-                                       with: .color(border), lineWidth: 1)
-                    }
-                    .frame(height: 16)
-                    if let maxLabel = configuration.maximumValueLabel {
-                        maxLabel
-                    }
+                    let inset = LayoutRect(x: 0.5, y: 0.5, width: max(0, size.width - 1), height: max(0, size.height - 1))
+                    context.stroke(RoundedRectangle(cornerRadius: 2.5).path(in: inset),
+                                   with: .color(border), lineWidth: 1)
+                }
+                .frame(height: 16)
+                if let maxLabel = configuration.maximumValueLabel {
+                    maxLabel
                 }
             }
+            ._standardSpacing()
             if let current = configuration.currentValueLabel {
                 current
             }

@@ -65,7 +65,7 @@ private struct SamplePreviewLocator: _PreviewProviderLocator {}
 
         let dgStyle = CustomDisclosureStyle()
         let dgConfig = DisclosureGroupStyleConfiguration(
-            isExpanded: true,
+            isExpanded: .constant(true),
             content: DisclosureGroupStyleConfiguration.Content(Text("Body")),
             label: DisclosureGroupStyleConfiguration.Label(Text("More"))
         )

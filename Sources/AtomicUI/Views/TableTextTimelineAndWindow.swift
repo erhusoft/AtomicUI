@@ -2,7 +2,7 @@ import Foundation
 import struct AtomicGraphics.CGRect
 import class AtomicKit.NSWindow
 import class AtomicKit.NSPanel
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 // MARK: - TextEditorStyleConfiguration and TextFieldLink
 /// Properties of a text editor instance being styled (`SwiftUI.TextEditorStyleConfiguration`).
@@ -145,26 +145,41 @@ public struct ToolbarCustomizationOptions: OptionSet, Sendable, Hashable {
     public static let alwaysAvailable = ToolbarCustomizationOptions(rawValue: 1 << 0)
 }
 
-/// A spacer item placed in toolbars (`SwiftUI.ToolbarSpacer`).
-public struct ToolbarSpacer: View {
-    public init() {}
+/// A space between the items of a toolbar (`SwiftUI.ToolbarSpacer`).
+public struct ToolbarSpacer: ToolbarContent, CustomizableToolbarContent {
+    nonisolated let sizing: SpacerSizing
+    nonisolated let placement: ToolbarItemPlacement
 
-    public var body: some View {
-        Spacer()
+    nonisolated public init(_ sizing: SpacerSizing = .flexible, placement: ToolbarItemPlacement = .automatic) {
+        self.sizing = sizing
+        self.placement = placement
     }
+
+    public var body: Never { fatalError() }
+
+    nonisolated public func _entries() -> [_ToolbarEntry]? {
+        [_ToolbarEntry(placement: placement, view: AnyView(EmptyView()), spacer: sizing)]
+    }
+
+    nonisolated public func _entriesView() -> AnyView { AnyView(_ToolbarEntriesView(_entries() ?? [])) }
 }
 
-/// A menu attached to the toolbar title (`SwiftUI.ToolbarTitleMenu`).
-public struct ToolbarTitleMenu<Content: View>: View {
-    public var content: Content
+/// The menu of the title of a window (`SwiftUI.ToolbarTitleMenu`). The titles of the windows of a Mac have none.
+public struct ToolbarTitleMenu<Content: View>: ToolbarContent, CustomizableToolbarContent {
+    nonisolated(unsafe) let content: Content
 
-    public init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
+    nonisolated public init() where Content == EmptyView { content = EmptyView() }
+    nonisolated public init(@ViewBuilder content: () -> Content) { self.content = content() }
 
-    public var body: some View {
-        content
-    }
+    public var body: Never { fatalError() }
+    nonisolated public func _entries() -> [_ToolbarEntry]? { [] }
+    nonisolated public func _entriesView() -> AnyView { AnyView(EmptyView()) }
+}
+
+extension View {
+    /// Gives the title of the window a menu, which it does not show on a Mac
+    /// (`SwiftUI.View.toolbarTitleMenu(content:)`).
+    nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { self }
 }
 
 /// A scene or view component representing a macOS Touch Bar (`SwiftUI.TouchBar`).
@@ -193,6 +208,11 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
         self.content = content()
     }
 
+    public init(_ titleKey: LocalizedStringKey, id: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(Text(titleKey), id: id, content: content)
+    }
+
+    @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, id: String? = nil, @ViewBuilder content: () -> Content) {
         self.title = Text(title)
         self.id = id
@@ -206,8 +226,8 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
     }
 
     #if os(macOS) || os(Windows)
-    @MainActor public func makeUtilityPanel() -> NSPanel {
-        let hostingView = NSHostingView(rootView: content)
+    @MainActor @preconcurrency public func makeUtilityPanel() -> NSPanel {
+        let hostingView = NSHostingView(inScene: content)
         let contentRect = AtomicGraphics.CGRect(x: 200, y: 200, width: 320, height: 420)
         let panel = NSPanel(
             contentRect: contentRect,
@@ -224,7 +244,7 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
         return panel
     }
 
-    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
         let panel = makeUtilityPanel()
         panel.orderFront(nil)
         return [panel]
@@ -248,7 +268,7 @@ public struct VSplitView<Content: View>: View {
     }
 
     public var body: some View {
-        _ResizableSplit(axis: .vertical, content: content)
+        _ResizableSplit(axis: .vertical, content: content)._expanding()
     }
 }
 
@@ -316,6 +336,11 @@ public struct Window<Content: View>: Scene, _SceneInternal {
         self.content = content()
     }
 
+    public init(_ titleKey: LocalizedStringKey, id: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(Text(titleKey), id: id, content: content)
+    }
+
+    @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, id: String? = nil, @ViewBuilder content: () -> Content) {
         self.title = Text(title)
         self.id = id
@@ -329,7 +354,7 @@ public struct Window<Content: View>: Scene, _SceneInternal {
     }
 
     #if os(macOS) || os(Windows)
-    @MainActor public func makeSingleWindow() -> NSWindow {
+    @MainActor @preconcurrency public func makeSingleWindow() -> NSWindow {
         let titleString = Self.plainString(title)
         let key = id ?? titleString
         return _SingleWindowManager.shared.window(forKey: key) {
@@ -339,7 +364,7 @@ public struct Window<Content: View>: Scene, _SceneInternal {
         }
     }
 
-    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
         let window = makeSingleWindow()
         window.makeKeyAndOrderFront(nil)
         return [window]
@@ -362,17 +387,6 @@ public struct WindowDragGesture: Gesture {
 
     public var body: Never {
         fatalError("WindowDragGesture cannot evaluate body directly")
-    }
-}
-
-/// The ideal size for a window (`SwiftUI.WindowIdealSize`).
-public struct WindowIdealSize: Sendable, Hashable {
-    public var width: Double
-    public var height: Double
-
-    public init(width: Double, height: Double) {
-        self.width = width
-        self.height = height
     }
 }
 

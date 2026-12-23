@@ -51,7 +51,9 @@ struct TableAndDataViewsTests {
             TableColumn("Score") { (p: Person) in Text("\(p.score)") }
         }
 
-        #expect(type(of: table.body) == AnyView.self)
+        // It takes the room it is given, and asks for none.
+        #expect(NSHostingController(rootView: table).sizeThatFits(in: CGSize(width: 300, height: 200)) == CGSize(width: 300, height: 200))
+        #expect(NSHostingView(rootView: table).fittingSize == .zero)
     }
 
     // 4. TableStyle implementations

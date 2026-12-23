@@ -113,7 +113,36 @@ extension View {
     nonisolated public func accessibilityAction(
         _ actionKind: AccessibilityActionKind = .default, _ handler: @escaping () -> Void
     ) -> _AccessibleView<Self> {
-        when(true) { $0.actions.append(_AccessibilityAction(kind: actionKind, handler: handler)) }
+        when(true) { $0.actions.append(_AccessibilityAction(actionKind.kind, handler: handler)) }
+    }
+
+    /// Something to ask of the view, named by the texts of `label` (`SwiftUI.View.accessibilityAction(action:label:)`).
+    nonisolated public func accessibilityAction<Label: View>(
+        action: @escaping () -> Void, @ViewBuilder label: () -> Label
+    ) -> some View {
+        _accessibilityAction(named: label(), action)
+    }
+
+    /// Offers what each button of `content` does (`SwiftUI.View.accessibilityActions(_:)`).
+    nonisolated public func accessibilityActions<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        _accessibilityActions(from: content())
+    }
+    nonisolated public func accessibilityActions<Content: View>(
+        category: AccessibilityActionCategory, @ViewBuilder _ content: () -> Content
+    ) -> some View {
+        _accessibilityActions(from: content())
+    }
+
+    /// Scrolls the view toward an edge when a person asks to (`SwiftUI.View.accessibilityScrollAction(_:)`).
+    nonisolated public func accessibilityScrollAction(_ handler: @escaping (Edge) -> Void) -> _AccessibleView<Self> {
+        when(true) { $0.scroll = handler }
+    }
+
+    /// Makes what the view shows bigger or smaller (`SwiftUI.View.accessibilityZoomAction(_:)`). The Mac has no gesture for it.
+    nonisolated public func accessibilityZoomAction(
+        _ handler: @escaping (AccessibilityZoomGestureAction) -> Void
+    ) -> _AccessibleView<Self> {
+        when(true) { $0.zoom = handler }
     }
     nonisolated public func accessibilityAction(named name: Text, _ handler: @escaping () -> Void) -> _AccessibleView<Self> {
         accessibilityAction(AccessibilityActionKind(named: name), handler)
@@ -138,13 +167,12 @@ extension View {
     /// Presents another view to assistive technologies instead of this one
     /// (`SwiftUI.View.accessibilityRepresentation(representation:)`).
     public func accessibilityRepresentation<V: View>(@ViewBuilder representation: () -> V) -> some View {
-        // What is behind an empty mask is not painted, and still is where it is.
-        accessibilityHidden(true).overlay(representation().mask(Color.clear).allowsHitTesting(false))
+        _accessibilityRepresentation(representation())
     }
 
     /// Gives a view elements it does not draw (`SwiftUI.View.accessibilityChildren(children:)`).
     public func accessibilityChildren<V: View>(@ViewBuilder children: () -> V) -> some View {
-        overlay(children().mask(Color.clear).allowsHitTesting(false))
+        _accessibilityChildren(children())
     }
 
     /// These say something to other systems only: the large text of a bar and a surface that takes every touch belong to
@@ -157,21 +185,52 @@ extension View {
     ) -> _AccessibleView<Self> { when(true) { _ in } }
 }
 
-extension _AccessibilityAction {
-    init(kind: AccessibilityActionKind, handler: @escaping () -> Void) {
-        self.init(name: kind == .default ? "" : kind.title, handler: handler)
-    }
-}
+// MARK: - Labels, pairs and places
 
-private extension AccessibilityActionKind {
-    /// What the action is called when the system has no gesture of its own for it.
-    var title: String {
-        switch self {
-        case .escape: "Cancel"
-        case .magicTap: "Activate"
-        case .delete: "Delete"
-        case .showMenu: "Show Menu"
-        default: name
+extension View {
+    /// Names the view with the texts of `content`, which is handed the label it has
+    /// (`SwiftUI.View.accessibilityLabel(content:)`).
+    nonisolated public func accessibilityLabel<V: View>(
+        @ViewBuilder content: (_ label: PlaceholderContentView<Self>) -> V
+    ) -> some View {
+        _accessibilityLabel(from: content(PlaceholderContentView(Text(verbatim: _ownAccessibilityLabel), as: Self.self)))
+    }
+
+    /// Says that a view is the label of another one, apart from it (`SwiftUI.View.accessibilityLabeledPair(role:id:in:)`).
+    nonisolated public func accessibilityLabeledPair<ID: Hashable>(
+        role: AccessibilityLabeledPairRole, id: ID, in namespace: Namespace.ID
+    ) -> some View {
+        when(true) {
+            let id = _NamespacedID(id, in: namespace)
+            $0.links = [role == .label ? .label(id) : .content(id)]
         }
     }
+
+    /// Lets a person go from the view to the others with the same identifier
+    /// (`SwiftUI.View.accessibilityLinkedGroup(id:in:)`).
+    nonisolated public func accessibilityLinkedGroup<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some View {
+        when(true) { $0.links = [.group(_NamespacedID(id, in: namespace))] }
+    }
+
+    /// Where a drag can start or end in the view, for technologies that move the pointer. The Mac has none that asks.
+    nonisolated public func accessibilityDragPoint(
+        _ point: UnitPoint, description: Text, isEnabled: Bool = true
+    ) -> _AccessibleView<Self> { when(true) { _ in } }
+    nonisolated public func accessibilityDragPoint(
+        _ point: UnitPoint, description: LocalizedStringKey, isEnabled: Bool = true
+    ) -> _AccessibleView<Self> { when(true) { _ in } }
+    @_disfavoredOverload
+    nonisolated public func accessibilityDragPoint<S: StringProtocol>(
+        _ point: UnitPoint, description: S, isEnabled: Bool = true
+    ) -> _AccessibleView<Self> { when(true) { _ in } }
+    nonisolated public func accessibilityDropPoint(
+        _ point: UnitPoint, description: Text, isEnabled: Bool = true
+    ) -> _AccessibleView<Self> { when(true) { _ in } }
+    nonisolated public func accessibilityDropPoint(
+        _ point: UnitPoint, description: LocalizedStringKey, isEnabled: Bool = true
+    ) -> _AccessibleView<Self> { when(true) { _ in } }
+    @_disfavoredOverload
+    nonisolated public func accessibilityDropPoint<S: StringProtocol>(
+        _ point: UnitPoint, description: S, isEnabled: Bool = true
+    ) -> _AccessibleView<Self> { when(true) { _ in } }
 }

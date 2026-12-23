@@ -259,6 +259,7 @@ struct PresentationSettings {
     var background: AnyView?
     var cornerRadius: Double?
     var detents: Set<PresentationDetent>?
+    var sizing: (any PresentationSizing)?
     /// Asks for confirmation instead of dismissing.
     var confirm: (() -> Void)?
 }
@@ -268,6 +269,7 @@ extension PresentationSettings: Equatable {
         one.isDismissDisabled == other.isDismissDisabled && one.cornerRadius == other.cornerRadius
             && one.detents == other.detents && (one.confirm == nil) == (other.confirm == nil)
             && haveSameContent(one.background, other.background)
+            && String(describing: one.sizing) == String(describing: other.sizing)
     }
 }
 
@@ -280,6 +282,7 @@ struct PresentationSettingsKey: PreferenceKey {
         value.background = value.background ?? next.background
         value.cornerRadius = value.cornerRadius ?? next.cornerRadius
         value.detents = value.detents ?? next.detents
+        value.sizing = value.sizing ?? next.sizing
         value.confirm = value.confirm ?? next.confirm
     }
 }

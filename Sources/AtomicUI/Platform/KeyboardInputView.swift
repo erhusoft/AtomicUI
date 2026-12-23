@@ -26,7 +26,8 @@ extension _KeyInput {
 
 /// The keyboard side of a hosting view. Keys go through the text input system, so that dead keys and input methods
 /// compose characters before they arrive. Objective-C members cannot be declared by a generic class, hence this one.
-open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenuItemValidation {
+open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenuItemValidation,
+    @preconcurrency NSServicesMenuRequestor {
     /// The characters being composed, which are not shown yet.
     private var markedText = ""
 
@@ -67,6 +68,39 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenu
     open override func responds(to selector: Selector!) -> Bool {
         if let selector, Self.commands.contains(selector) { return MainActor.assumeIsolated { commandAction(for: selector) != nil } }
         return super.responds(to: selector)
+    }
+
+    // MARK: Services
+
+    /// What the views with the keyboard give to the services of other apps, and take from them.
+    var services: _Services { _Services() }
+
+    open override func validRequestor(forSendType sendType: AppKit.NSPasteboard.PasteboardType?,
+                                      returnType: AppKit.NSPasteboard.PasteboardType?) -> Any? {
+        let services = services
+        func isText(_ type: AppKit.NSPasteboard.PasteboardType) -> Bool { _Services.matches(type, [.utf8PlainText]) }
+        let sends = sendType.map { services.export(for: $0) != nil || isText($0) && selectedText() != nil } ?? true
+        let takes = returnType.map { services.canTake($0) || isText($0) && canEditText } ?? true
+        if sends, takes, sendType != nil || returnType != nil { return self }
+        return super.validRequestor(forSendType: sendType, returnType: returnType)
+    }
+
+    public func writeSelection(to pboard: AppKit.NSPasteboard, types: [AppKit.NSPasteboard.PasteboardType]) -> Bool {
+        if let selected = selectedText() {
+            pboard.clearContents()
+            return pboard.setString(selected, forType: .string)
+        }
+        let services = services
+        guard let export = types.lazy.compactMap({ services.export(for: $0) }).first else { return false }
+        return _Pasteboards.write(export.make(), to: pboard)
+    }
+
+    public func readSelection(from pboard: AppKit.NSPasteboard) -> Bool {
+        if canEditText, let string = pboard.string(forType: .string) {
+            deliver(.paste(string))
+            return true
+        }
+        return services.take(pboard)
     }
 
     /// Offers a drag from another app to the views, and returns whether one takes it.

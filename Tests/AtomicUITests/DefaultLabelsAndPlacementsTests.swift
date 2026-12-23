@@ -24,7 +24,7 @@ struct DefaultLabelsAndPlacementsTests {
         let tabLabel = DefaultTabLabel()
         _ = type(of: tabLabel.body)
 
-        let windowToggleLabel = DefaultWindowVisibilityToggleLabel()
+        let windowToggleLabel = DefaultWindowVisibilityToggleLabel(title: "Show Notes")
         _ = type(of: windowToggleLabel.body)
     }
 
@@ -42,8 +42,8 @@ struct DefaultLabelsAndPlacementsTests {
         let searchPlacement = SearchFieldPlacement()
         #expect(type(of: searchPlacement) == SearchFieldPlacement.self)
 
-        let suggestionsPlacement = SearchSuggestionsPlacement()
-        #expect(type(of: suggestionsPlacement) == SearchSuggestionsPlacement.self)
+        let suggestionsPlacement: SearchSuggestionsPlacement.Set = [.menu]
+        #expect(suggestionsPlacement.contains(.menu) && !suggestionsPlacement.contains(.content))
 
         let formattingPlacement = TextInputFormattingControlPlacement()
         #expect(type(of: formattingPlacement) == TextInputFormattingControlPlacement.self)
@@ -57,8 +57,8 @@ struct DefaultLabelsAndPlacementsTests {
         let kind = ToolbarDefaultItemKind()
         #expect(type(of: kind) == ToolbarDefaultItemKind.self)
 
-        let defaultItem = DefaultToolbarItem()
-        #expect(type(of: defaultItem) == DefaultToolbarItem.self)
+        let defaultItem = DefaultToolbarItem(kind: .search)
+        #expect(defaultItem._entries()?.isEmpty == true)
     }
 
     @Test("Default focus and Digital Crown")

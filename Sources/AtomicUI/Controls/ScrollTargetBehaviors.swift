@@ -199,11 +199,11 @@ public struct ViewAlignedScrollTargetBehavior: ScrollTargetBehavior {
         }
         if context.axes.contains(.horizontal) {
             target.graphicsRect.origin.x = aligned(target.graphicsRect.origin.x, from: context.originalTarget.graphicsRect.origin.x,
-                                           starts: context.layoutTargets.map(\.origin.x))
+                                           starts: context.layoutTargets.map { Double($0.origin.x) })
         }
         if context.axes.contains(.vertical) {
             target.graphicsRect.origin.y = aligned(target.graphicsRect.origin.y, from: context.originalTarget.graphicsRect.origin.y,
-                                           starts: context.layoutTargets.map(\.origin.y))
+                                           starts: context.layoutTargets.map { Double($0.origin.y) })
         }
     }
 }

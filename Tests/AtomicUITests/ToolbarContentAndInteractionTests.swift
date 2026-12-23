@@ -9,7 +9,9 @@ struct ToolbarContentAndInteractionTests {
 
     // 1. ToolbarContent Protocol & ToolbarContentBuilder
     struct CustomToolbar: ToolbarContent {
-        var toolbarBody: some ToolbarContent {
+        @State private var count = 0
+
+        var body: some ToolbarContent {
             ToolbarItem(placement: .primaryAction) {
                 Button("Done") {}
             }
@@ -22,13 +24,13 @@ struct ToolbarContentAndInteractionTests {
     @Test("Custom ToolbarContent with ToolbarContentBuilder")
     func customToolbarContentBasics() {
         let toolbar = CustomToolbar()
-        #expect(type(of: toolbar.toolbarBody) == _TupleToolbarContent<ToolbarItem<Void, Button<Text>>, ToolbarItem<Void, Button<Text>>>.self)
+        #expect(toolbar._entries() == nil)
+        #expect(toolbar.body._entries()?.map(\.placement) == [.primaryAction, .cancellationAction])
     }
 
     // 2. CustomizableToolbarContent
     struct MyCustomizableToolbar: CustomizableToolbarContent {
-        var id: String { "main-toolbar" }
-        var toolbarBody: some ToolbarContent {
+        var body: some CustomizableToolbarContent {
             ToolbarItem(id: "item1", placement: .primaryAction) {
                 Button("Action") {}
             }
@@ -38,7 +40,7 @@ struct ToolbarContentAndInteractionTests {
     @Test("CustomizableToolbarContent protocol conformance")
     func customizableToolbarContentBasics() {
         let toolbar = MyCustomizableToolbar()
-        #expect(toolbar.id == "main-toolbar")
+        #expect(toolbar.body._entries()?.map(\.id) == ["item1"])
     }
 
     // 3. ToolbarRole, ToolbarPlacement, ToolbarTitleDisplayMode

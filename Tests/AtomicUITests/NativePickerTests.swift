@@ -27,16 +27,27 @@ import AtomicRender
     }
 
     @Test func theSegmentsGetTheWidthsSwiftUILaysThemAt() {
-        // Segment widths stay stable regardless of which segment is selected so titles never shift on click.
-        let w0 = _SegmentedLayout.segmentWidths(textWidths: [27, 39, 42], selected: 0, inside: 153, size: .regular)
-        let w1 = _SegmentedLayout.segmentWidths(textWidths: [27, 39, 42], selected: 1, inside: 153, size: .regular)
-        let w2 = _SegmentedLayout.segmentWidths(textWidths: [27, 39, 42], selected: 2, inside: 153, size: .regular)
-        #expect(w0 == w1 && w1 == w2)
-        #expect(abs(w1.reduce(0, +) - 153) < 1)
-        #expect(w1[2] >= 42 + 11)
-        // When there is room to spare the segments share it equally.
-        let equal = _SegmentedLayout.segmentWidths(textWidths: [26, 33], selected: 1, inside: 137, size: .small)
-        #expect(abs(equal[0] - 68.5) < 1 && abs(equal[1] - 68.5) < 1)
+        func widths(_ titles: [Double], _ width: Double, _ size: ControlSize = .regular) -> [Double] {
+            _SegmentedLayout.segmentWidths(textWidths: titles, width: width, size: size)
+        }
+        // When there is room to spare the segments share it equally, each with the line after it.
+        #expect(widths([26, 33], 137, .small) == [69, 69])
+        #expect(widths([9.57, 38.29, 57.43], 212) == [71, 71, 71])
+        #expect(widths([9.57, 9.57], 61, .large) == [28, 28])
+        // The titles that do not fit in their share take the same room, or their own when that is not possible.
+        #expect(widths([9.57, 38.29, 57.43], 198) == [56, 72, 71])
+        #expect(widths([9.57, 38.29, 57.43], 158) == [29, 58, 71])
+        #expect(widths([9.57, 38.29, 57.43], 182, .large) == [49, 57, 71])
+        #expect(widths([9.57, 19.14, 28.72, 57.43], 182) == [33, 35, 44, 71])
+        #expect(widths([24.62, 23.7, 79.71], 200) == [53, 55, 93])
+    }
+
+    @Test func aSegmentedPickerIsNeverNarrowerThanItsTitles() throws {
+        let screen = Screen(Picker("Vista", selection: .constant(1)) {
+            Text("Una vista larga").tag(0)
+            Text("Otra vista larga").tag(1)
+        }.pickerStyle(.segmented).labelsHidden().frame(width: 60))
+        #expect(try control(.segmentedPicker, in: screen).1.width > 200)
     }
 
     @Test func theLabelSitsLeftOfTheControlAndVanishesWhenHidden() throws {
@@ -56,13 +67,17 @@ import AtomicRender
         #expect(bare.width > track.width)
     }
 
-    @Test func aDisabledPickerDisablesItsControl() throws {
+    @Test func aDisabledPickerDimsItsTitlesAndKeepsItsTrack() throws {
         let screen = Screen(Picker("Vista", selection: .constant(1)) {
             Text("Lista").tag(0)
             Text("Iconos").tag(1)
         }.pickerStyle(.segmented).disabled(true).frame(width: 200))
         let (track, _) = try control(.segmentedPicker, in: screen)
-        #expect(track.isEnabled == false)
+        #expect(track.isEnabled)
+        let inks = screen.hosting.presentedItems.compactMap { item -> Double? in
+            if case let .text(_, _, _, _, _, _, _, _, alpha)? = item.content { alpha } else { nil }
+        }
+        #expect(inks.count == 3 && inks.suffix(2).allSatisfy { $0 < 0.3 })
     }
 
     @Test func clickingASegmentSelectsIt() throws {

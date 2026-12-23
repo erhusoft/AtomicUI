@@ -8,6 +8,7 @@ public protocol _ToggleActionTrigger {
 /// A control that toggles between on and off states (`SwiftUI.Toggle`).
 public struct Toggle<Label: View>: View, _ToggleActionTrigger {
     @Environment(\.toggleStyle) private var toggleStyle: any ToggleStyle
+    @Environment(\._isInMenu) private var isInMenu
     @Binding private var isOn: Bool
     private let label: Label
     /// Whether the values it stands for are not all the same.
@@ -90,6 +91,11 @@ public struct Toggle<Label: View>: View, _ToggleActionTrigger {
     }
 
     public var body: some View {
+        if isInMenu {
+            let binding = $isOn
+            return AnyView(label._menuItem(.init(mark: isMixed() ? .mixed : isOn ? .on : nil),
+                                           isSplit: _viewSplits(Label.self)) { binding.wrappedValue.toggle() })
+        }
         var configuration = ToggleStyleConfiguration(isOn: $isOn, label: ToggleStyleConfiguration.Label(_ControlLabel(label)))
         configuration.isMixed = isMixed()
         configuration.hasDetail = _viewSplits(Label.self)
@@ -103,12 +109,12 @@ public struct Toggle<Label: View>: View, _ToggleActionTrigger {
     }
 
     /// Toggles the underlying state binding.
-    @MainActor
+    @MainActor @preconcurrency
     public func toggle() {
         isOn.toggle()
     }
 
-    @MainActor
+    @MainActor @preconcurrency
     public func _triggerToggle() {
         toggle()
     }

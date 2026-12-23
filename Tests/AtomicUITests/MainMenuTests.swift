@@ -60,7 +60,7 @@ private struct ToolCommands: Commands {
     @Test func groupsGoIntoTheStandardMenus() throws {
         let bar = bar(Document())
         #expect(bar.menu.items.map { $0.submenu?.title } == ["Sample", "File", "Edit", "View", "Window", "Help"])
-        #expect(titles(try items("File", in: bar)) == ["New", "Close Document", "-", "Save", "Close"])
+        #expect(titles(try items("File", in: bar)) == ["New", "Close Document", "-", "Save", "Close", "Close All"])
         #expect(titles(try items("Edit", in: bar)).prefix(11)
                 == ["Undo", "Redo", "-", "Cut", "Copy", "Paste", "Delete", "Select All", "-", "Case"])
         let quit = try #require(try items("Sample", in: bar).last)
@@ -81,7 +81,7 @@ private struct ToolCommands: Commands {
         let document = Document()
         let bar = bar(document)
         var file = try items("File", in: bar)
-        #expect(!file[1].isEnabled && file[1].keyEquivalent.isEmpty)
+        #expect(!file[1].isEnabled && file[1].keyEquivalent == "w")
         #expect(file.last?.keyEquivalent == "w")
 
         document.isOpen = true
@@ -92,7 +92,7 @@ private struct ToolCommands: Commands {
         #expect(file[0].title == "Replace")
         #expect(file[1].keyEquivalent == "w" && file[1].action != nil)
         // The shortcut is the command's now, not the default Close item's.
-        #expect(file.last?.title == "Close" && file.last?.keyEquivalent == "")
+        #expect(file.dropLast().last?.title == "Close" && file.dropLast().last?.keyEquivalent == "")
         #expect(try press("w", in: bar))
         #expect(document.ran == ["Close"])
     }

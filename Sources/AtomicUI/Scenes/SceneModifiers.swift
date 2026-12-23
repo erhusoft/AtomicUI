@@ -74,11 +74,15 @@ extension Scene {
         keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers))
     }
 
+    /// The same keys in every language (`SwiftUI.Scene.keyboardShortcut(_:modifiers:localization:)`).
+    public func keyboardShortcut(
+        _ key: KeyEquivalent, modifiers: EventModifiers = .command, localization: KeyboardShortcut.Localization
+    ) -> some Scene { keyboardShortcut(key, modifiers: modifiers) }
+
     /// Runs an action when a value changes (`SwiftUI.Scene.onChange(of:initial:_:)`).
     public func onChange<V: Equatable>(of value: V, initial: Bool = false,
                                        _ action: @escaping (_ oldValue: V, _ newValue: V) -> Void) -> some Scene {
-        if initial { action(value, value) }
-        return _ChangeScene(base: self, value: value, action: action)
+        _ChangeScene(base: self, value: value, runsAtStart: initial, action: action)
     }
 
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping () -> Void) -> some Scene {
@@ -125,9 +129,133 @@ extension Scene {
 private struct _ChangeScene<Base: Scene, Value: Equatable>: Scene {
     let base: Base
     let value: Value
+    let runsAtStart: Bool
     let action: (Value, Value) -> Void
 
     var body: some Scene { base }
+}
+
+/// A value that a scene follows, compared with what it was when the scenes were read before.
+struct _SceneChange {
+    let value: Any
+    let runsAtStart: Bool
+    /// Does the action if the value was another one.
+    let compare: (_ before: Any?) -> Void
+}
+
+#if os(macOS) || os(Windows)
+extension _ChangeScene: _SceneInternal, _SceneEntryProviding {
+    func _entries() -> [_SceneEntry] {
+        let (value, action) = (value, action)
+        _SceneRegistry.shared.changes.append(_SceneChange(value: value, runsAtStart: runsAtStart) { before in
+            let old = before as? Value ?? value
+            if before == nil || old != value { action(old, value) }
+        })
+        return base._sceneEntries()
+    }
+
+    func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
+        if runsAtStart { action(value, value) }
+        return base._makeAndPresentNativeWindows()
+    }
+}
+#endif
+
+extension Scene {
+    /// (`SwiftUI.Scene.onChange(of:perform:)`)
+    @available(macOS, deprecated: 14.0, message: "Use `onChange` with a two or zero parameter action closure instead.")
+    public func onChange<V: Equatable>(of value: V, perform action: @escaping (_ newValue: V) -> Void) -> some Scene {
+        onChange(of: value) { _, new in action(new) }
+    }
+
+    /// The events from outside the app that open a window of the scene
+    /// (`SwiftUI.Scene.handlesExternalEvents(matching:)`).
+    public func handlesExternalEvents(matching conditions: Set<String>) -> some Scene {
+        entry { $0.externalEvents = conditions }
+    }
+
+    /// Where the windows go the first time (`SwiftUI.Scene.defaultWindowPlacement(_:)`).
+    public func defaultWindowPlacement(
+        _ makePlacement: @escaping (_ content: WindowLayoutRoot, _ context: WindowPlacementContext) -> WindowPlacement
+    ) -> some Scene {
+        nonisolated(unsafe) let makePlacement = makePlacement
+        return entry { $0.placement = { makePlacement($0, $1) } }
+    }
+
+    /// Where the windows go when they are zoomed (`SwiftUI.Scene.windowIdealPlacement(_:)`).
+    public func windowIdealPlacement(
+        _ makePlacement: @escaping (_ content: WindowLayoutRoot, _ context: WindowPlacementContext) -> WindowPlacement
+    ) -> some Scene {
+        nonisolated(unsafe) let makePlacement = makePlacement
+        return entry { $0.idealPlacement = { makePlacement($0, $1) } }
+    }
+
+    /// The size the windows take when they are zoomed (`SwiftUI.Scene.windowIdealSize(_:)`).
+    public func windowIdealSize(_ idealSize: WindowIdealSize) -> some Scene {
+        entry { entry in
+            switch idealSize {
+            case .fitToContent: entry.idealPlacement = { content, _ in WindowPlacement(size: content.sizeThatFits(.unspecified)) }
+            case .maximum: entry.idealPlacement = { _, context in
+                WindowPlacement(x: context.defaultDisplay.visibleRect.minX, y: context.defaultDisplay.visibleRect.minY,
+                                width: context.defaultDisplay.visibleRect.width, height: context.defaultDisplay.visibleRect.height)
+            }
+            default: entry.idealPlacement = nil
+            }
+        }
+    }
+
+    /// Whether the toolbars show the titles of their items (`SwiftUI.Scene.windowToolbarLabelStyle(fixed:)`).
+    public func windowToolbarLabelStyle(fixed: ToolbarLabelStyle) -> some Scene {
+        #if os(macOS)
+        entry {
+            $0.configure.append(native { window in
+                window.toolbar?.displayMode = fixed.displayMode
+                window.toolbar?.allowsDisplayModeCustomization = false
+            })
+        }
+        #else
+        self
+        #endif
+    }
+
+    public func windowToolbarLabelStyle(_ toolbarLabelStyle: Binding<ToolbarLabelStyle>) -> some Scene {
+        #if os(macOS)
+        let style = toolbarLabelStyle.wrappedValue
+        return entry { $0.configure.append(native { $0.toolbar?.displayMode = style.displayMode }) }
+        #else
+        self
+        #endif
+    }
+
+    /// Shows `icon` in the dialogs of the scene (`SwiftUI.Scene.dialogIcon(_:)`).
+    public func dialogIcon(_ icon: Image?) -> some Scene { views { $0._dialogSettings.icon = icon } }
+
+    /// Sets how serious the dialogs of the scene are (`SwiftUI.Scene.dialogSeverity(_:)`).
+    public func dialogSeverity(_ severity: DialogSeverity) -> some Scene {
+        views { $0._dialogSettings.isCritical = severity == .critical }
+    }
+
+    /// Lets the user ask the dialogs of the scene not to be shown again
+    /// (`SwiftUI.Scene.dialogSuppressionToggle(_:isSuppressed:)`).
+    public func dialogSuppressionToggle(_ label: Text, isSuppressed: Binding<Bool>) -> some Scene {
+        views { $0._dialogSettings.suppression = (label, isSuppressed) }
+    }
+
+    /// (`SwiftUI.Scene.dialogSuppressionToggle(_:isSuppressed:)`)
+    public func dialogSuppressionToggle(_ titleKey: LocalizedStringKey, isSuppressed: Binding<Bool>) -> some Scene {
+        dialogSuppressionToggle(Text(titleKey), isSuppressed: isSuppressed)
+    }
+
+    /// (`SwiftUI.Scene.dialogSuppressionToggle(_:isSuppressed:)`)
+    @_disfavoredOverload
+    public func dialogSuppressionToggle<S: StringProtocol>(_ title: S, isSuppressed: Binding<Bool>) -> some Scene {
+        dialogSuppressionToggle(Text(title), isSuppressed: isSuppressed)
+    }
+
+    /// (`SwiftUI.Scene.dialogSuppressionToggle(isSuppressed:)`)
+    public func dialogSuppressionToggle(isSuppressed: Binding<Bool>) -> some Scene {
+        dialogSuppressionToggle(Text(verbatim: "Don’t ask again"), isSuppressed: isSuppressed)
+    }
 }
 
 #if os(macOS)
@@ -161,12 +289,22 @@ extension WindowLevel {
 
 /// A hosted view that knows the size it takes for a proposal.
 @MainActor protocol _FittingView: AppKit.NSView {
-    func _fittingSize(width: Double, height: Double) -> AppKit.NSSize
+    func _fittingSize(_ proposal: ProposedLayoutSize) -> AppKit.NSSize
+}
+
+extension _FittingView {
+    func _fittingSize(width: Double, height: Double) -> AppKit.NSSize {
+        _fittingSize(ProposedLayoutSize(width: width, height: height))
+    }
+}
+
+extension NSHostingView: _ExternalEventsReading {
+    var externalEvents: _ExternalEvents? { graphHost?.readRootPreference(_ExternalEventsKey.self) ?? nil }
 }
 
 extension NSHostingView: _FittingView {
-    func _fittingSize(width: Double, height: Double) -> AppKit.NSSize {
-        let size = calculateFittingSize(proposal: ProposedLayoutSize(width: width, height: height))
+    func _fittingSize(_ proposal: ProposedLayoutSize) -> AppKit.NSSize {
+        let size = calculateFittingSize(proposal: proposal)
         // A side without a limit is as large as a window can be.
         return AppKit.NSSize(width: size.width.isFinite ? size.width : .greatestFiniteMagnitude,
                       height: size.height.isFinite ? size.height : .greatestFiniteMagnitude)

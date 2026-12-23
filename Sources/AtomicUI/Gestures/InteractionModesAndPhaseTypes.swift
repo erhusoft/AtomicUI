@@ -53,17 +53,6 @@ public enum SquareAzimuth: Equatable, Hashable, Sendable {
     case west
 }
 
-// MARK: - AccessibilityZoomGestureAction
-
-/// An action that performs a zoom gesture on an accessibility element (`SwiftUI.AccessibilityZoomGestureAction`).
-public struct AccessibilityZoomGestureAction: Equatable, Sendable {
-    public var scale: AtomicCore.CGFloat
-
-    public init(scale: AtomicCore.CGFloat = 1.0) {
-        self.scale = scale
-    }
-}
-
 // MARK: - AnimationTimelineSchedule
 
 /// A timeline schedule driven by ongoing animations (`SwiftUI.AnimationTimelineSchedule`).

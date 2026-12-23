@@ -3,6 +3,7 @@ import Foundation
 import class CoreGraphics.CGContext
 import class CoreGraphics.CGImage
 import enum AtomicGraphics.MacBitmapRenderer
+import class AppKit.NSAppearance
 import class AppKit.NSImage
 import class AtomicKit.NSGraphicsContext
 @_spi(Host) import AtomicCore
@@ -11,7 +12,7 @@ import class AtomicKit.NSGraphicsContext
 ///
 /// The view is laid out at the size it asks for under `proposedSize`, and drawn by an offscreen hosting view
 /// with the same renderer windows use.
-@MainActor
+@MainActor @preconcurrency
 public final class ImageRenderer<Content: View>: ObservableObject {
     /// The view to draw.
     public var content: Content {
@@ -28,13 +29,19 @@ public final class ImageRenderer<Content: View>: ObservableObject {
     /// How colors are stored. Only the default is drawn.
     public var colorMode: ColorRenderingMode = .nonLinear
 
+    /// Whether what the view reads is watched, to tell when another image would be different.
+    public var isObservationEnabled = false
+
     public init(content view: Content) {
         content = view
     }
 
     /// A hosting view of the content, laid out at the size it takes.
     private func hosted() -> (NSHostingView<Content>, CGSize) {
-        let hosting = NSHostingView(rootView: content)
+        let hosting = NSHostingView(unsized: content)
+        hosting.imageScale = scale
+        // An image is light, however the app looks.
+        hosting.appearance = NSAppearance(named: .aqua)
         let size = hosting.sizeThatFits(in: proposedSize)
         hosting.frame = CGRect(x: 0, y: 0, width: size.width, height: size.height)
         hosting.layout()
@@ -51,7 +58,10 @@ public final class ImageRenderer<Content: View>: ObservableObject {
 
     /// The view drawn at `scale` pixels per point, or `nil` when it has no area.
     public var cgImage: CGImage? {
-        let (hosting, size) = hosted()
+        let (hosting, given) = hosted()
+        // A pixel that is only partly taken is in the image.
+        func whole(_ length: CGFloat) -> CGFloat { (length * scale - 0.001).rounded(.up) / scale }
+        let size = CGSize(width: whole(given.width), height: whole(given.height))
         return MacBitmapRenderer.image(size: .init(width: size.width, height: size.height),
                                        scale: Double(scale), opaque: isOpaque) { context in
             self.draw(hosting, size: size, in: context)

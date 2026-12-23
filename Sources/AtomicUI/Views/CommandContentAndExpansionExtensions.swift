@@ -59,8 +59,5 @@ extension EmptyModifier: _SceneModifier {
     }
 }
 
-extension ForEach: _AccessibilityRotorContentProtocol {}
-extension Group: _AccessibilityRotorContentProtocol {}
-
 /// Explicit typealias and trait for linked groups (`SwiftUI.IsLinkedGroupTraitKey`).
 public typealias IsLinkedGroupTraitKey = _IsLinkedGroupTraitKey

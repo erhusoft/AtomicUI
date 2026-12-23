@@ -24,15 +24,14 @@ struct AutomaticStylesTests {
     func testAutomaticDisclosureGroupStyle() {
         let style = AutomaticDisclosureGroupStyle()
         let config = DisclosureGroupStyleConfiguration(
-            isExpanded: true,
+            isExpanded: .constant(true),
             content: DisclosureGroupStyleConfiguration.Content(Text("Inner Content")),
             label: DisclosureGroupStyleConfiguration.Label(Text("Header Title"))
         )
 
         #expect(config.isExpanded)
 
-        let body = style.makeBody(configuration: config)
-        #expect(body is AnyView)
+        _ = style.makeBody(configuration: config)
 
         let view = Text("Disclosure Container").disclosureGroupStyle(.automatic)
         #expect(view != nil)

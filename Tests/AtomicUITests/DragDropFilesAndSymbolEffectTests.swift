@@ -17,6 +17,8 @@ private struct Mounted<V: View> {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                           styleMask: [.titled], backing: .buffered, defer: true)
         hosting = NSHostingView(rootView: view)
+        // The window keeps its size, as the clicks are at places of it.
+        hosting.sizingOptions = []
         window.contentView = hosting
         hosting.frame = NSRect(x: 0, y: 0, width: width, height: height)
         hosting.layout()

@@ -3,6 +3,9 @@
 /// A control for selecting from a set of mutually exclusive values (`SwiftUI.Picker`).
 public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View {
     @Environment(\.pickerStyle) private var pickerStyle: any PickerStyle
+    @Environment(\._isInMenu) private var isInMenu
+    @Environment(\.labelsHidden) private var labelsHidden
+    @Environment(\._paletteSelectionEffect) private var paletteEffect
     @Binding private var selection: SelectionValue
     @State private var pressedOption: AnyHashable?
     @State private var hoveredOption: AnyHashable?
@@ -189,7 +192,40 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
         self.init(sources: sources, selection: selection, content: content, label: { AtomicUI.Label(title, systemImage: systemImage) }, currentValueLabel: currentValueLabel)
     }
 
+    /// The options as items of the menu it is in: in a menu of their own, or among the rest when the style says so.
+    private var items: some View {
+        let binding = $selection
+        let options = content
+            .environment(\._optionAppearance, .menuItem)
+            ._optionSelection(_OptionSelection(selected: AnyHashable(selection)) { tag in
+                if let value = tag.base as? SelectionValue { binding.wrappedValue = value }
+            })
+        return Group {
+            if pickerStyle is InlinePickerStyle || pickerStyle is RadioGroupPickerStyle {
+                VStack {
+                    _MenuSeparator()
+                    if !labelsHidden { label._menuHeader() }
+                    options
+                    _MenuSeparator()
+                }
+            } else {
+                let isPalette = pickerStyle is PalettePickerStyle
+                _Submenu(.init(isPalette: isPalette || pickerStyle is SegmentedPickerStyle)) {
+                    if isPalette {
+                        options.labelStyle(.titleAndIcon).environment(\._menuStateImages, paletteEffect.stateImages)
+                    } else {
+                        options
+                    }
+                } label: { label }
+            }
+        }
+    }
+
     public var body: some View {
+        if isInMenu { items } else { control }
+    }
+
+    private var control: some View {
         let title = String(describing: selection)
         let config = PickerStyleConfiguration(
             label: PickerStyleConfiguration.Label(_ControlLabel(label)),
@@ -213,7 +249,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     }
 
     /// Selects a new value.
-    @MainActor
+    @MainActor @preconcurrency
     public func select(_ value: SelectionValue) {
         selection = value
     }

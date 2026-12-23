@@ -40,7 +40,7 @@ private struct Mail: View {
         let after = try #require(screen.hosting.presentedItems.first {
             if case .text("mail 2", _, _, _, _, _, _, _, _)? = $0.content { true } else { false }
         })
-        #expect(after.frame.x == before.x - _SwipeRow<EmptyView>.actionWidth)
+        #expect(after.frame.x == CGFloat(before.x - _SwipeRow<EmptyView>.actionWidth))
         #expect(screen.strings.contains("Delete 2"))
         #expect(!screen.strings.contains("Delete 1"))
         try screen.click("Delete 2")

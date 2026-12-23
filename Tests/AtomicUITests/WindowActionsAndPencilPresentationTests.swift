@@ -46,14 +46,11 @@ struct WindowActionsAndPencilPresentationTests {
         #expect(refreshed.value == true)
     }
 
-    @Test("OrnamentAttachmentAnchor and PresentedWindowContent")
-    func testOrnamentAndPresentedWindow() {
+    @Test("OrnamentAttachmentAnchor")
+    func testOrnament() {
         let anchor = OrnamentAttachmentAnchor.topLeading
         #expect(anchor == .topLeading)
         #expect(OrnamentAttachmentAnchor.bottomTrailing == .bottomTrailing)
-
-        let presented = PresentedWindowContent(id: "win1")
-        #expect(presented.id == "win1")
     }
 
     @Test("OutlineGroup and OutlineSubgroupChildren")
@@ -93,10 +90,7 @@ struct WindowActionsAndPencilPresentationTests {
     @Test("PasteButton view")
     @MainActor
     func testPasteButton() {
-        var pasted = false
-        let btn = PasteButton(supportedContentTypes: ["public.plain-text"]) { _ in
-            pasted = true
-        }
+        let btn = PasteButton(supportedContentTypes: [.plainText]) { _ in }
         let _ = btn.body
     }
 

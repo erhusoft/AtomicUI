@@ -31,11 +31,12 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
         }
         let window = scene.makeNativeWindow()
         let items = window.toolbar?.items ?? []
-        let ids = items.map(\.itemIdentifier)
-        // Leading item, flexibleSpace, principal item, flexibleSpace, trailing item.
-        #expect(ids.count == 5)
-        #expect(ids[1] == .flexibleSpace)
-        #expect(ids[3] == .flexibleSpace)
+        // The principal item, in the middle of the window, and the others after a space; the one that goes back is put
+        // before the title by the window.
+        #expect(items.map(\.itemIdentifier.rawValue)
+                == ["atomic.toolbar.1", "NSToolbarFlexibleSpaceItem", "atomic.toolbar.0", "atomic.toolbar.2"])
+        #expect(items.map(\.isNavigational) == [false, false, true, false])
+        #expect(window.toolbar?.centeredItemIdentifiers.map(\.rawValue) == ["atomic.toolbar.1"])
     }
 
     @Test func settingsSceneRegistersWithoutAutoOpeningAndSettingsLinkOpensSingleWindow() throws {
@@ -50,14 +51,14 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
         #expect(_SettingsWindowManager.shared.window == nil)
 
         let screen = Screen(SettingsLink(), width: 200, height: 60)
-        try screen.click("Settings...")
+        try screen.click("Settings\u{2026}")
         let first = try #require(_SettingsWindowManager.shared.window)
         #expect(first.title == "Settings")
         #expect(first.contentView?.bounds.size.width == 520)
         #expect(first.contentView?.bounds.size.height == 360)
 
         // Clicking again reuses the same Settings window rather than spawning duplicates.
-        try screen.click("Settings...")
+        try screen.click("Settings\u{2026}")
         let second = try #require(_SettingsWindowManager.shared.window)
         #expect(first === second)
     }

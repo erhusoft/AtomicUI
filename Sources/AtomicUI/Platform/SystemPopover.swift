@@ -44,6 +44,8 @@ struct _SystemPopover<Panel: View>: ViewModifier, _AppliedOnce, @unchecked Senda
         let frame: LayoutRect
         let isPresented: Bool
         let isDark: Bool
+        /// Goes up each time the view is evaluated, as what the popover shows may be other.
+        let revision: Int
     }
 
     func body(content: Content) -> some View {
@@ -51,8 +53,10 @@ struct _SystemPopover<Panel: View>: ViewModifier, _AppliedOnce, @unchecked Senda
         let host = host
         let attachment = attachment
         let owner = self
+        attachment.revision += 1
+        let revision = attachment.revision
         return content.onGeometryChange(for: Placement.self) {
-            Placement(frame: $0.frameInRoot, isPresented: presented, isDark: isDark)
+            Placement(frame: $0.frameInRoot, isPresented: presented, isDark: isDark, revision: revision)
         } action: { placement in
             MainActor.assumeIsolated {
                 guard let source = host?.view else { return }
@@ -64,18 +68,28 @@ struct _SystemPopover<Panel: View>: ViewModifier, _AppliedOnce, @unchecked Senda
         }
     }
 
+    private static func flipped(_ rect: LayoutRect, in frame: AppKit.NSRect) -> AppKit.NSRect {
+        AppKit.NSRect(x: frame.minX + rect.origin.x, y: frame.maxY - rect.origin.y - rect.height,
+                      width: rect.width, height: rect.height)
+    }
+
     /// The part of the presenting view the popover attaches to, in the view's own coordinates.
     fileprivate func positioningRect(in frame: AppKit.NSRect) -> AppKit.NSRect {
         switch anchor {
-        case .rect(let rect) where rect == .zero: frame
-        case .rect(let rect):
+        case .rect(let source):
             // Layout coordinates count down from the top; the view's count up from the bottom.
-            AppKit.NSRect(x: frame.minX + rect.origin.x, y: frame.maxY - rect.origin.y - rect.height,
-                          width: rect.width, height: rect.height)
+            Self.flipped(source._part(of: LayoutRect(x: 0, y: 0, width: frame.width, height: frame.height)), in: frame)
         case .point(let point):
             AppKit.NSRect(x: frame.minX + point.x * frame.width, y: frame.maxY - point.y * frame.height, width: 0, height: 0)
         }
     }
+}
+
+/// What is shown in another window than the view that presents it. The content is made here, so that the state it reads
+/// is followed.
+struct _PresentedPanel<Content: View>: View {
+    let content: () -> Content
+    var body: some View { content() }
 }
 
 /// Where the popover goes: on the side of the view the arrow's edge names, below it when none is named.
@@ -91,6 +105,7 @@ private func _systemPopoverEdge(_ edge: Edge?) -> AppKit.NSRectEdge {
 
 /// Installs the anchor in the actual hosting view, including independent hosts in a toolbar.
 private final class _SystemPopoverAttachment: @unchecked Sendable {
+    var revision = 0
     @MainActor private var anchor: _PopoverAnchorView?
 
     @MainActor func update<Panel: View>(_ owner: _SystemPopover<Panel>, frame: LayoutRect, in source: AppKit.NSView) {
@@ -154,7 +169,7 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
         nonisolated(unsafe) let presented = modifier.isPresented
         if presented.wrappedValue {
             guard let anchor = anchorView, let presentingWindow = anchor.window else { return }
-            let content = AnyView(modifier.panel()
+            let content = AnyView(_PresentedPanel(content: modifier.panel)
                 .environment(\._isSceneRoot, false)
                 .environment(\.dismiss, DismissAction { presented.wrappedValue = false }))
             if shown, let hosting {
@@ -163,7 +178,7 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
                 fit(hosting)
             } else {
                 // Start a new presentation with fresh view state, including its initial scroll position.
-                let hosting = NSHostingView(rootView: content)
+                let hosting = NSHostingView(unsized: content)
                 hosting.controlActivationWindow = presentingWindow
                 hosting.appearance = AppKit.NSAppearance(named: modifier.isDark ? .darkAqua : .aqua)
                 self.hosting = hosting

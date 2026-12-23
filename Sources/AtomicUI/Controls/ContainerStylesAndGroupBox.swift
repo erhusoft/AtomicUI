@@ -1,4 +1,7 @@
 @_spi(Host) import AtomicCore
+#if os(macOS)
+import class AppKit.NSToolbar
+#endif
 
 // MARK: - LabelStyle
 
@@ -10,6 +13,8 @@ public struct LabelStyleConfiguration: @unchecked Sendable {
     public typealias Icon = AnyView
     /// The style that is drawing it.
     var styleInUse: Any.Type?
+    /// How the list it is in wants it, if it is in one.
+    var listLook: _ListLabelLook?
     public let title: AnyView
     public let icon: AnyView
 
@@ -17,6 +22,17 @@ public struct LabelStyleConfiguration: @unchecked Sendable {
         self.title = title
         self.icon = icon
     }
+
+    /// The icon beside the title, which is the one that is read.
+    var silentIcon: some View { icon.accessibilityHidden(true) }
+
+    /// The title. In a list, the line under the row starts where it does.
+    @ViewBuilder var linedTitle: some View {
+        if listLook == nil { title } else { title.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] } }
+    }
+
+    /// The icon alone, which is read as the title.
+    var titledIcon: AnyView { AnyView(icon._accessibilityLabel(from: title)) }
 }
 
 /// A type that applies standard appearance and interaction behavior to all labels within a view hierarchy (`SwiftUI.LabelStyle`).
@@ -30,7 +46,11 @@ public protocol LabelStyle: Sendable {
 public struct TitleAndIconLabelStyle: LabelStyle {
     public init() {}
     public func makeBody(configuration: LabelStyleConfiguration) -> AnyView {
-        AnyView(HStack(alignment: ._capitalCenter) { configuration.icon; configuration.title })
+        AnyView(HStack(alignment: ._capitalCenter) {
+            configuration.silentIcon
+            // The lines of a title start together beside its icon, whatever the alignment around.
+            configuration.linedTitle.multilineTextAlignment(.leading)
+        })
     }
 }
 
@@ -44,21 +64,70 @@ public struct TitleOnlyLabelStyle: LabelStyle {
 public struct IconOnlyLabelStyle: LabelStyle {
     public init() {}
     public func makeBody(configuration: LabelStyleConfiguration) -> AnyView {
-        AnyView(configuration.icon)
+        configuration.titledIcon
     }
 }
 
-public struct ToolbarLabelStyle: LabelStyle {
+public struct ToolbarLabelStyle: LabelStyle, Hashable {
+    private enum Kind: Hashable { case automatic, titleAndIcon, titleOnly, iconOnly }
+    private var kind = Kind.automatic
+
     public init() {}
+    private init(_ kind: Kind) { self.kind = kind }
+
+    public static let automatic = ToolbarLabelStyle(.automatic)
+    public static let titleAndIcon = ToolbarLabelStyle(.titleAndIcon)
+    public static let titleOnly = ToolbarLabelStyle(.titleOnly)
+    public static let iconOnly = ToolbarLabelStyle(.iconOnly)
+
     public func makeBody(configuration: LabelStyleConfiguration) -> AnyView {
-        AnyView(configuration.icon)
+        switch kind {
+        case .automatic, .iconOnly: return configuration.titledIcon
+        case .titleOnly: return AnyView(configuration.title)
+        case .titleAndIcon: return AnyView(VStack(spacing: 2) { configuration.silentIcon; configuration.title })
+        }
     }
+
+    #if os(macOS)
+    /// What a native toolbar shows of its items.
+    var displayMode: AppKit.NSToolbar.DisplayMode {
+        switch kind {
+        case .automatic: .default
+        case .titleAndIcon: .iconAndLabel
+        case .titleOnly: .labelOnly
+        case .iconOnly: .iconOnly
+        }
+    }
+    #endif
 }
 
 public struct DefaultLabelStyle: LabelStyle {
     public init() {}
     public func makeBody(configuration: LabelStyleConfiguration) -> AnyView {
-        AnyView(HStack(alignment: ._capitalCenter) { configuration.icon; configuration.title })
+        guard let look = configuration.listLook else {
+            return AnyView(HStack(alignment: ._capitalCenter) {
+                configuration.silentIcon
+                configuration.title.multilineTextAlignment(.leading)
+            })
+        }
+        return AnyView(HStack(alignment: ._capitalCenter, spacing: look.gap) {
+            configuration.silentIcon.modifier(_ListIcon(look: look))
+            configuration.linedTitle
+        })
+    }
+}
+
+/// The icon of a label in a list, in the column of the icons and with their color unless it has its own.
+private struct _ListIcon: ViewModifier {
+    let look: _ListLabelLook
+    @Environment(\._hasForegroundStyle) private var hasOwn
+    @Environment(\._tint) private var tint
+
+    func body(content: Content) -> some View {
+        let color = look.tint ?? (look.takesTint ? tint : nil) ?? .accentColor
+        content
+            .transformEnvironment(\.foregroundStyle) { if !hasOwn { $0 = AnyShapeStyle(color.opacity(look.opacity)) } }
+            .frame(width: look.column)
     }
 }
 
@@ -132,13 +201,15 @@ public struct DefaultGroupBoxStyle: GroupBoxStyle {
 
     /// The label above, and the content in a rounded box that hugs its content, as on macOS 15.
     public func makeBody(configuration: GroupBoxStyleConfiguration) -> AnyView {
-        AnyView(_MacGroupBox(configuration: configuration))
+        AnyView(_MacGroupBox(configuration: configuration)._standardSpacing()._accessibilityContainer(.group))
     }
 }
 
 private struct _MacGroupBox: View {
     let configuration: GroupBoxStyleConfiguration
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\._formLayout) private var form
+    @Namespace private var pair
 
     var body: some View {
         let dark = colorScheme == .dark
@@ -149,11 +220,14 @@ private struct _MacGroupBox: View {
                 configuration.label
                     .font(.subheadline)
                     .padding(.leading, 10)
+                    ._accessibility(.heading) { $0.links = [.label(_NamespacedID(0, in: pair))] }
             }
             VStack(alignment: .leading) {
                 configuration.content
             }
-            .padding(5)
+            ._accessibility { if configuration.hasLabel { $0.links = [.content(_NamespacedID(0, in: pair))] } }
+            // The rows of a form have their own margins.
+            .padding(form == .grouped ? 0 : 5)
             .background(RoundedRectangle(cornerRadius: 5).fill(fill))
             .overlay(RoundedRectangle(cornerRadius: 4.5).stroke(border, lineWidth: 1).padding(0.5))
         }
@@ -184,34 +258,34 @@ extension View {
 /// A box that groups related content under an optional label (`SwiftUI.GroupBox`).
 ///
 /// The group box is drawn by the `groupBoxStyle` of its environment.
-public struct GroupBox<LabelContent: View, Content: View>: View {
+public struct GroupBox<Label: View, Content: View>: View {
     @Environment(\.groupBoxStyle) private var style: any GroupBoxStyle
-    public let label: LabelContent
+    public let label: Label
     public let content: Content
     private let hasLabel: Bool
     /// The style that draws the group box it was made from, if a style made it.
     private var styleInUse: Any.Type?
 
-    public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> LabelContent) {
+    public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) {
         self.content = content()
         self.label = label()
         self.hasLabel = true
     }
 
     /// A group box with a label view (`GroupBox(label:content:)`).
-    public init(label: LabelContent, @ViewBuilder content: () -> Content) {
+    public init(label: Label, @ViewBuilder content: () -> Content) {
         self.content = content()
         self.label = label
         self.hasLabel = true
     }
 
-    public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) where LabelContent == Text {
+    public init(_ titleKey: LocalizedStringKey, @ViewBuilder content: () -> Content) where Label == Text {
         self.label = Text(titleKey)
         self.content = content()
         self.hasLabel = true
     }
 
-    public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where LabelContent == Text {
+    public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Label == Text {
         self.label = Text(title)
         self.content = content()
         self.hasLabel = true
@@ -229,7 +303,7 @@ public struct GroupBox<LabelContent: View, Content: View>: View {
     }
 }
 
-extension GroupBox where LabelContent == GroupBoxStyleConfiguration.Label, Content == GroupBoxStyleConfiguration.Content {
+extension GroupBox where Label == GroupBoxStyleConfiguration.Label, Content == GroupBoxStyleConfiguration.Content {
     /// The group box a style is given, to draw it with something around (`SwiftUI.GroupBox.init(_:)`).
     public init(_ configuration: GroupBoxStyleConfiguration) {
         self.label = configuration.label
@@ -239,7 +313,7 @@ extension GroupBox where LabelContent == GroupBoxStyleConfiguration.Label, Conte
     }
 }
 
-extension GroupBox where LabelContent == EmptyView {
+extension GroupBox where Label == EmptyView {
     /// A group box with no label.
     public init(@ViewBuilder content: () -> Content) {
         self.content = content()
@@ -292,7 +366,7 @@ extension FormStyle where Self == GroupedFormStyle {
 }
 
 struct FormStyleKey: EnvironmentKey {
-    static let defaultValue: any FormStyle = GroupedFormStyle()
+    static let defaultValue: any FormStyle = AutomaticFormStyle()
 }
 
 extension EnvironmentValues {

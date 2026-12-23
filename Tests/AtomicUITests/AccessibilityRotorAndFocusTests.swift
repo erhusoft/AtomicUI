@@ -1,111 +1,105 @@
+import AppKit
 import Testing
-import AtomicCore
-@testable import AtomicUI
+@_spi(Host) @testable import AtomicCore
+@_spi(Host) @testable import AtomicUI
 
-@Suite("AccessibilityRotorAndFocusTests")
-@MainActor
-struct AccessibilityRotorAndFocusTests {
+@MainActor private struct RotorView: View {
+    @Namespace private var words
+    var extra = true
+    var body: some View {
+        HStack {
+            Text("uno").accessibilityRotorEntry(id: 1, in: words)
+            Text("dos").accessibilityRotorEntry(id: 2, in: words)
+            ForEach([5, 6], id: \.self) { Text("fila \($0)") }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("todo")
+        .accessibilityRotor("Marcas") {
+            AccessibilityRotorEntry("primera", 1, in: words)
+            if extra { AccessibilityRotorEntry("segunda", 2, in: words) }
+        }
+        .accessibilityRotor(.links) {
+            ForEach([5, 6], id: \.self) { AccessibilityRotorEntry("enlace \($0)", id: $0) }
+        }
+    }
+}
 
-    @Test
-    func testAccessibilitySystemRotorCases() {
-        let headings = AccessibilitySystemRotor.heading
-        let links = AccessibilitySystemRotor.link
-        let landmarks = AccessibilitySystemRotor.landmark
-        let boldText = AccessibilitySystemRotor.boldText
-        let italicText = AccessibilitySystemRotor.italicText
-        let underlineText = AccessibilitySystemRotor.underlineText
-        let misspelledWords = AccessibilitySystemRotor.misspelledWord
-        let images = AccessibilitySystemRotor.image
-        let tables = AccessibilitySystemRotor.table
-        let lists = AccessibilitySystemRotor.list
-        let formControls = AccessibilitySystemRotor.formControl
-        let visitedLinks = AccessibilitySystemRotor.visitedLink
-        let nonVisitedLinks = AccessibilitySystemRotor.nonVisitedLink
-
-        #expect(headings == .heading)
-        #expect(links != headings)
-        #expect(landmarks == .landmark)
-        #expect(boldText == .boldText)
-        #expect(italicText == .italicText)
-        #expect(underlineText == .underlineText)
-        #expect(misspelledWords == .misspelledWord)
-        #expect(images == .image)
-        #expect(tables == .table)
-        #expect(lists == .list)
-        #expect(formControls == .formControl)
-        #expect(visitedLinks == .visitedLink)
-        #expect(nonVisitedLinks == .nonVisitedLink)
+@MainActor @Suite(.serialized) struct AccessibilityRotorAndFocusTests {
+    /// What a person hears going through `rotor`, and the element each entry leads to.
+    private func entries(of rotor: NSAccessibilityCustomRotor, _ direction: NSAccessibilityCustomRotor.SearchDirection = .next,
+                         filter: String = "") -> [(label: String?, target: String?)] {
+        var found: [(String?, String?)] = [], current: NSAccessibilityCustomRotor.ItemResult?
+        while found.count < 20 {
+            let search = NSAccessibilityCustomRotor.SearchParameters()
+            search.currentItem = current
+            search.searchDirection = direction
+            search.filterString = filter
+            guard let result = rotor.itemSearchDelegate?.rotor(rotor, resultFor: search) else { break }
+            let target = result.targetElement as AnyObject? as? NSAccessibilityElement
+            found.append((result.customLabel, target.map { $0.accessibilityValue() as? String ?? "" }))
+            current = result
+        }
+        return found
     }
 
-    @Test
-    func testAccessibilityRotorContentBuilder() {
-        let entry1 = AccessibilityRotorEntry(Text("First"), id: "1")
-        let entry2 = AccessibilityRotorEntry(Text("Second"), id: "2")
-
-        let content = AccessibilityRotorContentBuilder.buildBlock(entry1, entry2)
-        #expect(content.entries.count == 2)
-        #expect(content.entries[0].id == "1")
-        #expect(content.entries[1].id == "2")
-
-        let eitherTrue = AccessibilityRotorContentBuilder.buildEither(first: entry1)
-        #expect(eitherTrue.entries.count == 1)
-
-        let eitherFalse = AccessibilityRotorContentBuilder.buildEither(second: entry2)
-        #expect(eitherFalse.entries.count == 1)
-
-        let optionalSome = AccessibilityRotorContentBuilder.buildOptional(entry1)
-        #expect(optionalSome.entries.count == 1)
-
-        let optionalNone = AccessibilityRotorContentBuilder.buildOptional(nil as AccessibilityRotorEntry<String>?)
-        #expect(optionalNone.entries.isEmpty)
+    @Test func aRotorGoesThroughTheElementsThatAreItsEntries() throws {
+        let screen = AccessibleScreen(RotorView())
+        let group = try #require(screen.elements.first)
+        #expect(group.accessibilityRole() == .group)
+        let rotors = group.accessibilityCustomRotors()
+        // The one put last is offered first.
+        #expect(rotors.map(\.type) == [.link, .custom])
+        #expect(rotors.last?.label == "Marcas")
+        let marks = entries(of: rotors[1])
+        #expect(marks.map(\.label) == ["primera", "segunda"])
+        #expect(marks.map(\.target) == ["uno", "dos"])
+        #expect(entries(of: rotors[1], .previous).map(\.label) == ["segunda", "primera"])
+        #expect(entries(of: rotors[1], filter: "SEG").map(\.label) == ["segunda"])
+        #expect(entries(of: rotors[0]).map(\.label) == ["enlace 5", "enlace 6"])
     }
 
-    @Test
-    func testAccessibilityFocusStateBool() {
-        struct TestView: View {
+    @Test func aRotorCanGoThroughTheRangesOfAText() throws {
+        let text = "hola mundo hola"
+        let ranges = text.ranges(of: "hola")
+        let screen = AccessibleScreen(Text(text).accessibilityRotor("Saludos", textRanges: ranges))
+        let rotor = try #require(screen.elements.first?.accessibilityCustomRotors().first)
+        let search = NSAccessibilityCustomRotor.SearchParameters()
+        search.searchDirection = .previous
+        let last = try #require(rotor.itemSearchDelegate?.rotor(rotor, resultFor: search))
+        #expect(last.targetRange == NSRange(location: 11, length: 4))
+        #expect(last.customLabel == "hola")
+    }
+
+    @Test func theFocusOfAssistiveTechnologiesIsKeptInTheState() throws {
+        enum Field: Hashable { case user, password }
+        struct Form: View {
+            @AccessibilityFocusState var field: Field?
             @AccessibilityFocusState var isFocused: Bool
-
             var body: some View {
-                Text("Item")
-                    .accessibilityFocused($isFocused)
+                Text("usuario").accessibilityFocused($field, equals: .user)
+                Text("clave").accessibilityFocused($field, equals: .password)
+                Text("otro").accessibilityFocused($isFocused)
+                Text("dice \(field == .user ? "usuario" : field == .password ? "clave" : "nada") \(isFocused ? "sí" : "no")")
             }
         }
-
-        let view = TestView()
-        #expect(!view.isFocused)
-        view.isFocused = true
-        #expect(view.isFocused)
-
-        let binding = view.$isFocused
-        binding.wrappedValue = false
-        #expect(!view.isFocused)
+        let screen = AccessibleScreen(VStack { Form() })
+        #expect(screen.outline.last == "AXStaticText =dice nada no")
+        try screen.element("clave").setAccessibilityFocused(true)
+        screen.settle()
+        #expect(screen.outline.last == "AXStaticText =dice clave no")
+        #expect(try screen.element("clave").isAccessibilityFocused())
+        try screen.element("otro").setAccessibilityFocused(true)
+        screen.settle()
+        #expect(try screen.element("otro").isAccessibilityFocused())
     }
 
-    @Test
-    func testAccessibilityFocusStateHashable() {
-        enum Field: Hashable {
-            case username
-            case password
+    @Test func aFocusStateOutsideAViewHasItsFirstValue() {
+        struct Plain: View {
+            @AccessibilityFocusState var isFocused: Bool
+            @AccessibilityFocusState(for: .voiceOver) var spoken: Bool
+            var body: some View { Text("a").accessibilityFocused($isFocused).accessibilityFocused($spoken) }
         }
-
-        struct TestForm: View {
-            @AccessibilityFocusState var focusedField: Field?
-
-            var body: some View {
-                VStack {
-                    Text("User").accessibilityFocused($focusedField, equals: .username)
-                    Text("Pass").accessibilityFocused($focusedField, equals: .password)
-                }
-            }
-        }
-
-        let form = TestForm()
-        #expect(form.focusedField == nil)
-        form.focusedField = .username
-        #expect(form.focusedField == .username)
-
-        let binding = form.$focusedField
-        binding.wrappedValue = .password
-        #expect(form.focusedField == .password)
+        #expect(!Plain().isFocused)
+        #expect(!Plain().spoken)
     }
 }

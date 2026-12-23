@@ -27,7 +27,7 @@ public protocol TabContent<TabValue> {
 }
 
 extension TabContent {
-    public func _tabs() -> [_TabSpec] { Body.self == Self.self ? [] : body._tabs() }
+    public func _tabs() -> [_TabSpec] { Body.self == Self.self ? [] : _connected(self).body._tabs() }
 }
 
 extension TabContent where Body == Self {
@@ -194,6 +194,18 @@ extension TabSection where Header: View, Content: TabContent, SelectionValue == 
     @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, @TabContentBuilder<SelectionValue> content: () -> Content)
     where Header == Text { self.init(header: Text(title), content: content()) }
+
+    @_disfavoredOverload
+    public init(_ titleResource: LocalizedStringResource, @TabContentBuilder<SelectionValue> content: () -> Content)
+    where Header == Text { self.init(header: Text(titleResource), content: content()) }
+}
+
+extension ForEach where Data == Range<Int>, ID == Int, Content: TabContent {
+    /// A tab for each number of a range that does not change.
+    public init<Value>(_ data: Range<Int>, @TabContentBuilder<Value> content: @escaping (Int) -> Content)
+    where Value == Content.TabValue {
+        self.init(data, id: \.self, content: content)
+    }
 }
 
 extension ForEach: TabContent where Content: TabContent {
@@ -402,9 +414,52 @@ extension TabContent {
         decorated { $0.accessibilityIdentifier(identifier, isEnabled: isEnabled) }
     }
 
-    public func popover<C: View>(isPresented: Binding<Bool>, arrowEdge: Edge = .bottom,
-                                 @ViewBuilder content: @escaping () -> C) -> some TabContent<TabValue> {
-        decorated { $0.popover(isPresented: isPresented, arrowEdge: arrowEdge, content: content) }
+    public func popover<C: View>(isPresented: Binding<Bool>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
+                                 arrowEdge: Edge? = nil, @ViewBuilder content: @escaping () -> C)
+    -> some TabContent<TabValue> {
+        decorated { $0.popover(isPresented: isPresented, attachmentAnchor: attachmentAnchor, arrowEdge: arrowEdge, content: content) }
+    }
+
+    public func popover<Item: Identifiable, C: View>(
+        item: Binding<Item?>, attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds), arrowEdge: Edge? = nil,
+        @ViewBuilder content: @escaping (Item) -> C
+    ) -> some TabContent<TabValue> {
+        decorated { $0.popover(item: item, attachmentAnchor: attachmentAnchor, arrowEdge: arrowEdge, content: content) }
+    }
+
+    /// Actions under the row of the tab in a sidebar, when it is swiped (`SwiftUI.TabContent.swipeActions(edge:allowsFullSwipe:content:)`).
+    public func swipeActions<C: View>(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true,
+                                      @ViewBuilder content: () -> C) -> some TabContent<TabValue> {
+        let actions = content()
+        return decorated { $0.swipeActions(edge: edge, allowsFullSwipe: allowsFullSwipe) { actions } }
+    }
+
+    /// Whether what is dragged over the tab for a while chooses it (`SwiftUI.TabContent.springLoadingBehavior(_:)`).
+    public func springLoadingBehavior(_ behavior: SpringLoadingBehavior) -> some TabContent<TabValue> {
+        decorated { $0.springLoadingBehavior(behavior) }
+    }
+
+    public func accessibilityInputLabels(_ inputLabels: [Text], isEnabled: Bool = true) -> some TabContent<TabValue> {
+        decorated { $0.accessibilityInputLabels(isEnabled ? inputLabels : []) }
+    }
+
+    @_disfavoredOverload
+    public func accessibilityInputLabels<S: StringProtocol>(_ inputLabels: [S], isEnabled: Bool = true) -> some TabContent<TabValue> {
+        accessibilityInputLabels(inputLabels.map { Text($0) }, isEnabled: isEnabled)
+    }
+
+    public func accessibilityInputLabels(_ inputLabelKeys: [LocalizedStringKey], isEnabled: Bool = true) -> some TabContent<TabValue> {
+        accessibilityInputLabels(inputLabelKeys.map { Text($0) }, isEnabled: isEnabled)
+    }
+}
+
+extension TabSection where Header: View, Content: TabContent, Footer: View, SelectionValue == Content.TabValue {
+    /// Actions for the whole section, in the menu of its header (`SwiftUI.TabSection.sectionActions(content:)`).
+    public func sectionActions<C: View>(@ViewBuilder content: () -> C) -> some TabContent<SelectionValue> {
+        let actions = content()
+        return _ModifiedTab(base: self) { tab in
+            if tab.isHeader { tab.decorations.append { AnyView($0.contextMenu { actions }) } }
+        }
     }
 }
 

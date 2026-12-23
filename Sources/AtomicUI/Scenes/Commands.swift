@@ -1,4 +1,4 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
 import AtomicKit
 
 // MARK: - Commands Protocol
@@ -261,9 +261,34 @@ struct _CommandList {
         let content: AnyView
     }
 
+    /// Adds what `other` has, as if it were read here.
+    mutating func append(_ other: _CommandList) {
+        groups += other.groups
+        menus += other.menus
+        standard.formUnion(other.standard)
+    }
+
     var groups: [Group] = []
     var menus: [Menu] = []
+    /// The groups of commands that come made.
+    var standard: Set<_StandardCommands> = []
 }
+
+/// The commands that an app asks for by name.
+enum _StandardCommands { case sidebar, inspector, toolbar, textEditing, textFormatting, importFromDevices }
+
+private protocol _NamedCommands: _PrimitiveCommands { static var name: _StandardCommands { get } }
+
+extension _NamedCommands {
+    @MainActor func _resolve(into list: inout _CommandList) { list.standard.insert(Self.name) }
+}
+
+extension SidebarCommands: _NamedCommands { fileprivate static var name: _StandardCommands { .sidebar } }
+extension InspectorCommands: _NamedCommands { fileprivate static var name: _StandardCommands { .inspector } }
+extension ToolbarCommands: _NamedCommands { fileprivate static var name: _StandardCommands { .toolbar } }
+extension TextEditingCommands: _NamedCommands { fileprivate static var name: _StandardCommands { .textEditing } }
+extension TextFormattingCommands: _NamedCommands { fileprivate static var name: _StandardCommands { .textFormatting } }
+extension ImportFromDevicesCommands: _NamedCommands { fileprivate static var name: _StandardCommands { .importFromDevices } }
 
 /// Commands that add themselves to the list instead of being read through their body.
 protocol _PrimitiveCommands {
@@ -275,7 +300,7 @@ extension Commands {
         if let primitive = self as? any _PrimitiveCommands {
             primitive._resolve(into: &list)
         } else {
-            body._resolveCommands(into: &list)
+            _connected(self).body._resolveCommands(into: &list)
         }
     }
 }
@@ -324,7 +349,9 @@ extension Optional: _PrimitiveCommands where Wrapped: Commands {
 /// A scene with commands. On macOS they go into the menu bar; the other platforms have none yet.
 public struct _CommandsScene<Base: Scene, C: Commands>: Scene {
     let base: Base
-    let content: () -> C
+    /// Whether it takes away the commands that the scene has.
+    var removes = false
+    let content: (() -> C)?
 
     public var body: Never {
         fatalError("_CommandsScene is a primitive scene")
@@ -333,10 +360,9 @@ public struct _CommandsScene<Base: Scene, C: Commands>: Scene {
 
 #if os(macOS) || os(Windows)
 extension _CommandsScene: _SceneInternal {
-    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
         #if os(macOS)
-        let content = self.content
-        _MainMenu.shared.add { content()._resolveCommands(into: &$0) }
+        if let content { _MainMenu.shared.add { content()._resolveCommands(into: &$0) } }
         #endif
         return base._makeAndPresentNativeWindows()
     }
@@ -350,5 +376,15 @@ extension Scene {
     /// disabled buttons follow the state of the app.
     public func commands<C: Commands>(@CommandsBuilder content: @escaping () -> C) -> some Scene {
         _CommandsScene(base: self, content: content)
+    }
+
+    /// Takes away the commands of the scene, those every scene has included (`SwiftUI.Scene.commandsRemoved()`).
+    public func commandsRemoved() -> some Scene {
+        _CommandsScene<Self, EmptyCommands>(base: self, removes: true, content: nil)
+    }
+
+    /// Puts other commands in place of those of the scene (`SwiftUI.Scene.commandsReplaced(content:)`).
+    public func commandsReplaced<C: Commands>(@CommandsBuilder content: @escaping () -> C) -> some Scene {
+        _CommandsScene(base: self, removes: true, content: content)
     }
 }

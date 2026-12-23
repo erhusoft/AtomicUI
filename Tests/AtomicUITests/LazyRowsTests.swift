@@ -98,7 +98,7 @@ private struct Lists: View {
         }.map { $0.frame.y + $0.size.height / 2 - varied(row) / 2 }
     }
 
-    private func areaTop(_ screen: Screen<Lists>) -> Double {
+    private func areaTop(_ screen: Screen<Lists>) -> CGFloat {
         screen.hosting.presentedItems.first {
             if case .hitRegion(let region)? = $0.content { region.kind == .scroll } else { false }
         }?.frame.y ?? 0

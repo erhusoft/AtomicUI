@@ -1,5 +1,5 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 // MARK: - Gauge
 /// A view that shows a value within a range (`SwiftUI.Gauge`).
@@ -79,7 +79,10 @@ public struct Gauge<Label: View, CurrentValueLabel: View, BoundsLabel: View, Mar
             maximumValueLabel: hasBounds ? AnyView(maximumValueLabel) : nil,
             label: Label.self == EmptyView.self ? nil : AnyView(label)
         )
-        return AnyView(gaugeStyle.makeBody(configuration: configuration))
+        return AnyView((gaugeStyle.makeBody(configuration: configuration) as AnyView)._accessibility(.unknown, children: .combined) {
+            $0.number = value
+            $0.range = bounds
+        })
     }
 }
 
@@ -113,60 +116,6 @@ public extension GaugeStyleConfiguration {
     }
 }
 
-// MARK: - GestureState and GestureStateGesture
-/// A property wrapper type that updates a gesture's state as the gesture changes (`SwiftUI.GestureState`).
-@propertyWrapper
-public struct GestureState<Value>: DynamicProperty {
-    private var initialValue: Value
-    private var storage: Value
-
-    public init(initialValue: Value) {
-        self.initialValue = initialValue
-        self.storage = initialValue
-    }
-
-    public init(wrappedValue: Value) {
-        self.initialValue = wrappedValue
-        self.storage = wrappedValue
-    }
-
-    public var wrappedValue: Value {
-        get { storage }
-        set { storage = newValue }
-    }
-
-    public mutating func reset() {
-        storage = initialValue
-    }
-}
-
-public struct GestureStateGesture<G: Gesture, State>: Gesture {
-    public typealias Value = G.Value
-
-    public var gesture: G
-    public var state: GestureState<State>
-    public var bodyAction: (G.Value, inout State, Transaction) -> Void
-
-    public init(gesture: G, state: GestureState<State>, bodyAction: @escaping (G.Value, inout State, Transaction) -> Void) {
-        self.gesture = gesture
-        self.state = state
-        self.bodyAction = bodyAction
-    }
-
-    public var body: Never {
-        fatalError("GestureStateGesture cannot be evaluated directly")
-    }
-}
-
-public extension Gesture {
-    func updating<State>(
-        _ state: GestureState<State>,
-        body: @escaping (Self.Value, inout State, Transaction) -> Void
-    ) -> GestureStateGesture<Self, State> {
-        GestureStateGesture(gesture: self, state: state, bodyAction: body)
-    }
-}
-
 // MARK: - FocusedValue, FocusedBinding, FocusedObject
 // MARK: - FocusInteractions
 /// Options for configuring focus interactions (`SwiftUI.FocusInteractions`).
@@ -179,6 +128,8 @@ public struct FocusInteractions: OptionSet, Sendable, Hashable {
 
     public static let activate = FocusInteractions(rawValue: 1 << 0)
     public static let edit = FocusInteractions(rawValue: 1 << 1)
+    /// Those of a control that can be either (`SwiftUI.FocusInteractions.automatic`).
+    public static var automatic: FocusInteractions { [.activate, .edit] }
 }
 
 // MARK: - FetchRequest and FetchedResults

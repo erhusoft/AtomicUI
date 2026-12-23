@@ -50,8 +50,9 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
     /// The rows with others inside that are open, for those that keep it themselves.
     @State private var expanded: Set<AnyHashable> = []
     /// The widths given to the columns by dragging the edges of their headers.
-    @State private var widths: [Int: Double] = [:]
-    @State private var shown: [Int: Double] = [:]
+    @State private var widths: [Int: CGFloat] = [:]
+    /// How far the columns are scrolled across.
+    @State private var across: CGFloat = 0
     @State private var dragged: (column: Int, width: Double)?
 
     private struct SortColumn {
@@ -62,6 +63,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
     @Environment(\.tableStyle) private var style
     @Environment(\._scrollContentBackground) private var backgroundVisibility
     @Environment(\._listSettings) private var listSettings
+    @Environment(\._scrollerGutter) private var gutter
 
     private init(_ rows: Rows, _ columns: Columns, _ selection: _ListSelection?, _ sort: _TableSort?,
                  _ customization: Binding<TableColumnCustomization<Value>>?) {
@@ -272,7 +274,13 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
         return specs.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     }
 
-    public var body: AnyView {
+    @Environment(\._isInMenu) private var isInMenu
+
+    public var body: some View {
+        if !isInMenu { GeometryReader { table(in: $0.size) }._expanding() }
+    }
+
+    @MainActor private func table(in size: CGSize) -> AnyView {
         let specs = specs
         let palette = _ControlPalette(scheme)
         let dark = scheme == .dark
@@ -280,27 +288,57 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
         let stripeColor = _RowSelection.stripe(scheme)
         let isBordered = style is BorderedTableStyle
         // How far from the edges the rows are, and the radius of their corners.
-        let margin = isBordered ? 0.0 : 10, radius = isBordered ? 0.0 : 5
-        let rowsTop = isBordered ? 0.0 : 5
+        let margin = isBordered ? 0.0 : 10
+        // A table with a single column leaves more room above, as on the Mac.
+        let rowsTop = isBordered ? 0.0 : specs.count == 1 ? 10 : 5, rowsBottom = isBordered ? 0.0 : 10
+        let edge = isBordered ? 1.0 : 0
         let selection = listSettings.isSelectionDisabled ? nil : selection
         let all = rows._tableRows()
         func isChosen(_ entry: Entry) -> Bool { entry.row.value != nil && selection?.isSelected(entry.row.id) ?? false }
         let isOutline = all.contains { $0.children != nil }
         let listed = visible(sorted(all, by: specs), depth: 0)
-        let ids = selection == nil ? [] : listed.compactMap { $0.row.isSelectable ? $0.row.id : nil }
+        let selectable = selection == nil ? [] : listed.filter(\.row.isSelectable)
+        let ids = selectable.map(\.row.id)
+        // A row is found by the text of its first column that has some.
+        let title: (Int) -> String? = { index in
+            guard let value = selectable[index].row.value else { return nil }
+            return specs.lazy.compactMap { typeSelectText(of: $0.cell(value)) }.first
+        }
         let cursor = $cursor
         let alternates = listSettings.alternatesBackgrounds
             ?? (style as? BorderedTableStyle)?.alternatesRowBackgrounds
             ?? (style as? InsetTableStyle)?.alternatesRowBackgrounds ?? true
+        // The bars beside the rows take their room from the columns.
+        let visibleHeight = Double(size.height) - 2 * edge - (listSettings.hidesColumnHeaders ? 0 : 28)
+        let limits = specs.enumerated().map { index, spec in
+            TableColumnWidths.Limits(width: widths[index] ?? spec.width, min: spec.minWidth, max: spec.maxWidth,
+                                     isFixed: widths[index] != nil || spec.isFixed)
+        }
+        func columnWidths(besideBar: Bool) -> TableColumnWidths {
+            TableColumnWidths(limits, in: Double(size.width) - 2 * edge - (besideBar ? gutter : 0), margin: margin + 6)
+        }
+        // Until the rows are placed, each is taken to be of the usual height.
+        let height = rowsHeight > 0 ? rowsHeight : rowsTop + 24 * Double(listed.count) + rowsBottom
+        var hasBar = gutter > 0 && height > visibleHeight
+        if !hasBar, gutter > 0, columnWidths(besideBar: false).scrolls { hasBar = height > visibleHeight - gutter }
+        let columnWidths = columnWidths(besideBar: hasBar)
+        let scrolls = columnWidths.scrolls
+        // The rows are marked from side to side when there is more to see across.
+        let inset = scrolls ? 0 : margin, radius = isBordered || scrolls ? 0.0 : 5
         return AnyView(
             VStack(alignment: .leading, spacing: 0) {
                 if !listSettings.hidesColumnHeaders {
-                    header(specs, dark: dark)
+                    header(specs, columnWidths.columns, dark: dark)
                         .padding(.horizontal, margin)
+                        .padding(.trailing, hasBar && !scrolls ? gutter : 0)
+                        .frame(width: scrolls ? columnWidths.total : nil)
+                        .offset(x: scrolls ? -across : 0)
+                        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                        .clipped()
                         .overlay(alignment: .bottom) { Divider() }
                 }
                 ScrollViewReader { proxy in
-                    ScrollView {
+                    ScrollView(scrolls ? [.horizontal, .vertical] : .vertical) {
                         VirtualRows(rows: listed, viewport: viewport, id: { $0.id }, scrollID: { $0.row.id }) { entry, index in
                             if let heading = entry.row.header {
                                 HStack(spacing: 4) {
@@ -313,24 +351,27 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                                 .padding(.horizontal, margin + 6)
                                 .padding(.vertical, 5)
                                 .frame(maxWidth: .infinity, alignment: .leading)
+                                ._accessibilityRow()
                             } else if let value = entry.row.value {
                                 let id = entry.row.id
                                 let chosen = selection?.isSelected(id) ?? false
                                 let stripe = index % 2 == 1 && alternates ? stripeColor : Color.clear
-                                let content = HStack(spacing: 0) {
+                                let content = HStack(spacing: TableColumnWidths.spacing - 12) {
                                     ForEach(Array(specs.enumerated()), id: \.offset) { column, spec in
                                         if column == 0 && isOutline {
                                             cell(HStack(spacing: 4) {
                                                 _TableDisclosure(isExpanded: entry.row.children == nil ? nil : expansion(of: entry.row))
                                                 spec.cell(value)
                                             }
-                                            .padding(.leading, Double(entry.depth) * 16), spec, column)
+                                            .padding(.leading, Double(entry.depth) * 16), spec, columnWidths.columns[column])
                                         } else {
-                                            cell(spec.cell(value), spec, column)
+                                            cell(spec.cell(value), spec, columnWidths.columns[column])
                                         }
                                     }
                                 }
                                 .padding(.vertical, 4)
+                                ._rowHeight(minimum: 24)
+                                .padding(.horizontal, margin - inset)
                                 .modifier(_SelectedRow(isSelected: chosen, isFocused: isFocused))
                                 .background {
                                     let above = index > 0 && isChosen(listed[index - 1])
@@ -338,8 +379,11 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                                     _RowShape(radius: radius, top: !(chosen && above), bottom: !(chosen && below))
                                         .fill(chosen ? _RowSelection.fill(isFocused: isFocused, scheme, tint: tint) : stripe)
                                 }
-                                .padding(.horizontal, margin)
-                                ._onPress {
+                                .padding(.horizontal, inset)
+                                ._accessibilityRow(isSelected: chosen, level: entry.depth, select: selection.flatMap { selection in
+                                    entry.row.isSelectable ? { cursor.wrappedValue.click(id, in: ids, selection: selection) } : nil
+                                })
+                                ._onPress(isButton: false) {
                                     if let selection, entry.row.isSelectable {
                                         cursor.wrappedValue.click(id, in: ids, selection: selection)
                                     }
@@ -357,17 +401,22 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                             }
                         }
                         .padding(.top, rowsTop)
+                        .padding(.bottom, rowsBottom)
+                        .frame(width: scrolls ? columnWidths.total : nil, alignment: .leading)
                         .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { rowsHeight = $0 }
-                        ._rowSelectionKeys(selection, rows: ids, cursor: cursor, scroll: proxy) { isFocused = $0 }
+                        ._rowSelectionKeys(selection, rows: ids, cursor: cursor, scroll: proxy, title: title) { isFocused = $0 }
+                        ._accessibilityContainer(.list)
                     }
                     .background(alignment: .top) {
                         if alternates {
-                            _EmptyStripes(firstIndex: listed.count, height: 24, inset: margin, radius: radius)
+                            _EmptyStripes(firstIndex: listed.count, height: 24, inset: inset, radius: radius)
                                 .fill(stripeColor)
-                                .padding(.top, rowsHeight)
+                                .padding(.top, max(0, rowsHeight - rowsBottom))
                         }
                     }
+                    .defaultScrollAnchor(.topLeading, for: .alignment)
                     ._observeScrollViewport { next in
+                        if scrolls, across != next.contentOffset.x { across = next.contentOffset.x }
                         if shouldUpdateVirtualViewport(from: viewport, to: next) {
                             viewport = next
                         }
@@ -377,7 +426,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
             .padding(isBordered ? 1 : 0)
             .background(backgroundVisibility == .hidden ? .clear : background)
             .overlay {
-                if isBordered { Rectangle().stroke(dark ? Color(white: 0.36) : Color(white: 0.75), lineWidth: 1).padding(0.5) }
+                if isBordered { Rectangle().strokeBorder(dark ? Color(white: 0.36) : Color(white: 0.753), lineWidth: 1) }
             }
         )
     }
@@ -388,17 +437,13 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
         return Set(ids.filter(selection.isSelected))
     }
 
-    private func cell<V: View>(_ view: V, _ spec: Spec, _ index: Int) -> AnyView {
-        let alignment = Alignment(horizontal: spec.alignment.horizontal, vertical: .center)
-        if let width = widths[index] ?? spec.width {
-            return AnyView(view.frame(width: width, alignment: alignment).padding(.horizontal, 6))
-        }
-        return AnyView(view.frame(minWidth: spec.minWidth, maxWidth: spec.maxWidth ?? .infinity, alignment: alignment)
-            .padding(.horizontal, 6))
+    private func cell<V: View>(_ view: V, _ spec: Spec, _ width: Double) -> some View {
+        view.frame(width: width, alignment: Alignment(horizontal: spec.alignment.horizontal, vertical: .center))
+            .padding(.horizontal, 6)
     }
 
-    private func header(_ specs: [Spec], dark: Bool) -> some View {
-        HStack(spacing: 0) {
+    private func header(_ specs: [Spec], _ widths: [Double], dark: Bool) -> some View {
+        HStack(spacing: TableColumnWidths.spacing - 12) {
             ForEach(Array(specs.enumerated()), id: \.offset) { index, spec in
                 let ascending = isAscending(spec, index)
                 // The arrow of the column that gives the order is at its end.
@@ -423,14 +468,13 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                                 order = SortColumn(index: index, ascending: order?.index != index || order?.ascending == false)
                             }
                         } label: {
-                            cell(heading, spec, index).frame(height: 28)
+                            cell(heading, spec, widths[index]).frame(height: 28)
                         }
                         .buttonStyle(.plain)
                     } else {
-                        cell(heading, spec, index)
+                        cell(heading, spec, widths[index])
                     }
                 }
-                .onGeometryChange(for: Double.self) { Double($0.size.width) - 12 } action: { shown[index] = $0 }
                 .overlay(alignment: .leading) {
                     if index > 0 {
                         Color(white: dark ? 1 : 0, opacity: 0.10)
@@ -438,7 +482,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                             .frame(width: 7, height: 28)
                             .contentShape(Rectangle())
                             ._onPointerDrag(onStart: { point, _ in
-                                dragged = (index - 1, (shown[index - 1] ?? 0) - point.x)
+                                dragged = (index - 1, widths[index - 1] - Double(point.x))
                             }) { point, _ in
                                 if let dragged { resize(dragged.column, to: dragged.width + point.x, specs) }
                             }
@@ -446,14 +490,12 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                             .offset(x: -6)
                     }
                 }
-                .overlay(alignment: .trailing) {
-                    if index + 1 == specs.count {
-                        Color(white: dark ? 1 : 0, opacity: 0.10).frame(width: 1, height: 16)
-                    }
-                }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .trailing) { Color(white: dark ? 1 : 0, opacity: 0.10).frame(width: 1, height: 16) }
         .frame(height: 28)
+        ._accessibilityContainer(.group)
         .modifier(_TableHeaderMenu(columns: columns._tableColumns().compactMap { spec in
             spec.customizationID.map { ($0, spec.label, spec.defaultVisibility) }
         }, customization: customization))
@@ -463,7 +505,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
         guard specs.indices.contains(column) else { return }
         let spec = specs[column]
         // A column with a width of its own keeps it.
-        if spec.width != nil && spec.minWidth == nil && spec.maxWidth == nil { return }
+        if spec.isFixed { return }
         widths[column] = min(max(width.rounded(), spec.minWidth ?? 10), spec.maxWidth ?? .infinity)
     }
 
@@ -516,6 +558,7 @@ private struct _TableDisclosure: View {
                     .frame(width: 12, height: 14)
                     .contentShape(Rectangle())
                     ._onPress { isExpanded.wrappedValue.toggle() }
+                    ._accessibilityToggle(.disclosure, isOn: isExpanded.wrappedValue)
             } else {
                 Color.clear
             }

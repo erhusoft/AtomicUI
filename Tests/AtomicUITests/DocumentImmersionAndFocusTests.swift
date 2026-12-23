@@ -59,6 +59,6 @@ struct DocumentImmersionAndFocusTests {
         #expect(type(of: openDocAction) == OpenDocumentAction.self)
 
         let button = NewDocumentButton("Create File")
-        #expect(type(of: button.body) == AnyView.self)
+        #expect(type(of: button.body) == Button<Text>.self)
     }
 }

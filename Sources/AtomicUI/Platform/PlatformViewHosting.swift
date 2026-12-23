@@ -7,6 +7,29 @@ class _HostedPlatformView: PlatformViewHandle, @unchecked Sendable {
     /// What is shown, once it is made. `nil` when the representable makes something that is not an AppKit view.
     nonisolated(unsafe) fileprivate(set) var view: AppKit.NSView?
 
+    /// Whether the appearance of the view is the one of its color scheme, and not its own.
+    private nonisolated(unsafe) var hasAppearanceOfScheme = false
+
+    /// Gives the view the color scheme of the views around it, when it is not that of the window. One it was given by
+    /// the representable stays.
+    @MainActor private func inheritAppearance(_ wanted: AppKit.NSAppearance.Name) {
+        guard let view, hasAppearanceOfScheme || view.appearance == nil else { return }
+        // Before it is in a window, there is no telling what is around it.
+        let around = view.superview?.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua])
+        hasAppearanceOfScheme = around != wanted
+        let name = hasAppearanceOfScheme ? wanted : nil
+        if view.appearance?.name != name { view.appearance = name.flatMap(AppKit.NSAppearance.init(named:)) }
+    }
+
+    /// Gives a control the size and the state of the controls around it, which the representable may then change.
+    @MainActor fileprivate func inherit(_ environment: EnvironmentValues) {
+        inheritAppearance(environment.colorScheme == .dark ? .darkAqua : .aqua)
+        guard let control = view as? AppKit.NSControl else { return }
+        if control.isEnabled != environment.isEnabled { control.isEnabled = environment.isEnabled }
+        let size = environment.controlSize.appKit
+        if control.controlSize != size { control.controlSize = size }
+    }
+
     /// The size the representable asks for, if it says one.
     @MainActor func customSize(_ proposal: ProposedLayoutSize) -> LayoutSize? { nil }
 
@@ -22,11 +45,21 @@ class _HostedPlatformView: PlatformViewHandle, @unchecked Sendable {
         }
     }
 
+    /// Only controls say where their text is.
+    override func baselines(in size: LayoutSize) -> (first: Double, last: Double) {
+        MainActor.assumeIsolated {
+            guard let control = view as? AppKit.NSControl else { return (0, size.height) }
+            let frame = control.frame(forAlignmentRect: AppKit.NSRect(origin: .zero, size: size))
+            if control.frame.size != frame.size { control.setFrameSize(frame.size) }
+            return (control.firstBaselineOffsetFromTop, size.height - control.lastBaselineOffsetFromBottom)
+        }
+    }
+
     /// The length along one side, as SwiftUI chooses it [O, measured with views of each kind and priority].
     @MainActor private static func side(
-        _ view: AppKit.NSView, _ axis: AppKit.NSLayoutConstraint.Orientation, _ proposed: Double?,
-        intrinsic: Double, fitting: Double
-    ) -> Double {
+        _ view: AppKit.NSView, _ axis: AppKit.NSLayoutConstraint.Orientation, _ proposed: CGFloat?,
+        intrinsic: CGFloat, fitting: CGFloat
+    ) -> CGFloat {
         guard intrinsic != AppKit.NSView.noIntrinsicMetric else {
             // The view's own constraints decide. With none, it takes what it is offered.
             return fitting > 0 ? fitting : proposed ?? 0
@@ -36,6 +69,18 @@ class _HostedPlatformView: PlatformViewHandle, @unchecked Sendable {
             return view.contentCompressionResistancePriority(for: axis).rawValue > 740 ? intrinsic : proposed
         }
         return view.contentHuggingPriority(for: axis).rawValue > 260 ? intrinsic : proposed
+    }
+}
+
+extension AtomicCore.ControlSize {
+    /// The size of AppKit's controls that stands for this one.
+    var appKit: AppKit.NSControl.ControlSize {
+        switch self {
+        case .mini: .mini
+        case .small: .small
+        case .regular: .regular
+        case .large, .extraLarge: .large
+        }
     }
 }
 
@@ -71,6 +116,7 @@ final class _HostedViewRepresentable<Representable: NSViewRepresentable>: _Hoste
         MainActor.assumeIsolated {
             representable = value
             context.environment = environment
+            inherit(environment)
             value.updateNSView(made, context: context)
         }
     }
@@ -109,6 +155,7 @@ final class _HostedViewControllerRepresentable<Representable: NSViewControllerRe
         MainActor.assumeIsolated {
             representable = value
             context.environment = environment
+            inherit(environment)
             value.updateNSViewController(made, context: context)
         }
     }
@@ -167,8 +214,15 @@ extension AppKit.NSView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func place(_ view: AppKit.NSView, _ placement: PlatformViewPlacement) {
-        let shown = AppKit.NSRect(placement.frame)
+    /// Shows `view` where `placement` says, which is where its alignment rectangle goes: a control draws its shadow
+    /// and its focus ring around it.
+    func place(_ view: AppKit.NSView, _ placement: PlatformViewPlacement, scale: CGFloat) {
+        var shown = AppKit.NSRect(placement.frame)
+        if placement.frame.size == placement.size {
+            // Views are on whole pixels, or what they draw would blur.
+            shown.origin.x = (shown.origin.x * scale + 0.5).rounded(.down) / scale
+            shown.origin.y = (shown.origin.y * scale + 0.5).rounded(.down) / scale
+        }
         let area = placement.clip.map { AppKit.NSRect($0) } ?? shown
         if frame != area { frame = area }
         if clipsToBounds != (placement.clip != nil) { clipsToBounds = placement.clip != nil }
@@ -187,7 +241,8 @@ extension AppKit.NSView {
             view.translatesAutoresizingMaskIntoConstraints = true
             holder.addSubview(view)
         }
-        if view.frame != holder.bounds { view.frame = holder.bounds }
+        let frame = view.frame(forAlignmentRect: holder.bounds)
+        if view.frame != frame { view.frame = frame }
     }
 }
 
@@ -230,7 +285,7 @@ extension AppKit.NSView {
             let key = ObjectIdentifier(placement.handle)
             if kept[key] == nil, let view = (placement.handle as? _HostedPlatformView)?.view {
                 let container = containers[key] ?? PlatformViewContainer()
-                container.place(view, placement)
+                container.place(view, placement, scale: host.window?.backingScaleFactor ?? 1)
                 kept[key] = container
                 order.append(container)
             }
@@ -256,9 +311,10 @@ extension AppKit.NSView {
         return parts[0].items
     }
 
-    /// What assistive technologies find inside the AppKit views.
-    var accessibilityChildren: [Any] {
-        containers.values.filter { !$0.isHidden }.flatMap { NSAccessibility.unignoredChildren(from: [$0]) }
+    /// What assistive technologies find inside the AppKit view of `handle`.
+    func accessibilityChildren(of handle: PlatformViewHandle) -> [Any] {
+        guard let container = containers[ObjectIdentifier(handle)], !container.isHidden else { return [] }
+        return NSAccessibility.unignoredChildren(from: [container])
     }
 }
 #endif

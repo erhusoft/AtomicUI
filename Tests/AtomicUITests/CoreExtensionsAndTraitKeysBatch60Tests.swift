@@ -7,19 +7,6 @@ import Foundation
 @MainActor
 struct CoreExtensionsAndTraitKeysBatch60Tests {
 
-    @Test("Test Accessibility Rotor Content Extensions")
-    func testAccessibilityRotorContentExtensions() {
-        let optionalContent = AccessibilityOptionalRotorContent(entry: AccessibilityRotorEntry(Text("Optional"), id: "opt1"))
-        #expect(optionalContent.entry?.id == "opt1")
-
-        let tupleContent = AccessibilityTupleRotorContent(
-            first: AccessibilityRotorEntry(Text("First"), id: "tup1"),
-            second: AccessibilityRotorEntry(Text("Second"), id: "tup2")
-        )
-        #expect(tupleContent.first.id == "tup1")
-        #expect(tupleContent.second.id == "tup2")
-    }
-
     @Test("Test Actions and Layout Provider Extensions")
     func testActionsAndLayoutProvider() {
         let actions = Actions()

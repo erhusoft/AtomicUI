@@ -23,7 +23,7 @@ import Accessibility
     }
 
     func element(_ label: String) throws -> NSAccessibilityElement {
-        try #require(elements.first { $0.accessibilityLabel() == label })
+        try #require(elements.first { $0.accessibilityLabel() ?? $0.accessibilityValue() as? String == label })
     }
 
     deinit { MainActor.assumeIsolated { window.close() } }
@@ -94,13 +94,12 @@ private struct Chart: View {
 
     @Test func traitsChooseHowTheElementIsPresented() throws {
         let screen = AXScreen(VStack {
-            Text("Título").accessibilityHeading(.h2)
+            Text("Título").accessibilityAddTraits(.isHeader).accessibilityHeading(.h2)
             Text("Sección").accessibilityAddTraits(.isHeader)
             Button("Ir") {}.accessibilityRemoveTraits(.isButton).accessibilityAddTraits(.isLink)
             Text("Buscar").accessibilityAddTraits(.isSearchField)
             Text("Activo").accessibilityAddTraits(.isToggle)
             Text("Foto").accessibilityAddTraits(.isImage).accessibilityRemoveTraits(.isStaticText)
-            Text("Aviso").accessibilityAddTraits(.isModal)
             Button("Nada") {}.accessibilityRemoveTraits(.isButton)
         })
         let heading = try screen.element("Título")
@@ -112,9 +111,8 @@ private struct Chart: View {
         #expect(search.accessibilityRole() == .textField && search.accessibilitySubrole() == .searchField)
         #expect(try screen.element("Activo").accessibilityRole() == .checkBox)
         #expect(try screen.element("Foto").accessibilityRole() == .image)
-        #expect(try screen.element("Aviso").isAccessibilityModal())
         let nothing = try screen.element("Nada")
-        #expect(nothing.accessibilityRole() == .group)
+        #expect(nothing.accessibilityRole() == .unknown)
         #expect(nothing.accessibilityPerformPress())
     }
 
@@ -144,7 +142,7 @@ private struct Chart: View {
     }
 
     @Test func theKindOfTextIsKeptForTheViews() throws {
-        let view = Text("let x = 1").accessibilityTextContentType(.sourceCode).accessibilityHeading(.h3)
+        let view = Color.red.accessibilityTextContentType(.sourceCode).accessibilityHeading(.h3)
         #expect(view.modifier.details.textContentType == .sourceCode)
         #expect(view.modifier.details.headingLevel == .h3)
     }

@@ -92,9 +92,9 @@ struct DocumentProtocolsTests {
         let box = Box(id: "doc-1")
         #expect(box.id == "doc-1")
 
-        let genericConfig = DocumentConfiguration(document: "DocData", fileURL: URL(fileURLWithPath: "/tmp/doc.txt"))
-        #expect(genericConfig.document == "DocData")
-        #expect(genericConfig.fileURL != nil)
+        let configuration = DocumentConfiguration(isEditable: true, fileURL: URL(fileURLWithPath: "/tmp/doc.txt"))
+        #expect(configuration.isEditable)
+        #expect(configuration.fileURL != nil)
 
         let launchActions = DefaultDocumentGroupLaunchActions()
         #expect(type(of: launchActions) == DefaultDocumentGroupLaunchActions.self)

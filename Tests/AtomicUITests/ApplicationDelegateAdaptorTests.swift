@@ -20,7 +20,8 @@ struct ApplicationDelegateAdaptorTests {
         defer { AppKit.NSApplication.shared.delegate = previous }
         let app = DelegatedApp()
         _installApplicationDelegate(of: app)
-        #expect(AppKit.NSApplication.shared.delegate === app.delegate)
+        // SwiftUI has one of its own too, that hands over to the one of the app.
+        #expect((AppKit.NSApplication.shared.delegate as? _AppDelegate)?.next === app.delegate)
     }
 }
 #endif

@@ -12,6 +12,7 @@ public struct DragGesture: _GestureRecognitionProviding {
 
         private var graphicsLocation: AtomicGraphics.CGPoint
         private var graphicsStartLocation: AtomicGraphics.CGPoint
+        private var graphicsVelocity = LayoutSize.zero
 
         /// The location of the current drag event.
         public var location: AtomicGraphics.CGPoint.PlatformValue {
@@ -32,12 +33,23 @@ public struct DragGesture: _GestureRecognitionProviding {
 
         /// A predicted end location for the drag gesture in points.
         public var predictedEndLocation: AtomicGraphics.CGPoint.PlatformValue {
-            location
+            predictedEnd.platformValue
         }
 
         /// A predicted end translation for the drag gesture in points.
         public var predictedEndTranslation: AtomicGraphics.CGSize.PlatformValue {
-            translation
+            predictedEnd.translation(from: graphicsStartLocation).platformValue
+        }
+
+        /// How much the pointer moves in a second.
+        public var velocity: AtomicGraphics.CGSize.PlatformValue {
+            AtomicGraphics.CGSize(width: graphicsVelocity.width, height: graphicsVelocity.height).platformValue
+        }
+
+        /// Where it would be in a quarter of a second.
+        private var predictedEnd: AtomicGraphics.CGPoint {
+            AtomicGraphics.CGPoint(x: graphicsLocation.x + graphicsVelocity.width / 4,
+                                   y: graphicsLocation.y + graphicsVelocity.height / 4)
         }
 
         public init(
@@ -53,9 +65,11 @@ public struct DragGesture: _GestureRecognitionProviding {
         public init(
             time: Date = Date(),
             location: LayoutPoint,
-            startLocation: LayoutPoint
+            startLocation: LayoutPoint,
+            velocity: LayoutSize = .zero
         ) {
             self.time = time
+            graphicsVelocity = velocity
             graphicsLocation = location.graphicsPoint
             graphicsStartLocation = startLocation.graphicsPoint
         }
@@ -79,7 +93,7 @@ public struct DragGesture: _GestureRecognitionProviding {
 
     public var _gestureRecognition: _GestureRecognition<Value>? {
         .drag(minimumDistance: minimumDistance, coordinateSpace: coordinateSpace) { sample in
-            Value(time: sample.date, location: sample.location, startLocation: sample.startLocation)
+            Value(time: sample.date, location: sample.location, startLocation: sample.startLocation, velocity: sample.velocity)
         }
     }
 }

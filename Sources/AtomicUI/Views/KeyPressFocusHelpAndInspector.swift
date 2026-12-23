@@ -169,9 +169,9 @@ extension View {
 
 /// The width the content of an inspector asks for.
 private struct InspectorWidthKey: PreferenceKey {
-    static let defaultValue: Double? = nil
+    static let defaultValue: CGFloat? = nil
 
-    static func reduce(value: inout Double?, nextValue: () -> Double?) {
+    static func reduce(value: inout CGFloat?, nextValue: () -> CGFloat?) {
         value = nextValue() ?? value
     }
 }
@@ -181,9 +181,18 @@ private struct InspectorView<Main: View, Inspector: View>: View {
     @Binding var isPresented: Bool
     let main: Main
     let inspector: Inspector
-    @State private var width: Double?
+    @State private var width: CGFloat?
+    @Environment(\._windowReference) private var windowReference
 
     var body: some View {
+        #if os(macOS)
+        let isPresented = $isPresented
+        windowReference?.inspector = _WindowPane(isShown: isPresented.wrappedValue) { isPresented.wrappedValue.toggle() }
+        #endif
+        return columns
+    }
+
+    private var columns: some View {
         HStack(spacing: 0) {
             main.frame(maxWidth: .infinity, maxHeight: .infinity)
             if isPresented {
@@ -214,7 +223,7 @@ extension View {
 
     /// Sets the width of the inspector column this view is the content of; the column takes `ideal`
     /// (`SwiftUI.View.inspectorColumnWidth(min:ideal:max:)`).
-    nonisolated public func inspectorColumnWidth(min: Double? = nil, ideal: Double, max: Double? = nil) -> some View {
+    nonisolated public func inspectorColumnWidth(min: CGFloat? = nil, ideal: Double, max: CGFloat? = nil) -> some View {
         inspectorColumnWidth(Swift.min(Swift.max(ideal, min ?? ideal), max ?? ideal))
     }
 }

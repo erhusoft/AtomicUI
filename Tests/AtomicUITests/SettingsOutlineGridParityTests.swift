@@ -13,7 +13,7 @@ import Testing
 
     @Test func settingsLinkShowsGearSymbolAndLabel() {
         let screen = Screen(SettingsLink())
-        #expect(screen.strings.contains("Settings..."))
+        #expect(screen.strings.contains("Settings\u{2026}"))
         #expect(screen.hosting.presentedItems.contains {
             if case let .symbol(name, _, _, _, _, _, _)? = $0.content { return name == "gear" }
             return false

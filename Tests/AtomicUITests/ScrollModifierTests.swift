@@ -45,19 +45,32 @@ private func capsules<V: View>(_ screen: Screen<V>) -> Int {
         #expect(capsules(Screen(view)) == 1)
     }
 
-    @Test func macOSIndicatorsUseTheSameThicknessOnBothAxes() throws {
+    /// The knobs of a scroll view of both axes whose bars take `gutter` points.
+    private func knobs(gutter: Double) throws -> (vertical: DisplayListItem, horizontal: DisplayListItem) {
         let screen = Screen(ScrollView([.horizontal, .vertical]) {
             Color.clear.frame(width: 400, height: 600)
-        }, width: 200, height: 120)
+        }.environment(\._scrollerGutter, gutter), width: 200, height: 120)
         let thumbs = screen.hosting.presentedItems.filter {
             if case .capsule? = $0.content { return true }
             return false
         }
         #expect(thumbs.count == 2)
-        let vertical = try #require(thumbs.first { $0.size.width < $0.size.height })
-        let horizontal = try #require(thumbs.first { $0.size.height < $0.size.width })
+        return (try #require(thumbs.first { $0.size.width < $0.size.height }), try #require(thumbs.first { $0.size.height < $0.size.width }))
+    }
+
+    @Test func macOSIndicatorsUseTheSameThicknessOnBothAxes() throws {
+        let (vertical, horizontal) = try knobs(gutter: 0)
         #expect(vertical.size.width == 8 && vertical.frame.x == 190)
         #expect(horizontal.size.height == 8 && horizontal.frame.y == 110)
+    }
+
+    @Test func barsWithAStripOfTheirOwnHaveTheKnobInTheMiddle() throws {
+        let (vertical, horizontal) = try knobs(gutter: 15)
+        #expect(vertical.size.width == 8 && vertical.frame.x == 189)
+        #expect(horizontal.size.height == 8 && horizontal.frame.y == 109)
+        // Each strip ends where the other begins.
+        #expect(vertical.frame.y == 3 && vertical.size.height == 18)
+        #expect(horizontal.frame.x == 3 && horizontal.size.width == 81)
     }
 
     @Test func draggingTheScrollbarScrollsTheContent() throws {

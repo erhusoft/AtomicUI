@@ -17,10 +17,22 @@ public struct DismissSearchAction: Sendable {
 }
 
 /// The behavior when dismissing presentation interfaces (`SwiftUI.DismissBehavior`).
-public enum DismissBehavior: Sendable, Equatable, Hashable {
-    case automatic
-    case interactive
-    case disabled
+public struct DismissBehavior: Sendable, Equatable, Hashable {
+    private let isDestructive: Bool
+    /// As when the user closes it: what it presents or has not saved can keep it open.
+    public static let interactive = DismissBehavior(isDestructive: false)
+    /// Whatever it presents or has not saved.
+    public static let destructive = DismissBehavior(isDestructive: true)
+}
+
+private struct DismissBehaviorKey: TransactionKey { static let defaultValue = DismissBehavior.interactive }
+
+extension Transaction {
+    /// How windows are closed in this transaction (`SwiftUI.Transaction.dismissBehavior`).
+    public var dismissBehavior: DismissBehavior {
+        get { self[DismissBehaviorKey.self] }
+        set { self[DismissBehaviorKey.self] = newValue }
+    }
 }
 
 /// The dismiss behavior for actions in a menu (`SwiftUI.MenuActionDismissBehavior`).
@@ -85,11 +97,6 @@ public struct EditButton: View {
 }
 
 // MARK: - DisplayProxy & DocumentGroupLaunchScene
-
-/// Proxy representing display attributes (`SwiftUI.DisplayProxy`).
-public struct DisplayProxy: Sendable {
-    public init() {}
-}
 
 /// A scene that presents a launch interface for a document group (`SwiftUI.DocumentGroupLaunchScene`).
 public struct DocumentGroupLaunchScene: Scene {

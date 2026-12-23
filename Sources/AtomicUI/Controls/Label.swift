@@ -1,9 +1,11 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 /// A standard label for user interface items, consisting of an icon with a title (`SwiftUI.Label`).
 public struct Label<Title: View, Icon: View>: View {
     @Environment(\.labelStyle) private var style
     @Environment(\._isInToolbar) private var isInToolbar
+    @Environment(\._isInMenu) private var isInMenu
+    @Environment(\._listLabel) private var listLook
 
     let title: Title
     let icon: Icon
@@ -46,6 +48,14 @@ public struct Label<Title: View, Icon: View>: View {
         var configuration = LabelStyleConfiguration(title: AnyView(title), icon: AnyView(icon))
         let style: any LabelStyle = styleInUse == type(of: style) ? DefaultLabelStyle() : style
         configuration.styleInUse = type(of: style)
+        // Without an icon the title is where the icon would be.
+        configuration.listLook = Icon.self == EmptyView.self ? nil : listLook
+        // An item of a menu shows its title only, unless a style says otherwise.
+        if isInMenu {
+            let shown = style is DefaultLabelStyle ? AnyView(TitleOnlyLabelStyle().makeBody(configuration: configuration))
+                : AnyView(style.makeBody(configuration: configuration))
+            return AnyView(shown._menuText())
+        }
         if isInToolbar, style is DefaultLabelStyle {
             return AnyView(IconOnlyLabelStyle().makeBody(configuration: configuration))
         }

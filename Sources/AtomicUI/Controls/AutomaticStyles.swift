@@ -1,4 +1,4 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 // MARK: - ControlGroupStyle
 
@@ -90,8 +90,9 @@ public struct DisclosureGroupStyleConfiguration {
         }
     }
 
-    /// A Boolean value that indicates whether the disclosure group is expanded.
-    public let isExpanded: Bool
+    /// Whether the content shows (`SwiftUI.DisclosureGroupStyleConfiguration.isExpanded`). A style changes it to open
+    /// or close the group.
+    @Binding public var isExpanded: Bool
 
     /// A view that represents the content of the disclosure group.
     public let content: Content
@@ -99,8 +100,8 @@ public struct DisclosureGroupStyleConfiguration {
     /// A view that represents the label of the disclosure group.
     public let label: Label
 
-    public init(isExpanded: Bool, content: Content, label: Label) {
-        self.isExpanded = isExpanded
+    init(isExpanded: Binding<Bool>, content: Content, label: Label) {
+        _isExpanded = isExpanded
         self.content = content
         self.label = label
     }
@@ -120,22 +121,73 @@ public protocol DisclosureGroupStyle: Sendable {
 public struct AutomaticDisclosureGroupStyle: DisclosureGroupStyle {
     public init() {}
 
-    public func makeBody(configuration: DisclosureGroupStyleConfiguration) -> AnyView {
-        if configuration.isExpanded {
-            return AnyView(
-                VStack(alignment: .leading, spacing: 4) {
-                    configuration.label
-                    configuration.content
-                        .padding(.leading, 12)
-                }
-            )
-        } else {
-            return AnyView(
-                VStack(alignment: .leading, spacing: 4) {
-                    configuration.label
-                }
-            )
+    public func makeBody(configuration: DisclosureGroupStyleConfiguration) -> some View {
+        _StandardDisclosure(configuration: configuration)
+    }
+}
+
+/// The arrow AppKit draws in its disclosure triangles, of one size for every control size, in a box of ten points.
+private struct _DisclosureArrow: Shape {
+    let isDown: Bool
+    let isMini: Bool
+
+    func path(in rect: LayoutRect) -> Path {
+        let reach = 3.33, depth = 1.72
+        let center = LayoutPoint(x: rect.minX + (isDown ? 3.67 : 4.54), y: rect.minY + (isDown ? isMini ? 5.24 : 6.24 : 5.32))
+        func point(_ along: Double, _ across: Double) -> LayoutPoint {
+            isDown ? LayoutPoint(x: center.x + along, y: center.y + across)
+                : LayoutPoint(x: center.x + across, y: center.y + along)
         }
+        var path = Path()
+        path.move(to: point(-reach, -depth))
+        path.addLine(to: point(0, depth))
+        path.addLine(to: point(reach, -depth))
+        return path
+    }
+}
+
+/// A row with a triangle and the label, which opens what is under it.
+private struct _StandardDisclosure: View {
+    let configuration: DisclosureGroupStyleConfiguration
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.controlSize) private var controlSize
+
+    var body: some View {
+        let isExpanded = configuration.$isExpanded
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                isExpanded.wrappedValue.toggle()
+            } label: {
+                HStack(spacing: 0) {
+                    Color.clear
+                        .frame(width: controlSize == .mini ? 7 : 10, height: 10)
+                        .contentShape(Rectangle())
+                    configuration.label
+                        .padding(.leading, 1.5)
+                    Spacer(minLength: 0)
+                }
+                .padding(.trailing, 3.5)
+                .padding(.vertical, 4)
+            }
+            .buttonStyle(.plain)
+            .overlay(alignment: .leading) {
+                // The arrow keeps its ink in a disabled group.
+                _DisclosureArrow(isDown: isExpanded.wrappedValue, isMini: controlSize == .mini)
+                    .stroke(colorScheme == .dark ? Color.white : Color(white: 0, opacity: 0.25),
+                            style: StrokeStyle(lineWidth: 1.45, lineCap: .round, lineJoin: .round))
+                    .frame(width: 10, height: 10)
+                    .allowsHitTesting(false)
+            }
+            ._controlHoverHighlight()
+            ._accessibilityToggle(.disclosure, isOn: isExpanded.wrappedValue)
+            if isExpanded.wrappedValue {
+                VStack {
+                    configuration.content
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+        ._standardSpacing()
     }
 }
 
@@ -165,15 +217,31 @@ extension View {
 // MARK: - AutomaticFormStyle
 
 /// The default form style based on the current context (`SwiftUI.AutomaticFormStyle`).
-public struct AutomaticFormStyle: Sendable, Equatable {
+public struct AutomaticFormStyle: FormStyle, Equatable {
     public init() {}
+
+    public func makeBody(configuration: FormStyleConfiguration) -> AnyView {
+        ColumnsFormStyle().makeBody(configuration: configuration)
+    }
+}
+
+extension FormStyle where Self == AutomaticFormStyle {
+    /// The style of the system: two columns (`SwiftUI.FormStyle.automatic`).
+    public static var automatic: AutomaticFormStyle { AutomaticFormStyle() }
 }
 
 // MARK: - AutomaticLabeledContentStyle
 
 /// The default labeled content style based on the current context (`SwiftUI.AutomaticLabeledContentStyle`).
-public struct AutomaticLabeledContentStyle: Sendable, Equatable {
+public struct AutomaticLabeledContentStyle: LabeledContentStyle, Equatable {
     public init() {}
+
+    public func makeBody(configuration: LabeledContentStyleConfiguration) -> some View { LabeledContent(configuration) }
+}
+
+extension LabeledContentStyle where Self == AutomaticLabeledContentStyle {
+    /// The style of where the content is (`SwiftUI.LabeledContentStyle.automatic`).
+    public static var automatic: AutomaticLabeledContentStyle { AutomaticLabeledContentStyle() }
 }
 
 // MARK: - AutomaticNavigationSplitViewStyle
@@ -200,8 +268,14 @@ public struct AutomaticPresentationSizing: Sendable, Equatable {
 // MARK: - AutomaticTableStyle
 
 /// The default table style based on the current context (`SwiftUI.AutomaticTableStyle`).
-public struct AutomaticTableStyle: Sendable, Equatable {
+public struct AutomaticTableStyle: TableStyle, Equatable {
     public init() {}
+
+    public func makeBody(configuration: TableStyleConfiguration) -> AnyView { AnyView(EmptyView()) }
+}
+
+extension TableStyle where Self == AutomaticTableStyle {
+    public static var automatic: AutomaticTableStyle { AutomaticTableStyle() }
 }
 
 // MARK: - AutomaticTextEditorStyle

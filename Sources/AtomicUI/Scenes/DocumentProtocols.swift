@@ -44,9 +44,11 @@ public struct FileDocumentReadConfiguration: @unchecked Sendable {
 
 /// Configuration passed when writing a file document (`SwiftUI.FileDocumentWriteConfiguration`).
 public struct FileDocumentWriteConfiguration: @unchecked Sendable {
+    public let contentType: UTType
     public let existingFile: FileWrapper?
 
-    public init(existingFile: FileWrapper? = nil) {
+    public init(contentType: UTType = .data, existingFile: FileWrapper? = nil) {
+        self.contentType = contentType
         self.existingFile = existingFile
     }
 }
@@ -97,38 +99,43 @@ public extension ReferenceFileDocument {
 // MARK: - FileDocumentConfiguration & ReferenceFileDocumentConfiguration
 
 /// The configuration of a file document instance (`SwiftUI.FileDocumentConfiguration`).
-public struct FileDocumentConfiguration<Document: FileDocument>: Sendable where Document: Sendable {
-    public var document: Document
+public struct FileDocumentConfiguration<Document: FileDocument> {
+    /// The document, that `$document` changes.
+    @Binding public var document: Document
     public var fileURL: URL?
+    public var isEditable: Bool
 
     public init(document: Document, fileURL: URL? = nil) {
-        self.document = document
+        self.init(document: .constant(document), fileURL: fileURL, isEditable: false)
+    }
+
+    init(document: Binding<Document>, fileURL: URL?, isEditable: Bool) {
+        _document = document
         self.fileURL = fileURL
+        self.isEditable = isEditable
     }
 }
 
 /// The configuration of a reference file document instance (`SwiftUI.ReferenceFileDocumentConfiguration`).
-public struct ReferenceFileDocumentConfiguration<Document: ReferenceFileDocument>: Sendable {
-    public var document: Document
+public struct ReferenceFileDocumentConfiguration<Document: ReferenceFileDocument> {
+    /// The document, whose properties `$document` binds.
+    @ObservedObject public var document: Document
     public var fileURL: URL?
+    public var isEditable: Bool
 
-    public init(document: Document, fileURL: URL? = nil) {
-        self.document = document
+    public init(document: Document, fileURL: URL? = nil, isEditable: Bool = true) {
+        _document = ObservedObject(wrappedValue: document)
         self.fileURL = fileURL
+        self.isEditable = isEditable
     }
 }
 
-// MARK: - Generic DocumentConfiguration
+// MARK: - DocumentConfiguration
 
-/// The configuration of a generic document instance (`SwiftUI.DocumentConfiguration`).
-public struct DocumentConfiguration<Document>: @unchecked Sendable {
-    public var document: Document
-    public var fileURL: URL?
-
-    public init(document: Document, fileURL: URL? = nil) {
-        self.document = document
-        self.fileURL = fileURL
-    }
+/// The document of a window (`SwiftUI.DocumentConfiguration`).
+public struct DocumentConfiguration {
+    public let isEditable: Bool
+    public let fileURL: URL?
 }
 
 // MARK: - DefaultDocumentGroupLaunchActions

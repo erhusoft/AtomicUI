@@ -12,6 +12,8 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
     /// The type of the values its windows are for, and how to make the content for one.
     var valueType: Any.Type?
     var makeContent: ((Any?) -> Content)?
+    /// Keeps a value for the content, which can change it.
+    var makeBox: ((Any?) -> Any)?
 
     public init(id: String? = nil, @ViewBuilder content: () -> Content) {
         self.id = id
@@ -25,6 +27,11 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         self.content = content()
     }
 
+    public init(_ titleKey: LocalizedStringKey, id: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(Text(titleKey), id: id, content: content)
+    }
+
+    @_disfavoredOverload
     public init<S: StringProtocol>(_ title: S, id: String? = nil, @ViewBuilder content: () -> Content) {
         self.id = id
         self.title = Text(title)
@@ -37,17 +44,22 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
 
     #if os(macOS) || os(Windows)
     /// Instantiates a native window hosting this content scene. Linux hosting is pending.
-    @MainActor
+    @MainActor @preconcurrency
     public func makeNativeWindow() -> NSWindow { makeNativeWindow(for: nil, environment: { _ in }) }
 
     @MainActor
     func makeNativeWindow(for value: Any?, environment: @escaping _SceneEnvironment) -> NSWindow {
+        Self.makeNativeWindow(title: title, showing: _SceneContent(content: makeContent?(value) ?? content, environment: environment))
+    }
+
+    /// A window with the title of a scene that shows `root`.
+    @MainActor
+    static func makeNativeWindow<Root: View>(title: Text?, showing root: Root) -> NSWindow {
         let titleString = title?.plainString ?? ""
         let hostingView = NSHostingView(
-            rootView: _SceneContent(content: makeContent?(value) ?? content, environment: environment)
+            inScene: root
                 .environment(\._sceneStorage, _SceneStorageValues())
                 .environment(\._isSceneRoot, true)
-                .environment(\._sceneWindowTitle, titleString)
         )
         let contentRect = AtomicGraphics.CGRect(x: 100, y: 100, width: 1050, height: 650)
         #if os(macOS)
@@ -77,7 +89,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         return window
     }
 
-    @MainActor
+    @MainActor @preconcurrency
     public func _makeAndPresentNativeWindows() -> [NSWindow] {
         let window = makeNativeWindow()
         window.makeKeyAndOrderFront(nil)
@@ -89,69 +101,79 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
 extension WindowGroup {
     /// Windows that each present a value, given as a binding (`SwiftUI.WindowGroup.init(_:id:for:content:)`).
     private init<D: Codable & Hashable, C: View>(_ title: Text?, id: String?, for type: D.Type,
+                                                 defaultValue: (() -> D)? = nil,
                                                  content: @escaping (Binding<D?>) -> C)
-    where Content == _WindowValueScene<D, C> {
+    where Content == PresentedWindowContent<D, C> {
         self.id = id
         self.title = title
-        let make = { (value: Any?) in _WindowValueScene(value: _WindowValue(value as? D), content: content) }
+        let box = { (value: Any?) in _WindowValue(value as? D ?? defaultValue?()) }
+        let make = { (value: Any?) in
+            PresentedWindowContent(value: value as? _WindowValue<D?> ?? box(value), content: content)
+        }
         self.content = make(nil)
         valueType = type
+        makeBox = box
         makeContent = make
     }
 
     public init<D: Codable & Hashable, C: View>(id: String? = nil, for type: D.Type,
                                                 @ViewBuilder content: @escaping (Binding<D?>) -> C)
-    where Content == _WindowValueScene<D, C> { self.init(nil, id: id, for: type, content: content) }
+    where Content == PresentedWindowContent<D, C> { self.init(nil, id: id, for: type, content: content) }
 
     public init<D: Codable & Hashable, C: View>(_ title: Text, id: String? = nil, for type: D.Type,
                                                 @ViewBuilder content: @escaping (Binding<D?>) -> C)
-    where Content == _WindowValueScene<D, C> { self.init(Optional(title), id: id, for: type, content: content) }
-
-    public init<S: StringProtocol, D: Codable & Hashable, C: View>(
-        _ title: S, id: String? = nil, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> C
-    ) where Content == _WindowValueScene<D, C> { self.init(Text(title), id: id, for: type, content: content) }
+    where Content == PresentedWindowContent<D, C> { self.init(Optional(title), id: id, for: type, content: content) }
 
     public init<D: Codable & Hashable, C: View>(
-        id: String? = nil, for type: D.Type, @ViewBuilder content: @escaping (Binding<D>) -> C,
+        _ titleKey: LocalizedStringKey, id: String? = nil, for type: D.Type,
+        @ViewBuilder content: @escaping (Binding<D?>) -> C
+    ) where Content == PresentedWindowContent<D, C> { self.init(Text(titleKey), id: id, for: type, content: content) }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol, D: Codable & Hashable, C: View>(
+        _ title: S, id: String? = nil, for type: D.Type, @ViewBuilder content: @escaping (Binding<D?>) -> C
+    ) where Content == PresentedWindowContent<D, C> { self.init(Text(title), id: id, for: type, content: content) }
+
+    public init<D: Codable & Hashable, C: View>(
+        id: String? = nil, for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> C,
         defaultValue: @escaping () -> D
-    ) where Content == _WindowValueScene<D, _DefaultedContent<D, C>> {
-        self.init(nil, id: id, for: type) { _DefaultedContent(value: $0, initial: defaultValue, content: content) }
+    ) where Content == PresentedWindowContent<D, C> {
+        self.init(nil, id: id, for: type, defaultValue: defaultValue) { value in
+            content(Binding(get: { value.wrappedValue ?? defaultValue() }, set: { value.wrappedValue = $0 }))
+        }
     }
 
     public init<D: Codable & Hashable, C: View>(
-        _ title: Text, id: String? = nil, for type: D.Type, @ViewBuilder content: @escaping (Binding<D>) -> C,
+        _ title: Text, id: String? = nil, for type: D.Type = D.self, @ViewBuilder content: @escaping (Binding<D>) -> C,
         defaultValue: @escaping () -> D
-    ) where Content == _WindowValueScene<D, _DefaultedContent<D, C>> {
-        self.init(Optional(title), id: id, for: type) {
-            _DefaultedContent(value: $0, initial: defaultValue, content: content)
+    ) where Content == PresentedWindowContent<D, C> {
+        self.init(Optional(title), id: id, for: type, defaultValue: defaultValue) { value in
+            content(Binding(get: { value.wrappedValue ?? defaultValue() }, set: { value.wrappedValue = $0 }))
         }
+    }
+
+    public init<D: Codable & Hashable, C: View>(
+        _ titleKey: LocalizedStringKey, id: String? = nil, for type: D.Type = D.self,
+        @ViewBuilder content: @escaping (Binding<D>) -> C, defaultValue: @escaping () -> D
+    ) where Content == PresentedWindowContent<D, C> {
+        self.init(Text(titleKey), id: id, for: type, content: content, defaultValue: defaultValue)
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol, D: Codable & Hashable, C: View>(
+        _ title: S, id: String? = nil, for type: D.Type = D.self,
+        @ViewBuilder content: @escaping (Binding<D>) -> C, defaultValue: @escaping () -> D
+    ) where Content == PresentedWindowContent<D, C> {
+        self.init(Text(title), id: id, for: type, content: content, defaultValue: defaultValue)
     }
 }
 
-/// The content of a window that presents a value.
-public struct _WindowValueScene<Value, Content: View>: View {
+/// The content of a window that presents a value (`SwiftUI.PresentedWindowContent`).
+public struct PresentedWindowContent<Value, Content: View>: View {
     let value: _WindowValue<Value?>
     let content: (Binding<Value?>) -> Content
 
     public var body: some View { _WindowValueContent(value: value, content: content) }
-}
-
-/// The content of a window whose value is never missing.
-public struct _DefaultedContent<Value, Content: View>: View {
-    @Binding var value: Value?
-    let initial: () -> Value
-    let content: (Binding<Value>) -> Content
-    @State private var first: _WindowValue<Value?> = _WindowValue(nil)
-
-    public var body: some View {
-        content(Binding(get: {
-            if let value { return value }
-            if let made = first.value { return made }
-            let made = initial()
-            first.value = made
-            return made
-        }, set: { value = $0 }))
-    }
 }
 
 extension Text {

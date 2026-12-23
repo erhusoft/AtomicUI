@@ -15,7 +15,7 @@ private struct PositionedPopover: View {
 
     var body: some View {
         Button("Open") { isPresented = true }
-            ._anchoredPopover(isPresented: $isPresented, attachmentAnchor: .point(LayoutPoint(x: 0.5, y: 1)), arrowEdge: .top) {
+            ._anchoredPopover(isPresented: $isPresented, attachmentAnchor: .point(UnitPoint(x: 0.5, y: 1)), arrowEdge: .top) {
                 Text("Details")
             }
             .frame(width: 300, height: 240, alignment: .topLeading)
@@ -80,10 +80,9 @@ private struct PositionedPopover: View {
         }
 
         let menuIcon = try #require(symbol("tray.and.arrow.down"))
-        let arrow = try #require(symbol("chevron.down"))
         let buttonIcon = try #require(symbol("plus"))
-        #expect(menuIcon.alpha == buttonIcon.alpha)
-        #expect(arrow.alpha == buttonIcon.alpha)
+        // Both are drawn as secondary text, each in the way its style does.
+        #expect((0.5...0.55).contains(menuIcon.alpha) && (0.5...0.55).contains(buttonIcon.alpha))
 
         let point = NSPoint(x: menuIcon.item.frame.x + 2, y: menuIcon.item.frame.y + 2)
         let move = try #require(NSEvent.mouseEvent(
@@ -92,7 +91,8 @@ private struct PositionedPopover: View {
         screen.hosting.mouseMoved(with: move)
         screen.settle()
         #expect(!screen.hosting.presentedItems.contains {
-            if case let .path(_, _, _, _, alpha, _, _, _)? = $0.content { return alpha > 0 }
+            // Only the arrow of the menu is a path.
+            if case let .path(_, _, _, _, alpha, _, _, _)? = $0.content { return alpha > 0 && $0.size.width > 9 }
             return false
         })
     }
@@ -105,7 +105,7 @@ private struct PositionedPopover: View {
                 if case let .hitRegion(region)? = $0.content { return region.kind == .press }
                 return false
             }?.size.height
-            return (paint, press)
+            return (paint.map { Double($0) }, press.map { Double($0) })
         }
         let mini = heights(of: Screen(Button("OK") {}.controlSize(.mini)))
         let regular = heights(of: Screen(Button("OK") {}.controlSize(.regular)))

@@ -2,7 +2,7 @@ import AtomicCore
 import AtomicKit
 
 /// A part of an app's user interface with a lifecycle managed by the system (`SwiftUI.Scene`).
-@MainActor
+@MainActor @preconcurrency
 public protocol Scene {
     /// The type of scene representing the body of this scene.
     associatedtype Body: Scene
@@ -12,7 +12,7 @@ public protocol Scene {
 }
 
 /// Internal scene protocol capable of presenting native window instances.
-@MainActor
+@MainActor @preconcurrency
 public protocol _SceneInternal {
     #if os(macOS) || os(Windows)
     func _makeAndPresentNativeWindows() -> [NSWindow]
@@ -21,7 +21,7 @@ public protocol _SceneInternal {
 
 #if os(macOS) || os(Windows)
 extension Scene {
-    @MainActor
+    @MainActor @preconcurrency
     public func _makeAndPresentNativeWindows() -> [NSWindow] {
         if let internalScene = self as? _SceneInternal {
             return internalScene._makeAndPresentNativeWindows()

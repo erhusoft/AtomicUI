@@ -84,7 +84,12 @@ extension EnvironmentValues {
     }
 
     private struct SidebarRowSizeKey: EnvironmentKey {
-        static let defaultValue: SidebarRowSize = .medium
+        /// The one chosen in the settings of the Mac.
+        static let defaultValue: SidebarRowSize = switch UserDefaults.standard.integer(forKey: "NSTableViewDefaultSizeMode") {
+        case 1: .small
+        case 3: .large
+        default: .medium
+        }
     }
 
     /// The current operational state of the scene.

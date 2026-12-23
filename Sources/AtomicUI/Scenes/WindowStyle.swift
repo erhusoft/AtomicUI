@@ -75,7 +75,7 @@ public protocol _SceneModifier {
 }
 
 extension _SceneModifier where Self.Body == Never {
-    @MainActor
+    @MainActor @preconcurrency
     public func body(content: _SceneModifier_Content<Self>) -> Never {
         fatalError("\(Self.self) is a primitive _SceneModifier and has no body")
     }
@@ -87,10 +87,14 @@ public extension WindowToolbarStyle where Self == DefaultWindowToolbarStyle {
 
 public extension WindowToolbarStyle where Self == UnifiedWindowToolbarStyle {
     static var unified: UnifiedWindowToolbarStyle { UnifiedWindowToolbarStyle() }
+    static func unified(showsTitle: Bool) -> UnifiedWindowToolbarStyle { UnifiedWindowToolbarStyle(showsTitle: showsTitle) }
 }
 
 public extension WindowToolbarStyle where Self == UnifiedCompactWindowToolbarStyle {
     static var unifiedCompact: UnifiedCompactWindowToolbarStyle { UnifiedCompactWindowToolbarStyle() }
+    static func unifiedCompact(showsTitle: Bool) -> UnifiedCompactWindowToolbarStyle {
+        UnifiedCompactWindowToolbarStyle(showsTitle: showsTitle)
+    }
 }
 
 public extension WindowToolbarStyle where Self == ExpandedWindowToolbarStyle {
@@ -109,7 +113,7 @@ public struct _ConfiguredWindowScene<Base: Scene>: Scene, _SceneInternal {
         fatalError("_ConfiguredWindowScene is a primitive scene")
     }
 
-    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
         let windows = base._makeAndPresentNativeWindows()
         for window in windows {
             configure(window)
@@ -120,29 +124,64 @@ public struct _ConfiguredWindowScene<Base: Scene>: Scene, _SceneInternal {
 }
 #endif
 
+#if os(macOS) || os(Windows)
+/// How a window looks with each style.
+@MainActor enum _WindowStyling {
+    static func apply(_ style: any WindowStyle, to window: AtomicKit.NSWindow) {
+        switch style {
+        case is HiddenTitleBarWindowStyle:
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.styleMask.insert(.fullSizeContentView)
+        case is PlainWindowStyle:
+            window.styleMask = [.borderless, .resizable]
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.isMovableByWindowBackground = true
+        case is TitleBarWindowStyle:
+            window.titleVisibility = .visible
+            window.titlebarAppearsTransparent = false
+            window.styleMask.remove(.fullSizeContentView)
+        default:
+            break
+        }
+    }
+
+    static func apply(_ style: any WindowToolbarStyle, to window: AtomicKit.NSWindow) {
+        switch style {
+        case let unified as UnifiedWindowToolbarStyle:
+            window.toolbarStyle = .unified
+            if !unified.showsTitle { window.titleVisibility = .hidden }
+        case let compact as UnifiedCompactWindowToolbarStyle:
+            window.toolbarStyle = .unifiedCompact
+            if !compact.showsTitle { window.titleVisibility = .hidden }
+        case is ExpandedWindowToolbarStyle:
+            window.toolbarStyle = .expanded
+        default:
+            window.toolbarStyle = .automatic
+        }
+    }
+}
+#endif
+
+extension View {
+    /// The style of the windows that the views within open (`SwiftUI.View.presentedWindowStyle(_:)`).
+    nonisolated public func presentedWindowStyle<S: WindowStyle>(_ style: S) -> some View {
+        transformEnvironment(\.openWindow) { $0.styles.window = style }
+    }
+
+    /// The style of the toolbars of the windows that the views within open
+    /// (`SwiftUI.View.presentedWindowToolbarStyle(_:)`).
+    nonisolated public func presentedWindowToolbarStyle<S: WindowToolbarStyle>(_ style: S) -> some View {
+        transformEnvironment(\.openWindow) { $0.styles.toolbar = style }
+    }
+}
+
 public extension Scene {
     /// Sets the style for windows created by this scene (`SwiftUI.Scene.windowStyle(_:)`).
     func windowStyle<S: WindowStyle>(_ style: S) -> some Scene {
         #if os(macOS) || os(Windows)
-        _ConfiguredWindowScene(base: self) { window in
-            switch style {
-            case is HiddenTitleBarWindowStyle:
-                window.titleVisibility = .hidden
-                window.titlebarAppearsTransparent = true
-                window.styleMask.insert(.fullSizeContentView)
-            case is PlainWindowStyle:
-                window.styleMask = [.borderless, .resizable]
-                window.titleVisibility = .hidden
-                window.titlebarAppearsTransparent = true
-                window.isMovableByWindowBackground = true
-            case is TitleBarWindowStyle:
-                window.titleVisibility = .visible
-                window.titlebarAppearsTransparent = false
-                window.styleMask.remove(.fullSizeContentView)
-            default:
-                break
-            }
-        }
+        _ConfiguredWindowScene(base: self) { _WindowStyling.apply(style, to: $0) }
         #else
         self
         #endif
@@ -151,18 +190,7 @@ public extension Scene {
     /// Sets the style for toolbars in windows created by this scene (`SwiftUI.Scene.windowToolbarStyle(_:)`).
     func windowToolbarStyle<S: WindowToolbarStyle>(_ style: S) -> some Scene {
         #if os(macOS) || os(Windows)
-        _ConfiguredWindowScene(base: self) { window in
-            switch style {
-            case is UnifiedWindowToolbarStyle:
-                window.toolbarStyle = .unified
-            case is UnifiedCompactWindowToolbarStyle:
-                window.toolbarStyle = .unifiedCompact
-            case is ExpandedWindowToolbarStyle:
-                window.toolbarStyle = .expanded
-            default:
-                window.toolbarStyle = .automatic
-            }
-        }
+        _ConfiguredWindowScene(base: self) { _WindowStyling.apply(style, to: $0) }
         #else
         self
         #endif

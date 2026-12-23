@@ -110,6 +110,11 @@ public protocol NavigationTransition: Sendable {}
 
 extension AutomaticNavigationTransition: NavigationTransition {}
 
+extension NavigationTransition where Self == AutomaticNavigationTransition {
+    /// The transition of the system (`SwiftUI.NavigationTransition.automatic`).
+    public static var automatic: AutomaticNavigationTransition { AutomaticNavigationTransition() }
+}
+
 public struct ZoomNavigationTransition: NavigationTransition, Sendable, Equatable {
     public init() {}
 }

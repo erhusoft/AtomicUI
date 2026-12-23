@@ -84,16 +84,32 @@ public struct Stepper<Label: View>: View {
         AnyView(TextField(value: value, format: format) { EmptyView() }.frame(width: 50))
     }
 
+    @Environment(\._isInMenu) private var isInMenu
+
     public var body: some View {
+        if isInMenu {
+            _Submenu {
+                Button("Decrement") { decrement() }
+                Button("Increment") { increment() }
+            } label: { label }
+        } else {
+            stepper
+        }
+    }
+
+    private var stepper: some View {
         // The label is followed by the pair of arrows, and the stepper takes no more room.
         // On the line of the text of the field.
-        _LabeledControl(label.padding(.bottom, field == nil ? 0 : 1)) {
+        _LabeledControl(label._bodyLabel().padding(.bottom, field == nil ? 0 : 1)) {
             HStack(spacing: field == nil ? 2 : 3) {
                 if let field { field }
                 #if os(macOS)
                 _InteractiveStepper(step: { $0 > 0 ? increment() : decrement() }, onEditingChanged: onEditingChanged)
-                    .controlSize(form == .grouped ? .small : controlSize)
-                    ._controlBaseline(form == .grouped ? 0 : 2)
+                    .controlSize(form == .grouped && controlSize != .mini ? .small : controlSize)
+                    ._controlBaseline(form == .grouped ? 13 : _ControlBaseline.stepper[controlSize])
+                    ._accessibility(.stepper, children: .replaced) {
+                        $0.adjust = { $0 ? increment() : decrement() }
+                    }
                 #else
                 Button("-") { decrement() }
                 Button("+") { increment() }

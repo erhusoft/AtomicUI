@@ -134,7 +134,7 @@ private struct Fields: View {
     @Test func aSecureFieldHidesWhatIsTypedAndDoesNotCopyIt() throws {
         try screen.click("Pass")
         type("abc")
-        #expect(screen.strings.contains("•••") && screen.strings.contains("secret=abc"))
+        #expect(screen.strings.contains("\u{F79A}\u{F79A}\u{F79A}") && screen.strings.contains("secret=abc"))
         #expect(!screen.strings.contains("abc"))
         pasteboard.clearContents()
         key(0, "a", .command)

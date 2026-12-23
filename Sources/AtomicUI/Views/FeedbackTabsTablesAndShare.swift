@@ -1,29 +1,12 @@
+#if canImport(Symbols)
+import Symbols
+#endif
+import Combine
 import Foundation
 import struct AtomicGraphics.CGRect
 import struct AtomicGraphics.CGPoint
 import class AtomicKit.NSWindow
 @_spi(Host) import AtomicCore
-
-// MARK: - SequenceGesture
-/// A gesture that is a sequence of two gestures (`SwiftUI.SequenceGesture`).
-public struct SequenceGesture<First: Gesture, Second: Gesture>: Gesture {
-    public enum Value {
-        case first(First.Value)
-        case second(First.Value, Second.Value?)
-    }
-
-    public var first: First
-    public var second: Second
-
-    public init(_ first: First, _ second: Second) {
-        self.first = first
-        self.second = second
-    }
-
-    public var body: Never {
-        fatalError("SequenceGesture cannot evaluate body directly")
-    }
-}
 
 // MARK: - Spatial Gestures and Events
 /// A collection of spatial input events (`SwiftUI.SpatialEventCollection`).
@@ -133,33 +116,6 @@ public struct SpatialEventGesture: _GestureRecognitionProviding {
     }
 }
 
-/// A gesture that recognizes spatial taps (`SwiftUI.SpatialTapGesture`).
-public struct SpatialTapGesture: _GestureRecognitionProviding {
-    public typealias Value = AtomicGraphics.CGPoint.PlatformValue
-
-    public var count: Int
-    public var coordinateSpace: CoordinateSpace
-
-    public init(count: Int = 1, coordinateSpace: CoordinateSpace = .local) {
-        self.count = count
-        self.coordinateSpace = coordinateSpace
-    }
-
-    public init(count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol) {
-        self.init(count: count, coordinateSpace: coordinateSpace.coordinateSpace)
-    }
-
-    public var _gestureRecognition: _GestureRecognition<Value>? {
-        .spatialTap(count: count, coordinateSpace: coordinateSpace) { sample in
-            sample.location.graphicsPoint.platformValue
-        }
-    }
-
-    public var body: Never {
-        fatalError("SpatialTapGesture cannot evaluate body directly")
-    }
-}
-
 // MARK: - Settings and SettingsLink
 #if os(macOS) || os(Windows)
 /// Manages the single reusable Settings window registered by a `Settings` scene and opened by `SettingsLink`.
@@ -209,8 +165,8 @@ public struct Settings<Content: View>: Scene, _SceneInternal {
     }
 
     #if os(macOS) || os(Windows)
-    @MainActor public func makeSettingsWindow() -> NSWindow {
-        let hostingView = NSHostingView(rootView: content)
+    @MainActor @preconcurrency public func makeSettingsWindow() -> NSWindow {
+        let hostingView = NSHostingView(inScene: content)
         let contentRect = AtomicGraphics.CGRect(x: 200, y: 200, width: 520, height: 360)
         let window = NSWindow(
             contentRect: contentRect,
@@ -226,7 +182,7 @@ public struct Settings<Content: View>: Scene, _SceneInternal {
     }
 
     /// Registers the settings scene without opening its window on launch (matching macOS behavior).
-    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
         let copy = self
         _SettingsWindowManager.shared.register { copy.makeSettingsWindow() }
         return []
@@ -317,6 +273,8 @@ public struct SubmitLabel: Sendable, Hashable {
     public static let send = SubmitLabel(rawValue: 4)
     public static let next = SubmitLabel(rawValue: 5)
     public static let `continue` = SubmitLabel(rawValue: 6)
+    public static let join = SubmitLabel(rawValue: 7)
+    public static let route = SubmitLabel(rawValue: 8)
 }
 
 /// Triggers that cause a submission event (`SwiftUI.SubmitTriggers`).
@@ -332,17 +290,19 @@ public struct SubmitTriggers: OptionSet, Sendable, Hashable {
 }
 
 // MARK: - SubscriptionView, SurroundingsEffect, SymbolEffectTransition
-/// A view that observes and subscribes to asynchronous publishers or sequences (`SwiftUI.SubscriptionView`).
-public struct SubscriptionView<Content: View>: View {
+/// A view that runs an action with each value of a publisher while it is shown (`SwiftUI.SubscriptionView`).
+public struct SubscriptionView<PublisherType: Publisher, Content: View>: View where PublisherType.Failure == Never {
     public var content: Content
+    public var publisher: PublisherType
+    public var action: (PublisherType.Output) -> Void
 
-    public init(content: Content) {
+    public init(content: Content, publisher: PublisherType, action: @escaping (PublisherType.Output) -> Void) {
         self.content = content
+        self.publisher = publisher
+        self.action = action
     }
 
-    public var body: some View {
-        content
-    }
+    public var body: some View { content.onReceive(publisher, perform: action) }
 }
 
 /// An effect adjusting the surrounding environment or passthrough (`SwiftUI.SurroundingsEffect`).
@@ -358,7 +318,39 @@ public struct SurroundingsEffect: Sendable, Hashable {
 }
 
 /// A transition associated with symbol effects (`SwiftUI.SymbolEffectTransition`).
-public struct SymbolEffectTransition: Sendable, Hashable {
-    public init() {}
+public struct SymbolEffectTransition: Sendable {
+    let speed: Double
+
+    public init() { speed = 1 }
+
+    #if canImport(Symbols)
+    public init<T: TransitionSymbolEffect & SymbolEffect>(effect: T, options: SymbolEffectOptions) {
+        speed = SymbolEffectSettings(options).speed
+    }
+    #endif
+}
+
+extension SymbolEffectTransition: Transition {
+    /// The view fades and grows into place, as a symbol that appears.
+    public func body(content: Content, phase: TransitionPhase) -> some View {
+        content
+            .opacity(phase.isIdentity ? 1 : 0)
+            .scaleEffect(phase.isIdentity ? 1 : 0.5)
+            .transaction { if speed != 1 { $0.animation = $0.animation?.speed(speed) } }
+    }
+}
+
+extension Transition where Self == SymbolEffectTransition {
+    /// Has the symbols appear and disappear with the effect of the system (`SwiftUI.Transition.symbolEffect`).
+    public static var symbolEffect: SymbolEffectTransition { SymbolEffectTransition() }
+
+    #if canImport(Symbols)
+    /// Has the symbols appear and disappear with `effect` (`SwiftUI.Transition.symbolEffect(_:options:)`).
+    public static func symbolEffect<T: TransitionSymbolEffect & SymbolEffect>(
+        _ effect: T, options: SymbolEffectOptions = .default
+    ) -> SymbolEffectTransition {
+        SymbolEffectTransition(effect: effect, options: options)
+    }
+    #endif
 }
 

@@ -82,7 +82,8 @@ private struct Selecting: View {
 
     @Test func aColumnKeepsTheWidthItIsGiven() throws {
         let at = places(Screen(Fixed(), width: 360, height: 240))
-        #expect(try #require(at["City"]).x - (try #require(at["Name"]).x) == 102)
+        // Between two columns there are 17 points, as on the Mac.
+        #expect(try #require(at["City"]).x - (try #require(at["Name"]).x) == 90 + 17)
     }
 
     @Test func aClickSelectsTheRow() throws {

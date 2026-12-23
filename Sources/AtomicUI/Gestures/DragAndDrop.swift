@@ -12,17 +12,23 @@ import class AtomicKit.NSPasteboard
 func itemProviders(of payload: _DragPayload) -> [NSItemProvider] {
     payload.items.compactMap { item in
         if let provider = item as? NSItemProvider { return provider }
-        if let value = item as? any Transferable & Sendable { return provider(for: value) }
+        if let value = item as? any Transferable { return provider(for: value) }
         return nil
     }
 }
 
-func itemProvider(for value: any Transferable & Sendable) -> NSItemProvider { provider(for: value) }
+func provider(carrying value: any Transferable) -> NSItemProvider { provider(for: value) }
 
-private func provider<T: Transferable & Sendable>(for value: T) -> NSItemProvider {
-    let provider = NSItemProvider()
-    provider.register(value)
+private func provider<T: Transferable>(for value: T) -> NSItemProvider {
+    let provider = NSItemProvider(), carried = _Unchecked(value: value)
+    provider.register(carried.value)
     return provider
+}
+
+/// The types a value of `T` can be written as.
+func exportedTypes<T: Transferable>(of type: T.Type) -> [UTType] {
+    if #available(macOS 15.2, *) { return T.exportedContentTypes() }
+    return contentTypes(of: type)
 }
 
 /// The providers among `providers` with an item of one of `types`.
@@ -96,6 +102,18 @@ extension View {
         _ data: @escaping () -> NSItemProvider, @ViewBuilder preview: () -> V
     ) -> some View {
         onDrag(data)
+    }
+}
+
+extension View {
+    /// Lets this view be dragged, carrying what `action` provides, when it provides something
+    /// (`SwiftUI.View.itemProvider(_:)`).
+    @ViewBuilder nonisolated public func itemProvider(_ action: (() -> NSItemProvider?)?) -> some View {
+        if let action {
+            _onDragSource { _DragPayload(items: action().map { [$0] } ?? []) }
+        } else {
+            self
+        }
     }
 }
 

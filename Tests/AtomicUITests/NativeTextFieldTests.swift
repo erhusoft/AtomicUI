@@ -42,7 +42,36 @@ import AtomicRender
         let screen = Screen(TextField("Nombre", text: .constant("")).frame(width: 180))
         let prompts = try texts("Nombre", in: screen)
         #expect(prompts.count == 1)
-        #expect(abs(prompts[0].alpha - 0.25 * 216 / 255) < 0.02)
+        #expect(abs(prompts[0].alpha - 0.25) < 0.01)
+    }
+
+    @Test func aDisabledFieldKeepsTheInkOfItsPlaceholderAndHalvesTheColorOfItsText() throws {
+        let empty = Screen(TextField("Nombre", text: .constant("")).foregroundStyle(.red).frame(width: 180).disabled(true))
+        #expect(abs(try texts("Nombre", in: empty)[0].alpha - 0.25) < 0.01)
+        let plain = Screen(TextField("Nombre", text: .constant("Ana")).frame(width: 180).disabled(true))
+        #expect(abs(try texts("Ana", in: plain)[0].alpha - 0.25) < 0.01)
+        let colored = Screen(TextField("Nombre", text: .constant("Ana")).foregroundStyle(.red).frame(width: 180).disabled(true))
+        #expect(abs(try texts("Ana", in: colored)[0].alpha - 0.5) < 0.01)
+    }
+
+    @Test(arguments: [(9.0, 11.0, 15.0), (10, 12, 17), (11, 13, 18), (13, 16, 21), (15, 18, 23), (16, 18, 23), (20, 23, 28), (28, 33, 38)])
+    func aFieldIsAsTallAsTheLinesOfAppKit(size: Double, plain: Double, bezeled: Double) {
+        func height(_ view: some View) -> Double {
+            Double(NSHostingView(rootView: view.font(.system(size: size)).frame(width: 180)).fittingSize.height)
+        }
+        #expect(height(TextField("Nombre", text: .constant("Ana")).textFieldStyle(.plain)) == plain)
+        #expect(height(TextField("Nombre", text: .constant("Ana"))) == bezeled)
+    }
+
+    @Test func aFieldLikesTheSizeOfItsText() {
+        // As measured in SwiftUI.
+        func ideal(_ field: some View) -> CGSize { NSHostingView(rootView: field.fixedSize()).fittingSize }
+        let field = TextField("Nombre", text: .constant("a"))
+        #expect(ideal(field) == CGSize(width: 16, height: 21))
+        #expect(ideal(field.controlSize(.small)) == CGSize(width: 15, height: 19))
+        #expect(ideal(field.textFieldStyle(.plain)) == CGSize(width: 12, height: 16))
+        #expect(ideal(field.textFieldStyle(.roundedBorder)) == CGSize(width: 30, height: 22))
+        #expect(ideal(TextField("Nombre", text: .constant("Hg"), axis: .vertical).font(.title2)) == CGSize(width: 31, height: 25))
     }
 
     @Test func theTextAndThePlaceholderUseTheFontOfTheirControlSize() throws {

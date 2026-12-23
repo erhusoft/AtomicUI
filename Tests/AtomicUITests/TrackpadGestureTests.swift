@@ -40,12 +40,12 @@ import Testing
     }
 
     @Test func modernAndLegacyMagnificationRecognizeTheSameSequence() throws {
-        try checkMagnification(MagnifyGesture(minimumScaleDelta: 0.10))
+        try checkMagnification(MagnifyGesture(minimumScaleDelta: 0.10).map(\.magnification))
         try checkMagnification(MagnificationGesture(minimumScaleDelta: 0.10))
     }
 
     @Test func modernAndLegacyRotationRecognizeTheSameSequence() throws {
-        try checkRotation(RotateGesture(minimumAngleDelta: .degrees(5)))
+        try checkRotation(RotateGesture(minimumAngleDelta: .degrees(5)).map(\.rotation))
         try checkRotation(RotationGesture(minimumAngleDelta: .degrees(5)))
     }
 

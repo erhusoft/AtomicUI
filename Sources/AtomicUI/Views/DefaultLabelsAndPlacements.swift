@@ -35,13 +35,13 @@ public struct DefaultDateProgressLabel: View {
 public struct DefaultSettingsLinkLabel: View {
     public init() {}
     public var body: some View {
-        Label("Settings...", systemImage: "gear")
+        Label("Settings\u{2026}", systemImage: "gear")
     }
 }
 
 /// The default label for share link items (`SwiftUI.DefaultShareLinkLabel`).
 public struct DefaultShareLinkLabel: View {
-    private var title = Text("Share...")
+    private var title = Text("Share\u{2026}")
 
     public init() {}
     init(_ titleKey: LocalizedStringKey) { title = Text(titleKey) }
@@ -67,17 +67,17 @@ public struct DefaultTabLabel: View {
 
 /// The default label for a window visibility toggle (`SwiftUI.DefaultWindowVisibilityToggleLabel`).
 public struct DefaultWindowVisibilityToggleLabel: View {
-    public init() {}
-    public var body: some View {
-        Text("Toggle Window")
-    }
+    let title: String
+
+    public var body: some View { Text(verbatim: title) }
 }
 
 // MARK: - Placements & Severity
 
 /// Placement of a container background (`SwiftUI.ContainerBackgroundPlacement`).
 public struct ContainerBackgroundPlacement: Sendable, Equatable, Hashable {
-    public init() {}
+    /// Behind all that is in the window.
+    public static let window = ContainerBackgroundPlacement()
 }
 
 /// Placement options for content margins (`SwiftUI.ContentMarginPlacement`).
@@ -112,7 +112,22 @@ public struct SearchFieldPlacement: Sendable, Equatable, Hashable {
 
 /// Placement options for search suggestions (`SwiftUI.SearchSuggestionsPlacement`).
 public struct SearchSuggestionsPlacement: Sendable, Equatable, Hashable {
-    public init() {}
+    private let rawValue: Int
+
+    /// Where the platform shows them: under the field on a Mac.
+    public static let automatic = SearchSuggestionsPlacement(rawValue: 0)
+    /// Under the field.
+    public static let menu = SearchSuggestionsPlacement(rawValue: 1)
+    /// In the content that is searched.
+    public static let content = SearchSuggestionsPlacement(rawValue: 2)
+
+    /// Some of the places (`SwiftUI.SearchSuggestionsPlacement.Set`).
+    public struct Set: OptionSet, Sendable {
+        public var rawValue: Int
+        public init(rawValue: Int) { self.rawValue = rawValue }
+        public static let menu = Set(rawValue: 1)
+        public static let content = Set(rawValue: 2)
+    }
 }
 
 /// Placement options for text input formatting controls (`SwiftUI.TextInputFormattingControlPlacement`).
@@ -146,9 +161,20 @@ public struct ToolbarDefaultItemKind: Sendable, Equatable, Hashable {
     public static let search = ToolbarDefaultItemKind(rawValue: 3)
 }
 
-/// A default item in a toolbar (`SwiftUI.DefaultToolbarItem`).
-public struct DefaultToolbarItem: Sendable {
-    public init() {}
+/// An item the system puts in the toolbar, put somewhere else (`SwiftUI.DefaultToolbarItem`). The one of the search is
+/// where it always is.
+public struct DefaultToolbarItem: ToolbarContent {
+    nonisolated let kind: ToolbarDefaultItemKind
+    nonisolated let placement: ToolbarItemPlacement
+
+    nonisolated public init(kind: ToolbarDefaultItemKind, placement: ToolbarItemPlacement = .automatic) {
+        self.kind = kind
+        self.placement = placement
+    }
+
+    public var body: Never { fatalError() }
+    nonisolated public func _entries() -> [_ToolbarEntry]? { [] }
+    nonisolated public func _entriesView() -> AnyView { AnyView(EmptyView()) }
 }
 
 // MARK: - Focus & Digital Crown

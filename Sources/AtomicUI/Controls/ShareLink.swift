@@ -130,7 +130,7 @@ struct _SharedContent {
         case let url as URL: return url as NSURL
         case let string as String: return string as NSString
         case let image as Image: return image._native ?? NSImage()
-        case let value as any Transferable & Sendable: return itemProvider(for: value)
+        case let value as any Transferable & Sendable: return provider(carrying: value)
         default: return item
         }
     }

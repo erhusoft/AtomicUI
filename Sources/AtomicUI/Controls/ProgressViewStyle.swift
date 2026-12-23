@@ -183,7 +183,6 @@ private struct _MacLinearProgress: View {
                 valueLabel.font(.system(size: 11)).foregroundStyle(HierarchicalShapeStyle.secondary)
             }
         }
-        ._controlFont()
     }
 
 }
@@ -251,7 +250,7 @@ public struct CircularProgressViewStyle: ProgressViewStyle {
                 }
             }
             if let label = configuration.label {
-                label._controlFont()
+                label
             }
         }
         #endif
@@ -275,11 +274,11 @@ extension ControlSize {
     var circularProgressMetrics: _CircularProgressMetrics {
         switch self {
         case .mini:
-            _CircularProgressMetrics(size: 10, spacing: 3.9, stroke: 1.25, rayInner: 2.2, rayOuter: 4.7, rayWidth: 1.1)
+            _CircularProgressMetrics(size: 10, spacing: 3.8984375, stroke: 1.25, rayInner: 2.2, rayOuter: 4.7, rayWidth: 1.1)
         case .small:
-            _CircularProgressMetrics(size: 16, spacing: 4.32, stroke: 2, rayInner: 3.5, rayOuter: 7.5, rayWidth: 1.8)
+            _CircularProgressMetrics(size: 16, spacing: 4.3203125, stroke: 2, rayInner: 3.5, rayOuter: 7.5, rayWidth: 1.8)
         case .regular, .large, .extraLarge:
-            _CircularProgressMetrics(size: 32, spacing: 4.74, stroke: 3, rayInner: 6.5, rayOuter: 14.4, rayWidth: 3.2)
+            _CircularProgressMetrics(size: 32, spacing: 4.7421875, stroke: 3, rayInner: 6.5, rayOuter: 14.4, rayWidth: 3.2)
         }
     }
 
@@ -335,7 +334,7 @@ private struct _MacCircularProgress: View {
                 .frame(width: metrics.size, height: metrics.size)
             }
             if let label = configuration.label {
-                label._controlFont()
+                label
             }
         }
     }

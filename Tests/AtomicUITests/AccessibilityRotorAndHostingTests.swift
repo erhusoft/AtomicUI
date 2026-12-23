@@ -7,13 +7,6 @@ import AtomicCore
 @MainActor
 struct AccessibilityRotorAndHostingTests {
 
-    // 1. AccessibilityRotorContent
-    @Test("AccessibilityRotorContent struct basics")
-    func rotorContentBasics() {
-        let content = AccessibilityRotorContent<String>(entries: [])
-        #expect(content.entries.isEmpty)
-    }
-
     // 2. _AnimatableView, _PerformanceTest, _ViewTest
     struct MyAnimatableView: _AnimatableView {
         var body: some View {

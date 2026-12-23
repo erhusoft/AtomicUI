@@ -51,7 +51,7 @@ private struct Vanishing: View {
         var now = 10.0
         hosting.animationClock = { now }
         hosting.layout()
-        func x() -> Double? {
+        func x() -> CGFloat? {
             hosting.layout()
             return hosting.presentedItems.first { if case .fillRect? = $0.content { true } else { false } }?.frame.x
         }

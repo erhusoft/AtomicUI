@@ -2,7 +2,7 @@ import Foundation
 import struct AtomicGraphics.CGRect
 import struct AtomicGraphics.CGPoint
 import struct AtomicGraphics.CGSize
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 /// A role that describes the purpose and appearance of a button.
 public struct ButtonRole: Equatable, Sendable {
@@ -65,24 +65,27 @@ public struct ButtonBorderShape: Equatable, Sendable {
     }
 }
 
-extension ButtonBorderShape: Shape {
+/// What `buttonBorderShape(_:)` says where a shape is drawn. A border shape draws the one of its surroundings, whatever
+/// its own is, as in SwiftUI on the Mac.
+enum _ButtonBorder {
+    @TaskLocal static var current: (shape: ButtonBorderShape, size: ControlSize) = (.automatic, .regular)
+}
+
+extension ButtonBorderShape: InsettableShape {
     public func path(in rect: LayoutRect) -> Path {
-        let bounds = AtomicGraphics.CGRect(x: rect.origin.x, y: rect.origin.y, width: rect.width, height: rect.height)
-        switch kind {
+        let (shape, size) = _ButtonBorder.current
+        switch shape.kind {
         case .automatic, .roundedRectangle(.none):
-            let cornerRadius = min(bounds.width, bounds.height) * 0.15
-            return RoundedRectangle(cornerRadius: cornerRadius).path(in: rect)
-        case .roundedRectangle(.some(let radius)):
-            return RoundedRectangle(cornerRadius: radius).path(in: rect)
-        case .capsule:
-            let radius = min(bounds.width, bounds.height) / 2.0
-            return RoundedRectangle(cornerRadius: radius).path(in: rect)
-        case .circle:
-            let square = bounds.centeredSquare
-            return Path(ellipseIn: LayoutRect(x: square.origin.x, y: square.origin.y,
-                                              width: square.width, height: square.height))
+            // Small and very large ones are round at the sides.
+            guard size == .regular || size == .large else { return Capsule().path(in: rect) }
+            return RoundedRectangle(cornerRadius: (min(rect.width, rect.height) * 0.18).rounded()).path(in: rect)
+        case .roundedRectangle(.some(let radius)): return RoundedRectangle(cornerRadius: radius).path(in: rect)
+        case .capsule: return Capsule().path(in: rect)
+        case .circle: return Circle().path(in: rect)
         }
     }
+
+    public func inset(by amount: CGFloat) -> some InsettableShape { AtomicCore.InsetShape(shape: self, amount: amount) }
 
     public typealias AnimatableData = EmptyAnimatableData
 }
@@ -108,7 +111,17 @@ extension EnvironmentValues {
 extension View {
     /// Sets the border shape for buttons within this view.
     public func buttonBorderShape(_ shape: ButtonBorderShape) -> some View {
-        environment(\._buttonBorderShape, shape)
+        modifier(_ButtonBorderModifier(shape: shape)).environment(\._buttonBorderShape, shape)
+    }
+}
+
+/// Lets the shapes inside draw the border of the buttons.
+private struct _ButtonBorderModifier: ViewModifier {
+    let shape: ButtonBorderShape
+    @Environment(\.controlSize) private var size
+
+    func body(content: Content) -> some View {
+        content._drawing { [shape, size] draw in _ButtonBorder.$current.withValue((shape, size), operation: draw) }
     }
 }
 
@@ -231,7 +244,7 @@ public struct _ButtonGesture: Gesture {
 
 extension View {
     /// Adds a button gesture recognizing pressing state changes and activation.
-    @MainActor
+    @MainActor @preconcurrency
     public func _onButtonGesture(pressing: (@MainActor (Bool) -> Void)? = nil, perform action: @escaping @MainActor () -> Void) -> some View {
         gesture(_ButtonGesture(action: action, pressing: pressing))
     }

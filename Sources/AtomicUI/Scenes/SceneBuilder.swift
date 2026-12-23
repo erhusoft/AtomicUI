@@ -4,24 +4,40 @@ import AtomicKit
 /// A result builder for composing scenes (`SwiftUI.SceneBuilder`).
 @resultBuilder
 public struct SceneBuilder {
-    @MainActor
+    @MainActor @preconcurrency
     public static func buildBlock() -> EmptyScene {
         EmptyScene()
     }
 
-    @MainActor
+    @MainActor @preconcurrency
     public static func buildBlock<Content: Scene>(_ content: Content) -> Content {
         content
     }
 
-    @MainActor
-    public static func buildBlock<C0: Scene, C1: Scene>(_ c0: C0, _ c1: C1) -> TupleScene<(C0, C1)> {
-        TupleScene((c0, c1))
+    @_disfavoredOverload @MainActor @preconcurrency
+    public static func buildBlock<each Content: Scene>(_ content: repeat each Content) -> TupleScene<(repeat each Content)> {
+        TupleScene((repeat each content))
     }
 
-    @MainActor
-    public static func buildBlock<C0: Scene, C1: Scene, C2: Scene>(_ c0: C0, _ c1: C1, _ c2: C2) -> TupleScene<(C0, C1, C2)> {
-        TupleScene((c0, c1, c2))
+    @MainActor @preconcurrency
+    public static func buildExpression<Content: Scene>(_ content: Content) -> Content {
+        content
+    }
+
+    @MainActor @preconcurrency
+    public static func buildOptional<Content: Scene>(_ content: Content?) -> Content? {
+        content
+    }
+
+    @MainActor @preconcurrency
+    public static func buildLimitedAvailability<Content: Scene>(_ content: Content) -> Content {
+        content
+    }
+}
+
+extension Optional: Scene where Wrapped: Scene {
+    public var body: Never {
+        fatalError("Optional.body cannot be evaluated")
     }
 }
 
@@ -53,14 +69,22 @@ public struct TupleScene<T>: Scene {
 }
 
 #if os(macOS) || os(Windows)
+extension Optional: _SceneInternal, _SceneEntryProviding where Wrapped: Scene {
+    func _entries() -> [_SceneEntry] { self?._sceneEntries() ?? [] }
+
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
+        self?._makeAndPresentNativeWindows() ?? []
+    }
+}
+
 extension EmptyScene: _SceneInternal {
-    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
         []
     }
 }
 
 extension TupleScene: _SceneInternal {
-    @MainActor public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
         var windows: [NSWindow] = []
         for child in Mirror(reflecting: value).children {
             if let scene = child.value as? any Scene {

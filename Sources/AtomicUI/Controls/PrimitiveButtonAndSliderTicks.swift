@@ -48,7 +48,15 @@ extension View {
     /// Sets a style that draws the buttons within this view and decides when their actions run. It takes the place of
     /// any style set further out, and a style set further in takes its place.
     public func buttonStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View {
-        environment(\.primitiveButtonStyle, style)
+        transformEnvironment(\.self) { environment in
+            // The styles of the system leave to the button when it answers.
+            if let system = style as? any _SystemButtonStyle {
+                environment.buttonStyle = system._asButtonStyle
+                environment.primitiveButtonStyle = nil
+            } else {
+                environment.primitiveButtonStyle = style
+            }
+        }
     }
 }
 

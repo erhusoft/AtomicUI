@@ -42,6 +42,8 @@ extension View {
 public struct PointerStyle: Sendable, Hashable {
     let cursor: _PointerCursor
 
+    public func hash(into hasher: inout Hasher) { hasher.combine(String(describing: cursor)) }
+
     public static let `default` = PointerStyle(cursor: .arrow)
     public static let horizontalText = PointerStyle(cursor: .iBeam)
     public static let verticalText = PointerStyle(cursor: .verticalIBeam)
@@ -168,25 +170,15 @@ private struct ModifierKeysModifier: ViewModifier {
         deinit { if let monitor { NSEvent.removeMonitor(monitor) } }
     }
 
-    private static func modifiers(_ flags: NSEvent.ModifierFlags) -> EventModifiers {
-        var modifiers: EventModifiers = []
-        if flags.contains(.command) { modifiers.insert(.command) }
-        if flags.contains(.shift) { modifiers.insert(.shift) }
-        if flags.contains(.option) { modifiers.insert(.option) }
-        if flags.contains(.control) { modifiers.insert(.control) }
-        if flags.contains(.capsLock) { modifiers.insert(.capsLock) }
-        return modifiers
-    }
-
     func body(content: Content) -> some View {
         let watcher = watcher
         return content
             .onAppear {
-                watcher.last = Self.modifiers(NSEvent.modifierFlags).intersection(mask)
+                watcher.last = EventModifiers(NSEvent.modifierFlags).intersection(mask)
                 if initial { action(watcher.last, watcher.last) }
                 watcher.monitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak watcher] event in
                     guard let watcher else { return event }
-                    let now = Self.modifiers(event.modifierFlags).intersection(mask), before = watcher.last
+                    let now = EventModifiers(event.modifierFlags).intersection(mask), before = watcher.last
                     watcher.last = now
                     if now != before { action(before, now) }
                     return event
@@ -196,6 +188,17 @@ private struct ModifierKeysModifier: ViewModifier {
                 if let monitor = watcher.monitor { NSEvent.removeMonitor(monitor) }
                 watcher.monitor = nil
             }
+    }
+}
+
+extension EventModifiers {
+    init(_ flags: NSEvent.ModifierFlags) {
+        self = []
+        if flags.contains(.command) { insert(.command) }
+        if flags.contains(.shift) { insert(.shift) }
+        if flags.contains(.option) { insert(.option) }
+        if flags.contains(.control) { insert(.control) }
+        if flags.contains(.capsLock) { insert(.capsLock) }
     }
 }
 
@@ -216,15 +219,40 @@ extension View {
     nonisolated public func onPasteCommand(
         of supportedContentTypes: [UTType], perform payloadAction: @escaping ([NSItemProvider]) -> Void
     ) -> some View {
+        onPasteCommand(of: supportedContentTypes, validator: { $0 }, perform: payloadAction)
+    }
+
+    /// The same with what `validator` makes of it, or nothing when it makes none
+    /// (`SwiftUI.View.onPasteCommand(of:validator:perform:)`).
+    nonisolated public func onPasteCommand<Payload>(
+        of supportedContentTypes: [UTType], validator: @escaping ([NSItemProvider]) -> Payload?,
+        perform payloadAction: @escaping (Payload) -> Void
+    ) -> some View {
         _onKeyInput { input in
             guard input.phase == .down, input.modifiers == .command, input.key == "v" else { return false }
-            let found = pastedProviders().filter { provider in
-                supportedContentTypes.contains { provider.hasItemConformingToTypeIdentifier($0.identifier) }
-            }
-            guard !found.isEmpty else { return false }
-            payloadAction(found)
+            let found = _Pasteboards.providers(of: supportedContentTypes)
+            guard !found.isEmpty, let payload = validator(found) else { return false }
+            payloadAction(payload)
             return true
         }
+    }
+
+    /// (`SwiftUI.View.onPasteCommand(of:perform:)`, with the names of the types)
+    @_disfavoredOverload
+    nonisolated public func onPasteCommand(
+        of supportedTypes: [String], perform payloadAction: @escaping ([NSItemProvider]) -> Void
+    ) -> some View {
+        onPasteCommand(of: supportedTypes.map { UTType($0) ?? UTType(importedAs: $0) }, perform: payloadAction)
+    }
+
+    /// (`SwiftUI.View.onPasteCommand(of:validator:perform:)`, with the names of the types)
+    @_disfavoredOverload
+    nonisolated public func onPasteCommand<Payload>(
+        of supportedTypes: [String], validator: @escaping ([NSItemProvider]) -> Payload?,
+        perform payloadAction: @escaping (Payload) -> Void
+    ) -> some View {
+        onPasteCommand(of: supportedTypes.map { UTType($0) ?? UTType(importedAs: $0) }, validator: validator,
+                       perform: payloadAction)
     }
 
     /// Puts `payload` on the pasteboard when Copy is chosen (`SwiftUI.View.copyable(_:)`).
@@ -272,20 +300,6 @@ private func write(_ providers: [NSItemProvider]) {
                 }
             }
         }
-    }
-}
-
-private func pastedProviders() -> [NSItemProvider] {
-    (AppKit.NSPasteboard.general.pasteboardItems ?? []).map { item in
-        let provider = NSItemProvider()
-        for type in item.types {
-            guard let data = item.data(forType: type) else { continue }
-            provider.registerDataRepresentation(forTypeIdentifier: type.rawValue, visibility: .all) { done in
-                done(data, nil)
-                return nil
-            }
-        }
-        return provider
     }
 }
 #endif
@@ -515,9 +529,6 @@ extension View {
     /// Groups the views inside for the arrow keys to move among them, which here go through Tab
     /// (`SwiftUI.View.focusSection()`).
     nonisolated public func focusSection() -> some View { self }
-
-    /// (`SwiftUI.View.focusScope(_:)`)
-    nonisolated public func focusScope(_ namespace: Namespace.ID) -> some View { self }
 }
 
 /// A property wrapper for reading a value from the current focus state (`SwiftUI.FocusedValue`).

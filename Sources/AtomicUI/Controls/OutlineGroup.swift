@@ -19,20 +19,19 @@ public struct OutlineSubgroupChildren: View {
 private struct _OutlineRows: View {
     let nodes: [_OutlineNode]
 
-    var body: AnyView {
-        AnyView(VStack(spacing: 8) {
-            ForEach(nodes, id: \.id) { node in
-                if let children = node.children {
-                    DisclosureGroup {
-                        OutlineSubgroupChildren(nodes: children())
-                    } label: {
-                        AnyView(node.view())
-                    }
-                } else {
+    /// Its container places them one by one.
+    var body: some View {
+        ForEach(nodes, id: \.id) { node in
+            if let children = node.children {
+                DisclosureGroup {
+                    OutlineSubgroupChildren(nodes: children())
+                } label: {
                     AnyView(node.view())
                 }
+            } else {
+                AnyView(node.view())
             }
-        })
+        }
     }
 }
 
@@ -40,6 +39,52 @@ private struct _OutlineRows: View {
 /// as rows of its own.
 public struct OutlineGroup<Data: RandomAccessCollection, ID: Hashable, Parent, Leaf, Subgroup> {
     let nodes: [_OutlineNode]
+    /// The rows of a table that it stands for, when it is in one.
+    private var rows: Any?
+}
+
+extension OutlineGroup: TableRowContent where ID == Data.Element.ID, Data.Element: Identifiable, Parent: TableRowContent,
+                                              Parent == Leaf, Leaf == Subgroup, Data.Element == Parent.TableRowValue {
+    public typealias TableRowValue = Data.Element
+    public typealias TableRowBody = Never
+
+    public init<DataElement>(_ root: DataElement, children: KeyPath<DataElement, Data?>,
+                             @TableRowBuilder<DataElement> content: @escaping (DataElement) -> Leaf)
+    where ID == DataElement.ID, DataElement: Identifiable, DataElement == Data.Element {
+        nodes = []
+        rows = { Self.rows(of: root, children, content) }
+    }
+
+    public init<DataElement>(_ data: Data, children: KeyPath<DataElement, Data?>,
+                             @TableRowBuilder<DataElement> content: @escaping (DataElement) -> Leaf)
+    where ID == DataElement.ID, DataElement: Identifiable, DataElement == Data.Element {
+        nodes = []
+        rows = { data.flatMap { Self.rows(of: $0, children, content) } }
+    }
+
+    public init<DataElement>(_ root: DataElement, children: KeyPath<DataElement, Data?>)
+    where ID == DataElement.ID, Parent == TableRow<DataElement>, DataElement: Identifiable, DataElement == Data.Element {
+        self.init(root, children: children) { TableRow($0) }
+    }
+
+    public init<DataElement>(_ data: Data, children: KeyPath<DataElement, Data?>)
+    where ID == DataElement.ID, Parent == TableRow<DataElement>, DataElement: Identifiable, DataElement == Data.Element {
+        self.init(data, children: children) { TableRow($0) }
+    }
+
+    /// The rows of an element, which open to show those of the ones inside it.
+    private static func rows(of element: Data.Element, _ children: KeyPath<Data.Element, Data?>,
+                             _ content: @escaping (Data.Element) -> Leaf) -> [_TableRowSpec<Data.Element>] {
+        content(element)._tableRows().map {
+            var row = $0
+            if let inside = element[keyPath: children] {
+                row.children = { inside.flatMap { rows(of: $0, children, content) } }
+            }
+            return row
+        }
+    }
+
+    public func _tableRows() -> [_TableRowSpec<Data.Element>] { (rows as? () -> [_TableRowSpec<Data.Element>])?() ?? [] }
 }
 
 extension OutlineGroup: View where Parent: View, Leaf: View, Subgroup: View {

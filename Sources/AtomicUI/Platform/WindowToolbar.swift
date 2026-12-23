@@ -1,47 +1,171 @@
 #if os(macOS)
+import class AppKit.NSView
 import Foundation
 import struct AtomicGraphics.CGSize
 import AtomicKit
 @_spi(Host) import AtomicCore
 import AtomicGraph
 
+/// Where the items of a toolbar go, as those of the system do.
+struct _ToolbarArrangement: Equatable {
+    /// The items in order, with the spaces, by their place in the entries.
+    enum Item: Equatable {
+        case entry(Int)
+        case space, flexibleSpace
+        /// What stays over the divider after a column of a split view.
+        case separator(Int)
+    }
+
+    var items: [Item] = []
+    /// The ones kept in the middle of the window.
+    var centered: [Int] = []
+    /// The ones that go before the title.
+    var navigational: Set<Int> = []
+
+    /// - Parameter pushesToTheEnd: Whether the items need a space before them to be at the end, as no title is there to
+    ///   push them.
+    /// - Parameter sidebar: Whether the sidebar of the split view under the toolbar shows, if there is one.
+    init(_ entries: [_ToolbarEntry], pushesToTheEnd: Bool = false, sidebar: Bool? = nil) {
+        guard let sidebar else {
+            self.init(all: entries, Array(entries.indices), pushesToTheEnd: pushesToTheEnd)
+            return
+        }
+        self.init()
+        for (column, isLast) in [(0, false), (1, false), (nil, true)] as [(Int?, Bool)] {
+            let own = entries.indices.filter { entries[$0].column == column }
+            guard isLast || !own.isEmpty else { continue }
+            let part = _ToolbarArrangement(all: entries, own, pushesToTheEnd: pushesToTheEnd && isLast)
+            items += part.items
+            centered += part.centered
+            navigational.formUnion(part.navigational)
+            // The items of a sidebar that is closed stay, before the title.
+            if column == 0, !sidebar { navigational.formUnion(own) } else if let column { items.append(.separator(column)) }
+        }
+    }
+
+    private init() {}
+
+    private init(all entries: [_ToolbarEntry], _ indices: [Int], pushesToTheEnd: Bool) {
+        var toggle: [Int] = []
+        var secondary: [Int] = [], destructive: [Int] = [], middle: [Int] = [], cancellation: [Int] = [], others: [Int] = []
+        var search: Int?
+        for index in indices {
+            let entry = entries[index]
+            if entry.isSidebarToggle { toggle.append(index); continue }
+            if entry.isSearch { search = index; continue }
+            switch entry.placement.role {
+            case .secondaryAction: secondary.append(index)
+            case .destructiveAction: destructive.append(index)
+            case .principal, .status: middle.append(index)
+            case .cancellationAction: cancellation.append(index)
+            case .navigation, .topBarLeading:
+                navigational.insert(index)
+                others.append(index)
+            case .accessoryBar: continue
+            default: others.append(index)
+            }
+        }
+        centered = secondary + middle
+        let first = secondary + destructive + middle, last = cancellation + others
+        func placed(_ indices: [Int]) -> [Item] {
+            indices.map { index in
+                entries[index].spacer.map { $0 == .fixed ? .space : .flexibleSpace } ?? .entry(index)
+            }
+        }
+        items = placed(toggle) + placed(first)
+        if !last.isEmpty, !first.isEmpty || (pushesToTheEnd && !last.allSatisfy(navigational.contains)) {
+            items.append(.flexibleSpace)
+        }
+        items += placed(last)
+        if let search {
+            if items.last != .flexibleSpace { items.append(.flexibleSpace) }
+            items.append(.entry(search))
+        }
+    }
+}
+
+/// The button that shows and hides the sidebar of a split view.
+private struct _SidebarToggle: View {
+    let split: _SplitToolbar
+
+    var body: some View {
+        Button(action: split.toggle) {
+            Label(split.isSidebarShown ? "Hide Sidebar" : "Show Sidebar", systemImage: "sidebar.left")
+        }
+    }
+}
+
 /// Shows the toolbar items of a window's root view in the window's native toolbar.
 ///
-/// Each item is hosted by an `NSHostingView` of its own. Items placed as `.navigation` go first, then a flexible space,
-/// then the others. While the placements stay the same, the items keep their hosting views, and only the content that
-/// changed is replaced and measured again: the window's view asks for its toolbar on every frame.
+/// Each item is hosted by an `NSHostingView` of its own. While the arrangement stays the same, the items keep their
+/// hosting views, and only the content that changed is replaced and measured again: the window's view asks for its
+/// toolbar on every frame.
 @MainActor final class _WindowToolbarController: NSToolbarDelegate {
     static let prefix = "atomic.toolbar."
 
-    let toolbar = NSToolbar(identifier: "atomic.toolbar.\(UUID().uuidString)")
+    let toolbar: NSToolbar
+    /// The items the user can arrange have names; the others are known by their place.
+    private let isCustomizable: Bool
+    private var entries: [_ToolbarEntry] = []
     private var hosts: [NSHostingView<AnyView>] = []
     /// How the content of each host was laid out when the host took its size.
     private var fitted: [ObjectIdentifier: LayoutComputer] = [:]
     private var isCompactSearch = false
-    private var identifiers: [NSToolbarItem.Identifier] = []
-    private var placements: [ToolbarItemPlacement] = []
+    private var arrangement: _ToolbarArrangement?
+    private var ids: [String?] = []
+    private var split: _SplitToolbar?
+    private var mirror: _SplitMirror?
+    private let accessoryBars = _AccessoryBars()
+    private var accessoryHosts: [(id: String, host: NSHostingView<AnyView>)] = []
 
-    /// The graph of the window's view, which the items share to read its state.
-    private let graph: Graph
 
-    init(graph: Graph) {
-        self.graph = graph
+    /// - Parameter customizationID: Where what the user changes is kept, when the toolbar can be changed.
+    init(customizationID: String? = nil) {
+        isCustomizable = customizationID != nil
+        toolbar = NSToolbar(identifier: customizationID ?? "atomic.toolbar.\(UUID().uuidString)")
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
-        toolbar.allowsUserCustomization = false
+        toolbar.allowsUserCustomization = isCustomizable
+        toolbar.autosavesConfiguration = isCustomizable
     }
 
+    var customizationID: String? { isCustomizable ? toolbar.identifier : nil }
+
     func update(
-        _ entries: [_ToolbarEntry],
+        _ all: [_ToolbarEntry],
         windowWidth: Double,
         hasFullSizeContentView: Bool,
+        pushesToTheEnd: Bool = false,
+        accessoryBars: [String: ToolbarSettings.AccessoryBar] = [:],
+        split: _SplitToolbar? = nil,
+        hasSidebarToggle: Bool = false,
+        in view: AppKit.NSView? = nil,
         attachTarget: AnyObject
     ) {
+        updateAccessoryBars(all, accessoryBars, attachTarget: attachTarget)
+        var entries = all.filter { if case .accessoryBar = $0.placement.role { false } else { true } }
+        if let split {
+            if hasSidebarToggle { entries.insert(sidebarToggle(split), at: 0) }
+            if let view {
+                if mirror == nil { mirror = _SplitMirror(in: view) }
+                mirror?.follow(split)
+            }
+        }
+        self.split = split
+        self.entries = entries
+        guard !entries.isEmpty else {
+            toolbar.detach(fromNativeWindow: attachTarget)
+            arrangement = nil
+            hosts = []
+            return
+        }
         let isCompactSearch = hasFullSizeContentView
             ? windowWidth < 680
             : windowWidth < 460
-        let newPlacements = entries.map(\.placement)
-        guard newPlacements != placements || !toolbar.isAttached(toNativeWindow: attachTarget) else {
+        let newArrangement = _ToolbarArrangement(entries, pushesToTheEnd: pushesToTheEnd,
+                                                 sidebar: mirror == nil ? nil : split?.isSidebarShown)
+        let newIDs = entries.map(\.id)
+        guard newArrangement != arrangement || newIDs != ids || !toolbar.isAttached(toNativeWindow: attachTarget) else {
             for (host, entry) in zip(hosts, entries) {
                 if isCompactSearch != self.isCompactSearch {
                     host.graphHost?.data.environment.value._toolbarCompactSearch = isCompactSearch
@@ -57,54 +181,89 @@ import AtomicGraph
         }
         self.isCompactSearch = isCompactSearch
         fitted = [:]
-        placements = newPlacements
+        // The views of the items with a name are kept: the user may have put them anywhere.
+        let known = Dictionary(zip(ids, hosts).compactMap { id, host in id.map { ($0, host) } }, uniquingKeysWith: { one, _ in one })
+        arrangement = newArrangement
+        ids = newIDs
         hosts = entries.map { entry in
-            let host = NSHostingView(rootView: entry.view, sharing: graph)
-            host.graphHost?.data.environment.value._toolbarCompactSearch = isCompactSearch
-            host.graphHost?.data.environment.value._isInToolbar = true
+            let host = isCustomizable ? entry.id.flatMap { known[$0] } ?? makeHost(entry.view, isInBar: true)
+                : makeHost(entry.view, isInBar: true)
+            host.rootView = entry.view
             fit(host)
             return host
         }
-        let leading = entries.indices.filter {
-            switch entries[$0].placement.role {
-            case .navigation, .cancellationAction, .topBarLeading: return true
-            default: return false
+        toolbar.centeredItemIdentifiers = Set(newArrangement.centered.map(identifier))
+        let identifiers = defaultIdentifiers
+        let isNew = !toolbar.isAttached(toNativeWindow: attachTarget)
+        if isNew { toolbar.attach(toNativeWindow: attachTarget) }
+        if isCustomizable {
+            // What the system put stays where it is, with the items that are new and without the ones that are gone.
+            guard !isNew else { return }
+            let here = toolbar.items.map(\.itemIdentifier)
+            let all = Set(entries.indices.map(identifier))
+            for (index, id) in here.enumerated().reversed() where id.rawValue.hasPrefix(Self.prefix) && !all.contains(id) {
+                toolbar.removeItem(at: index)
             }
-        }
-        let center = entries.indices.filter {
-            switch entries[$0].placement.role {
-            case .principal, .status: return true
-            default: return false
+            for (index, id) in identifiers.enumerated() where id.rawValue.hasPrefix(Self.prefix) {
+                guard !here.contains(id), known[String(id.rawValue.dropFirst(Self.prefix.count))] == nil else { continue }
+                toolbar.insertItem(withItemIdentifier: id, at: index == identifiers.count - 1 ? toolbar.items.count : index)
             }
-        }
-        let trailing = entries.indices.filter {
-            switch entries[$0].placement.role {
-            case .navigation, .cancellationAction, .topBarLeading, .principal, .status: return false
-            default: return true
-            }
-        }
-        if center.isEmpty {
-            identifiers = leading.map(identifier) + [.flexibleSpace] + trailing.map(identifier)
-        } else {
-            identifiers = leading.map(identifier) + [.flexibleSpace] + center.map(identifier) + [.flexibleSpace] + trailing.map(identifier)
+            return
         }
         // Attaching the toolbar fills it with the default items, so it is emptied afterwards.
-        if !toolbar.isAttached(toNativeWindow: attachTarget) {
-            toolbar.attach(toNativeWindow: attachTarget)
-        }
         while !toolbar.items.isEmpty { toolbar.removeItem(at: 0) }
         for (index, id) in identifiers.enumerated() {
             toolbar.insertItem(withItemIdentifier: id, at: index)
         }
     }
 
+    private func sidebarToggle(_ split: _SplitToolbar) -> _ToolbarEntry {
+        var entry = _ToolbarEntry(id: "toggleSidebar", placement: .automatic, view: AnyView(_SidebarToggle(split: split)))
+        entry.column = 0
+        entry.isSidebarToggle = true
+        return entry
+    }
+
     func detach(from attachTarget: AnyObject) {
+        mirror?.remove()
+        mirror = nil
         toolbar.detach(fromNativeWindow: attachTarget)
+        accessoryBars.update([], in: attachTarget)
+        accessoryHosts = []
+    }
+
+    /// - Parameter isInBar: Whether it goes in the toolbar itself, where controls look their own way and are large.
+    private func makeHost(_ view: AnyView, isInBar: Bool) -> NSHostingView<AnyView> {
+        let host = NSHostingView(unsized: view)
+        host.graphHost?.data.environment.value._toolbarCompactSearch = isCompactSearch
+        if isInBar {
+            host.graphHost?.data.environment.value._isInToolbar = true
+            host.graphHost?.data.environment.value.controlSize = .large
+            host.graphHost?.data.environment.value._defaultForegroundStyle = _ToolbarLook.plainStyle
+        }
+        return host
+    }
+
+    private static func separator(_ column: Int) -> NSToolbarItem.Identifier {
+        NSToolbarItem.Identifier("atomic.splitViewSeparator-\(column)")
     }
 
     private func identifier(_ index: Int) -> NSToolbarItem.Identifier {
-        NSToolbarItem.Identifier(Self.prefix + String(index))
+        NSToolbarItem.Identifier(Self.prefix + ((isCustomizable ? entries[index].id : nil) ?? String(index)))
     }
+
+    private func identifiers(_ isIncluded: (_ToolbarEntry) -> Bool) -> [NSToolbarItem.Identifier] {
+        (arrangement?.items ?? []).compactMap { item in
+            switch item {
+            case .space: .space
+            case .flexibleSpace: .flexibleSpace
+            case let .separator(column): Self.separator(column)
+            case let .entry(index): isIncluded(entries[index]) ? identifier(index) : nil
+            }
+        }
+    }
+
+    private var defaultIdentifiers: [NSToolbarItem.Identifier] { identifiers(\.isShownByDefault) }
 
     /// Gives an item's view the size its content asks for.
     private func fit(_ host: NSHostingView<AnyView>) {
@@ -118,20 +277,75 @@ import AtomicGraph
         fitted[ObjectIdentifier(host)] = host.layoutComputer
     }
 
+    /// Shows a bar under the toolbar for each name there are items for, with its items one after another.
+    private func updateAccessoryBars(_ entries: [_ToolbarEntry], _ settings: [String: ToolbarSettings.AccessoryBar],
+                                     attachTarget: AnyObject) {
+        var bars: [(id: String, views: [AnyView])] = []
+        for entry in entries {
+            guard case let .accessoryBar(id) = entry.placement.role, settings[id]?.isHidden != true else { continue }
+            let view = AnyView(entry.view)
+            if let index = bars.firstIndex(where: { $0.id == id }) { bars[index].views.append(view) } else { bars.append((id, [view])) }
+        }
+        guard !bars.isEmpty || !accessoryHosts.isEmpty else { return }
+        let contents = bars.map { bar in
+            AnyView(HStack(spacing: 8) {
+                ForEach(bar.views.indices, id: \.self) { bar.views[$0] }
+            }
+            .controlSize(.small).buttonStyle(.accessoryBar)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+            .background(settings[bar.id].flatMap { $0.hidesBackground ? nil : $0.background } ?? AnyShapeStyle(.clear)))
+        }
+        if accessoryHosts.map(\.id) == bars.map(\.id) {
+            for (bar, content) in zip(accessoryHosts, contents) where !haveSameContent(bar.host.rootView, content) {
+                bar.host.rootView = content
+            }
+        } else {
+            accessoryHosts = zip(bars, contents).map { bar, content in
+                let host = makeHost(content, isInBar: false)
+                host.sizingOptions = []
+                host.frame.size = AtomicGraphics.CGSize(width: 100, height: 28).platformValue
+                return (bar.id, host)
+            }
+        }
+        accessoryBars.update(accessoryHosts.map(\.host), in: attachTarget)
+    }
+
     func toolbar(
         _ toolbar: NSToolbar,
         itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
         willBeInsertedIntoToolbar flag: Bool
     ) -> NSToolbarItem? {
-        guard itemIdentifier.rawValue.hasPrefix(Self.prefix),
-              let index = Int(itemIdentifier.rawValue.dropFirst(Self.prefix.count)),
+        for column in 0..<2 where itemIdentifier == Self.separator(column) {
+            return mirror.map {
+                NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: $0.splitView, dividerIndex: column)
+            }
+        }
+        guard let index = entries.indices.first(where: { identifier($0) == itemIdentifier }),
               hosts.indices.contains(index) else { return nil }
         let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-        item.view = hosts[index]
+        let entry = entries[index]
+        item.isNavigational = arrangement?.navigational.contains(index) == true
+        if isCustomizable || entry.label != nil {
+            let named = entry.label.map { makeHost($0, isInBar: true) } ?? hosts[index]
+            if entry.label != nil { fit(named) }
+            item.label = _accessibilityTitle(of: named) ?? entry.id ?? ""
+        }
+        if flag {
+            item.view = hosts[index]
+        } else {
+            // The panel where the toolbar is changed shows a copy.
+            let copy = makeHost(entry.view, isInBar: true)
+            fit(copy)
+            item.view = copy
+        }
         return item
     }
 
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { identifiers }
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { identifiers }
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { defaultIdentifiers }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        identifiers { _ in true } + (isCustomizable ? [.space, .flexibleSpace] : [])
+    }
 }
 #endif

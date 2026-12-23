@@ -30,7 +30,7 @@ import Testing
             let rect = CGRect(x: item.frame.x, y: item.frame.y, width: item.size.width, height: item.size.height)
             switch item.content {
             case .beginClip?: clips.append(clips.last!.intersection(rect))
-            case .beginMask?, .beginBlend?, .beginShadow?, .beginBlur?, .beginColorMatrix?, .beginOpacity?, .beginScale?, .beginTransform?, .beginAnimation?, .beginTransition?: clips.append(clips.last!)
+            case .beginMask?, .beginBlend?, .beginShadow?, .beginBlur?, .beginColorMatrix?, .beginOpacity?, .beginGroup?, .beginScale?, .beginTransform?, .beginAnimation?, .beginTransition?: clips.append(clips.last!)
             case .endEffect?: clips.removeLast()
             case .text(let string, _, _, _, _, _, _, _, _)?:
                 if clips.last!.intersects(rect) { found.append((string, item.frame.x, item.frame.y)) }
@@ -152,15 +152,16 @@ private struct Fruit<Style: PickerStyle>: View {
 
     @Test func aLinkShowsItsDestinationAndBackReturnsToTheSameRoot() throws {
         let screen = Screen(Pages())
-        #expect(screen.strings.contains("Home"))
+        // The title is the one of the window.
+        #expect(!screen.strings.contains("Home"))
         try screen.click("visits 0")
         try screen.click("Go to detail")
-        #expect(screen.strings.contains("Detail page") && screen.strings.contains("Second"))
+        #expect(screen.strings.contains("Detail page"))
         #expect(!screen.strings.contains("Go to detail"))
         try screen.click("count 0")
         #expect(screen.strings.contains("count 1"))
         try screen.click("‹ Back")
-        #expect(screen.strings.contains("visits 1") && screen.strings.contains("Home"))
+        #expect(screen.strings.contains("visits 1"))
         #expect(!screen.strings.contains("Detail page"))
         // A new visit starts afresh, and can close itself.
         try screen.click("Go to detail")

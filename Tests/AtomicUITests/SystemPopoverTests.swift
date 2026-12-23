@@ -43,11 +43,11 @@ import Testing
         coordinator.attach(to: anchor)
         let popover = coordinator.popover
 
-        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.zero), edge: nil, isDark: false))
+        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.bounds), edge: nil, isDark: false))
         #expect(!popover.isShown, "nothing is shown while the binding is false")
 
         Self.shown = true
-        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.zero), edge: nil, isDark: false))
+        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.bounds), edge: nil, isDark: false))
         try await Task.sleep(for: .milliseconds(300))
         #expect(popover.isShown)
         #expect(popover.contentSize == NSSize(width: 260, height: 120))
@@ -62,11 +62,11 @@ import Testing
 
         // Turning the binding off closes it from the inside too, as its Done button does.
         Self.shown = true
-        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.zero), edge: nil, isDark: false))
+        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.bounds), edge: nil, isDark: false))
         try await Task.sleep(for: .milliseconds(300))
         #expect(popover.isShown)
         Self.shown = false
-        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.zero), edge: nil, isDark: false))
+        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.bounds), edge: nil, isDark: false))
         for _ in 0..<40 where popover.isShown { try await Task.sleep(for: .milliseconds(100)) }
         #expect(!popover.isShown)
         window.close()
@@ -94,7 +94,7 @@ import Testing
                 .padding(16)
             }
                 .frame(width: 300, height: 420)
-        }, anchor: .rect(.zero), edge: nil, isDark: true)
+        }, anchor: .rect(.bounds), edge: nil, isDark: true)
         coordinator.update(modifier)
 
         let hosting = try #require(coordinator.hosting)

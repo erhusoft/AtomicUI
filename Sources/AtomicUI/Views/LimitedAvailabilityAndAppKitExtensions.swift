@@ -65,28 +65,16 @@ public struct LimitedAvailabilityTableColumnContent<TableRowValue: Identifiable,
     }
 }
 
-/// Base storage class for toolbar content with limited platform availability (`SwiftUI.LimitedAvailabilityToolbarContentStorageBase`).
-open class LimitedAvailabilityToolbarContentStorageBase: @unchecked Sendable {
-    public let id: UUID
-
-    public init(id: UUID = UUID()) {
-        self.id = id
-    }
-}
-
 /// Toolbar content with limited platform availability (`SwiftUI.LimitedAvailabilityToolbarContent`).
-public struct LimitedAvailabilityToolbarContent: ToolbarContent, CustomizableToolbarContent, Sendable {
-    public let id: String
-    public let storage: LimitedAvailabilityToolbarContentStorageBase
+public struct LimitedAvailabilityToolbarContent: ToolbarContent, CustomizableToolbarContent {
+    nonisolated(unsafe) let content: any ToolbarContent
 
-    public init(id: String = "limited-toolbar", storage: LimitedAvailabilityToolbarContentStorageBase = LimitedAvailabilityToolbarContentStorageBase()) {
-        self.id = id
-        self.storage = storage
-    }
+    nonisolated init(_ content: any ToolbarContent) { self.content = content }
 
-    public var toolbarBody: _EmptyToolbarContent {
-        _EmptyToolbarContent()
-    }
+    public var body: Never { fatalError() }
+
+    nonisolated public func _entries() -> [_ToolbarEntry]? { content._entries() }
+    nonisolated public func _entriesView() -> AnyView { content._entriesView() }
 }
 
 /// Widget with limited platform availability (`SwiftUI.LimitedAvailabilityWidget`).

@@ -86,6 +86,8 @@ public struct TextEditor: View {
             .background(colorScheme == .dark ? Color(white: 30.0 / 255.0) : Color.white)
             .padding(.trailing, gutter)
             .background(alignment: .trailing) { scrollerStrip }
+            .compositingGroup()
+            ._expanding(.horizontal)
             ._onTextInput(
                 focus: { editor.wrappedValue.setFocus($0) },
                 input: { event in
@@ -105,6 +107,18 @@ public struct TextEditor: View {
                     selected().selected(in: text.wrappedValue)
                 },
                 takesReturn: true)
+            ._accessible(as: {
+                var details = _AccessibilityDetails()
+                details.role = .textArea
+                details.value = text.wrappedValue
+                details.setValue = { new in
+                    editor.wrappedValue.history.endCoalescing()
+                    text.wrappedValue = new
+                    select(_TextSelection(anchor: new.count, head: new.count), in: new)
+                }
+                return details
+            }())
+            ._accessibilityContainer(.scrollArea)
     }
 }
 
@@ -147,6 +161,17 @@ public protocol TextEditorStyle: Sendable {
 /// The default text editor style (`SwiftUI.DefaultTextEditorStyle` / `Plain`).
 public struct PlainTextEditorStyle: TextEditorStyle {
     public init() {}
+}
+
+extension TextEditorStyle where Self == PlainTextEditorStyle {
+    /// Without a frame (`SwiftUI.TextEditorStyle.plain`).
+    public static var plain: PlainTextEditorStyle { PlainTextEditorStyle() }
+}
+
+extension AutomaticTextEditorStyle: TextEditorStyle {}
+
+extension TextEditorStyle where Self == AutomaticTextEditorStyle {
+    public static var automatic: AutomaticTextEditorStyle { AutomaticTextEditorStyle() }
 }
 
 struct TextEditorStyleKey: EnvironmentKey {

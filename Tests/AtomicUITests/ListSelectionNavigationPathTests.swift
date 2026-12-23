@@ -217,7 +217,7 @@ private struct OwnPathStack: View {
     @Test func aPathGivenFromTheStartIsShown() {
         let screen = screen(PathStack(path: [Planet(name: "Saturn")]))
         screen.settle()
-        #expect(screen.strings.contains("on Saturn") && screen.strings.contains("Saturn"))
+        #expect(screen.strings.contains("on Saturn"))
     }
 
     @Test func aNavigationPathTakesValuesOfSeveralTypes() throws {

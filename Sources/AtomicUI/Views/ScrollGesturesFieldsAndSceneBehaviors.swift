@@ -29,61 +29,6 @@ public struct RenameButton: View {
     }
 }
 
-// MARK: - ResetFocusAction
-/// An action that resets focus to the default or target focus environment (`SwiftUI.ResetFocusAction`).
-public struct ResetFocusAction: Sendable {
-    private let action: @Sendable (String?) -> Void
-
-    public init(action: @escaping @Sendable (String?) -> Void = { _ in }) {
-        self.action = action
-    }
-
-    public func callAsFunction(in target: String? = nil) {
-        action(target)
-    }
-}
-
-// MARK: - RotateGesture and RotationGesture
-/// A gesture that recognizes a rotation gesture (`SwiftUI.RotateGesture`).
-public struct RotateGesture: _TrackpadGestureProviding {
-    public typealias Value = Angle
-
-    public var minimumAngleDelta: Angle
-
-    public init(minimumAngleDelta: Angle = .zero) {
-        self.minimumAngleDelta = minimumAngleDelta
-    }
-
-    public func _trackpad(changed: @escaping (Value) -> Void, ended: @escaping (Value) -> Void) -> _TrackpadSettings? {
-        _TrackpadSettings(kind: .rotation, minimumDelta: abs(minimumAngleDelta.degrees),
-                         changed: { changed(.degrees($0)) }, ended: { ended(.degrees($0)) })
-    }
-
-    public var body: Never {
-        fatalError("RotateGesture cannot evaluate body directly")
-    }
-}
-
-/// A gesture that recognizes rotation (`SwiftUI.RotationGesture`).
-public struct RotationGesture: _TrackpadGestureProviding {
-    public typealias Value = Angle
-
-    public var minimumAngleDelta: Angle
-
-    public init(minimumAngleDelta: Angle = .zero) {
-        self.minimumAngleDelta = minimumAngleDelta
-    }
-
-    public func _trackpad(changed: @escaping (Value) -> Void, ended: @escaping (Value) -> Void) -> _TrackpadSettings? {
-        _TrackpadSettings(kind: .rotation, minimumDelta: abs(minimumAngleDelta.degrees),
-                         changed: { changed(.degrees($0)) }, ended: { ended(.degrees($0)) })
-    }
-
-    public var body: Never {
-        fatalError("RotationGesture cannot evaluate body directly")
-    }
-}
-
 // MARK: - RoundedBorderTextEditorStyle
 /// A text editor style that displays a rounded border around the editor (`SwiftUI.RoundedBorderTextEditorStyle`).
 public struct RoundedBorderTextEditorStyle: TextEditorStyle {
@@ -362,11 +307,6 @@ public struct SearchToolbarBehavior: Sendable, Hashable {
 
     public static let automatic = SearchToolbarBehavior(rawValue: 0)
     public static let avoidHidingContent = SearchToolbarBehavior(rawValue: 1)
-}
-
-/// Content indicating that no search results are available (`SwiftUI.SearchUnavailableContent`).
-public struct SearchUnavailableContent: Sendable, Hashable {
-    public init() {}
 }
 
 // MARK: - SectionedFetchResults and SecureField

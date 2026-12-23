@@ -32,7 +32,7 @@ public protocol TableRowContent<TableRowValue> {
 
 extension TableRowContent {
     public func _tableRows() -> [_TableRowSpec<TableRowValue>] {
-        TableRowBody.self == Never.self ? [] : tableRowBody._tableRows() as? [_TableRowSpec<TableRowValue>] ?? []
+        TableRowBody.self == Never.self ? [] : _connected(self).tableRowBody._tableRows() as? [_TableRowSpec<TableRowValue>] ?? []
     }
 }
 

@@ -1,4 +1,4 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 /// Properties of a picker being created (`SwiftUI.PickerStyleConfiguration`).
 public struct PickerStyleConfiguration {
@@ -97,10 +97,7 @@ public struct SegmentedPickerStyle: PickerStyle {
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
         #if os(macOS)
-        _LabeledControl(configuration.label) {
-            configuration.content
-                ._segmentedChrome()
-        }
+        _SegmentedPicker(configuration: configuration)
         #else
         VStack(alignment: .leading, spacing: 4) {
             configuration.label
@@ -143,6 +140,20 @@ public struct InlinePickerStyle: PickerStyle {
         }
         #endif
     }
+}
+
+/// A picker style that shows the options side by side inside a menu, and as a segmented control outside
+/// (`SwiftUI.PalettePickerStyle`).
+public struct PalettePickerStyle: PickerStyle {
+    public init() {}
+
+    public func makeBody(configuration: PickerStyleConfiguration) -> some View {
+        SegmentedPickerStyle().makeBody(configuration: configuration)
+    }
+}
+
+extension PickerStyle where Self == PalettePickerStyle {
+    public static var palette: PalettePickerStyle { PalettePickerStyle() }
 }
 
 extension PickerStyle where Self == DefaultPickerStyle {
@@ -193,31 +204,57 @@ struct _RadioGroup: View {
         // A grouped form has one line for each control.
         let layout = isHorizontal || form == .grouped ? AnyLayout(HStackLayout(spacing: form == .grouped ? 16 : 10))
             : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-        _LabeledControl(configuration.label) {
-            layout { configuration.content.environment(\._optionAppearance, .radio) }
+        _LabeledControl(configuration.label, alignment: .firstTextBaseline, fillsRows: false) {
+            layout { configuration.content._controlLabel().environment(\._optionAppearance, .radio) }
+                ._accessibilityContainer(.radioGroup)
         }
     }
 }
 
 #if os(macOS)
+/// A picker with its choices side by side in one control.
+private struct _SegmentedPicker: View {
+    let configuration: PickerStyleConfiguration
+    @Environment(\.controlSize) private var controlSize
+
+    var body: some View {
+        _LabeledControl(configuration.label._bodyLabel()) {
+            // A segment has the title of a label; a toolbar, its icon.
+            configuration.content
+                .transformEnvironment(\.self) { values in
+                    if !values._isInToolbar, values.labelStyle is DefaultLabelStyle { values.labelStyle = TitleOnlyLabelStyle() }
+                }
+                ._segmentedChrome()
+                ._controlBaseline(_ControlBaseline.segmented[controlSize])
+        }
+    }
+}
+
 /// A picker that opens a menu: a pop up button, or the value with a small box in a grouped form.
 struct _MenuPicker: View {
     let configuration: PickerStyleConfiguration
     @Environment(\._formLayout) private var form
+    @Environment(\.controlSize) private var controlSize
+    @Environment(\.labelsHidden) private var labelsHidden
 
     var body: some View {
-        _LabeledControl(configuration.label) {
+        _LabeledControl(configuration.label._bodyLabel()) {
             // The titles come from the options themselves; the pop up button takes the width that is left.
             if form == .grouped {
                 configuration.content
                     ._optionMenu(isPlain: true)
                     .fixedSize()
+                    .padding(.leading, labelsHidden ? 10 : 0)
+                    // Alone it is as high as the button; beside its label only the largest makes the row higher.
+                    .frame(minHeight: labelsHidden ? controlSize.popupMetrics.height
+                        : controlSize.popupMetrics.height > 20 ? 22 : nil)
                     .overlay(alignment: .trailing) {
                         _MenuArrow(symbol: "chevron.up.chevron.down").allowsHitTesting(false)
                     }
             } else {
                 configuration.content
                     ._optionMenu()
+                    ._controlBaseline(_ControlBaseline.menu[controlSize])
             }
         }
     }

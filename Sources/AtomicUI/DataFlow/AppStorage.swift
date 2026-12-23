@@ -75,6 +75,14 @@ extension _StorageCoding where Value: RawRepresentable {
     }
 }
 
+extension _StorageCoding where Value: Codable {
+    /// What a store keeps as its bytes.
+    static var coded: Self {
+        Self(read: { ($0 as? Data).flatMap { try? PropertyListDecoder().decode(Value.self, from: $0) } },
+             write: { try? PropertyListEncoder().encode($0) })
+    }
+}
+
 extension _StorageCoding where Value == URL {
     /// As `UserDefaults` keeps a URL: its text, or its archived bytes.
     static var url: Self {

@@ -72,38 +72,13 @@ public struct OrnamentAttachmentAnchor: Sendable, Hashable {
     public static let bottomTrailing = OrnamentAttachmentAnchor(rawValue: 9)
 }
 
-/// Content identifying a presented window (`SwiftUI.PresentedWindowContent`).
-public struct PresentedWindowContent: Sendable, Hashable {
-    public var id: String
-
-    public init(id: String) {
-        self.id = id
-    }
-}
-
-// MARK: - PalettePickerStyle, PaletteSelectionEffect, PopUpButtonPickerStyle
-/// A picker style that presents options in a palette (`SwiftUI.PalettePickerStyle`).
-public struct PalettePickerStyle: PickerStyle {
-    public init() {}
-}
-
-/// Selection effect for a palette picker (`SwiftUI.PaletteSelectionEffect`).
-public struct PaletteSelectionEffect: Sendable, Hashable {
-    public let rawValue: Int
-
-    public init(rawValue: Int) {
-        self.rawValue = rawValue
-    }
-
-    public static let automatic = PaletteSelectionEffect(rawValue: 0)
-    public static let custom = PaletteSelectionEffect(rawValue: 1)
-}
-
+// MARK: - PopUpButtonPickerStyle
 /// A picker style that uses a pop-up button (`SwiftUI.PopUpButtonPickerStyle`).
 public struct PopUpButtonPickerStyle: PickerStyle {
     public init() {}
 }
 
+#if !os(macOS)
 // MARK: - PasteButton
 /// A button that pastes items from the clipboard (`SwiftUI.PasteButton`).
 public struct PasteButton: View {
@@ -130,6 +105,7 @@ public struct PasteButton: View {
         }
     }
 }
+#endif
 
 // MARK: - Pencil Types
 /// The value of a double-tap gesture from an Apple Pencil (`SwiftUI.PencilDoubleTapGestureValue`).

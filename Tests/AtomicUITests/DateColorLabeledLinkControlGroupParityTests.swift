@@ -17,36 +17,13 @@ import AtomicRender
         return list.items
     }
 
-    @Test func datePickerDrawsNativeTextFieldAndStepperUnlessFieldStyle() {
-        let date = Date(timeIntervalSince1970: 1_800_000_000)
-        let compact = items(DatePicker("Fecha", selection: .constant(date), displayedComponents: .date))
-        #expect(compact.contains {
-            if case let .control(control)? = $0.content { return control.kind == .textField }
-            return false
-        })
-        #expect(compact.contains {
-            if case let .control(control)? = $0.content { return control.kind == .stepper }
-            return false
-        })
-
-        let fieldOnly = items(DatePicker("Fecha", selection: .constant(date), displayedComponents: .date).datePickerStyle(.field))
-        #expect(fieldOnly.contains {
-            if case let .control(control)? = $0.content { return control.kind == .textField }
-            return false
-        })
-        #expect(!fieldOnly.contains {
-            if case let .control(control)? = $0.content { return control.kind == .stepper }
-            return false
-        })
-    }
-
     @Test func colorPickerHugsLabelAndWellWithoutSpacer() throws {
         let all = items(ColorPicker("Color", selection: .constant(.blue)).frame(width: 180), width: 220, height: 60)
         let label = try #require(all.first {
             if case .text("Color", _, _, _, _, _, _, _, _)? = $0.content { return true } else { return false }
         })
         let swatch = try #require(all.first {
-            if case let .roundedRect(_, _, _, b, _)? = $0.content { return b > 0.8 } else { return false }
+            if case let .control(control)? = $0.content { return control.kind == .pushButton } else { return false }
         })
         #expect(swatch.frame.x - (label.frame.x + label.size.width) < 16, "well should sit right beside the label on macOS")
     }

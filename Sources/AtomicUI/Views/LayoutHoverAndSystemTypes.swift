@@ -1,57 +1,34 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
+#if os(macOS)
+import class AppKit.NSHelpManager
+#endif
 
 // MARK: - GlassButtonStyle and GlassProminentButtonStyle
 /// A button style that displays a button with a translucent glass appearance (`SwiftUI.GlassButtonStyle`).
-public struct GlassButtonStyle: ButtonStyle {
+public struct GlassButtonStyle: _SystemButtonStyle {
     public init() {}
 
-    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.7 : 1.0)
+    public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
+        _DimmingLabel(content: configuration.label, opacity: configuration.isPressed ? 0.7 : 1)
     }
 }
 
 /// A prominent button style that displays a button with a translucent glass appearance (`SwiftUI.GlassProminentButtonStyle`).
-public struct GlassProminentButtonStyle: ButtonStyle {
+public struct GlassProminentButtonStyle: _SystemButtonStyle {
     public init() {}
 
-    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        configuration.label
-            .opacity(configuration.isPressed ? 0.8 : 1.0)
+    public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
+        _DimmingLabel(content: configuration.label, opacity: configuration.isPressed ? 0.8 : 1)
     }
 }
 
-public extension ButtonStyle where Self == GlassButtonStyle {
+public extension PrimitiveButtonStyle where Self == GlassButtonStyle {
     static var glass: GlassButtonStyle { GlassButtonStyle() }
 }
 
-public extension ButtonStyle where Self == GlassProminentButtonStyle {
+public extension PrimitiveButtonStyle where Self == GlassProminentButtonStyle {
     static var glassProminent: GlassProminentButtonStyle { GlassProminentButtonStyle() }
-}
-
-// MARK: - GridLayout
-/// A container layout that arranges child views in a two-dimensional grid (`SwiftUI.GridLayout`).
-public struct GridLayout: Layout, Sendable {
-    public var horizontalSpacing: Double?
-    public var verticalSpacing: Double?
-
-    public init(horizontalSpacing: Double? = nil, verticalSpacing: Double? = nil) {
-        self.horizontalSpacing = horizontalSpacing
-        self.verticalSpacing = verticalSpacing
-    }
-
-    public func sizeThatFits(proposal: ProposedLayoutSize, subviews: LayoutSubviews, cache: inout ()) -> LayoutSize {
-        let w = proposal.width ?? 0
-        let h = proposal.height ?? 0
-        return LayoutSize(width: w, height: h)
-    }
-
-    public func placeSubviews(in bounds: LayoutRect, proposal: ProposedLayoutSize, subviews: LayoutSubviews, cache: inout ()) {
-        for subview in subviews {
-            subview.place(at: bounds.origin, proposal: proposal)
-        }
-    }
 }
 
 // MARK: - HoverEffect types
@@ -102,7 +79,7 @@ public struct HSplitView<Content: View>: View {
     }
 
     public var body: some View {
-        _ResizableSplit(axis: .horizontal, content: content)
+        _ResizableSplit(axis: .horizontal, content: content)._expanding()
     }
 }
 
@@ -119,42 +96,65 @@ public struct HandGestureShortcut: Sendable, Hashable {
 }
 
 // MARK: - HelpLink
-/// A control that links to contextual help content (`SwiftUI.HelpLink`).
-public struct HelpLink<Label: View>: View {
-    public var label: Label
-    private let action: () -> Void
+/// The round button with a question mark that opens the help of what it is next to (`SwiftUI.HelpLink`).
+public struct HelpLink: View {
+    private enum Target {
+        case action(() -> Void)
+        case destination(URL)
+        #if os(macOS)
+        case anchor(String, book: String?)
+        #endif
+    }
+
+    private let target: Target
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.openURL) private var openURL: OpenURLAction
 
-    public init(@ViewBuilder label: () -> Label) {
-        self.label = label()
-        self.action = {}
+    public init(action: @escaping () -> Void) { target = .action(action) }
+
+    public init(destination: URL) { target = .destination(destination) }
+
+    #if os(macOS)
+    /// Opens the help of the app at an anchor.
+    public init(anchor: AppKit.NSHelpManager.AnchorName) { target = .anchor(anchor, book: nil) }
+
+    public init(anchor: AppKit.NSHelpManager.AnchorName, book: AppKit.NSHelpManager.BookName) {
+        target = .anchor(anchor, book: book)
+    }
+    #endif
+
+    @Environment(\._isInMenu) private var isInMenu
+
+    @ViewBuilder public var body: some View {
+        if !isInMenu { button }
     }
 
-    public init(action: @escaping () -> Void) where Label == EmptyView {
-        self.label = EmptyView()
-        self.action = action
-    }
-
-    public var body: some View {
-        if Label.self == EmptyView.self {
-            let dark = colorScheme == .dark
-            Button(action: action) {
-                ZStack {
-                    Circle()
-                        .fill(dark ? Color(white: 1, opacity: 0.22) : Color.white)
-                    Circle()
-                        .stroke(dark ? Color(white: 1, opacity: 0.16) : Color(white: 0, opacity: 0.16), lineWidth: 1)
-                    Text("?")
-                        .font(.system(size: 13))
-                }
-                .frame(width: 20, height: 20)
+    private var button: some View {
+        let dark = colorScheme == .dark
+        let target = target
+        let openURL = openURL
+        return Button {
+            switch target {
+            case let .action(action): action()
+            case let .destination(url):
+                if let url = openURL(url).urlForSystem(opening: url) { MainActor.assumeIsolated { _SystemURLOpener.open(url) } }
+            #if os(macOS)
+            case let .anchor(anchor, book):
+                MainActor.assumeIsolated { AppKit.NSHelpManager.shared.openHelpAnchor(anchor, inBook: book) }
+            #endif
             }
-            .buttonStyle(.plain)
-        } else {
-            Button(action: action) {
-                label
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(dark ? Color(white: 1, opacity: 0.22) : Color.white)
+                Circle()
+                    .stroke(dark ? Color(white: 1, opacity: 0.16) : Color(white: 0, opacity: 0.16), lineWidth: 1)
+                Text("?")
+                    .font(.system(size: 13))
             }
+            .frame(width: 20, height: 20)
         }
+        .buttonStyle(.plain)
     }
 }
 

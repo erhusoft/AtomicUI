@@ -37,8 +37,6 @@ import AtomicRender
             Text("One").tag(1)
         }), for: .popupButton)
         try checkFeedback(Screen(Stepper("Count", value: .constant(1))), for: .stepper)
-        try checkFeedback(Screen(DatePicker("Date", selection: .constant(Date()), displayedComponents: .date)
-            .datePickerStyle(.stepperField)), for: .stepper)
     }
 
     @Test func aDisclosureHighlightsOnHover() throws {

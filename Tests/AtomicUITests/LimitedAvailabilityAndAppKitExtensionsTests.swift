@@ -40,9 +40,8 @@ struct LimitedAvailabilityAndAppKitExtensionsTests {
         let col = LimitedAvailabilityTableColumnContent<RowItem, ItemComparator>(storage: colStorage)
         #expect(col.storage.id != nil)
 
-        let toolbarStorage = LimitedAvailabilityToolbarContentStorageBase()
-        let toolbar = LimitedAvailabilityToolbarContent(storage: toolbarStorage)
-        _ = type(of: toolbar.toolbarBody)
+        let toolbar = ToolbarContentBuilder.buildLimitedAvailability(ToolbarItem(placement: .status) { Text("a") })
+        #expect(toolbar._entries()?.map(\.placement) == [.status])
 
         let widget = LimitedAvailabilityWidget()
         _ = type(of: widget.body)

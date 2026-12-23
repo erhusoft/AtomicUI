@@ -13,11 +13,11 @@ private final class MenuLog: @unchecked Sendable {
 private func outline(_ entries: [_MenuEntry]) -> [String] {
     entries.map { entry in
         switch entry {
-        case let .action(title, _, _): title
-        case let .disabled(title): "(\(title))"
+        case let .action(title, _, _, _): title
+        case let .disabled(title, _, _): "(\(title))"
         case .separator: "-"
         case let .header(title): "#\(title)"
-        case let .submenu(title, children): "\(title)>[\(outline(children).joined(separator: ","))]"
+        case let .submenu(title, children, _): "\(title)>[\(outline(children).joined(separator: ","))]"
         }
     }
 }
@@ -25,8 +25,8 @@ private func outline(_ entries: [_MenuEntry]) -> [String] {
 private func run(_ title: String, in entries: [_MenuEntry]) {
     for entry in entries {
         switch entry {
-        case let .action(name, action, _) where name == title: action()
-        case let .submenu(_, children): run(title, in: children)
+        case let .action(name, action, _, _) where name == title: action()
+        case let .submenu(_, children, _): run(title, in: children)
         default: break
         }
     }
@@ -69,7 +69,7 @@ private struct FileMenu: View {
         let log = MenuLog()
         let screen = screen(log)
         try screen.click("Archivo")
-        #expect(log.opened.map(outline) == [["Nuevo", "-", "#Recientes", "a.txt", "(Guardar)", "Exportar>[PDF]"]])
+        #expect(log.opened.map(outline) == [["Nuevo", "-", "-", "#Recientes", "a.txt", "-", "(Guardar)", "Exportar>[PDF]"]])
         run("PDF", in: log.opened[0])
         run("a.txt", in: log.opened[0])
         #expect(log.ran == ["PDF", "a.txt"])

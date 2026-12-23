@@ -7,30 +7,6 @@ public final class NSItemProvider: @unchecked Sendable {
 }
 #endif
 
-// MARK: - Accessibility Rotor Content Extensions
-
-/// Optional accessibility rotor content (`SwiftUI.AccessibilityOptionalRotorContent`).
-public struct AccessibilityOptionalRotorContent<ID: Hashable>: _AccessibilityRotorContentProtocol {
-    public var entry: AccessibilityRotorEntry<ID>?
-
-    public init(entry: AccessibilityRotorEntry<ID>?) {
-        self.entry = entry
-    }
-}
-extension AccessibilityOptionalRotorContent: Sendable where ID: Sendable {}
-
-/// Tuple accessibility rotor content (`SwiftUI.AccessibilityTupleRotorContent`).
-public struct AccessibilityTupleRotorContent<ID: Hashable>: _AccessibilityRotorContentProtocol {
-    public var first: AccessibilityRotorEntry<ID>
-    public var second: AccessibilityRotorEntry<ID>
-
-    public init(first: AccessibilityRotorEntry<ID>, second: AccessibilityRotorEntry<ID>) {
-        self.first = first
-        self.second = second
-    }
-}
-extension AccessibilityTupleRotorContent: Sendable where ID: Sendable {}
-
 // MARK: - Actions & Layout Provider
 
 /// Container for action handlers (`SwiftUI.Actions`).

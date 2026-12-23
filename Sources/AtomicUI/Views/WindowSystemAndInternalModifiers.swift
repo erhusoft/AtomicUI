@@ -2,15 +2,6 @@ import Foundation
 import AtomicCore
 
 // MARK: - Window Layout, Level, and Roles
-/// The root layout container of a window (`SwiftUI.WindowLayoutRoot`).
-public struct WindowLayoutRoot: View {
-    public init() {}
-
-    public var body: some View {
-        EmptyView()
-    }
-}
-
 /// The depth level of a window (`SwiftUI.WindowLevel`).
 public struct WindowLevel: Sendable, Hashable {
     public let rawValue: Int
@@ -57,27 +48,40 @@ public struct WindowResizability: Sendable, Hashable {
     public static let contentMinSize = WindowResizability(rawValue: 2)
 }
 
-/// Full screen visibility options for the window toolbar (`SwiftUI.WindowToolbarFullScreenVisibility`).
+/// When a toolbar shows while its window fills the screen (`SwiftUI.WindowToolbarFullScreenVisibility`).
 public struct WindowToolbarFullScreenVisibility: Sendable, Hashable {
-    public let rawValue: Int
+    private enum Kind { case automatic, visible, onHover }
+    private let kind: Kind
 
-    public init(rawValue: Int) {
-        self.rawValue = rawValue
-    }
-
-    public static let automatic = WindowToolbarFullScreenVisibility(rawValue: 0)
-    public static let onHover = WindowToolbarFullScreenVisibility(rawValue: 1)
-    public static let alwaysVisible = WindowToolbarFullScreenVisibility(rawValue: 2)
+    /// As the system does with every window, which shows it always.
+    public static let automatic = WindowToolbarFullScreenVisibility(kind: .automatic)
+    public static let visible = WindowToolbarFullScreenVisibility(kind: .visible)
+    /// Only with the pointer at the top of the screen.
+    public static let onHover = WindowToolbarFullScreenVisibility(kind: .onHover)
 }
 
-/// A control that toggles the visibility of a window (`SwiftUI.WindowVisibilityToggle`).
-public struct WindowVisibilityToggle: View {
-    public init() {}
+/// A command that opens the window with a name, or closes it when it is open (`SwiftUI.WindowVisibilityToggle`). It has
+/// the title of the window, and those of a group are only opened.
+public struct WindowVisibilityToggle<Label: View>: View {
+    private let windowID: String
+    private let label: (String) -> Label
+    @State private var changes = 0
+
+    public init(windowID: String) where Label == DefaultWindowVisibilityToggleLabel {
+        self.windowID = windowID
+        label = { DefaultWindowVisibilityToggleLabel(title: $0) }
+    }
 
     public var body: some View {
-        Button(action: {}) {
-            DefaultWindowVisibilityToggleLabel()
-        }
+        _ = changes
+        #if os(macOS)
+        let found = _SceneRegistry.shared.toggle(forID: windowID)
+        return Button { found?.action() } label: { label(found?.title ?? "Show Window") }
+            .disabled(found == nil)
+            .onReceive(_SceneRegistry.changes) { changes += 1 }
+        #else
+        return Button {} label: { label("Show Window") }.disabled(true)
+        #endif
     }
 }
 
@@ -114,7 +118,9 @@ public struct WritingToolsBehavior: Sendable, Hashable {
         self.rawValue = rawValue
     }
 
-    public static let `default` = WritingToolsBehavior(rawValue: 0)
+    public static let automatic = WritingToolsBehavior(rawValue: 0)
+    public static let `default` = automatic
+    public static let disabled = WritingToolsBehavior(rawValue: 3)
     public static let complete = WritingToolsBehavior(rawValue: 1)
     public static let limited = WritingToolsBehavior(rawValue: 2)
 }
@@ -142,16 +148,6 @@ public struct _AccessibilityIgnoresInvertColorsViewModifier: ViewModifier, Senda
     public func body(content: Content) -> some View {
         content.environment(\._accessibilityIgnoresInvertColors, active)
     }
-}
-
-/// Input parameters provided to accessibility rotor entries (`SwiftUI._AccessibilityRotorEntryInputs`).
-public struct _AccessibilityRotorEntryInputs: Sendable {
-    public init() {}
-}
-
-/// Output parameters returned from accessibility rotor entries (`SwiftUI._AccessibilityRotorEntryOutputs`).
-public struct _AccessibilityRotorEntryOutputs: Sendable {
-    public init() {}
 }
 
 // MARK: - Aligning Content Provider, ScrollView Key, and Disclosure Indicator

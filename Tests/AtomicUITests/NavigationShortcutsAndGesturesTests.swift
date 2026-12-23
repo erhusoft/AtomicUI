@@ -39,8 +39,9 @@ struct NavigationShortcutsAndGesturesTests {
         }
         let _ = content2.body
 
-        let groupContent = LabeledToolbarItemGroupContent(label: AnyView(Text("Tools")), content: AnyView(Button("Action") {}))
-        #expect(type(of: groupContent) == LabeledToolbarItemGroupContent.self)
+        let group = ToolbarItemGroup(placement: .status) { Button("Action") {} } label: { Text("Tools") }
+        #expect(group._entries()?.count == 1)
+        #expect(group._entries()?.first?.label != nil)
     }
 
     @Test("LiftHoverEffect and LimitedAvailabilityConfiguration")
@@ -65,7 +66,7 @@ struct NavigationShortcutsAndGesturesTests {
         let _ = linkWithLabel.body
 
         let style = LinkButtonStyle()
-        let config = ButtonStyleConfiguration(isPressed: false, label: ButtonStyleConfiguration.Label(Text("Link")))
+        let config = PrimitiveButtonStyleConfiguration(label: AnyView(Text("Link"))) {}
         let _ = style.makeBody(configuration: config)
 
         let shapeStyle = LinkShapeStyle()
@@ -111,8 +112,8 @@ struct NavigationShortcutsAndGesturesTests {
         #expect(adaptor.wrappedValue is DummyDelegate)
 
         var bridgingOptions: NSHostingSceneBridgingOptions = []
-        bridgingOptions.insert(.sceneHierarchy)
-        #expect(bridgingOptions.contains(.sceneHierarchy))
+        bridgingOptions.insert(.title)
+        #expect(bridgingOptions.contains(.title))
 
         var sizingOptions: NSHostingSizingOptions = []
         sizingOptions.insert(.minSize)

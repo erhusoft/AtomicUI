@@ -28,8 +28,10 @@ struct ActionsAndDragDropSessionsTests {
         dismissSearch()
         #expect(searchBox.value)
 
-        let behavior = DismissBehavior.automatic
-        #expect(behavior == .automatic)
+        var transaction = Transaction()
+        #expect(transaction.dismissBehavior == .interactive)
+        transaction.dismissBehavior = .destructive
+        #expect(transaction.dismissBehavior == .destructive)
 
         let menuBehavior = MenuActionDismissBehavior.automatic
         #expect(menuBehavior == .automatic)

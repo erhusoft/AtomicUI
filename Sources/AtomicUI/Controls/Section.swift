@@ -16,8 +16,13 @@ public struct Section<Parent, Content, Footer> {
     }
 }
 
+/// Reads the header of a section as a heading.
+public struct _HeadingModifier: ViewModifier {
+    public func body(content: Content) -> some View { content._accessibility(.heading) }
+}
+
 extension Section: View where Parent: View, Content: View, Footer: View {
-    public typealias Body = TupleView<(Parent, Content, Footer)>
+    public typealias Body = TupleView<(ModifiedContent<Parent, _HeadingModifier>, Content, Footer)>
 
     public init(
         @ViewBuilder content: () -> Content,
@@ -30,8 +35,8 @@ extension Section: View where Parent: View, Content: View, Footer: View {
     }
 
     /// Its pieces are arranged by the container around it, one after another.
-    public var body: TupleView<(Parent, Content, Footer)> {
-        ViewBuilder.buildBlock(header, content, footer)
+    public var body: TupleView<(ModifiedContent<Parent, _HeadingModifier>, Content, Footer)> {
+        ViewBuilder.buildBlock(header.modifier(_HeadingModifier()), content, footer)
     }
 }
 

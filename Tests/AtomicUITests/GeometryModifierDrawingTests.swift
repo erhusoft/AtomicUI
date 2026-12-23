@@ -56,10 +56,11 @@ private struct GeometryChangeScene: View {
 
     @Test func onScrollGeometryChangeComparesTheTransformedValues() {
         let screen = Screen(GeometryChangeScene(), width: 120, height: 110)
-        #expect(screen.strings.contains("Unchanged"))
+        // It is told the first value twice, as SwiftUI does.
+        #expect(screen.strings.contains("0 to 0"))
         screen.scroll(y: -10, at: (60, 30))
         screen.settle()
-        #expect(screen.strings.contains("Unchanged"))
+        #expect(screen.strings.contains("0 to 0"))
         screen.scroll(y: -35, at: (60, 30))
         screen.settle()
         #expect(screen.strings.contains("0 to 2"))

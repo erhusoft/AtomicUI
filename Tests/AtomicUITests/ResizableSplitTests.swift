@@ -16,7 +16,9 @@ import Testing
     private func navigationDividers<V: View>(in screen: Screen<V>) throws -> [LayoutPoint] {
         let host = try #require(screen.hosting.graphHost)
         return screen.hosting.presentedItems.compactMap { item in
-            guard case .fillRect? = item.content, item.size.width == 1, item.size.height > 20 else { return nil }
+            // The sidebar has a faint shadow beside its line.
+            guard case .fillRect(_, _, _, let alpha)? = item.content, alpha > 0.05,
+                  item.size.width == 1, item.size.height > 20 else { return nil }
             let point = LayoutPoint(x: item.frame.x + 0.5, y: item.frame.y + item.size.height / 2)
             return host.cursor(at: point) == .resizeLeftRight ? point : nil
         }.sorted { $0.x < $1.x }

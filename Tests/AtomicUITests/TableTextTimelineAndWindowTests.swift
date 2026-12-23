@@ -73,13 +73,12 @@ struct TableTextTimelineAndWindowTests {
         options.insert(.alwaysAvailable)
         #expect(options.contains(.alwaysAvailable))
 
-        let spacer = ToolbarSpacer()
-        let _ = spacer.body
+        #expect(ToolbarSpacer(.fixed)._entries()?.map(\.spacer) == [.fixed])
 
         let titleMenu = ToolbarTitleMenu {
             Button("Action") {}
         }
-        let _ = titleMenu.body
+        #expect(titleMenu._entries()?.isEmpty == true)
 
         let touchBar = TouchBar {
             Button("TouchBar Button") {}

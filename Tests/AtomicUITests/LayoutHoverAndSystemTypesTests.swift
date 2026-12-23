@@ -21,10 +21,7 @@ struct LayoutHoverAndSystemTypesTests {
     func testGlassButtonStyles() {
         let glass = GlassButtonStyle()
         let glassProminent = GlassProminentButtonStyle()
-        let config = ButtonStyleConfiguration(
-            isPressed: false,
-            label: ButtonStyleConfiguration.Label(Text("Click"))
-        )
+        let config = PrimitiveButtonStyleConfiguration(label: AnyView(Text("Click"))) {}
         let _ = glass.makeBody(configuration: config)
         let _ = glassProminent.makeBody(configuration: config)
         #expect(type(of: glass) == GlassButtonStyle.self)
@@ -67,9 +64,7 @@ struct LayoutHoverAndSystemTypesTests {
         }
         let _ = split.body
 
-        let help = HelpLink {
-            Text("Help")
-        }
+        let help = HelpLink {}
         let _ = help.body
 
         let shortcut = HandGestureShortcut.primaryAction

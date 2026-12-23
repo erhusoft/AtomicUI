@@ -16,6 +16,7 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
     private var styleInUse: Any.Type?
     @Environment(\.buttonStyle) private var style
     @Environment(\.primitiveButtonStyle) private var primitiveStyle
+    @Environment(\._isInMenu) private var isInMenu
     @State private var isPressed = false
 
     public init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
@@ -68,6 +69,8 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
     }
 
     public var body: some View {
+        // A menu shows its items its own way, whatever the style.
+        if isInMenu { return AnyView(label._menuItem(isSplit: _viewSplits(Label.self), action: action)) }
         // A primitive style draws the button and handles the interaction itself.
         if let primitiveStyle, styleInUse != type(of: primitiveStyle) {
             var configuration = PrimitiveButtonStyleConfiguration(label: AnyView(label), role: role, trigger: action)

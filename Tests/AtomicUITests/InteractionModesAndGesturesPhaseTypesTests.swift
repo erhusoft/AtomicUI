@@ -61,12 +61,6 @@ struct InteractionModesAndGesturesPhaseTypesTests {
         #expect(south != west)
     }
 
-    @Test("AccessibilityZoomGestureAction properties")
-    func accessibilityZoomGestureActionBasics() {
-        let action = AccessibilityZoomGestureAction(scale: 2.0)
-        #expect(action.scale == 2.0)
-    }
-
     @Test("AnimationTimelineSchedule properties")
     func animationTimelineScheduleBasics() {
         let schedule = AnimationTimelineSchedule()

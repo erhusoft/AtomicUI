@@ -155,6 +155,7 @@ struct NSHostingViewLifecycleAndReactiveTests {
         }
 
         let hostingView = NSHostingView(rootView: button)
+        hostingView.frame = NSRect(x: 0, y: 0, width: 400, height: 300)
         let downEvent = NSEvent.mouseEvent(
             with: .leftMouseDown,
             location: CGPoint(x: 200, y: 150),
@@ -197,6 +198,7 @@ struct NSHostingViewLifecycleAndReactiveTests {
         let toggle = Toggle("Switch", isOn: binding)
 
         let hostingView = NSHostingView(rootView: toggle)
+        hostingView.frame = NSRect(x: 0, y: 0, width: 400, height: 300)
         #expect(!isOnState)
 
         let pressEvent = NSEvent.mouseEvent(

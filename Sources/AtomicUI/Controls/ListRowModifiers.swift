@@ -1,4 +1,4 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 /// Asks the list that holds a row to draw `background` behind it (`.listRowBackground(_:)`). Outside a list it changes
 /// nothing.
@@ -55,14 +55,18 @@ private func erased(_ view: any View) -> AnyView { AnyView(view) }
 /// nothing.
 public struct _BadgeModifier: ViewModifier {
     let label: Text?
+    var count: Int?
 
-    public func body(content: Content) -> some View { content }
+    public func body(content: Content) -> some View {
+        content._menuItemTexts().environment(\._menuBadge, count.map { .count($0) } ?? label.map { .text($0.plainString) })
+            ._accessibility { $0.value = label?.plainString }
+    }
 }
 
 extension View {
     /// Shows `count` at the trailing end of this row of a list; zero shows nothing (`SwiftUI.View.badge(_:)`).
     public func badge(_ count: Int) -> some View {
-        modifier(_BadgeModifier(label: count == 0 ? nil : Text("\(count)")))
+        modifier(_BadgeModifier(label: count == 0 ? nil : Text("\(count)"), count: count == 0 ? nil : count))
     }
 
     /// Shows `label` at the trailing end of this row of a list; `nil` shows nothing.

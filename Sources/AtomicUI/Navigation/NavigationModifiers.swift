@@ -23,7 +23,22 @@ struct NavigationDocumentKey: PreferenceKey {
 struct ToolbarSettings: Equatable {
     var isHidden = false
     var hidesBackground = false
+    /// What is behind the toolbar.
+    var background: AnyShapeStyle?
+    /// What is said of the bars under the toolbar, by their names.
+    var accessoryBars: [String: AccessoryBar] = [:]
+
+    struct AccessoryBar: Equatable {
+        var isHidden = false
+        var hidesBackground = false
+        var background: AnyShapeStyle?
+    }
     var hidesTitle = false
+    /// Whether there is no button for the sidebar.
+    var hidesSidebarToggle = false
+    /// Where what the user changes of the toolbar is kept, when it can be changed.
+    var customizationID: String?
+    var fullScreen = WindowToolbarFullScreenVisibility.automatic
 }
 
 struct ToolbarSettingsKey: PreferenceKey {
@@ -34,6 +49,14 @@ struct ToolbarSettingsKey: PreferenceKey {
         value.isHidden = value.isHidden || next.isHidden
         value.hidesBackground = value.hidesBackground || next.hidesBackground
         value.hidesTitle = value.hidesTitle || next.hidesTitle
+        value.hidesSidebarToggle = value.hidesSidebarToggle || next.hidesSidebarToggle
+        value.background = value.background ?? next.background
+        value.accessoryBars.merge(next.accessoryBars) {
+            .init(isHidden: $0.isHidden || $1.isHidden, hidesBackground: $0.hidesBackground || $1.hidesBackground,
+                  background: $0.background ?? $1.background)
+        }
+        value.customizationID = value.customizationID ?? next.customizationID
+        if value.fullScreen == .automatic { value.fullScreen = next.fullScreen }
     }
 }
 
@@ -60,6 +83,22 @@ extension View {
     /// Says which file the window shows, for the icon beside its title (`SwiftUI.View.navigationDocument(_:)`).
     nonisolated public func navigationDocument(_ url: URL) -> some View {
         preference(key: NavigationDocumentKey.self, value: url)
+    }
+
+    /// The same for a document that is not a file, which a window has no icon for
+    /// (`SwiftUI.View.navigationDocument(_:)`).
+    @_disfavoredOverload
+    nonisolated public func navigationDocument<D: Transferable>(_ document: D) -> some View { self }
+
+    /// (`SwiftUI.View.navigationDocument(_:preview:)`)
+    nonisolated public func navigationDocument<D: Transferable, I1, I2>(
+        _ document: D, preview: SharePreview<I1, I2>
+    ) -> some View { self }
+
+    /// When the toolbar shows while the window fills the screen
+    /// (`SwiftUI.View.windowToolbarFullScreenVisibility(_:)`).
+    nonisolated public func windowToolbarFullScreenVisibility(_ visibility: WindowToolbarFullScreenVisibility) -> some View {
+        transformPreference(ToolbarSettingsKey.self) { $0.fullScreen = visibility }
     }
 
     /// Shows `destination` over the pages of the stack while `isPresented` is true
@@ -120,30 +159,52 @@ extension View {
         transformPreference(ToolbarSettingsKey.self, change)
     }
 
+    /// Changes what is said of the toolbar and of the bars under it that are among `bars`.
+    nonisolated private func toolbarSettings(
+        _ bars: [ToolbarPlacement], _ change: @escaping (inout ToolbarSettings) -> Void,
+        accessory: @escaping (inout ToolbarSettings.AccessoryBar) -> Void
+    ) -> some View {
+        toolbarSettings { settings in
+            if bars.isEmpty || bars.contains(where: { $0.accessoryBar == nil }) { change(&settings) }
+            for name in bars.compactMap(\.accessoryBar) { accessory(&settings.accessoryBars[name, default: .init()]) }
+        }
+    }
+
     /// Shows or hides the toolbar of the window (`SwiftUI.View.toolbarVisibility(_:for:)`).
     nonisolated public func toolbarVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
-        toolbarSettings { $0.isHidden = visibility == .hidden }
+        toolbarSettings(bars, { $0.isHidden = visibility == .hidden }, accessory: { $0.isHidden = visibility == .hidden })
     }
 
     /// (`SwiftUI.View.toolbar(_:for:)`)
     nonisolated public func toolbar(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
-        toolbarSettings { $0.isHidden = visibility == .hidden }
+        toolbarSettings(bars, { $0.isHidden = visibility == .hidden }, accessory: { $0.isHidden = visibility == .hidden })
     }
 
     /// Shows or hides the background of the toolbar of the window
     /// (`SwiftUI.View.toolbarBackgroundVisibility(_:for:)`).
     nonisolated public func toolbarBackgroundVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
-        toolbarSettings { $0.hidesBackground = visibility == .hidden }
+        toolbarSettings(bars, { $0.hidesBackground = visibility == .hidden },
+                        accessory: { $0.hidesBackground = visibility == .hidden })
     }
 
     /// (`SwiftUI.View.toolbarBackground(_:for:)`)
     nonisolated public func toolbarBackground(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
-        toolbarSettings { $0.hidesBackground = visibility == .hidden }
+        toolbarSettings(bars, { $0.hidesBackground = visibility == .hidden },
+                        accessory: { $0.hidesBackground = visibility == .hidden })
+    }
+
+    /// Paints the background of the toolbar with a style (`SwiftUI.View.toolbarBackground(_:for:)`).
+    nonisolated public func toolbarBackground<S: ShapeStyle>(_ style: S, for bars: ToolbarPlacement...) -> some View {
+        nonisolated(unsafe) let style = AnyShapeStyle(style)
+        return toolbarSettings(bars, { $0.background = style }, accessory: { $0.background = style })
     }
 
     /// Takes something the system puts in the toolbar out of it (`SwiftUI.View.toolbar(removing:)`).
     nonisolated public func toolbar(removing defaultItemKind: ToolbarDefaultItemKind?) -> some View {
-        toolbarSettings { $0.hidesTitle = defaultItemKind == .title }
+        toolbarSettings {
+            if defaultItemKind == .title { $0.hidesTitle = true }
+            if defaultItemKind == .sidebarToggle { $0.hidesSidebarToggle = true }
+        }
     }
 
     /// Sets what the toolbar is for; a window of a Mac shows all of them alike (`SwiftUI.View.toolbarRole(_:)`).
@@ -151,180 +212,4 @@ extension View {
 
     /// Sets how large the title is on a phone (`SwiftUI.View.toolbarTitleDisplayMode(_:)`).
     nonisolated public func toolbarTitleDisplayMode(_ mode: ToolbarTitleDisplayMode) -> some View { self }
-
-    /// Puts the items of `content` in the toolbar (`SwiftUI.View.toolbar(id:content:)`). They cannot be rearranged.
-    public func toolbar<Content: View>(id: String, @ViewBuilder content: () -> Content) -> some View {
-        toolbar(content: content)
-    }
-}
-
-// MARK: - Searching
-
-private struct SearchDismissKey: EnvironmentKey { static var defaultValue: DismissSearchAction { DismissSearchAction() } }
-private struct IsSearchingKey: EnvironmentKey { static let defaultValue = false }
-
-struct SearchSettings {
-    var suggestions: AnyView?
-    var scopes: AnyView?
-    var tokens: AnyView?
-    var focus: (get: () -> Bool, set: (Bool) -> Void)?
-}
-
-private struct SearchSettingsKey: EnvironmentKey { static var defaultValue: SearchSettings { SearchSettings() } }
-
-extension EnvironmentValues {
-    /// Whether the search field of the view around has the keyboard or a text (`SwiftUI.EnvironmentValues.isSearching`).
-    public var isSearching: Bool {
-        get { self[IsSearchingKey.self] }
-        set { self[IsSearchingKey.self] = newValue }
-    }
-
-    /// Ends the search of the view around (`SwiftUI.EnvironmentValues.dismissSearch`).
-    public var dismissSearch: DismissSearchAction {
-        get { self[SearchDismissKey.self] }
-        set { self[SearchDismissKey.self] = newValue }
-    }
-
-    var _searchSettings: SearchSettings {
-        get { self[SearchSettingsKey.self] }
-        set { self[SearchSettingsKey.self] = newValue }
-    }
-}
-
-struct Searchable: ViewModifier {
-    let text: Binding<String>
-    let isPresented: Binding<Bool>?
-    let prompt: Text
-    let tokens: AnyView?
-    @Environment(\._searchSettings) private var settings
-    @Environment(\.self) private var environment
-    @State private var isFocused = false
-
-    func body(content: Content) -> some View {
-        let focused = $isFocused, text = text, presented = isPresented
-        nonisolated(unsafe) let dismiss = {
-            text.wrappedValue = ""
-            focused.wrappedValue = false
-            presented?.wrappedValue = false
-        }
-        var settings = settings
-        settings.tokens = tokens
-        let field = _ToolbarSearchField(text: text, prompt: prompt)
-            ._submitsSearch()
-            ._focusRequest(get: { presented?.wrappedValue ?? focused.wrappedValue }, set: {
-                focused.wrappedValue = $0
-                if presented?.wrappedValue != $0 { presented?.wrappedValue = $0 }
-                settings.focus?.set($0)
-            })
-            .environment(\._searchSettings, settings)
-            .controlSize(.small)
-        let entry = _ToolbarEntry(placement: .primaryAction, view: AnyView(field._copyingSubmit(from: environment)))
-        return VStack(spacing: 0) {
-            if let scopes = settings.scopes, isFocused || !text.wrappedValue.isEmpty {
-                scopes.padding(6)
-            }
-            content
-        }
-        .environment(\.isSearching, isFocused || !text.wrappedValue.isEmpty)
-        .environment(\.dismissSearch, DismissSearchAction { dismiss() })
-        .transformPreference(ToolbarItemsKey.self) { $0.append(entry) }
-    }
-}
-
-extension View {
-    /// Shows a search field for `text` in the toolbar, which has the keyboard while `isPresented` is true
-    /// (`SwiftUI.View.searchable(text:isPresented:placement:prompt:)`).
-    nonisolated public func searchable(
-        text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil
-    ) -> some View {
-        modifier(Searchable(text: text, isPresented: isPresented, prompt: prompt ?? Text("Search"), tokens: nil))
-    }
-
-    /// (`SwiftUI.View.searchable(text:isPresented:placement:prompt:)`)
-    nonisolated public func searchable(
-        text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic,
-        prompt: LocalizedStringKey
-    ) -> some View {
-        searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt))
-    }
-
-    /// (`SwiftUI.View.searchable(text:tokens:placement:prompt:token:)`)
-    nonisolated public func searchable<C: RandomAccessCollection & RangeReplaceableCollection, T: View>(
-        text: Binding<String>, tokens: Binding<C>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil,
-        @ViewBuilder token: @escaping (C.Element) -> T
-    ) -> some View where C.Element: Identifiable {
-        let shown = HStack(spacing: 3) {
-            ForEach(tokens.wrappedValue) { element in
-                token(element).font(.system(size: 11)).padding(.horizontal, 5).padding(.vertical, 1)
-                    .background(Capsule().fill(Color.accentColor.opacity(0.25)))
-            }
-        }
-        return modifier(Searchable(text: text, isPresented: nil, prompt: prompt ?? Text("Search"), tokens: AnyView(shown)))
-    }
-
-    /// Shows `suggestions` under the search field of this view while it has the keyboard
-    /// (`SwiftUI.View.searchSuggestions(_:)`).
-    nonisolated public func searchSuggestions<S: View>(@ViewBuilder _ suggestions: () -> S) -> some View {
-        let suggestions = AnyView(suggestions())
-        return transformEnvironment(\._searchSettings) { $0.suggestions = suggestions }
-    }
-
-    /// Lets the user choose where to search (`SwiftUI.View.searchScopes(_:scopes:)`).
-    nonisolated public func searchScopes<V: Hashable, S: View>(
-        _ scope: Binding<V>, @ViewBuilder scopes: () -> S
-    ) -> some View {
-        searchScopes(scope, activation: .automatic, scopes)
-    }
-
-    /// (`SwiftUI.View.searchScopes(_:activation:_:)`)
-    nonisolated public func searchScopes<V: Hashable, S: View>(
-        _ scope: Binding<V>, activation: SearchScopeActivation, @ViewBuilder _ scopes: () -> S
-    ) -> some View {
-        let content = scopes()
-        return transformEnvironment(\._searchSettings) { settings in
-            settings.scopes = AnyView(
-                Picker("Scope", selection: scope) { content }.pickerStyle(.segmented).labelsHidden().fixedSize())
-        }
-    }
-
-    /// Writes `completion` in the search field when this suggestion is chosen
-    /// (`SwiftUI.View.searchCompletion(_:)`).
-    public func searchCompletion(_ completion: String) -> some View { modifier(SearchCompletion(text: completion)) }
-
-    /// Ties the keyboard of the search field to some state, both ways (`SwiftUI.View.searchFocused(_:)`).
-    nonisolated public func searchFocused(_ binding: FocusState<Bool>.Binding) -> some View {
-        transformEnvironment(\._searchSettings) {
-            $0.focus = (get: { binding.wrappedValue }, set: { binding.wrappedValue = $0 })
-        }
-    }
-
-    /// (`SwiftUI.View.searchFocused(_:equals:)`)
-    nonisolated public func searchFocused<V: Hashable>(_ binding: FocusState<V>.Binding, equals value: V) -> some View {
-        transformEnvironment(\._searchSettings) {
-            $0.focus = (get: { binding.wrappedValue == value }, set: { if $0 { binding.wrappedValue = value } })
-        }
-    }
-
-    /// (`SwiftUI.View.searchPresentationToolbarBehavior(_:)`)
-    nonisolated public func searchPresentationToolbarBehavior(_ behavior: SearchPresentationToolbarBehavior) -> some View { self }
-}
-
-private struct SearchTextKey: EnvironmentKey { static var defaultValue: Binding<String>? { nil } }
-
-extension EnvironmentValues {
-    var _searchText: Binding<String>? {
-        get { self[SearchTextKey.self] }
-        set { self[SearchTextKey.self] = newValue }
-    }
-}
-
-private struct SearchCompletion: ViewModifier {
-    let text: String
-    @Environment(\._searchText) private var field
-
-    func body(content: Content) -> some View {
-        let field = field
-        return Button { field?.wrappedValue = text } label: { content.frame(maxWidth: .infinity, alignment: .leading) }
-            .buttonStyle(.plain)
-    }
 }

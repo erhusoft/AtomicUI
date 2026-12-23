@@ -1,6 +1,6 @@
 import Testing
 import Foundation
-@testable import AtomicUI
+@_spi(Host) @testable import AtomicUI
 import AtomicCore
 
 private final class Box<T>: @unchecked Sendable {
@@ -27,12 +27,13 @@ struct ScrollGesturesFieldsAndSceneBehaviorsTests {
         let renameBtn = RenameButton()
         let _ = renameBtn.body
 
-        let resetTarget = Box<String?>(nil)
+        let scope = Namespace().wrappedValue
+        let resetTarget = Box<Namespace.ID?>(nil)
         let resetFocus = ResetFocusAction { target in
             resetTarget.value = target
         }
-        resetFocus(in: "search-field")
-        #expect(resetTarget.value == "search-field")
+        resetFocus(in: scope)
+        #expect(resetTarget.value == scope)
     }
 
     @Test("RotateGesture and RotationGesture")

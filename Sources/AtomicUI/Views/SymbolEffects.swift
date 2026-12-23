@@ -1,7 +1,7 @@
 #if canImport(Symbols)
 import Foundation
 import Symbols
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 // MARK: - Reading effects
 
@@ -208,5 +208,15 @@ extension View {
     nonisolated public func symbolEffectsRemoved(_ isEnabled: Bool = true) -> some View {
         environment(\.symbolEffectsRemoved, isEnabled)
     }
+}
+
+extension ContentTransition {
+    /// A symbol goes out as the one that replaces it comes in (`SwiftUI.ContentTransition.symbolEffect(_:options:)`).
+    public static func symbolEffect<T: ContentTransitionSymbolEffect & SymbolEffect>(
+        _ effect: T, options: SymbolEffectOptions = .default
+    ) -> ContentTransition { ._symbolEffect(speed: SymbolEffectSettings(options).speed) }
+
+    /// The replacement of the system for a symbol (`SwiftUI.ContentTransition.symbolEffect`).
+    public static var symbolEffect: ContentTransition { ._symbolEffect(speed: 1) }
 }
 #endif

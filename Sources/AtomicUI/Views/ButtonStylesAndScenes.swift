@@ -1,48 +1,47 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 // MARK: - Button Styles
 
 /// A button style used in accessory bars (`SwiftUI.AccessoryBarButtonStyle`).
-public struct AccessoryBarButtonStyle: ButtonStyle {
+public struct AccessoryBarButtonStyle: _SystemButtonStyle {
     public init() {}
-    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        _WithControlPalette { palette in
-            configuration.label
-                .font(.system(size: 12))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(configuration.isPressed ? palette.pressedButton : Color.clear)
-                )
-        }
-        .opacity(configuration.isPressed ? 0.85 : 1.0)
+    public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
+        #if os(macOS)
+        _AccessoryBarButton(configuration: configuration, hasLine: false)
+        #else
+        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
+        #endif
     }
 }
 
 /// An action-specific button style used in accessory bars (`SwiftUI.AccessoryBarActionButtonStyle`).
-public struct AccessoryBarActionButtonStyle: ButtonStyle {
+public struct AccessoryBarActionButtonStyle: _SystemButtonStyle {
     public init() {}
-    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        _WithControlPalette { palette in
-            configuration.label
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(palette.accent)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 3)
-                .background(
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(configuration.isPressed ? palette.subtle : Color.clear)
-                )
-        }
+    public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
+        #if os(macOS)
+        _AccessoryBarButton(configuration: configuration, hasLine: true)
+        #else
+        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
+        #endif
     }
 }
 
+extension PrimitiveButtonStyle where Self == AccessoryBarButtonStyle {
+    /// The buttons of the bar under a toolbar, such as those that narrow a search
+    /// (`SwiftUI.PrimitiveButtonStyle.accessoryBar`).
+    public static var accessoryBar: AccessoryBarButtonStyle { AccessoryBarButtonStyle() }
+}
+
+extension PrimitiveButtonStyle where Self == AccessoryBarActionButtonStyle {
+    /// The buttons of that bar that do something else with it (`SwiftUI.PrimitiveButtonStyle.accessoryBarAction`).
+    public static var accessoryBarAction: AccessoryBarActionButtonStyle { AccessoryBarActionButtonStyle() }
+}
+
 /// A card-like button style (`SwiftUI.CardButtonStyle`).
-public struct CardButtonStyle: ButtonStyle {
+public struct CardButtonStyle: _SystemButtonStyle {
     public init() {}
-    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+    public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
         configuration.label
     }
 }
@@ -57,35 +56,6 @@ public struct CircularGaugeStyle: GaugeStyle {
         HStack {
             configuration.label ?? AnyView(EmptyView())
             configuration.currentValueLabel ?? AnyView(EmptyView())
-        }
-    }
-}
-
-// MARK: - Window Placement
-
-/// Context provided to determine custom window placement (`SwiftUI.WindowPlacementContext`).
-public struct WindowPlacementContext: Sendable {
-    public init() {}
-}
-
-/// The placement specification for a window (`SwiftUI.WindowPlacement`).
-public struct WindowPlacement: Sendable {
-    public init() {}
-}
-
-// MARK: - AlertScene
-
-/// A scene that presents an alert (`SwiftUI.AlertScene`).
-public struct AlertScene<Content: View>: Scene {
-    public let content: Content
-
-    public init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
-
-    public var body: some Scene {
-        WindowGroup {
-            content
         }
     }
 }

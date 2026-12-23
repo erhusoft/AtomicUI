@@ -13,7 +13,7 @@ private struct Page: View {
                 ToolbarItem(placement: .navigation) {
                     Button("Atrás") { log.ran.append("Atrás") }
                 }
-                Button("Compartir") { log.ran.append("Compartir") }
+                ToolbarItem { Button("Compartir") { log.ran.append("Compartir") } }
             }
     }
 }
@@ -60,7 +60,7 @@ private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Dou
     guard let output = hosting.currentDisplayListOutput,
           let list = hosting.graphHost?.readWeakRootOutput(output) else { return [] }
     return list.items.compactMap {
-        if case let .text(string, _, _, _, _, _, _, _, _)? = $0.content { return (string, $0.frame.x, $0.frame.y) }
+        if case let .text(string, _, _, _, _, _, _, _, _)? = $0.content { return (string, Double($0.frame.x), Double($0.frame.y)) }
         return nil
     }
 }
@@ -71,6 +71,7 @@ private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Dou
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
+        hosting.sceneBridgingOptions = .all
         window.contentView = hosting
         hosting.layout()
         hosting.layout()
@@ -84,12 +85,12 @@ private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Dou
         #expect(texts(hosting).map(\.0) == ["contenido"])
     }
 
-    @Test func theWindowShowsANativeToolbarWithNavigationItemsFirst() throws {
+    @Test func theWindowShowsANativeToolbarWithNavigationItemsBeforeTheTitle() throws {
         let (window, _) = window(ToolbarLog())
         defer { window.close() }
         let toolbar = try #require(window.toolbar)
-        #expect(toolbar.items.map(\.itemIdentifier.rawValue)
-                == ["atomic.toolbar.0", NSToolbarItem.Identifier.flexibleSpace.rawValue, "atomic.toolbar.1"])
+        #expect(toolbar.items.map(\.itemIdentifier.rawValue) == ["atomic.toolbar.0", "atomic.toolbar.1"])
+        #expect(toolbar.items.map(\.isNavigational) == [true, false])
     }
 
     @Test func anItemIsMeasuredAgainOnlyWhenItsContentChanges() throws {
@@ -97,6 +98,7 @@ private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Dou
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
+        hosting.sceneBridgingOptions = .all
         window.contentView = hosting
         defer { window.close() }
         // The items are only in place once the window is on the screen.
@@ -147,6 +149,7 @@ private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Dou
                               styleMask: [.titled], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         defer { window.close() }
+        hosting.sceneBridgingOptions = .all
         window.contentView = hosting
         hosting.layout()
         hosting.layout()
@@ -181,6 +184,7 @@ private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Dou
                                   styleMask: [.titled], backing: .buffered, defer: true)
             window.isReleasedWhenClosed = false
             defer { window.close() }
+            hosting.sceneBridgingOptions = .all
             window.contentView = hosting
             hosting.layout()
             let items = try #require(window.toolbar?.items)
@@ -199,6 +203,7 @@ private func texts(_ hosting: NSHostingView<some View>) -> [(String, Double, Dou
                               styleMask: [.titled], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         defer { window.close() }
+        hosting.sceneBridgingOptions = .all
         window.contentView = hosting
         hosting.layout()
         #expect(window.toolbar == nil)

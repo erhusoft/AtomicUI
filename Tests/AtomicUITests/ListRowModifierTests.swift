@@ -20,7 +20,7 @@ private func redFills<V: View>(_ screen: Screen<V>) -> [(x: Double, y: Double, w
         guard case let .fillRect(red, green, blue, _)? = item.content, red > 0.99, green < 0.01, blue < 0.01 else {
             return nil
         }
-        return (item.frame.x, item.frame.y, item.size.width, item.size.height)
+        return (Double(item.frame.x), Double(item.frame.y), Double(item.size.width), Double(item.size.height))
     }
 }
 

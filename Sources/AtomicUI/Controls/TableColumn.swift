@@ -37,7 +37,7 @@ public protocol TableColumnContent<TableRowValue, TableColumnSortComparator> {
 extension TableColumnContent {
     /// Those of the body, for content written with others.
     public func _tableColumns() -> [_TableColumnSpec<TableRowValue>] {
-        TableColumnBody.self == Never.self ? [] : tableColumnBody._tableColumns() as? [_TableColumnSpec<TableRowValue>] ?? []
+        TableColumnBody.self == Never.self ? [] : _connected(self).tableColumnBody._tableColumns() as? [_TableColumnSpec<TableRowValue>] ?? []
     }
 }
 
@@ -63,10 +63,11 @@ extension Never: TableColumnContent {
 public struct _TableColumnSpec<RowValue> {
     var label: AnyView
     var alignment = TableColumnAlignment.automatic
-    /// The width it keeps, or `nil` to share what the fixed columns leave.
-    var width: Double?
-    var minWidth: Double?
-    var maxWidth: Double?
+    /// The width it asks for, and whether it keeps it whatever the room is.
+    var width: CGFloat?
+    var isFixed = false
+    var minWidth: CGFloat?
+    var maxWidth: CGFloat?
     var cell: (RowValue) -> AnyView
     var compare: ((RowValue, RowValue) -> ComparisonResult)?
     /// What the order of the table gets when its header is clicked.
@@ -84,8 +85,9 @@ public struct TableColumn<RowValue: Identifiable, Sort: SortComparator, Content:
     let label: Label
     let content: (RowValue) -> Content
     private var alignment = TableColumnAlignment.automatic
-    private var fixedWidth: Double?
-    private var limits: (min: Double?, max: Double?) = (nil, nil)
+    private var width: CGFloat?
+    private var isFixed = false
+    private var limits: (min: CGFloat?, max: CGFloat?) = (nil, nil)
     private var comparator: Sort?
     private var compare: ((RowValue, RowValue) -> ComparisonResult)?
 
@@ -99,7 +101,7 @@ public struct TableColumn<RowValue: Identifiable, Sort: SortComparator, Content:
 
     public func _tableColumns() -> [_TableColumnSpec<RowValue>] {
         let content = content
-        return [_TableColumnSpec(label: AnyView(label), alignment: alignment, width: fixedWidth, minWidth: limits.min,
+        return [_TableColumnSpec(label: AnyView(label), alignment: alignment, width: width, isFixed: isFixed, minWidth: limits.min,
                                  maxWidth: limits.max, cell: { AnyView(content($0)) }, compare: compare,
                                  comparator: comparator)]
     }
@@ -112,17 +114,19 @@ public struct TableColumn<RowValue: Identifiable, Sort: SortComparator, Content:
     }
 
     /// Keeps the column `width` points wide, or lets it share the room with `nil`.
-    public func width(_ width: Double?) -> TableColumn {
+    public func width(_ width: CGFloat?) -> TableColumn {
         var column = self
-        column.fixedWidth = width
+        column.width = width
+        column.isFixed = width != nil
         return column
     }
 
     /// Lets the column take from `min` to `max` points; `ideal` is what it takes when nothing else is said
     /// (`SwiftUI.TableColumn.width(min:ideal:max:)`).
-    public func width(min: Double? = nil, ideal: Double? = nil, max: Double? = nil) -> TableColumn {
+    public func width(min: CGFloat? = nil, ideal: CGFloat? = nil, max: CGFloat? = nil) -> TableColumn {
         var column = self
-        column.fixedWidth = ideal
+        column.width = ideal
+        column.isFixed = false
         column.limits = (min, max)
         return column
     }
@@ -417,6 +421,26 @@ extension TableColumn where RowValue: NSObject, Sort == SortDescriptor<RowValue>
     ) {
         self.init(label: text, comparator: SortDescriptor(_sendable(value), comparator: comparator), content: content)
     }
+
+    public init(
+        _ titleKey: LocalizedStringKey, value: KeyPath<RowValue, String>,
+        comparator: String.StandardComparator = .localizedStandard
+    ) where Content == Text {
+        self.init(titleKey, value: value, comparator: comparator) { Text($0[keyPath: value]) }
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(
+        _ title: S, value: KeyPath<RowValue, String>, comparator: String.StandardComparator = .localizedStandard
+    ) where Content == Text {
+        self.init(title, value: value, comparator: comparator) { Text($0[keyPath: value]) }
+    }
+
+    public init(
+        _ text: Text, value: KeyPath<RowValue, String>, comparator: String.StandardComparator = .localizedStandard
+    ) where Content == Text {
+        self.init(text, value: value, comparator: comparator) { Text($0[keyPath: value]) }
+    }
 }
 #endif
 
@@ -460,7 +484,7 @@ extension TableColumnContent {
     public func disabledCustomizationBehavior(_ behavior: TableColumnCustomizationBehavior)
     -> some TableColumnContent<TableRowValue, TableColumnSortComparator> {
         _ModifiedTableColumn(base: self) {
-            if behavior.contains(.resize) { $0.width = $0.width ?? $0.minWidth; $0.minWidth = nil; $0.maxWidth = nil }
+            if behavior.contains(.resize) { $0.isFixed = true }
             if behavior.contains(.visibility) { $0.customizationID = nil }
         }
     }
@@ -574,6 +598,13 @@ where RowValue == Content.TableRowValue, Sort == Content.TableColumnSortComparat
     }
 
     public func _tableColumns() -> [_TableColumnSpec<RowValue>] { data.flatMap { content($0)._tableColumns() } }
+}
+
+extension TableColumnForEach where Data == Range<Int>, ID == Int {
+    /// A column for each number of a range that does not change.
+    public init(_ data: Range<Int>, @TableColumnBuilder<RowValue, Sort> content: @escaping (Int) -> Content) {
+        self.init(data, id: \.self, content: content)
+    }
 }
 
 // MARK: - Customization

@@ -65,7 +65,7 @@ private struct Bound: View {
     @Test func theTriangleOpensItToo() throws {
         let screen = Screen(OnItsOwn(log: Log()), width: 200, height: 200)
         let label = try #require(place("Options", in: screen))
-        screen.click(x: label.x - 12, y: label.y + 8)
+        screen.click(x: label.x - 6, y: label.y + 8)
         screen.settle()
         #expect(place("first", in: screen) != nil)
     }

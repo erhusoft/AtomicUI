@@ -48,15 +48,17 @@ struct ButtonPropertiesAndGesturesTests {
     }
 
     @Test
-    func circularBordersCenterOnEitherAxis() {
+    func bordersFillTheRoomOnEitherAxis() {
         let wide = LayoutRect(x: -10, y: 6, width: 80, height: 20)
         let tall = LayoutRect(x: -10, y: 6, width: 20, height: 80)
-        #expect(ButtonBorderShape.circle.path(in: wide).boundingRect == LayoutRect(x: 20, y: 6, width: 20, height: 20))
-        #expect(ButtonBorderShape.circle.path(in: tall).boundingRect == LayoutRect(x: -10, y: 36, width: 20, height: 20))
+        #expect(ButtonBorderShape.circle.path(in: wide).boundingRect == wide)
+        #expect(ButtonBorderShape.circle.path(in: tall).boundingRect == tall)
 
         let radius: CGFloat = 7.5
         let custom = ButtonBorderShape.roundedRectangle(radius: radius)
-        #expect(custom.path(in: wide) == RoundedRectangle(cornerRadius: 7.5).path(in: wide))
+        #expect(custom.path(in: wide).boundingRect == wide)
+        #expect(!custom.path(in: wide).contains(CGPoint(x: wide.minX + 1, y: wide.minY + 1)))
+        #expect(custom.path(in: wide).contains(CGPoint(x: wide.minX + 4, y: wide.minY + 4)))
     }
 
     @Test("ButtonRepeatBehavior equality and hashing")

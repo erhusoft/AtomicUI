@@ -2,11 +2,6 @@ import Foundation
 import struct AtomicGraphics.CGRect
 import AtomicCore
 
-// MARK: - AccessibilityRotorContent Protocol
-
-/// Protocol representing content within an accessibility rotor (`SwiftUI.AccessibilityRotorContent`).
-public protocol _AccessibilityRotorContentProtocol {}
-
 // MARK: - Testing Protocols
 
 /// A view that defines animatable content for UI testing (`SwiftUI._AnimatableView`).
@@ -72,39 +67,105 @@ import AtomicRender
 #endif
 
 #if os(macOS)
-/// Keeps the layer AppKit makes for a view from drawing through the GPU.
+/// Makes the layer AppKit makes for a view draw in the main thread, into a bitmap of 32 bits per pixel.
 ///
-/// AppKit turns that on by itself once a view draws many things, which loads all the shaders of the system in the memory
-/// of the app, some 60 MB. The class of the layer is private, so a subclass that cannot be turned on is made from it.
-private enum MainThreadLayer {
+/// By itself it draws through the GPU once a view draws many things, which loads all the shaders of the system in the
+/// memory of the app, some 60 MB. And it takes 64 bits per pixel when something in the view has more than 8 bits per
+/// component. The class of the layer is private, so a subclass that does neither is made from it.
+enum MainThreadLayer {
     @MainActor private static var classes: [ObjectIdentifier: AnyClass] = [:]
+    /// Those of `classes`.
+    @MainActor private static var made: Set<ObjectIdentifier> = []
 
     @MainActor static func convert(_ layer: CALayer) {
         guard let original = object_getClass(layer) else { return }
+        // A layer that is put in again has its class already, maybe under one that observes it.
+        var known: AnyClass? = original
+        while let one = known {
+            if made.contains(ObjectIdentifier(one)) { return }
+            known = class_getSuperclass(one)
+        }
+        // What the layer has by now stays under what its class answers.
+        layer.drawsAsynchronously = false
+        layer.contentsFormat = .RGBA8Uint
         if let made = classes[ObjectIdentifier(original)] {
             object_setClass(layer, made)
             return
         }
-        guard let made = objc_allocateClassPair(original, "AtomicMainThread_" + NSStringFromClass(original), 0) else {
+        guard let new = objc_allocateClassPair(original, "AtomicMainThread_" + NSStringFromClass(original), 0) else {
             return
         }
         let isOn: @convention(block) (CALayer) -> Bool = { _ in false }
         let turnOn: @convention(block) (CALayer, Bool) -> Void = { _, _ in }
+        let format: @convention(block) (CALayer) -> NSString = { _ in CALayerContentsFormat.RGBA8Uint.rawValue as NSString }
+        let setFormat: @convention(block) (CALayer, NSString) -> Void = { _, _ in }
         for (selector, block) in [(#selector(getter: CALayer.drawsAsynchronously), isOn as Any),
-                                  (#selector(setter: CALayer.drawsAsynchronously), turnOn as Any)] {
+                                  (#selector(setter: CALayer.drawsAsynchronously), turnOn as Any),
+                                  (#selector(getter: CALayer.contentsFormat), format as Any),
+                                  (#selector(setter: CALayer.contentsFormat), setFormat as Any)] {
             guard let method = class_getInstanceMethod(CALayer.self, selector) else { continue }
-            class_addMethod(made, selector, imp_implementationWithBlock(block), method_getTypeEncoding(method))
+            class_addMethod(new, selector, imp_implementationWithBlock(block), method_getTypeEncoding(method))
         }
-        objc_registerClassPair(made)
-        classes[ObjectIdentifier(original)] = made
-        object_setClass(layer, made)
+        // What a view draws outside of its bounds goes to a layer inside of this one, which would draw as it wants.
+        let insert = #selector(CALayer.insertSublayer(_:at:))
+        if let method = class_getInstanceMethod(original, insert) {
+            typealias Insert = @convention(c) (CALayer, Selector, CALayer, UInt32) -> Void
+            let insertSublayer = unsafeBitCast(method_getImplementation(method), to: Insert.self)
+            let convertInserted: @convention(block) (CALayer, CALayer, UInt32) -> Void = { layer, inserted, index in
+                insertSublayer(layer, insert, inserted, index)
+                // Those of the views inside have one that answers for them.
+                guard inserted.delegate == nil else { return }
+                MainActor.assumeIsolated { convert(inserted) }
+            }
+            class_addMethod(new, insert, imp_implementationWithBlock(convertInserted), method_getTypeEncoding(method))
+        }
+        objc_registerClassPair(new)
+        classes[ObjectIdentifier(original)] = new
+        made.insert(ObjectIdentifier(new))
+        object_setClass(layer, new)
     }
 }
 #endif
 
 
+#if os(macOS)
+/// Where the content of a window is drawn, behind the AppKit views in it.
+///
+/// The layer AppKit makes for a view records all that is drawn, to find out how far it goes, and draws it afterwards.
+/// How far the content of a window goes is known, so it is drawn at once.
+private final class _WindowContentLayer: CALayer {
+    var paint: ((CoreGraphics.CGContext) -> Void)?
+    /// Whether the view has just drawn the same in a picture of it, which AppKit adds its layers to.
+    var isInPicture = false
+
+    override init() {
+        super.init()
+        contentsFormat = .RGBA8Uint
+        zPosition = -1
+    }
+
+    override init(layer: Any) { super.init(layer: layer) }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func draw(in context: CoreGraphics.CGContext) { paint?(context) }
+
+    override func render(in context: CoreGraphics.CGContext) {
+        if isInPicture { isInPicture = false } else { super.render(in: context) }
+    }
+
+    override func action(forKey event: String) -> (any CAAction)? { nil }
+}
+#endif
+
+/// The graph of all the hosted views, so that what a window, a panel or a toolbar shows can read the state of another
+/// view, and follows it.
+@MainActor private enum _HostedGraph {
+    static let shared = Graph()
+}
+
 /// An AppKit view that hosts a SwiftUI view hierarchy (`SwiftUI.NSHostingView`).
-@MainActor
+@MainActor @preconcurrency
 open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable {
     public var rootView: Content {
         didSet {
@@ -127,21 +188,44 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     public init(rootView: Content) {
         self.rootView = rootView
-        super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
-        setupHost(sharedGraph: Graph())
+        super.init(frame: .zero)
+        #if os(macOS)
+        setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        setContentCompressionResistancePriority(.defaultLow, for: .vertical)
+        #endif
+        setupHost()
     }
 
-    /// A view whose graph shares `graph` with another hosting view, so that its content can read the other's state,
-    /// as the items of a window's toolbar read the state of the window's view.
-    init(rootView: Content, sharing graph: Graph) {
-        self.rootView = rootView
-        super.init(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
-        setupHost(sharedGraph: graph)
+    /// The content of a window of a scene: the scene says how large the window may be, and what the content asks of the
+    /// window is done.
+    convenience init(inScene rootView: Content) {
+        self.init(rootView: rootView)
+        #if os(macOS)
+        sizingOptions = []
+        sceneBridgingOptions = .all
+        #endif
+    }
+
+    /// A view that what holds it gives a size to.
+    convenience init(unsized rootView: Content) {
+        self.init(rootView: rootView)
+        frame = NSRect(x: 0, y: 0, width: 400, height: 300)
+        #if os(macOS)
+        staysInWindow = false
+        sizingOptions = []
+        #endif
     }
 
     #if os(macOS)
     public required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
+        fatalError("init(coder:) must be implemented in a subclass and call super.init(coder:, rootView:)")
+    }
+
+    /// A view that comes from a nib or a storyboard, with its content.
+    public init?(coder: NSCoder, rootView: Content) {
+        self.rootView = rootView
+        super.init(coder: coder)
+        setupHost()
     }
     #endif
 
@@ -152,16 +236,19 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     #if os(macOS)
     open override func makeBackingLayer() -> CALayer {
         let layer = super.makeBackingLayer()
+        // Before the class is changed, which leaves the format as it is.
+        layer.contentsFormat = .RGBA8Uint
         MainThreadLayer.convert(layer)
         return layer
     }
     #endif
 
-    private func setupHost(sharedGraph: Graph) {
-        let host = GraphHost(sharedGraph: sharedGraph)
+    private func setupHost() {
+        let host = GraphHost(sharedGraph: _HostedGraph.shared)
         self.graphHost = host
         self.rendererHost = HeadlessViewRenderer(host: host)
         #if os(macOS)
+        _setHeldModifiers { EventModifiers(NSEvent.modifierFlags) }
         // Lay text out with the fonts it is drawn with.
         host.data.environment.value.textMeasurer = AppKitTextMeasurer()
         host.data.environment.value.colorScheme = systemColorScheme
@@ -225,18 +312,31 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     var animationClock: () -> Double = { ProcessInfo.processInfo.systemUptime }
 
     /// What is drawn now: the display list, or a step on the way to it.
-    private(set) var presentedItems: [DisplayListItem] = []
+    private(set) var presentedItems: [DisplayListItem] = [] {
+        didSet {
+            #if os(macOS)
+            hostingAccessibility.itemsChanged { [weak self] in _ = self?.accessibilityChildren() }
+            #endif
+        }
+    }
     private var renderPassFresh = false
 
     #if os(macOS)
     private let hostingAccessibility = HostingAccessibility()
 
     open override func accessibilityChildren() -> [Any]? {
-        let drawn: [Any] = hostingAccessibility.children(of: self, items: presentedItems) { [weak self] in
+        hostingAccessibility.update(
+            presentedItems, in: self,
+            keyboard: _AccessibilityKeyboard(current: { [weak self] in self?.graphHost?.keyboardRegion },
+                                             give: { [weak self] isGiven, region in
+                guard let self else { return }
+                if isGiven { window?.makeFirstResponder(self) }
+                graphHost?.setKeyboard(isGiven, region: region)
+            }),
+            platformChildren: { platformViews.accessibilityChildren(of: $0) }) { [weak self] in
             self?.renderPass()
             self?.needsDisplay = true
         }
-        return drawn + platformViews.accessibilityChildren
     }
 
     /// The AppKit views in the hierarchy.
@@ -311,6 +411,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     var isUpToDate: Bool {
         guard let host = graphHost, !needsLayout else { return false }
         return !host.hasPendingTransactions && !host.needsTransaction && host.rootOrigin == originInWindow
+            && host.safeArea == windowSafeArea
     }
 
     /// How the content was last laid out.
@@ -373,7 +474,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
               let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) else {
             return
         }
-        animator.waits = host.isScrolling
+        animator.waits = host.isMoving
         presentedItems = animator.items(
             for: displayList.items, transaction: host.takeChangeTransaction(), at: animationClock())
         if !animator.isAnimating, host.stopDrawingHiddenViews(at: Time(seconds: 0)),
@@ -385,7 +486,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         placePlatformViews()
         #endif
 
-        if animator.isAnimating || host.isScrolling {
+        if animator.isAnimating || host.isMoving {
             guard animationTimer == nil else { return }
             let timer = Foundation.Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
@@ -487,11 +588,16 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         if updateDisplayScale() { needsLayout = true; needsDisplay = true }
     }
 
+    /// Pixels per point of the image the view is drawn into, when it is not for a screen.
+    var imageScale: CGFloat? {
+        didSet { updateDisplayScale() }
+    }
+
     /// Tells the views how many pixels a point of their screen has, so that they lay out and draw on whole pixels.
     @discardableResult
     func updateDisplayScale() -> Bool {
         guard let host = graphHost else { return false }
-        let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
+        let scale = imageScale ?? window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1
         guard host.data.environment.value.displayScale != scale else { return false }
         host.data.environment.value.displayScale = scale
         return true
@@ -544,12 +650,154 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         // The content is laid out for the size of the view.
         needsLayout = true
         needsDisplay = true
+        #if os(macOS)
+        if windowLimits != nil, window?.contentView === self {
+            DispatchQueue.main.async { [weak self] in self?.limitWindow() }
+        }
+        #endif
+    }
+
+    // MARK: - Size
+
+    /// What the view says of its size to Auto Layout and to the window it is the content of
+    /// (`SwiftUI.NSHostingView.sizingOptions`).
+    public var sizingOptions: NSHostingSizingOptions = .standardBounds {
+        didSet {
+            guard sizingOptions != oldValue else { return }
+            sizedEngine = nil
+            updateSizes()
+            invalidateIntrinsicContentSize()
+        }
+    }
+    /// What is done in the window with what the views ask of it, such as a title or the items of a toolbar
+    /// (`SwiftUI.NSHostingView.sceneBridgingOptions`). It has to be the content of the window.
+    public var sceneBridgingOptions: NSHostingSceneBridgingOptions = [] {
+        didSet { if sceneBridgingOptions != oldValue { needsLayout = true } }
+    }
+    /// The safe areas of the window the views are kept out of (`SwiftUI.NSHostingView.safeAreaRegions`).
+    public var safeAreaRegions: SafeAreaRegions = .all {
+        didSet { if safeAreaRegions != oldValue { needsLayout = true } }
+    }
+    /// Whether it may be behind the title bar of a window that is not its own.
+    private var staysInWindow = true
+
+    open override var additionalSafeAreaInsets: NSEdgeInsets {
+        didSet { needsLayout = true }
+    }
+
+    /// The room the views leave at the edges. A split view that is the whole window has its own under the title bar.
+    private var windowSafeArea: LayoutInsets {
+        guard staysInWindow, window != nil, safeAreaRegions.contains(.container), !appliedSplitWindowChrome else { return .zero }
+        let insets = safeAreaInsets
+        return LayoutInsets(top: insets.top, leading: insets.left, bottom: insets.bottom, trailing: insets.right)
+    }
+
+    /// The size the views and the room they leave take when they are offered `proposal`.
+    private func size(of engine: LayoutEngineBox, _ proposal: ProposedLayoutSize) -> LayoutSize {
+        guard let insets = graphHost?.safeArea, insets != .zero else { return engine.size(proposal) }
+        let size = engine.size(ProposedLayoutSize(width: proposal.width.map { max(0, $0 - insets.horizontal) },
+                                                  height: proposal.height.map { max(0, $0 - insets.vertical) }))
+        return LayoutSize(width: size.width + insets.horizontal, height: size.height + insets.vertical)
+    }
+
+    /// The layout the sizes were last worked out for.
+    private weak var sizedEngine: LayoutEngineBox?
+    private var sizeLimits: [AppKit.NSLayoutConstraint] = []
+    /// How small and how large the window it is the content of can be.
+    private var windowLimits: (least: NSSize?, most: NSSize?)?
+    private var idealSize: NSSize?
+    /// Told of the size the content takes when it is offered none.
+    var onIdealSize: ((NSSize) -> Void)?
+
+    private func contentSize(_ proposal: ProposedLayoutSize) -> NSSize {
+        let size = calculateFittingSize(proposal: proposal)
+        return NSSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
+    }
+
+    open override var intrinsicContentSize: NSSize {
+        sizingOptions.contains(.intrinsicContentSize) ? contentSize(.unspecified)
+            : NSSize(width: AppKit.NSView.noIntrinsicMetric, height: AppKit.NSView.noIntrinsicMetric)
     }
 
     open override var fittingSize: NSSize {
-        let size = calculateFittingSize(proposal: ProposedLayoutSize(width: frame.size.width, height: nil))
-        return NSSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
+        sizingOptions.contains(.intrinsicContentSize) ? contentSize(.unspecified) : .zero
     }
+
+    /// Whether Auto Layout gives the view its size, and not its frame.
+    private var usesAutoLayout: Bool { superview != nil && !translatesAutoresizingMaskIntoConstraints }
+
+    /// Brings what is said of the size up to date with what was laid out.
+    private func updateSizes() {
+        guard !sizingOptions.isEmpty || !sizeLimits.isEmpty || onIdealSize != nil,
+              let engine = layoutComputer?.engine, engine !== sizedEngine else { return }
+        let isContent = window?.contentView === self
+        guard usesAutoLayout || isContent || onIdealSize != nil else { return }
+        sizedEngine = engine
+        func size(_ proposal: ProposedLayoutSize) -> NSSize {
+            let size = self.size(of: engine, proposal)
+            return NSSize(width: size.width.rounded(.up), height: size.height.rounded(.up))
+        }
+        let ideal = size(.unspecified)
+        if ideal != idealSize {
+            idealSize = ideal
+            onIdealSize?(ideal)
+            if usesAutoLayout { invalidateIntrinsicContentSize() }
+        }
+        let least = sizingOptions.contains(.minSize) ? size(.zero) : nil
+        let most = sizingOptions.contains(.maxSize) ? size(.infinity) : nil
+        if usesAutoLayout {
+            var limits: [AppKit.NSLayoutConstraint] = []
+            func add(_ anchor: AppKit.NSLayoutDimension, _ least: Double?, _ most: Double?) {
+                if let least { limits.append(anchor.constraint(greaterThanOrEqualToConstant: least)) }
+                if let most, most.isFinite { limits.append(anchor.constraint(lessThanOrEqualToConstant: most)) }
+            }
+            add(widthAnchor, least.map { Double($0.width) }, most.map { Double($0.width) })
+            add(heightAnchor, least.map { Double($0.height) }, most.map { Double($0.height) })
+            let isSame = limits.count == sizeLimits.count
+                && zip(limits, sizeLimits).allSatisfy { $0.constant == $1.constant && $0.relation == $1.relation }
+            if !isSame {
+                AppKit.NSLayoutConstraint.deactivate(sizeLimits)
+                // The app may ask for another size: its own constraints are required.
+                for limit in limits { limit.priority = AppKit.NSLayoutConstraint.Priority(999.9) }
+                AppKit.NSLayoutConstraint.activate(limits)
+                sizeLimits = limits
+            }
+        }
+        windowLimits = isContent && (least != nil || most != nil) ? (least, most) : nil
+        if windowLimits != nil { DispatchQueue.main.async { [weak self] in self?.limitWindow() } }
+    }
+
+    /// Keeps the window as large as its content can be.
+    private func limitWindow() {
+        guard let window, window.contentView === self, let (least, most) = windowLimits else { return }
+        if let least { window.contentMinSize = least }
+        if let most { window.contentMaxSize = most }
+        let size = frame.size
+        let fitting = NSSize(width: max(least?.width ?? 0, min(size.width, most?.width ?? .infinity)),
+                             height: max(least?.height ?? 0, min(size.height, most?.height ?? .infinity)))
+        if fitting != size { window.setContentSize(fitting) }
+    }
+
+    /// Where the first line of text is, from the top (`NSView.firstBaselineOffsetFromTop`).
+    open override var firstBaselineOffsetFromTop: CGFloat {
+        baselines.first ?? .leastNormalMagnitude
+    }
+
+    /// Where the last line of text is, from the bottom (`NSView.lastBaselineOffsetFromBottom`).
+    open override var lastBaselineOffsetFromBottom: CGFloat {
+        baselines.last.map { frame.height - $0 } ?? .leastNormalMagnitude
+    }
+
+    /// Where the first and the last line of text are, from the top.
+    private var baselines: (first: Double?, last: Double?) {
+        let insets = graphHost?.safeArea ?? .zero
+        let room = LayoutSize(width: max(0, frame.width - insets.horizontal), height: max(0, frame.height - insets.vertical))
+        guard let lines = layoutComputer?.engine._baselines(in: room) else { return (nil, nil) }
+        return (lines.first.map { $0 + insets.top }, lines.last.map { $0 + insets.top })
+    }
+
+    /// Where the middle of the first line of text is, for a container that aligns it. The view leaves it to the baselines.
+    open var firstTextLineCenter: CGFloat? { nil }
 
     open override var isFlipped: Bool {
         true
@@ -645,6 +893,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         case .resizeUp: AppKit.NSCursor.resizeUp.set()
         case .resizeDown: AppKit.NSCursor.resizeDown.set()
         case .hidden: AppKit.NSCursor.setHiddenUntilMouseMoves(true)
+        case let .image(image): (image.cursor as? AppKit.NSCursor ?? .arrow).set()
         }
     }
 
@@ -960,9 +1209,13 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         graphHost?.setViewportSize(LayoutSize(width: frame.size.width, height: frame.size.height))
         #if os(macOS)
         graphHost?.setRootOrigin(originInWindow)
+        if let host = graphHost, host.safeArea != windowSafeArea {
+            host.setSafeArea(windowSafeArea)
+            sizedEngine = nil
+        }
         #endif
         guard let renderer = rendererHost else { return }
-        graphHost?.advanceScrolls(at: animationClock())
+        graphHost?.advanceMotions(at: animationClock())
         if let host = graphHost, host.drawHiddenViewsBeforeAnimating(at: Time(seconds: 0)),
            let list = currentDisplayListOutput.flatMap({ host.readWeakRootOutput($0) }) {
             _ = animator.items(for: list.items, transaction: Transaction(), at: animationClock())
@@ -1004,7 +1257,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         if updateWindowTitlebarHeight() { renderer.render(at: Time(seconds: 0)) { _ in } }
         updateHelpTags()
         updateDropTypes()
-        renderPassFresh = !animator.isAnimating && graphHost?.isScrolling != true
+        updateSizes()
+        renderPassFresh = !animator.isAnimating && graphHost?.isMoving != true
         #endif
         // What asked for another redraw along the way, such as rows to be made, is in this one.
         if redrawScheduled, graphHost?.hasPendingTransactions == false {
@@ -1043,6 +1297,16 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         appliedBehaviors = wanted
     }
 
+    /// Whether every click is for the views, as in a panel that never takes the keyboard.
+    var answersFirstMouse = false
+
+    open override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        if answersFirstMouse { return true }
+        guard let event else { return false }
+        let location = convert(event.locationInWindow, from: nil)
+        return graphHost?.allowsWindowActivation(at: LayoutPoint(x: location.x, y: location.y)) ?? false
+    }
+
     override func commandAction(for selector: Selector) -> (() -> Void)? {
         graphHost?.readRootPreference(CommandActionsKey.self)?.actions[selector]
     }
@@ -1050,6 +1314,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var toolbarController: _WindowToolbarController?
     private var appliedSplitWindowChrome = false
     private var appliedToolbarSettings = ToolbarSettings()
+    private var titlebarBackground: NSView?
     private var appliedTitle: (title: String, subtitle: String, document: URL?) = ("", "", nil)
 
     /// Gives the window the title, the second line and the file its views ask for.
@@ -1087,17 +1352,19 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         for selector in graphHost?.readRootPreference(CommandActionsKey.self)?.actions.keys.map({ $0 }) ?? [] {
             Self.addCommand(selector)
         }
+        _ServiceTypes.add(services)
     }
 
+    override var services: _Services { graphHost?.readRootPreference(_ServicesKey.self) ?? _Services() }
+
     private func updateWindowSplitChrome() {
-        guard let window, window.contentView === self else { return }
+        guard sceneBridgingOptions.contains(.toolbars), let window, window.contentView === self else { return }
         let splitChrome = graphHost?.readRootPreference(_SplitViewWindowChromeKey.self).flatMap { $0 }
         if splitChrome != nil {
             if !window.styleMask.contains(.fullSizeContentView) {
                 window.styleMask.insert(.fullSizeContentView)
             }
             window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
             if !appliedSplitWindowChrome && window.toolbarStyle == .automatic {
                 window.toolbarStyle = .unified
             }
@@ -1106,38 +1373,63 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         } else if appliedSplitWindowChrome {
             window.styleMask.remove(.fullSizeContentView)
             window.titlebarAppearsTransparent = false
-            window.titleVisibility = .visible
             window.titlebarSeparatorStyle = .automatic
             appliedSplitWindowChrome = false
         }
+    }
+
+    /// Paints what is behind the title and the toolbar of the window.
+    private func updateTitlebarBackground(_ style: AnyShapeStyle?, in window: AppKit.NSWindow) {
+        titlebarBackground?.removeFromSuperview()
+        titlebarBackground = nil
+        guard let style, let bar = window.standardWindowButton(.closeButton)?.superview else { return }
+        let view = NSHostingView<AnyView>(unsized: AnyView(Rectangle().fill(style)))
+        view.frame = bar.bounds
+        view.autoresizingMask = [.width, .height]
+        bar.addSubview(view, positioned: .below, relativeTo: nil)
+        titlebarBackground = view
     }
 
     /// Shows the toolbar items in the window, when this view is the window's content. The views of the toolbar's own
     /// items, and views inside other views, leave the window's toolbar alone.
     private func updateWindowToolbar() {
         guard let window, window.contentView === self else { return }
-        updateWindowTitle(window)
+        if sceneBridgingOptions.contains(.title) { updateWindowTitle(window) }
         updateWindowBehaviors(window)
         registerCommands()
+        guard sceneBridgingOptions.contains(.toolbars) else { return }
         let settings = graphHost?.readRootPreference(ToolbarSettingsKey.self) ?? ToolbarSettings()
         if settings != appliedToolbarSettings {
-            window.titlebarAppearsTransparent = settings.hidesBackground || appliedSplitWindowChrome
-            window.titleVisibility = settings.hidesTitle || appliedSplitWindowChrome ? .hidden : .visible
+            let background = settings.hidesBackground ? nil : settings.background
+            window.titlebarAppearsTransparent = settings.hidesBackground || background != nil || appliedSplitWindowChrome
+            updateTitlebarBackground(background, in: window)
+            window.titleVisibility = settings.hidesTitle ? .hidden : .visible
+            _WindowDelegate.of(window, ifNeeded: settings.fullScreen != .automatic)?.hidesToolbarInFullScreen
+                = settings.fullScreen == .onHover
             appliedToolbarSettings = settings
         }
         let entries = settings.isHidden ? [] : toolbarEntries
-        if entries.isEmpty {
+        let split = settings.isHidden ? nil : graphHost?.readRootPreference(_SplitToolbarKey.self).flatMap { $0 }
+        if entries.isEmpty, split == nil {
             toolbarController?.detach(from: window)
             toolbarController = nil
             return
         }
-        guard let graph = graphHost?.data.graph else { return }
-        let controller = toolbarController ?? _WindowToolbarController(graph: graph)
+        if let old = toolbarController, old.customizationID != settings.customizationID {
+            old.detach(from: window)
+            toolbarController = nil
+        }
+        let controller = toolbarController ?? _WindowToolbarController(customizationID: settings.customizationID)
         toolbarController = controller
         controller.update(
             entries,
             windowWidth: AtomicGraphics.CGRect(platformValue: window.frame).width,
             hasFullSizeContentView: window.styleMask.contains(.fullSizeContentView),
+            pushesToTheEnd: split != nil && settings.hidesTitle,
+            accessoryBars: settings.accessoryBars,
+            split: split,
+            hasSidebarToggle: !settings.hidesSidebarToggle,
+            in: self,
             attachTarget: window
         )
     }
@@ -1157,13 +1449,54 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
         renderPassFresh = false
         #if os(macOS)
-        render(DisplayList(items: backItems))
+        if !drawInWindowLayer() { render(DisplayList(items: backItems)) }
         #elseif os(Windows)
         drawForWindows(dirtyRect)
         #endif
     }
 
     #if os(macOS)
+    private var windowLayer: _WindowContentLayer?
+
+    /// Draws the content of a window in a layer of its own, when it goes to the screen. Returns whether it did.
+    private func drawInWindowLayer() -> Bool {
+        guard let window, window.contentView === self, let layer, let frameView = superview else {
+            windowLayer?.removeFromSuperlayer()
+            windowLayer = nil
+            return false
+        }
+        // A picture of the view or a page to print is drawn where it was asked for.
+        guard let context = NSGraphicsContext.current, context.isDrawingToScreen, context.cgContext.data == nil else {
+            windowLayer?.isInPicture = true
+            return false
+        }
+        let content = windowLayer ?? _WindowContentLayer()
+        content.isInPicture = false
+        if content.superlayer !== layer {
+            layer.insertSublayer(content, at: 0)
+            windowLayer = content
+        }
+        // What is drawn above the view shows through the title bar.
+        let area = convert(frameView.bounds, from: frameView)
+        content.frame = convertToLayer(area)
+        content.contentsScale = window.backingScaleFactor
+        content.paint = { [unowned self] target in
+            if target.ctm.d > 0 {
+                target.translateBy(x: 0, y: area.height)
+                target.scaleBy(x: 1, y: -1)
+            }
+            target.translateBy(x: -area.minX, y: -area.minY)
+            let outer = NSGraphicsContext.current
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: target, flipped: true)
+            render(DisplayList(items: backItems))
+            NSGraphicsContext.current = outer
+        }
+        content.setNeedsDisplay()
+        content.displayIfNeeded()
+        content.paint = nil
+        return true
+    }
+
     private func render(_ items: DisplayList) {
         guard let nsContext = NSGraphicsContext.current else { return }
         let cgContext = nsContext.cgContext
@@ -1171,7 +1504,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let renderer = NativeMacRenderer(imageResolver: { source in
             if case .encoded(let data) = source { return DecodedImages.image(for: data) }
             return nil
-        }, shadowOffsetYSign: window != nil && cgContext.data != nil ? 1 : -1)
+        }, shadowOffsetYSign: window != nil && cgContext.data != nil ? 1 : -1,
+        effectColorSpace: nsContext.isDrawingToScreen ? cgContext.colorSpace ?? window?.colorSpace?.cgColorSpace : nil)
         do {
             let list = try items.renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
             try renderer.render(list, in: cgContext)
@@ -1243,7 +1577,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 case .encodedImage, .control:
                     // This legacy renderer has no image decoder or native control executor.
                     break
-                case .hitRegion, .lifecycle, .beginClip, .beginMask, .beginBlend, .beginShadow, .beginBlur, .beginColorMatrix, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .beginTransform, .endEffect, .overlay, .platformView:
+                case .hitRegion, .lifecycle, .beginClip, .beginGroup, .beginMask, .beginBlend, .beginShadow, .beginBlur, .beginColorMatrix, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .beginTransform, .endEffect, .overlay, .platformView:
                     break
                 case .layer(let opacity, _):
                     cgContext.setAlpha(opacity)
@@ -1270,13 +1604,116 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
               let computer: LayoutComputer = host.readWeakRootOutput(weakLayout) else {
             return NSSize(width: frame.size.width, height: frame.size.height)
         }
+        #if os(macOS)
+        let measured = size(of: computer.engine, proposal)
+        #else
         let measured = computer.engine.size(proposal)
+        #endif
         return NSSize(width: measured.width, height: measured.height)
+    }
+
+    /// The size for `proposal`, in whole points when `isWhole`.
+    func calculateFittingSize(proposal: ProposedLayoutSize, isWhole: Bool) -> NSSize {
+        let size = calculateFittingSize(proposal: proposal)
+        return isWhole ? NSSize(width: size.width.rounded(.up), height: size.height.rounded(.up)) : size
     }
 }
 
-/// An AppKit view controller that hosts a SwiftUI view hierarchy (`SwiftUI.NSHostingController`).
-@MainActor
+#if os(macOS)
+/// A view controller whose view is a view hierarchy (`SwiftUI.NSHostingController`).
+@MainActor @preconcurrency
+open class NSHostingController<Content: View>: AppKit.NSViewController {
+    private let hosting: NSHostingView<Content>
+
+    public init(rootView: Content) {
+        hosting = NSHostingView(rootView: rootView)
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    /// A controller that comes from a nib or a storyboard, with its content.
+    public init?(coder: NSCoder, rootView: Content) {
+        hosting = NSHostingView(rootView: rootView)
+        super.init(coder: coder)
+    }
+
+    public required init?(coder: NSCoder) {
+        fatalError("init(coder:) must be implemented in a subclass and call super.init(coder:, rootView:)")
+    }
+
+    /// The root view of the hierarchy.
+    public var rootView: Content {
+        get { hosting.rootView }
+        set { hosting.rootView = newValue }
+    }
+
+    open override func loadView() { view = hosting }
+
+    /// What is said of the size of the view, and whether `preferredContentSize` follows it.
+    public var sizingOptions: NSHostingSizingOptions = .standardBounds {
+        didSet {
+            hosting.sizingOptions = sizingOptions.subtracting(.preferredContentSize)
+            guard sizingOptions.contains(.preferredContentSize) else { return hosting.onIdealSize = nil }
+            hosting.onIdealSize = { [weak self] size in self?.preferredContentSize = size }
+            preferredContentSize = hosting.calculateFittingSize(proposal: .unspecified, isWhole: true)
+        }
+    }
+
+    /// What is done in the window with what the views ask of it, such as a title or the items of a toolbar.
+    public var sceneBridgingOptions: NSHostingSceneBridgingOptions {
+        get { hosting.sceneBridgingOptions }
+        set { hosting.sceneBridgingOptions = newValue }
+    }
+
+    /// The safe areas the views are kept out of.
+    public var safeAreaRegions: SafeAreaRegions {
+        get { hosting.safeAreaRegions }
+        set { hosting.safeAreaRegions = newValue }
+    }
+
+    /// The size the hierarchy takes when it is offered `size`.
+    public func sizeThatFits(in size: LayoutSize) -> LayoutSize {
+        hosting.calculateFittingSize(proposal: ProposedLayoutSize(size))
+    }
+}
+
+/// A menu whose items are a view hierarchy (`SwiftUI.NSHostingMenu`).
+@MainActor @preconcurrency
+open class NSHostingMenu<Content: View>: AppKit.NSMenu {
+    /// The views the items are made from.
+    public var rootView: Content {
+        didSet { hosting.rootView = hosted; fill() }
+    }
+
+    private let source = _MenuSource()
+    private var hosting: NSHostingView<AnyView>!
+    private var hosted: AnyView { AnyView(_MenuLines { rootView }._menuSource(source)) }
+
+    public init(rootView: Content) {
+        self.rootView = rootView
+        super.init(title: "")
+        autoenablesItems = false
+        hosting = NSHostingView(unsized: hosted)
+        fill()
+    }
+
+    public required init(coder: NSCoder) {
+        fatalError("init(coder:) must be implemented in a subclass and call super.init(coder:, rootView:)")
+    }
+
+    /// The items follow the state of the views each time the menu is about to be shown.
+    open override func update() {
+        fill()
+        super.update()
+    }
+
+    private func fill() {
+        _ = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: 200, height: 200))
+        items = _nativeMenuItems(for: source.entries(), hidesLooseSeparators: false)
+    }
+}
+#else
+/// A view controller that hosts a view hierarchy (`SwiftUI.NSHostingController`).
+@MainActor @preconcurrency
 open class NSHostingController<Content: View>: @unchecked Sendable {
     public var rootView: Content
     public private(set) lazy var view: NSHostingView<Content> = NSHostingView(rootView: rootView)
@@ -1286,8 +1723,8 @@ open class NSHostingController<Content: View>: @unchecked Sendable {
     }
 }
 
-/// An AppKit menu item/menu that hosts a SwiftUI view hierarchy (`SwiftUI.NSHostingMenu`).
-@MainActor
+/// A menu whose items are a view hierarchy (`SwiftUI.NSHostingMenu`).
+@MainActor @preconcurrency
 open class NSHostingMenu<Content: View>: @unchecked Sendable {
     public var rootView: Content
 
@@ -1295,9 +1732,10 @@ open class NSHostingMenu<Content: View>: @unchecked Sendable {
         self.rootView = rootView
     }
 }
+#endif
 
 /// Representation of an AppKit scene hosted in SwiftUI (`SwiftUI.NSHostingSceneRepresentation`).
-@MainActor
+@MainActor @preconcurrency
 open class NSHostingSceneRepresentation: @unchecked Sendable {
     public init() {}
 }

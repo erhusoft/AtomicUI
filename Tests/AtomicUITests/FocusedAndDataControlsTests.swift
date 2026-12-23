@@ -74,14 +74,14 @@ struct FocusedAndDataControlsTests {
             var body: Never { fatalError() }
         }
 
-        var state = GestureState(initialValue: 0)
+        let state = GestureState(initialValue: 0)
         #expect(state.wrappedValue == 0)
 
         let gesture = DummyGesture()
         let stateGesture = gesture.updating(state) { value, state, transaction in
             state = value
         }
-        #expect(stateGesture.gesture is DummyGesture)
+        #expect(stateGesture.base is DummyGesture)
     }
 
     @Test("FocusedValue, FocusedBinding, and FocusedObject")

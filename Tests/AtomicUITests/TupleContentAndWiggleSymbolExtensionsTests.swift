@@ -13,8 +13,8 @@ struct TupleContentAndWiggleSymbolExtensionsTests {
         let cmd = TupleCommandContent("Commands Tuple")
         _ = type(of: cmd.body)
 
-        let tb = TupleToolbarContent("Toolbar Tuple")
-        _ = type(of: tb.toolbarBody)
+        let tb = TupleToolbarContent((ToolbarItem(id: "a") { Text("a") }, ToolbarItem(id: "b") { Text("b") }))
+        #expect(tb._entries()?.map(\.id) == ["a", "b"])
 
         let widget = TupleWidget("Widget Tuple")
         _ = type(of: widget.body)

@@ -19,17 +19,25 @@ extension ForEach: _ViewSequence where Content: View {
 
 private protocol _ModifiedView {
     static var _hasExplicitListTag: Bool { get }
+    static var _contentType: Any.Type { get }
     var _modifier: Any { get }
     var _content: Any { get }
 }
 
 extension ModifiedContent: _ModifiedView {
     fileprivate static var _hasExplicitListTag: Bool {
-        Modifier.self is any _TagProviding.Type || (Content.self as? any _ModifiedView.Type)?._hasExplicitListTag == true
+        Modifier.self is any _TagProviding.Type || Content.self is any _ValueLink.Type
+            || (Content.self as? any _ModifiedView.Type)?._hasExplicitListTag == true
     }
 
+    fileprivate static var _contentType: Any.Type { Content.self }
     fileprivate var _modifier: Any { modifier }
     fileprivate var _content: Any { content }
+}
+
+/// The modifier around a view and what it is around, when it has one.
+func modifiedParts(of view: Any) -> (modifier: Any, content: Any)? {
+    (view as? any _ModifiedView).map { ($0._modifier, $0._content) }
 }
 
 private protocol _TagProviding {
@@ -41,11 +49,47 @@ extension _TagTraitWritingModifier: _TagProviding {
 }
 
 func hasExplicitListTag(_ type: Any.Type) -> Bool {
-    (type as? any _ModifiedView.Type)?._hasExplicitListTag == true
+    type is any _ValueLink.Type || (type as? any _ModifiedView.Type)?._hasExplicitListTag == true
+}
+
+/// A link that shows a value, by which its row is chosen in a list.
+protocol _ValueLink {}
+extension NavigationLink: _ValueLink where Destination == Never {}
+
+/// A link that is a whole row of a list, which the list follows when the row is chosen.
+protocol _RowLink {
+    var _linkedValue: AnyHashable? { get }
+    /// Whether it leads somewhere.
+    func _isEnabled(_ navigator: Navigator?) -> Bool
+    func _follow(_ navigator: Navigator?)
+}
+
+/// Whether a view of this type is a link, or one of the app that has just a link.
+func isRowLink(_ type: Any.Type) -> Bool {
+    var current = type
+    while true {
+        if current is any _RowLink.Type { return true }
+        if let modified = current as? any _ModifiedView.Type {
+            current = modified._contentType
+        } else if let view = current as? any View.Type, let body = bodyType(of: view), body != Never.self, body != current {
+            current = body
+        } else {
+            return false
+        }
+    }
+}
+
+private func bodyType<V: View>(of _: V.Type) -> Any.Type? { V.Body.self }
+
+/// The link that `view` is, whatever modifiers it has.
+func rowLink(of view: Any) -> (any _RowLink)? {
+    var current = view
+    while let modified = current as? any _ModifiedView { current = modified._content }
+    return current as? any _RowLink
 }
 
 func listTag(of view: Any) -> AnyHashable? {
-    modifiers(of: view).lazy.compactMap { ($0 as? any _TagProviding)?._tagValue }.first
+    modifiers(of: view).lazy.compactMap { ($0 as? any _TagProviding)?._tagValue }.first ?? rowLink(of: view)?._linkedValue
 }
 
 /// The modifiers around `view`, from the outside in.

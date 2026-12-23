@@ -115,13 +115,15 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
     private(set) var statusItem: AtomicKit.NSStatusItem?
     let opensWindow: Bool
     let popover = AtomicKit.NSPopover()
-    private let content: AnyView
-    private let label: AnyView
-    private let title: String?
-    private let symbol: String?
+    private var content: AnyView
+    private var label: AnyView
+    private var title: String?
+    private var symbol: String?
     /// The buttons of the menu, kept so that they have their state.
     private let source = _MenuSource()
     private var menuContent: NSHostingView<AnyView>?
+    /// The label, when the system does not draw it.
+    private var labelView: NSHostingView<AnyView>?
     /// Follows whether the item is to be there.
     private var watcher: NSHostingView<AnyView>?
 
@@ -137,7 +139,7 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
             return
         }
         if isInserted.wrappedValue { insert() }
-        let watcher = NSHostingView(rootView: AnyView(
+        let watcher = NSHostingView(unsized: AnyView(
             _InsertionWatcher(isInserted: isInserted) { [weak self] inserted in
                 inserted ? self?.insert() : self?.removeItem()
             }))
@@ -164,14 +166,39 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
             item.configureButton(title: title ?? "", systemImage: symbol)
         } else if let button = item.nativeButtonView {
             // Any other label is drawn as it is, inside the button of the item.
-            let hosting = NSHostingView(rootView: AnyView(label.allowsHitTesting(false)))
-            let size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
-            let width = ceil(size.width) + 8
-            item.setNativeLength(width)
-            hosting.frame = .init(x: 4, y: (button.bounds.height - ceil(size.height)) / 2, width: ceil(size.width), height: ceil(size.height))
+            let hosting = NSHostingView(unsized: AnyView(label.allowsHitTesting(false)))
+            labelView = hosting
+            fit(hosting, in: item)
             if let view = hosting as Any as? AppKit.NSView { button.addSubview(view) }
         }
         item.onAction = { [weak self] in self?.open() }
+    }
+
+    /// Shows what the app says of the item now.
+    func follow<Label: View, Content: View>(_ extra: MenuBarExtra<Label, Content>, environment: @escaping _SceneEnvironment) {
+        content = AnyView(_SceneContent(content: extra.content, environment: environment))
+        label = AnyView(_SceneContent(content: extra.label, environment: environment))
+        menuContent?.rootView = AnyView(_MenuLines { content }._menuSource(source))
+        let (title, symbol) = Self.parts(of: extra.label)
+        if let statusItem {
+            if title != nil || symbol != nil {
+                if title != self.title || symbol != self.symbol {
+                    statusItem.configureButton(title: title ?? "", systemImage: symbol)
+                }
+            } else if let shown = labelView {
+                shown.rootView = AnyView(label.allowsHitTesting(false))
+                fit(shown, in: statusItem)
+            }
+        }
+        (self.title, self.symbol) = (title, symbol)
+    }
+
+    /// Gives the item of the menu bar the size of its label.
+    private func fit(_ hosting: NSHostingView<AnyView>, in item: AtomicKit.NSStatusItem) {
+        guard let button = item.nativeButtonView else { return }
+        let size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
+        item.setNativeLength(ceil(size.width) + 8)
+        hosting.frame = .init(x: 4, y: (button.bounds.height - ceil(size.height)) / 2, width: ceil(size.width), height: ceil(size.height))
     }
 
     private func removeItem() {
@@ -186,7 +213,7 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
 
     /// The items of the menu, as they are now.
     func entries() -> [_MenuEntry] {
-        let hosting = menuContent ?? NSHostingView(rootView: AnyView(VStack { content }._menuSource(source)))
+        let hosting = menuContent ?? NSHostingView(unsized: AnyView(_MenuLines { content }._menuSource(source)))
         menuContent = hosting
         _ = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: 200, height: 200))
         return source.entries()
@@ -203,7 +230,7 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
     private func togglePopover() {
         if popover.isShown { return popover.performClose(nil) }
         guard let statusItem else { return }
-        let hosting = NSHostingView(rootView: content)
+        let hosting = NSHostingView(unsized: content)
         let fitting = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
         hosting.frame.size.width = ceil(fitting.width)
         hosting.frame.size.height = ceil(fitting.height)
@@ -236,15 +263,21 @@ private struct _InsertionWatcher: View {
 #if os(macOS) || os(Windows)
 extension MenuBarExtra: _SceneInternal, _SceneEntryProviding {
     func _entries() -> [_SceneEntry] {
-        [_SceneEntry(kind: .other, title: "", make: { _, environment in
+        [_SceneEntry(kind: .menuBarExtra, title: "", run: { entry in
             #if os(macOS)
-            _MenuBarExtraController.activeControllers.append(_MenuBarExtraController(self, environment: environment))
+            let controller = _MenuBarExtraController(self, environment: entry.changesToEnvironment)
+            _MenuBarExtraController.activeControllers.append(controller)
             #endif
             return []
+        }, follow: { entry, index in
+            #if os(macOS)
+            let controllers = _MenuBarExtraController.activeControllers
+            if controllers.indices.contains(index) { controllers[index].follow(self, environment: entry.changesToEnvironment) }
+            #endif
         })]
     }
 
-    @MainActor public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
         _entries().flatMap { $0.makeWindows() }
     }
 }

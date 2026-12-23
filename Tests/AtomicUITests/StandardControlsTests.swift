@@ -53,7 +53,7 @@ struct StandardControlsTests {
         _ = type(of: disclosure.body)
 
         let config = DisclosureGroupStyleConfiguration(
-            isExpanded: true,
+            isExpanded: .constant(true),
             content: DisclosureGroupStyleConfiguration.Content(Text("Content")),
             label: DisclosureGroupStyleConfiguration.Label(Text("Label"))
         )

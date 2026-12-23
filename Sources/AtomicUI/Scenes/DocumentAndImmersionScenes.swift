@@ -79,9 +79,8 @@ public struct ImmersiveSpace<Content: View>: Scene {
         self.content = content()
     }
 
-    public var body: some Scene {
-        self
-    }
+    /// A Mac has no immersive spaces.
+    public var body: some Scene { EmptyScene() }
 }
 
 /// An action that opens an immersive space (`SwiftUI.OpenImmersiveSpaceAction`).
@@ -99,78 +98,6 @@ public struct DismissImmersiveSpaceAction: Sendable {
     public init() {}
 
     public func callAsFunction() async {}
-}
-
-// MARK: - Document System Types
-
-/// An action that creates a new document (`SwiftUI.NewDocumentAction`).
-public struct NewDocumentAction: Sendable {
-    private let handler: (@Sendable () -> Void)?
-
-    public init() {
-        self.handler = nil
-    }
-
-    public init(action: @escaping @Sendable () -> Void) {
-        self.handler = action
-    }
-
-    public func callAsFunction() {
-        handler?()
-    }
-}
-
-/// An action that opens an existing document (`SwiftUI.OpenDocumentAction`).
-public struct OpenDocumentAction: Sendable {
-    private let handler: (@Sendable (URL) -> Void)?
-
-    public init() {
-        self.handler = nil
-    }
-
-    public init(action: @escaping @Sendable (URL) -> Void) {
-        self.handler = action
-    }
-
-    public func callAsFunction(at url: URL) {
-        handler?(url)
-    }
-}
-
-/// A button that creates a new document (`SwiftUI.NewDocumentButton`).
-public struct NewDocumentButton: View {
-    public let title: Text
-
-    public init(_ titleKey: LocalizedStringKey) {
-        self.title = Text(titleKey)
-    }
-
-    public init<S: StringProtocol>(_ title: S) {
-        self.title = Text(title)
-    }
-
-    public var body: AnyView {
-        AnyView(
-            Button(action: {}) {
-                title
-            }
-        )
-    }
-}
-
-// MARK: - DocumentGroup Scene
-
-/// A scene that presents a document-based application interface (`SwiftUI.DocumentGroup`).
-public struct DocumentGroup<Content: View>: Scene {
-    public let content: Content
-
-    public init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
-
-    public var body: some Scene {
-        self
-    }
 }
 
 // MARK: - _FocusableModifier

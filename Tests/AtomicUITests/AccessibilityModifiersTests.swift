@@ -30,11 +30,9 @@ struct AccessibilityModifiersTests {
 
     @Test
     func testAccessibilityTypesInAtomicUI() {
-        let category = AccessibilityActionCategory.edit
-        #expect(category.name == "edit")
-
-        let actionKind = AccessibilityActionKind.delete
-        #expect(actionKind.name == "delete")
+        #expect(AccessibilityActionCategory.edit != .default)
+        #expect(AccessibilityActionKind.delete != .default)
+        #expect(AccessibilityActionKind(named: Text("Abrir")) == AccessibilityActionKind(named: Text("Abrir")))
 
         var tech = AccessibilityTechnologies.voiceOver
         #expect(tech.contains(.voiceOver))
@@ -43,9 +41,6 @@ struct AccessibilityModifiersTests {
 
         let touchOptions: AccessibilityDirectTouchOptions = [.silentOnTouch, .requiresActivation]
         #expect(touchOptions.contains(.silentOnTouch))
-
-        let rotorEntry = AccessibilityRotorEntry(Text("Header Item"), id: 1)
-        #expect(rotorEntry.id == 1)
 
         let childBehavior = AccessibilityChildBehavior.combine
         #expect(childBehavior == .combine)

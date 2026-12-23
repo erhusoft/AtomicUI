@@ -241,7 +241,7 @@ private final class Model: ObservableObject {
         host.frame = NSRect(x: 0, y: 0, width: 300, height: 200)
         host.layout()
         let red = host.presentedItems.first { if case .fillRect? = $0.content { true } else { false } }
-        return red?.size.width ?? 0
+        return red.map { Double($0.size.width) } ?? 0
     }
 
     @Test func aBarThatIsAlwaysShownTakesRoomFromContentThatScrolls() {
@@ -269,6 +269,8 @@ private final class Model: ObservableObject {
     @Test func anItemGrowsWithItsContent() throws {
         let model = Model()
         let host = NSHostingView(rootView: Titled(model: model))
+        host.sceneBridgingOptions = .all
+        host.sizingOptions = []
         let holder = window(host, [.titled, .resizable])
         holder.setContentSize(NSSize(width: 900, height: 200))
         holder.orderFrontRegardless()

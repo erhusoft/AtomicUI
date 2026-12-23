@@ -19,17 +19,29 @@ extension TupleCommandContent: Sendable where T: Sendable {}
 
 /// Tuple toolbar content wrapper (`SwiftUI.TupleToolbarContent`).
 public struct TupleToolbarContent<T>: ToolbarContent {
-    public var value: T
+    nonisolated(unsafe) public var value: T
 
-    public init(_ value: T) {
+    nonisolated public init(_ value: T) {
         self.value = value
     }
 
-    public var toolbarBody: _EmptyToolbarContent {
-        _EmptyToolbarContent()
+    public var body: Never { fatalError() }
+
+    nonisolated private var contents: [any ToolbarContent] {
+        if let content = value as? any ToolbarContent { return [content] }
+        return Mirror(reflecting: value).children.compactMap { $0.value as? any ToolbarContent }
+    }
+
+    nonisolated public func _entries() -> [_ToolbarEntry]? {
+        let entries = contents.map { $0._entries() }
+        return entries.contains { $0 == nil } ? nil : entries.flatMap { $0 ?? [] }
+    }
+
+    nonisolated public func _entriesView() -> AnyView {
+        let views = contents.map { $0._entriesView() }
+        return AnyView(ZStack { ForEach(views.indices, id: \.self) { views[$0] } })
     }
 }
-extension TupleToolbarContent: Sendable where T: Sendable {}
 
 /// Tuple widget wrapper (`SwiftUI.TupleWidget`).
 public struct TupleWidget<T>: Widget {

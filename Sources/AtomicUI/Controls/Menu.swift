@@ -99,22 +99,31 @@ public struct Menu<Label: View, Content: View>: View {
 
     @Environment(\._formLayout) private var form
 
+    @Environment(\._isInMenu) private var isInMenu
+
     public var body: some View {
+        if isInMenu {
+            _Submenu { content } label: { label }
+        } else {
+            button
+        }
+    }
+
+    private var button: some View {
         let presenter = self.presenter
         let source = self.source
         var configuration = MenuStyleConfiguration(label: AnyView(label), content: AnyView(content))
         let style: any MenuStyle = styleInUse == type(of: style) ? DefaultMenuStyle() : style
         configuration.styleInUse = type(of: style)
         let primaryAction = self.primaryAction
-        let styled = AnyView(style.makeBody(configuration: configuration))
-        // In a toolbar the default style is an icon and a small arrow without a border, as SwiftUI draws it.
-        let isAutomaticToolbarMenu = isInToolbar && style is DefaultMenuStyle
-        let isBorderless = style is BorderlessButtonMenuStyle || isAutomaticToolbarMenu
+        let styled = AnyView(style.makeBody(configuration: configuration)._controlLabel())
+        let isBorderless = style is BorderlessButtonMenuStyle
+        let isAutomaticToolbarMenu = isInToolbar && !isBorderless
         let metrics = controlSize.popupMetrics
         let dark = colorScheme == .dark
         let borderlessHighlight = isPressed
             ? Color(white: dark ? 1 : 0, opacity: dark ? 0.16 : 0.10)
-            : (isHovered && !isAutomaticToolbarMenu
+            : (isHovered
                 ? Color(white: dark ? 1 : 0, opacity: dark ? 0.08 : 0.05) : Color.clear)
         return ZStack {
             Group {
@@ -125,71 +134,69 @@ public struct Menu<Label: View, Content: View>: View {
                         if indicator != .hidden { _MenuArrow(symbol: "chevron.down") }
                     }
                     .padding(.leading, 8)
-                    .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(height: metrics.height)
                     .contentShape(Rectangle())
-                } else if isBorderless && !isAutomaticToolbarMenu {
+                } else if isBorderless && primaryAction == nil {
                     HStack(spacing: 0) {
                         styled
                             .font(.system(size: metrics.fontSize))
+                            .imageScale(isInToolbar && controlSize == .large ? .large : .medium)
                         Spacer(minLength: 0)
                         if indicator != .hidden {
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 9, weight: .bold))
-                                .frame(width: 13, height: 10, alignment: .trailing)
+                            _MenuChevron(tip: 2.75, start: controlSize == .mini ? -0.5 : -1.5)
+                                .stroke(style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                                .frame(width: 13)
+                                .frame(maxHeight: 10)
+                                ._controlLabel()
                         }
                     }
                     .padding(.horizontal, 3)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 5).fill(borderlessHighlight))
-                } else if isBorderless {
-                    // The arrow sits small and close to the label, as in SwiftUI's toolbars.
-                    HStack(spacing: 3) {
-                        styled
-                        Spacer(minLength: 0)
-                        if indicator != .hidden {
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 7.5, weight: .semibold))
-                        }
-                    }
-                    .foregroundStyle(HierarchicalShapeStyle.secondary)
-                    .padding(.leading, 2)
-                    .padding(.trailing, indicator == .hidden ? 2 : 7)
-                    .padding(.vertical, 3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 5).fill(borderlessHighlight))
+                } else if isAutomaticToolbarMenu {
+                    _ToolbarControlLabel(kind: indicator == .hidden ? .button : primaryAction == nil ? .menu : .splitMenu,
+                                         isPressed: isPressed) { styled }
                 } else if primaryAction != nil {
-                    // The label does the action and the arrow, apart from it, opens the menu.
+                    // The label does the action and the arrow, apart from it, opens the menu: a group of two controls.
+                    let group = controlSize.groupedButtonMetrics
                     HStack(spacing: 0) {
-                        styled
-                            .font(.system(size: metrics.fontSize))
-                            .lineLimit(1)
-                            .padding(.horizontal, metrics.titleInset)
-                            .frame(maxWidth: .infinity)
+                        _GroupedLabel(isPressed: false) { styled.font(.system(size: metrics.fontSize)).lineLimit(1) }
                         if indicator != .hidden {
-                            _SegmentLine()
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 8, weight: .bold))
-                                .frame(width: 15)
+                            _SegmentLine(isDark: true, height: group.lineHeight).opacity(isBorderless ? 0 : 1)
+                            _MenuChevron(tip: controlSize == .mini ? 2.75 : 2.5, start: controlSize == .mini ? -0.5 : -1)
+                                .stroke(style: StrokeStyle(lineWidth: controlSize == .mini ? 1.5 : 1.375, lineCap: .round))
+                                .frame(width: controlSize.splitArrowWidth, height: metrics.height)
+                                ._controlLabel()
                         }
                     }
+                    .modifier(_ControlInk(isBorderless ? ._ink(light: 0.5, dark: 0.55) : .primary))
                     .frame(height: metrics.height)
-                    .background(alignment: .top) {
-                        _NativeControlBezel(.plainBezel(size: controlSize.renderSize, isPressed: isPressed))
-                            .frame(height: metrics.height)
+                    .background {
+                        if !isBorderless {
+                            _NativeControlBezel(.plainBezel(size: controlSize.renderSize, isPressed: isPressed))
+                                .padding(.horizontal, group.bezelInset)
+                                .offset(y: group.bezelOffset)
+                                .environment(\.isEnabled, true)
+                        }
                     }
+                    .compositingGroup()
                 } else {
                     styled
                         .font(.system(size: metrics.fontSize))
                         .lineLimit(1)
                         .padding(.leading, metrics.titleInset)
                         .padding(.trailing, indicator == .hidden ? metrics.titleInset : metrics.chevronSpace)
-                        .padding(.bottom, 2)
+                        .padding(.bottom, controlSize == .mini ? 0 : 2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(height: metrics.height)
                         .background(
                             _NativeControlBezel(RenderControl(
                                 .pullDownButton, size: controlSize.renderSize, isPressed: isPressed))
+                                .offset(y: controlSize == .mini ? -1 : 0)
                         )
+                        .compositingGroup()
+                        ._controlBaseline(_ControlBaseline.menu[controlSize])
                 }
             }
             .onHover { isHovered = $0 }
@@ -203,14 +210,24 @@ public struct Menu<Label: View, Content: View>: View {
                     Color.clear
                         .contentShape(Rectangle())
                         ._onPress(pressing: { isPressed = $0 }, perform: primaryAction)
-                        .padding(.trailing, indicator == .hidden ? 0 : isBorderless ? metrics.chevronSpace : 16)
+                        ._accessibilityLabel(from: label)
+                        .padding(.trailing, indicator == .hidden ? 0
+                            : isAutomaticToolbarMenu ? _ToolbarMetrics(controlSize).splitWidth + 1 : controlSize.splitArrowWidth + 1)
                 }
             }
-            // The buttons live here, unseen, so that they keep their state and their actions.
-            VStack {
-                content
-            }
-            ._menuSource(source)
+            // The buttons live here, unseen, once the menu is opened.
+            _MenuContent(source: source) { content }
+        }
+    }
+}
+
+extension ControlSize {
+    /// The room of the arrow of a menu that also does something by itself.
+    var splitArrowWidth: Double {
+        switch self {
+        case .mini: 17
+        case .small, .regular: 15
+        case .large, .extraLarge: 25
         }
     }
 }
@@ -222,8 +239,7 @@ private struct _ContextMenu<Items: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            // The buttons live here, unseen, as those of a `Menu` do.
-            .background(VStack { items }._menuSource(source))
+            .background(_MenuContent(source: source) { items })
             ._contextMenu(source)
     }
 }

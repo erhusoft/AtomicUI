@@ -1,3 +1,4 @@
+import Foundation
 @_spi(Host) import AtomicCore
 
 /// A view modifier that manages presentation state (`SwiftUI.PresentationMode`).
@@ -16,7 +17,7 @@ public struct PresentationMode: Sendable {
 /// What a presentation looks like over the window: the window dimmed, and a macOS modal card in the middle.
 private struct PresentationChrome<Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
-    let width: Double?
+    let width: CGFloat?
     let dismissesOutside: Bool
     /// Whether Escape closes it without pressing any of its buttons.
     let dismissesOnEscape: Bool
@@ -40,9 +41,12 @@ private struct PresentationChrome<Content: View>: View {
                 ._barrier(cancel: dismissesOnEscape ? leave : nil) {
                     if dismissesOutside { leave() }
                 }
-            content
-                .onPreferenceChange(PresentationSettingsKey.self) { settings = $0 }
-                .padding(16)
+            // An alert has its own width and room around it; a sheet is all of its content.
+            _SheetLayout(sizing: settings.sizing ?? AutomaticPresentationSizing(), isSheet: width == nil) {
+                content
+                    .onPreferenceChange(PresentationSettingsKey.self) { settings = $0 }
+                    .padding(width == nil ? 0 : 16)
+            }
                 .frame(width: width)
                 .background { settings.background.map { $0.clipShape(RoundedRectangle(cornerRadius: radius)) } }
                 .background(
@@ -55,7 +59,7 @@ private struct PresentationChrome<Content: View>: View {
                         .stroke(border, lineWidth: 1)
                 )
                 // A click on the card itself goes nowhere.
-                ._onPress {}
+                ._onPress(isButton: false) {}
                 .padding(16)
         }
     }
@@ -65,7 +69,7 @@ extension View {
     /// Shows `content` over the window while `isPresented` is true.
     private func presentation<Content: View>(
         isPresented: Binding<Bool>,
-        width: Double? = nil,
+        width: CGFloat? = nil,
         dismissesOutside: Bool = false,
         dismissesOnEscape: Bool = true,
         onDismiss: (() -> Void)? = nil,
@@ -231,7 +235,7 @@ extension View {
     /// Presents a transient panel attached to this view while the binding is true.
     public func popover<Content: View>(
         isPresented: Binding<Bool>,
-        attachmentAnchor: PopoverAttachmentAnchor = .rect(.zero),
+        attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
         arrowEdge: Edge? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
@@ -242,7 +246,7 @@ extension View {
     /// state and environment with the view, where the system popover would host them apart.
     func _anchoredPopover<Content: View>(
         isPresented: Binding<Bool>,
-        attachmentAnchor: PopoverAttachmentAnchor = .rect(.zero),
+        attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
         arrowEdge: Edge? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
@@ -252,7 +256,7 @@ extension View {
     /// Presents an attached panel for the current item.
     public func popover<Item: Identifiable, Content: View>(
         item: Binding<Item?>,
-        attachmentAnchor: PopoverAttachmentAnchor = .rect(.zero),
+        attachmentAnchor: PopoverAttachmentAnchor = .rect(.bounds),
         arrowEdge: Edge? = nil,
         @ViewBuilder content: @escaping (Item) -> Content
     ) -> some View {
@@ -313,7 +317,7 @@ private struct AttachedPopover<Panel: View>: ViewModifier, _AppliedOnce {
             .environment(\._isSceneRoot, false)
             .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
             .padding(12)
-            ._onPress {} : nil
+            ._onPress(isButton: false) {} : nil
         return content._anchoredWindowOverlay(
             panel: popup,
             backdrop: Color.clear._barrier(cancel: dismiss, perform: dismiss),
@@ -346,9 +350,7 @@ private extension PopoverAttachmentAnchor {
         let anchor: LayoutRect
         switch self {
         case .rect(let rect):
-            anchor = rect == .zero ? frame : LayoutRect(
-                x: frame.origin.x + rect.origin.x, y: frame.origin.y + rect.origin.y,
-                width: rect.width, height: rect.height)
+            anchor = rect._part(of: frame)
         case .point(let point):
             anchor = LayoutRect(x: frame.origin.x + frame.width * point.x,
                                 y: frame.origin.y + frame.height * point.y, width: 0, height: 0)

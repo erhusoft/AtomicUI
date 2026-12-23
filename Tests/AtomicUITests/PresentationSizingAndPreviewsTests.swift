@@ -10,19 +10,17 @@ struct PresentationSizingAndPreviewsTests {
     // 1. PresentationSizing implementations
     @Test("PresentationSizing implementations and view modifier")
     func presentationSizingBasics() {
-        let automatic = AutomaticPresentationSizing()
-        let fitted = FittedPresentationSizing()
-        let form = FormPresentationSizing()
-        let page = PagePresentationSizing()
         let context = PresentationSizingContext()
-        let root = PresentationSizingRoot()
-
-        #expect(type(of: automatic) == AutomaticPresentationSizing.self)
-        #expect(type(of: fitted) == FittedPresentationSizing.self)
-        #expect(type(of: form) == FormPresentationSizing.self)
-        #expect(type(of: page) == PagePresentationSizing.self)
-        #expect(type(of: context) == PresentationSizingContext.self)
-        #expect(type(of: root) == PresentationSizingRoot.self)
+        let root = PresentationSizingRoot { proposal in LayoutSize(width: min(proposal.width ?? 900, 900), height: 30) }
+        #expect(AutomaticPresentationSizing().proposedSize(for: root, context: context) == ProposedViewSize(width: 470, height: nil))
+        #expect(FormPresentationSizing().proposedSize(for: root, context: context) == ProposedViewSize(width: 470, height: 400))
+        #expect(PagePresentationSizing().proposedSize(for: root, context: context) == ProposedViewSize(width: 520, height: 560))
+        #expect(FittedPresentationSizing().proposedSize(for: root, context: context) == .unspecified)
+        #expect(FormPresentationSizing().fitted(horizontal: true, vertical: false).proposedSize(for: root, context: context)
+                == ProposedViewSize(width: nil, height: 400))
+        let shown = PresentationSizingContext(current: LayoutSize(width: 600, height: 200))
+        #expect(FormPresentationSizing().sticky(horizontal: true).proposedSize(for: root, context: shown)
+                == ProposedViewSize(width: 600, height: 400))
 
         let view = Text("Modal").presentationSizing(.fitted)
         #expect(view != nil)

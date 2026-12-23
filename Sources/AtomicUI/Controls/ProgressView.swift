@@ -1,5 +1,5 @@
 import Foundation
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 /// A view that shows the progress of a task over time (`SwiftUI.ProgressView`).
 public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
@@ -97,7 +97,14 @@ public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
             configuration.styleInUse = S.self
             return AnyView(style.makeBody(configuration: configuration))
         }
-        return used == type(of: style) ? open(DefaultProgressViewStyle()) : _openExistential(style, do: open)
+        guard used == nil else {
+            return used == type(of: style) ? open(DefaultProgressViewStyle()) : _openExistential(style, do: open)
+        }
+        let fraction = configuration.fractionCompleted
+        return AnyView(_openExistential(style, do: open)._accessibility(fraction == nil ? .busy : .progress, children: .combined) {
+            $0.number = fraction ?? 0
+            $0.range = fraction == nil ? nil : 0...1
+        })
     }
 }
 

@@ -39,20 +39,42 @@ public protocol ButtonStyle: Sendable {
     @ViewBuilder func makeBody(configuration: ButtonStyleConfiguration) -> Self.Body
 }
 
+/// A style of the system, that draws the button as it looks and leaves to it when it answers.
+public protocol _SystemButtonStyle: PrimitiveButtonStyle {
+    associatedtype Look: View
+
+    @ViewBuilder func _look(_ configuration: ButtonStyleConfiguration) -> Look
+}
+
+extension _SystemButtonStyle {
+    public func makeBody(configuration: PrimitiveButtonStyleConfiguration) -> some View {
+        Button(configuration).buttonStyle(self)
+    }
+
+    var _asButtonStyle: any ButtonStyle { _SystemLook(style: self) }
+}
+
+/// What a style of the system draws, for a button to use it as one of the app.
+private struct _SystemLook<Style: _SystemButtonStyle>: ButtonStyle {
+    let style: Style
+
+    func makeBody(configuration: ButtonStyleConfiguration) -> some View { style._look(configuration) }
+}
+
 /// The default button style.
-public struct DefaultButtonStyle: ButtonStyle {
+public struct DefaultButtonStyle: _SystemButtonStyle {
     public init() {}
 
-    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        BorderedButtonStyle().makeBody(configuration: configuration)
+    public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
+        BorderedButtonStyle()._look(configuration)
     }
 }
 
 /// A button style that applies a border (`SwiftUI.BorderedButtonStyle`).
-public struct BorderedButtonStyle: ButtonStyle {
+public struct BorderedButtonStyle: _SystemButtonStyle {
     public init() {}
 
-    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+    public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
         #if os(macOS)
         _PushButton(configuration: configuration, isProminent: false)
         #else
@@ -75,17 +97,13 @@ public struct BorderedButtonStyle: ButtonStyle {
 }
 
 /// A button style that applies no border (`SwiftUI.BorderlessButtonStyle`).
-public struct BorderlessButtonStyle: ButtonStyle {
+public struct BorderlessButtonStyle: _SystemButtonStyle {
     public init() {}
 
-    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+    public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
         #if os(macOS)
         // On the Mac its label is secondary text, whatever the role.
-        configuration.label
-            ._controlFont()
-            ._standardSpacing()
-            .foregroundStyle(.secondary)
-            .opacity(configuration.isPressed ? 0.6 : 1.0)
+        _BorderlessButton(configuration: configuration)
         #else
         configuration._labelShowingRole
             .opacity(configuration.isPressed ? 0.6 : 1.0)
@@ -93,22 +111,29 @@ public struct BorderlessButtonStyle: ButtonStyle {
     }
 }
 
+/// What a button without a bezel shows, all of it by half when the button is disabled.
+struct _DimmingLabel<Content: View>: View {
+    let content: Content
+    var opacity = 1.0
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View { content.opacity(isEnabled ? opacity : 0.5) }
+}
+
 /// A button style that doesn't style or decorate its content (`SwiftUI.PlainButtonStyle`).
-public struct PlainButtonStyle: ButtonStyle {
+public struct PlainButtonStyle: _SystemButtonStyle {
     public init() {}
 
-    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        configuration.label
-            ._controlFont()
-            .opacity(configuration.isPressed ? 0.8 : 1.0)
+    public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
+        _DimmingLabel(content: configuration.label, opacity: configuration.isPressed ? 0.8 : 1)
     }
 }
 
 /// A button style that fills the button with a prominent tint color (`SwiftUI.BorderedProminentButtonStyle`).
-public struct BorderedProminentButtonStyle: ButtonStyle {
+public struct BorderedProminentButtonStyle: _SystemButtonStyle {
     public init() {}
 
-    public func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+    public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
         #if os(macOS)
         _PushButton(configuration: configuration, isProminent: true)
         #else
@@ -142,85 +167,93 @@ extension EnvironmentValues {
 struct _PushButton: View {
     let configuration: ButtonStyleConfiguration
     let isProminent: Bool
+    /// Whether it stands for a toggle that is on.
+    @Environment(\._toggledButton) private var toggled
+    @Environment(\._isInToolbar) private var isInToolbar
+    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.controlSize) private var controlSize
-    @Environment(\.font) private var font
     @Environment(\.controlActiveState) private var activeState
     @Environment(\._inControlGroup) private var inControlGroup
+    @Environment(\._buttonBorderShape) private var border
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
+        if isInToolbar {
+            _ToolbarControlLabel(isOn: toggled ?? isProminent, isPressed: configuration.isPressed) { configuration.label }
+        } else {
+            button
+        }
+    }
+
+    @ViewBuilder private var button: some View {
         let metrics = controlSize.pushButtonMetrics
         // The accent color shows only in the key window; elsewhere the button looks like any other. A destructive
         // role does not color a push button's label on the Mac.
-        let isProminent = isProminent && activeState == .key
-        let label = isProminent
-            ? AnyView(configuration.label.foregroundColor(Color.white))
-            : AnyView(configuration.label)
+        let isKey = activeState == .key, isOn = toggled == true
+        let isProminent = isProminent && isKey && toggled != false
+        // AppKit centers the title of a button in a frame with whole points.
+        let label = configuration.label.multilineTextAlignment(.center)._controlLabel().foregroundColor(!isEnabled ? nil
+            : isKey && (isProminent || isOn) ? Color(white: 1, opacity: colorScheme == .dark || configuration.isPressed ? 0.85 : 1)
+            : isOn && colorScheme == .dark ? Color(white: self.isProminent ? 1 : 0, opacity: self.isProminent ? 0.85 : 0.75) : nil)
         if inControlGroup {
+            _GroupedLabel(isPressed: configuration.isPressed, isOn: isOn) { label }
+        } else if border == .circle {
+            // As wide as it is high, whatever is in it.
             label
-                .font(font ?? .system(size: metrics.fontSize))
-                .offset(y: metrics.labelOffset)
-                .padding(.horizontal, metrics.horizontalPadding)
-                .padding(.vertical, metrics.verticalPadding)
-                .frame(maxWidth: .infinity, minHeight: metrics.height)
-                .opacity(configuration.isPressed ? 0.6 : 1.0)
+                .lineLimit(1)
+                .frame(width: metrics.height - 6, height: metrics.height - 6)
+                .padding(3)
+                .background(_NativeControlBezel(RenderControl(
+                    .circularButton, size: controlSize.renderSize, isOn: isOn, isPressed: configuration.isPressed,
+                    isProminent: isProminent)))
+                .compositingGroup()
+                // AppKit's button does not tell where its text is.
+                ._controlBaseline(3)
+                ._standardSpacing()
         } else {
             label
-                .font(font ?? .system(size: metrics.fontSize))
-                .offset(y: metrics.labelOffset)
-                .padding(.horizontal, metrics.horizontalPadding)
-                .padding(.vertical, metrics.verticalPadding)
-                .frame(minHeight: metrics.height)
+                .modifier(_PushButtonLabelLayout(
+                    height: metrics.height,
+                    padding: CGSize(width: metrics.horizontalPadding, height: metrics.verticalPadding),
+                    baseline: _ControlBaseline.pushButton[controlSize],
+                    tallPadding: min(metrics.horizontalPadding, controlSize == .small ? 6 : 5),
+                    tallHeight: metrics.tallHeight))
                 .background(_NativeControlBezel(RenderControl(
-                    .pushButton, size: controlSize.renderSize, isPressed: configuration.isPressed,
+                    .pushButton, size: controlSize.renderSize, isOn: isOn, isPressed: configuration.isPressed,
                     isProminent: isProminent)))
+                .compositingGroup()
+                ._standardSpacing()
         }
     }
 }
 
 extension ControlSize {
-    /// The font size, the room on each side of the label and above and below it, the least height of a push button and
-    /// how far its label sits from the middle, as SwiftUI sets them on the Mac.
+    /// The font size, the room on each side of the label and above and below it, the least height of a push button, that
+    /// of one whose text does not fit in it, and how far its label sits from the middle, as SwiftUI sets them on the Mac.
     var pushButtonMetrics: (fontSize: Double, horizontalPadding: Double, verticalPadding: Double, height: Double,
-                            labelOffset: Double) {
+                            tallHeight: Double, labelOffset: Double) {
         switch self {
-        case .mini: (9, 5, 1, 13, -1)
-        case .small: (11, 6, 1, 16, 0)
-        case .regular: (13, 8, 1, 20, -1)
-        case .large, .extraLarge: (13, 8, 2, 28, -1)
+        case .mini: (9, 5, 1, 13, 0, -1)
+        case .small: (11, 6, 1, 16, 17, 0)
+        case .regular: (13, 8, 1, 20, 22, -1)
+        case .large, .extraLarge: (13, 8, 2, 28, 31, -1)
+        }
+    }
+}
+
+extension ControlSize {
+    /// The room at the sides of the label of a button in a group, how the bezel around them is set, how far in from the
+    /// sides and how far down, and how high the lines between them are.
+    var groupedButtonMetrics: (padding: Double, bezelInset: Double, bezelOffset: Double, lineHeight: Double) {
+        switch self {
+        case .mini: (3, 4, -1, 7)
+        case .small: (4, 1, 1, 10)
+        case .regular: (5, 0, -1, 12)
+        case .large, .extraLarge: (8, 2, 0, 16)
         }
     }
 }
 #endif
-
-/// The font of the texts of a control that has none of its own, which follows the size of the control on the Mac.
-private struct _ControlFont: ViewModifier {
-    @Environment(\.controlSize) private var controlSize
-    @Environment(\.font) private var font
-
-    func body(content: Content) -> some View {
-        content.font(font ?? controlSize.controlFont)
-    }
-}
-
-extension ControlSize {
-    /// The font of the texts of a control of this size; `nil` is the default one.
-    var controlFont: Font? {
-        #if os(macOS)
-        switch self {
-        case .mini: .system(size: 9)
-        case .small: .system(size: 11)
-        case .regular, .large, .extraLarge: nil
-        }
-        #else
-        nil
-        #endif
-    }
-}
-
-extension View {
-    /// Shows the texts inside in the font of the control's size, unless one was set.
-    func _controlFont() -> some View { modifier(_ControlFont()) }
-}
 
 extension ControlSize {
     var renderSize: RenderControl.Size {
@@ -257,28 +290,33 @@ extension ControlSize {
     }
 }
 
-extension ButtonStyle where Self == BorderedButtonStyle {
+extension PrimitiveButtonStyle where Self == DefaultButtonStyle {
+    /// The style of where the button is.
+    public static var automatic: DefaultButtonStyle { DefaultButtonStyle() }
+}
+
+extension PrimitiveButtonStyle where Self == BorderedButtonStyle {
     /// A button style that applies a border.
     public static var bordered: BorderedButtonStyle {
         BorderedButtonStyle()
     }
 }
 
-extension ButtonStyle where Self == BorderlessButtonStyle {
+extension PrimitiveButtonStyle where Self == BorderlessButtonStyle {
     /// A button style that applies no border.
     public static var borderless: BorderlessButtonStyle {
         BorderlessButtonStyle()
     }
 }
 
-extension ButtonStyle where Self == PlainButtonStyle {
+extension PrimitiveButtonStyle where Self == PlainButtonStyle {
     /// A button style that applies no decoration.
     public static var plain: PlainButtonStyle {
         PlainButtonStyle()
     }
 }
 
-extension ButtonStyle where Self == BorderedProminentButtonStyle {
+extension PrimitiveButtonStyle where Self == BorderedProminentButtonStyle {
     /// A button style that fills the button with a prominent tint color.
     public static var borderedProminent: BorderedProminentButtonStyle {
         BorderedProminentButtonStyle()
@@ -286,7 +324,7 @@ extension ButtonStyle where Self == BorderedProminentButtonStyle {
 }
 
 struct ButtonStyleKey: EnvironmentKey {
-    static let defaultValue: any ButtonStyle = DefaultButtonStyle()
+    static let defaultValue: any ButtonStyle = DefaultButtonStyle()._asButtonStyle
 }
 
 extension EnvironmentValues {
@@ -322,7 +360,7 @@ extension ButtonStyleConfiguration {
 struct _DialogButtonStyle: ButtonStyle {
     func makeBody(configuration: ButtonStyleConfiguration) -> some View {
         _WithControlPalette { palette in
-            configuration._labelShowingRole
+            _DimmingLabel(content: configuration._labelShowingRole)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 5)

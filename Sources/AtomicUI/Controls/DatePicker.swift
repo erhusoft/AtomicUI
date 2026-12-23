@@ -1,7 +1,7 @@
 import Foundation
 @_spi(Host) import AtomicCore
 #if os(macOS)
-import AtomicRender
+import class AppKit.NSDatePicker
 #endif
 
 // MARK: - DatePickerComponents
@@ -154,18 +154,23 @@ public struct _DatePickerStyleLabel: View {
 
 // MARK: - DatePicker
 
-/// A control for choosing a date and a time (`SwiftUI.DatePicker`). The date opens a month calendar and the time
-/// opens steppers for its hours and minutes.
+/// A control for choosing a date and a time (`SwiftUI.DatePicker`): AppKit's on the Mac. Elsewhere the date opens a
+/// month calendar and the time opens steppers for its hours and minutes.
 public struct DatePicker<Label: View>: View {
     public let label: Label
     public let selection: Binding<Date>
+    public typealias Components = DatePickerComponents
+
     public let displayedComponents: DatePickerComponents
     private let bounds: _DateBounds
     @Environment(\.datePickerStyle) private var style
+    #if os(macOS)
     @Environment(\._formLayout) private var form
     @Environment(\.controlSize) private var controlSize
+    #else
     @State private var showsCalendar = false
     @State private var showsTime = false
+    #endif
 
     private init(label: Label, selection: Binding<Date>, bounds: _DateBounds, components: DatePickerComponents) {
         self.label = label
@@ -212,7 +217,22 @@ public struct DatePicker<Label: View>: View {
                   components: displayedComponents)
     }
 
+    @Environment(\._isInMenu) private var isInMenu
+
     public var body: AnyView {
+        if isInMenu { return AnyView(label._menuText()) }
+        #if os(macOS)
+        let kind: AppKit.NSDatePicker.Style = style is GraphicalDatePickerStyle ? .clockAndCalendar
+            : style is FieldDatePickerStyle ? .textField : .textFieldAndStepper
+        return AnyView(
+            _LabeledControl(label._bodyLabel()) {
+                _NativeDatePicker(selection: selection, components: displayedComponents, bounds: bounds, style: kind,
+                                  isInGroup: form == .grouped)
+                    ._controlBaseline(form == .grouped && kind != .clockAndCalendar ? (controlSize == .mini ? 13 : 16) : nil)
+            }
+            ._standardSpacing()
+        )
+        #else
         let selection = selection
         let bounds = bounds
         let showsCalendar = $showsCalendar
@@ -229,59 +249,6 @@ public struct DatePicker<Label: View>: View {
                 }
             })
         }
-        #if os(macOS)
-        let showsStepper = !(style is FieldDatePickerStyle)
-        let components = displayedComponents
-        func step(_ amount: Int) {
-            let component: Calendar.Component = components.contains(.date) ? .day : .minute
-            if let updated = Calendar.current.date(byAdding: component, value: amount, to: selection.wrappedValue) {
-                selection.wrappedValue = bounds.clamped(updated)
-            }
-        }
-        return AnyView(
-            _LabeledControl(label) {
-                HStack(spacing: 3) {
-                    HStack(spacing: 0) {
-                        if components.contains(.date) {
-                            Button(date.formatted(date: .numeric, time: .omitted)) {
-                                showsCalendar.wrappedValue = true
-                            }
-                            .buttonStyle(.plain)
-                            ._controlHoverHighlight()
-                            ._anchoredPopover(isPresented: showsCalendar) {
-                                _DatePickerCalendar(selection: selection, bounds: bounds) {
-                                    showsCalendar.wrappedValue = false
-                                }
-                            }
-                        }
-                        if components.contains(.date) && components.contains(.hourAndMinute) {
-                            Text(", ")
-                        }
-                        if components.contains(.hourAndMinute) {
-                            Button(date.formatted(date: .omitted, time: .shortened)) {
-                                showsTime.wrappedValue = true
-                            }
-                            .buttonStyle(.plain)
-                            ._controlHoverHighlight()
-                            ._anchoredPopover(isPresented: showsTime) {
-                                _DatePickerTime(selection: selection, bounds: bounds)
-                            }
-                        }
-                    }
-                    .lineLimit(1)
-                    .padding(.horizontal, 4)
-                    .frame(minWidth: components == .all ? 150 : 78, alignment: .leading)
-                    .frame(height: form == .grouped ? 19 : showsStepper ? 24 : 21)
-                    .background(_NativeControlBezel(RenderControl(.textField)))
-                    if showsStepper {
-                        _InteractiveStepper(step: step)
-                            .controlSize(form == .grouped ? .small : controlSize)
-                    }
-                }
-            }
-            ._standardSpacing()
-        )
-        #else
         if style is FieldDatePickerStyle || style is StepperFieldDatePickerStyle {
             return AnyView(HStack(spacing: 6) {
                 _HideableLabel(label)
@@ -322,6 +289,7 @@ extension DatePicker where Label == Text {
         self.init(selection: selection, displayedComponents: displayedComponents) { Text(titleKey) }
     }
 
+    @_disfavoredOverload
     public init<S: StringProtocol>(
         _ title: S,
         selection: Binding<Date>,
@@ -330,6 +298,16 @@ extension DatePicker where Label == Text {
         self.init(selection: selection, displayedComponents: displayedComponents) { Text(title) }
     }
 
+    public init(
+        _ titleKey: LocalizedStringKey,
+        selection: Binding<Date>,
+        in range: ClosedRange<Date>,
+        displayedComponents: DatePickerComponents = [.date, .hourAndMinute]
+    ) {
+        self.init(selection: selection, in: range, displayedComponents: displayedComponents) { Text(titleKey) }
+    }
+
+    @_disfavoredOverload
     public init<S: StringProtocol>(
         _ title: S,
         selection: Binding<Date>,
@@ -339,6 +317,16 @@ extension DatePicker where Label == Text {
         self.init(selection: selection, in: range, displayedComponents: displayedComponents) { Text(title) }
     }
 
+    public init(
+        _ titleKey: LocalizedStringKey,
+        selection: Binding<Date>,
+        in range: PartialRangeFrom<Date>,
+        displayedComponents: DatePickerComponents = [.date, .hourAndMinute]
+    ) {
+        self.init(selection: selection, in: range, displayedComponents: displayedComponents) { Text(titleKey) }
+    }
+
+    @_disfavoredOverload
     public init<S: StringProtocol>(
         _ title: S,
         selection: Binding<Date>,
@@ -348,6 +336,16 @@ extension DatePicker where Label == Text {
         self.init(selection: selection, in: range, displayedComponents: displayedComponents) { Text(title) }
     }
 
+    public init(
+        _ titleKey: LocalizedStringKey,
+        selection: Binding<Date>,
+        in range: PartialRangeThrough<Date>,
+        displayedComponents: DatePickerComponents = [.date, .hourAndMinute]
+    ) {
+        self.init(selection: selection, in: range, displayedComponents: displayedComponents) { Text(titleKey) }
+    }
+
+    @_disfavoredOverload
     public init<S: StringProtocol>(
         _ title: S,
         selection: Binding<Date>,

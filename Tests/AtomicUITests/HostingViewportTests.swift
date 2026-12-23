@@ -15,7 +15,7 @@ struct HostingViewportTests {
             hosting.layout()
             let output = try #require(hosting.currentDisplayListOutput)
             let items = try #require(hosting.graphHost?.readWeakRootOutput(output)).items
-            #expect(items.map { $0.frame.x + $0.size.width }.max() == width)
+            #expect(items.map { $0.frame.x + $0.size.width }.max() == CGFloat(width))
         }
     }
 }

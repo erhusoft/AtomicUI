@@ -3,26 +3,27 @@ import Testing
 @_spi(Host) @testable import AtomicUI
 @_spi(Host) import AtomicCore
 
-@MainActor @Suite(.serialized) struct PointerGestureIntegrationTests {
-    private struct Pointer {
-        let host: GraphHost
-        let time = ProcessInfo.processInfo.systemUptime + 1
+/// The pointer over what a host draws, with times from when it was made.
+@MainActor struct Pointer {
+    let host: GraphHost
+    let time = ProcessInfo.processInfo.systemUptime + 1
 
-        func down(_ x: Double, _ y: Double, at offset: Double = 0) {
-            host.send(.down(LayoutPoint(x: x, y: y), time: time + offset))
-        }
-
-        func move(_ x: Double, _ y: Double, at offset: Double = 0.1) {
-            host.send(.move(LayoutPoint(x: x, y: y), time: time + offset))
-        }
-
-        func up(_ x: Double, _ y: Double, at offset: Double = 0.2) {
-            host.send(.up(LayoutPoint(x: x, y: y), time: time + offset))
-        }
-
-        func wait(_ offset: Double) { host.advanceLongPress(at: time + offset) }
+    func down(_ x: Double, _ y: Double, at offset: Double = 0) {
+        host.send(.down(LayoutPoint(x: x, y: y), time: time + offset))
     }
 
+    func move(_ x: Double, _ y: Double, at offset: Double = 0.1) {
+        host.send(.move(LayoutPoint(x: x, y: y), time: time + offset))
+    }
+
+    func up(_ x: Double, _ y: Double, at offset: Double = 0.2) {
+        host.send(.up(LayoutPoint(x: x, y: y), time: time + offset))
+    }
+
+    func wait(_ offset: Double) { host.advanceLongPress(at: time + offset) }
+}
+
+@MainActor @Suite(.serialized) struct PointerGestureIntegrationTests {
     @Test func dragRecognizesAtTheThresholdAndFinishesOutsideItsView() throws {
         var changes: [DragGesture.Value] = []
         var ends: [DragGesture.Value] = []
@@ -49,7 +50,7 @@ import Testing
         let screen = Screen(HStack(spacing: 0) {
             Color.clear.frame(width: 30, height: 80)
             Color.blue.frame(width: 60, height: 80)
-                .gesture(SpatialTapGesture(count: 2, coordinateSpace: .named("row")).onEnded { taps.append($0) })
+                .gesture(SpatialTapGesture(count: 2, coordinateSpace: .named("row")).onEnded { taps.append($0.location) })
         }.coordinateSpace(name: "row").frame(width: 90, height: 80), width: 90, height: 80)
         let pointer = Pointer(host: try #require(screen.hosting.graphHost))
         pointer.down(50, 20)
@@ -190,8 +191,8 @@ import Testing
         #expect(ends.isEmpty)
         host.send(trackpad: .rotation, at: point, delta: 0, phase: .ended)
         #expect(ends.count == 1)
-        #expect(ends.first?.first == 1.3)
-        #expect(ends.first?.second == .degrees(15))
+        #expect(ends.first?.first?.magnification == 1.3)
+        #expect(ends.first?.second?.rotation == .degrees(15))
     }
 
     @Test func anExclusiveTrackpadGestureCannotRestartFromTheLosingStream() throws {

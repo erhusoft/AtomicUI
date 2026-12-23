@@ -17,6 +17,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.controlSize) private var controlSize
     @Environment(\.tabViewStyle) private var style
     @Environment(\._tabCustomization) private var customization
+    @Environment(\._tabSidebarParts) private var parts
 
     public init(
         selection: Binding<SelectionValue>? = nil,
@@ -53,46 +54,22 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
             return AnyView(sidebar(rows, pages, choose))
         }
         #if os(macOS)
-        let dark = colorScheme == .dark
-        let paneFill = dark ? Color(white: 1, opacity: 0.04) : Color(white: 0, opacity: 0.03)
-        let paneBorder = dark ? Color(white: 1, opacity: 0.10) : Color(white: 0, opacity: 0.075)
-        let tabHeight = controlSize.segmentedMetrics.height
-        return AnyView(ZStack(alignment: .top) {
-            // Content pane sits below the midline of the top tab strip, matching macOS NSTabView.
+        return AnyView(_TabPaneLayout(count: pages.count) {
+            // Every page stays, so that it keeps its state.
             ZStack {
                 ForEach(pages) { page in
                     page.entry.view._page(isActive: page.isSelected)
                 }
             }
-            .padding(.top, tabHeight / 2 - 2)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: 6).fill(paneFill))
-            .overlay(RoundedRectangle(cornerRadius: 5.5).stroke(paneBorder, lineWidth: 1).padding(0.5))
-            .padding(.top, tabHeight / 2 - 1)
-
-            // Native segmented tab strip straddling the top border of the pane.
-            HStack(spacing: 0) {
-                ForEach(pages) { page in
-                    // The Mac shows only the title of a tab here.
-                    page.entry.title
-                        .labelStyle(.titleOnly)
-                        .font(.system(size: controlSize.segmentedMetrics.fontSize))
-                        .padding(.horizontal, 16)
-                        .frame(minWidth: 60, minHeight: tabHeight)
-                        ._onPress { choose(page) }
-                }
+            _TabStrip(pages: pages, current: current, choose: choose)
+                .anchorPreference(key: _TabStripPlace.self, value: .bounds) { $0 }
+        }
+        .backgroundPreferenceValue(_TabStripPlace.self) { strip in
+            GeometryReader { proxy in
+                if let strip { _TabPane(strip: proxy[strip]) }
             }
-            .frame(height: tabHeight)
-            .background(
-                ZStack {
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(dark ? Color(white: 0.165) : Color(white: 0.96))
-                    _NativeControlBezel(RenderControl(
-                        .segmentedPicker, size: controlSize.renderSize,
-                        segments: max(1, pages.count), selectedSegment: current))
-                }
-            )
-        })
+        }
+        ._standardSpacing())
         #else
         return AnyView(VStack(spacing: 8) {
             HStack(spacing: 2) {
@@ -107,6 +84,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                             }
                         )
                         ._onPress { choose(page) }
+                        ._accessibilityToggle(.tab, isOn: page.isSelected)
                 }
             }
             .padding(2)
@@ -130,38 +108,232 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     /// The tabs in a sidebar, under the headers of their sections, beside the page of the chosen one.
     private func sidebar(_ rows: [SidebarRow], _ pages: [TabPage], _ choose: @escaping (TabPage) -> Void) -> some View {
         HStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 2) {
-                    ForEach(rows) { row in
-                        if let page = row.page {
-                            HStack(spacing: 0) {
-                                row.entry.decorated
-                                Spacer(minLength: 0)
-                                if let badge = row.entry.badge { badge.foregroundStyle(HierarchicalShapeStyle.secondary) }
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
+                        if let header = parts.header { header.padding(.horizontal, 6).padding(.bottom, 4) }
+                        ForEach(rows) { row in
+                            if let page = row.page {
+                                HStack(spacing: 0) {
+                                    row.entry.decorated
+                                    Spacer(minLength: 0)
+                                    if let badge = row.entry.badge { badge.foregroundStyle(HierarchicalShapeStyle.secondary) }
+                                }
+                                .opacity(row.entry.isDisabled ? 0.4 : 1)
+                                .padding(.horizontal, 8)
+                                .frame(height: 24)
+                                .background(RoundedRectangle(cornerRadius: 5)
+                                    .fill(_ControlPalette(colorScheme).rowSelection.opacity(page.isSelected ? 1 : 0)))
+                                ._onPress { choose(page) }
+                                ._accessibilityToggle(.tab, isOn: page.isSelected)
+                            } else {
+                                row.entry.label.font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(HierarchicalShapeStyle.secondary)
+                                    .padding(.horizontal, 6)
+                                    .padding(.top, 10)
                             }
-                            .opacity(row.entry.isDisabled ? 0.4 : 1)
-                            .padding(.horizontal, 8)
-                            .frame(height: 24)
-                            .background(RoundedRectangle(cornerRadius: 5)
-                                .fill(_ControlPalette(colorScheme).rowSelection.opacity(page.isSelected ? 1 : 0)))
-                            ._onPress { choose(page) }
-                        } else {
-                            row.entry.label.font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(HierarchicalShapeStyle.secondary)
-                                .padding(.horizontal, 6)
-                                .padding(.top, 10)
                         }
+                        if let footer = parts.footer { footer.padding(.horizontal, 6).padding(.top, 4) }
                     }
+                    .padding(8)
                 }
-                .padding(8)
+                if let bar = parts.bottomBar { bar.frame(maxWidth: .infinity, alignment: .leading).padding(8) }
             }
             .frame(width: 200)
             Divider()
             ZStack {
                 ForEach(pages) { page in page.entry.view._page(isActive: page.isSelected) }
             }
+            .environment(\._tabSidebarParts, _TabSidebarParts())
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+}
+
+#if os(macOS)
+/// The page of the tabs of the Mac and the strip of titles over the top edge of their pane.
+private struct _TabPaneLayout: Layout {
+    let count: Int
+
+    private static let page = EdgeInsets(top: 27, leading: 3, bottom: 3, trailing: 3)
+
+    func sizeThatFits(proposal: ProposedLayoutSize, subviews: LayoutSubviews, cache: inout Void) -> LayoutSize {
+        let across = Self.page.leading + Self.page.trailing, down = Self.page.top + Self.page.bottom
+        if let width = proposal.width, let height = proposal.height {
+            return LayoutSize(width: max(across, width), height: max(down, height))
+        }
+        let own = subviews[0].sizeThatFits(ProposedLayoutSize(width: proposal.width.map { max(0, $0 - across) },
+                                                              height: proposal.height.map { max(0, $0 - down) }))
+        return LayoutSize(width: max(across, proposal.width ?? own.width + across),
+                          height: max(down, proposal.height ?? own.height + down))
+    }
+
+    func placeSubviews(in bounds: LayoutRect, proposal: ProposedLayoutSize, subviews: LayoutSubviews, cache: inout Void) {
+        let room = ProposedLayoutSize(width: max(0, bounds.width - Self.page.leading - Self.page.trailing),
+                                      height: max(0, bounds.height - Self.page.top - Self.page.bottom))
+        // A page smaller than the pane is in its middle.
+        subviews[0].place(at: LayoutPoint(x: bounds.minX + Self.page.leading + (room.width ?? 0) / 2,
+                                          y: bounds.minY + Self.page.top + (room.height ?? 0) / 2),
+                          anchor: .center, proposal: room)
+        let strip = subviews[1].sizeThatFits(.unspecified).width
+        // The control is 4 points wider than what it shows, and on a whole point.
+        let left = ((bounds.width + 14 - (strip + 4)) / 2 + 0.5).rounded(.down) - 7 + 2
+        subviews[1].place(at: LayoutPoint(x: bounds.minX + left, y: bounds.minY), proposal: .unspecified)
+    }
+}
+
+/// The pane of the tabs, which does not go on under their titles.
+private struct _TabPane: View {
+    /// Where the strip of titles is.
+    let strip: LayoutRect
+    @Environment(\.colorScheme) private var colorScheme
+
+    private struct Around: Shape {
+        let strip: LayoutRect
+
+        func path(in rect: LayoutRect) -> Path {
+            var path = Path(rect)
+            path.addRoundedRect(in: strip, cornerSize: LayoutSize(width: 5, height: 5))
+            return path
+        }
+    }
+
+    var body: some View {
+        let isDark = colorScheme == .dark
+        RoundedRectangle(cornerRadius: 5).fill(isDark ? Color(white: 1, opacity: 0.03) : Color(white: 0, opacity: 0.03))
+            .overlay {
+                RoundedRectangle(cornerRadius: 5)
+                    .strokeBorder(isDark ? Color(white: 1, opacity: 0.12) : Color(white: 0, opacity: 0.0445), lineWidth: 1)
+            }
+            .padding(.top, 10)
+            .clipShape(Around(strip: strip), style: FillStyle(eoFill: true))
+    }
+}
+
+private struct _TabStripPlace: PreferenceKey {
+    static let defaultValue: Anchor<LayoutRect>? = nil
+
+    static func reduce(value: inout Anchor<LayoutRect>?, nextValue: () -> Anchor<LayoutRect>?) {}
+}
+
+/// The titles of the tabs in one control, each as wide as its title and always of the regular size, as on the Mac.
+private struct _TabStrip: View {
+    let pages: [TabPage]
+    let current: Int
+    let choose: (TabPage) -> Void
+    @State private var widths = Widths()
+
+    /// How wide each tab is, found when they are placed and read when the control under them is drawn.
+    final class Widths: @unchecked Sendable {
+        var tabs: [Double] = []
+
+        /// The segments that show them: the lines are in the last point of each tab, and the one selected goes over those
+        /// around it.
+        func shown(selected: Int) -> [Double] {
+            var ends = tabs.indices.map { index in tabs[...index].reduce(0, +) - (index == selected ? -1 : 1) }
+            ends[ends.count - 1] = tabs.reduce(0, +) + 1
+            return ends.indices.map { ends[$0] - ($0 > 0 ? ends[$0 - 1] : 0) }
+        }
+    }
+
+    private struct Line: Layout {
+        let widths: Widths
+
+        private func measure(_ tabs: LayoutSubviews.SubSequence) -> [Double] {
+            tabs.enumerated().map { index, tab in
+                // The first and the last hold the round ends.
+                Double(tab.sizeThatFits(.unspecified).width.rounded(.up)) + 22 + (index == 0 ? 2 : 0) + (index == tabs.count - 1 ? 2 : 0)
+            }
+        }
+
+        func sizeThatFits(proposal: ProposedLayoutSize, subviews: LayoutSubviews, cache: inout Void) -> LayoutSize {
+            LayoutSize(width: measure(subviews.dropFirst()).reduce(0, +), height: 22)
+        }
+
+        func placeSubviews(in bounds: LayoutRect, proposal: ProposedLayoutSize, subviews: LayoutSubviews, cache: inout Void) {
+            let tabs = subviews.dropFirst()
+            widths.tabs = measure(tabs)
+            subviews[0].place(at: bounds.origin, proposal: ProposedLayoutSize(width: bounds.width, height: bounds.height))
+            var x = bounds.minX
+            for (tab, width) in zip(tabs, widths.tabs) {
+                // The titles at the ends are in the middle of what the round ends leave.
+                let start = x == bounds.minX ? 2.0 : 0, end = x + width >= bounds.maxX ? 2.0 : 0
+                tab.place(at: LayoutPoint(x: x + start, y: bounds.minY),
+                          proposal: ProposedLayoutSize(width: width - start - end, height: 22))
+                x += width
+            }
+        }
+    }
+
+    var body: some View {
+        let widths = widths
+        Line(widths: widths) {
+            _NativeControlBezel(RenderControl(.segmentedPicker, segments: max(1, pages.count), selectedSegment: current)) {
+                $0.segmentWidths = widths.shown(selected: current)
+            }
+            ForEach(pages) { page in
+                // The Mac shows only the title of a tab here.
+                page.entry.title
+                    .labelStyle(.titleOnly)
+                    .font(.system(size: 13))
+                    .lineLimit(1)
+                    .fixedSize()
+                    .offset(y: -1)
+                    .modifier(_TabRoom())
+                    ._onPress { choose(page) }
+                    ._accessibilityToggle(.tab, isOn: page.isSelected)
+            }
+        }
+        .compositingGroup()
+    }
+}
+
+/// Takes the room it is offered, with its content in the middle, and is as wide as it when it is offered none.
+private struct _TabRoom: ViewModifier {
+    func body(content: Content) -> some View { content.frame(maxWidth: .infinity, maxHeight: .infinity) }
+}
+#endif
+
+/// What a sidebar of tabs shows besides them.
+struct _TabSidebarParts {
+    var header: AnyView?
+    var footer: AnyView?
+    var bottomBar: AnyView?
+}
+
+private struct TabSidebarPartsKey: EnvironmentKey { static var defaultValue: _TabSidebarParts { _TabSidebarParts() } }
+
+extension EnvironmentValues {
+    var _tabSidebarParts: _TabSidebarParts {
+        get { self[TabSidebarPartsKey.self] }
+        set { self[TabSidebarPartsKey.self] = newValue }
+    }
+
+    /// Where the tabs are, which only touch screens tell (`SwiftUI.EnvironmentValues.tabBarPlacement`).
+    public var tabBarPlacement: TabBarPlacement? { nil }
+
+    /// Whether the bar of the tabs shows their sections, which only touch screens do
+    /// (`SwiftUI.EnvironmentValues.isTabBarShowingSections`).
+    public var isTabBarShowingSections: Bool { false }
+}
+
+extension View {
+    /// Shows a view over the tabs of a sidebar, which scrolls with them (`SwiftUI.View.tabViewSidebarHeader(content:)`).
+    nonisolated public func tabViewSidebarHeader<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        let view = AnyView(content())
+        return transformEnvironment(\._tabSidebarParts) { $0.header = view }
+    }
+
+    /// The same under the tabs (`SwiftUI.View.tabViewSidebarFooter(content:)`).
+    nonisolated public func tabViewSidebarFooter<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        let view = AnyView(content())
+        return transformEnvironment(\._tabSidebarParts) { $0.footer = view }
+    }
+
+    /// Shows a view at the bottom of the sidebar, where it stays (`SwiftUI.View.tabViewSidebarBottomBar(content:)`).
+    nonisolated public func tabViewSidebarBottomBar<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        let view = AnyView(content())
+        return transformEnvironment(\._tabSidebarParts) { $0.bottomBar = view }
     }
 }
 

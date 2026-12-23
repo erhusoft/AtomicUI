@@ -98,6 +98,7 @@ extension View {
     @objc private func open(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let text = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue,
               let url = URL(string: text) else { return }
+        _SceneRegistry.shared.prepare(forEvent: url.absoluteString)
         deliver(url)
     }
 
@@ -228,7 +229,7 @@ extension View {
     /// Tags the view for selection. A tag stands for the optional of its type too, as pickers compare them so
     /// (`SwiftUI.View.tag(_:includeOptional:)`).
     nonisolated public func tag<V: Hashable & Sendable>(_ tag: V, includeOptional: Bool) -> some View {
-        modifier(_TagTraitWritingModifier(tag: tag))
+        modifier(_TagTraitWritingModifier(tag: tag, includeOptional: includeOptional))
     }
 
     /// Presses the button in this view with the given keys. They are the same in every language
@@ -287,10 +288,17 @@ extension View {
 
 // MARK: - What macOS, or a window drawn by the app, has no use for
 
+/// How the system's voice reads a text, which these programs do not hand to it.
+extension Text {
+    public func speechAdjustedPitch(_ value: Double) -> Text { self }
+    public func speechAlwaysIncludesPunctuation(_ value: Bool = true) -> Text { self }
+    public func speechAnnouncementsQueued(_ value: Bool = true) -> Text { self }
+    public func speechSpellsOutCharacters(_ value: Bool = true) -> Text { self }
+}
+
 /// These say something only other systems act on: touch screens, spoken text of the system's own controls, the preview
 /// canvas or a Touch Bar. The views stay as they are, as they do in SwiftUI on a Mac without those.
 extension View {
-    nonisolated public func allowedDynamicRange(_ range: Image.DynamicRange?) -> some View { self }
     nonisolated public func persistentSystemOverlays(_ visibility: Visibility) -> some View { self }
     nonisolated public func speechAdjustedPitch(_ value: Double) -> some View { self }
     nonisolated public func speechAlwaysIncludesPunctuation(_ value: Bool = true) -> some View { self }
@@ -307,10 +315,10 @@ extension View {
     nonisolated public func touchBarCustomizationLabel(_ label: Text) -> some View { self }
     nonisolated public func touchBarItemPresence(_ presence: TouchBarItemPresence) -> some View { self }
     nonisolated public func touchBarItemPrincipal(_ principal: Bool = true) -> some View { self }
-    nonisolated public func writingToolsBehavior(_ behavior: WritingToolsBehavior) -> some View { self }
     nonisolated public func writingToolsAffordanceVisibility(_ visibility: Visibility) -> some View { self }
     nonisolated public func matchedTransitionSource(id: some Hashable, in namespace: Namespace.ID) -> some View { self }
     nonisolated public func scrollInputBehavior(_ behavior: ScrollInputBehavior, for input: ScrollInputKind) -> some View { self }
+    nonisolated public func searchDictationBehavior(_ dictationBehavior: TextInputDictationBehavior) -> some View { self }
 }
 
 #if os(macOS)
@@ -322,12 +330,80 @@ extension View {
 
 // MARK: - Settings the environment carries
 
+private struct AllowedDynamicRangeKey: EnvironmentKey { static var defaultValue: Image.DynamicRange? { nil } }
+private struct WritingToolsBehaviorKey: EnvironmentKey { static var defaultValue: WritingToolsBehavior? { nil } }
+private struct ToolbarLabelStyleKey: EnvironmentKey { static var defaultValue: ToolbarLabelStyle? { nil } }
+private struct DocumentConfigurationKey: EnvironmentKey { static var defaultValue: DocumentConfiguration? { nil } }
+
+extension EnvironmentValues {
+    /// How bright the images may be, which are drawn as standard ones
+    /// (`SwiftUI.EnvironmentValues.allowedDynamicRange`).
+    public var allowedDynamicRange: Image.DynamicRange? {
+        get { self[AllowedDynamicRangeKey.self] }
+        set { self[AllowedDynamicRangeKey.self] = newValue }
+    }
+
+    var _writingToolsBehavior: WritingToolsBehavior? {
+        get { self[WritingToolsBehaviorKey.self] }
+        set { self[WritingToolsBehaviorKey.self] = newValue }
+    }
+
+    /// How much the writing tools may do with the text of the views, which do not have them
+    /// (`SwiftUI.EnvironmentValues.writingToolsBehavior`).
+    public var writingToolsBehavior: WritingToolsBehavior? { _writingToolsBehavior }
+
+    var _toolbarLabelStyle: ToolbarLabelStyle? {
+        get { self[ToolbarLabelStyleKey.self] }
+        set { self[ToolbarLabelStyleKey.self] = newValue }
+    }
+
+    /// What the items of the toolbar the view is in show, or `nil` outside one
+    /// (`SwiftUI.EnvironmentValues.toolbarLabelStyle`).
+    public var toolbarLabelStyle: ToolbarLabelStyle? { _toolbarLabelStyle }
+
+    var _documentConfiguration: DocumentConfiguration? {
+        get { self[DocumentConfigurationKey.self] }
+        set { self[DocumentConfigurationKey.self] = newValue }
+    }
+
+    /// The document of the window, or `nil` when it is not of one
+    /// (`SwiftUI.EnvironmentValues.documentConfiguration`).
+    public var documentConfiguration: DocumentConfiguration? { _documentConfiguration }
+
+    /// Whether the view is in something that is shown, as every view of a window is
+    /// (`SwiftUI.EnvironmentValues.isPresented`).
+    public var isPresented: Bool { true }
+
+    /// Whether the system asks who the user is before showing the view, which only some devices do
+    /// (`SwiftUI.EnvironmentValues.isUserAuthenticationEnabled`).
+    public var isUserAuthenticationEnabled: Bool { false }
+
+    /// Whether the user asks for borders around the buttons, which macOS has no setting for
+    /// (`SwiftUI.EnvironmentValues.accessibilityShowBorders`).
+    public var accessibilityShowBorders: Bool { false }
+
+    /// Whether the simple mode of the phones is on (`SwiftUI.EnvironmentValues.accessibilityAssistiveAccessEnabled`).
+    public var accessibilityAssistiveAccessEnabled: Bool { false }
+}
+
+extension View {
+    /// How bright the images within may be (`SwiftUI.View.allowedDynamicRange(_:)`).
+    nonisolated public func allowedDynamicRange(_ range: Image.DynamicRange?) -> some View {
+        environment(\.allowedDynamicRange, range)
+    }
+
+    /// How much the writing tools may do with the text within (`SwiftUI.View.writingToolsBehavior(_:)`).
+    nonisolated public func writingToolsBehavior(_ behavior: WritingToolsBehavior) -> some View {
+        environment(\._writingToolsBehavior, behavior)
+    }
+}
+
 private struct AutocorrectionDisabledKey: EnvironmentKey { static let defaultValue = false }
 private struct MenuOrderKey: EnvironmentKey { static let defaultValue = MenuOrder.automatic }
 private struct SpringLoadingKey: EnvironmentKey { static let defaultValue = SpringLoadingBehavior.automatic }
 private struct LinkIndicatorKey: EnvironmentKey { static let defaultValue = Visibility.automatic }
 private struct MinRowHeightKey: EnvironmentKey { static let defaultValue: Double = 24 }
-private struct MinHeaderHeightKey: EnvironmentKey { static let defaultValue: Double? = nil }
+private struct MinHeaderHeightKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
 private struct LuminanceReducedKey: EnvironmentKey { static let defaultValue = false }
 
 extension EnvironmentValues {
@@ -360,7 +436,7 @@ extension EnvironmentValues {
     }
 
     /// The least height of the headers of a list (`SwiftUI.EnvironmentValues.defaultMinListHeaderHeight`).
-    public var defaultMinListHeaderHeight: Double? {
+    public var defaultMinListHeaderHeight: CGFloat? {
         get { self[MinHeaderHeightKey.self] }
         set { self[MinHeaderHeightKey.self] = newValue }
     }

@@ -19,7 +19,7 @@ private struct AccessibleWindow<Content: View> {
     }
 
     var labels: [String] {
-        (hosting.accessibilityChildren() as? [NSAccessibilityElement] ?? []).compactMap { $0.accessibilityLabel() }
+        (hosting.accessibilityChildren() as? [NSAccessibilityElement] ?? []).compactMap { $0.accessibilityValue() as? String }
     }
 }
 

@@ -3,6 +3,7 @@ import Foundation
 import class CoreGraphics.CGImage
 import enum AtomicGraphics.MacImageDecoder
 import AtomicKit
+import AtomicRender
 @_spi(Host) import AtomicCore
 
 /// The image of an asset, from the bundle with that identifier or the main one.
@@ -37,41 +38,16 @@ enum DecodedImages {
     }
 }
 
-/// Keeps the sizes and the baselines of the system symbols, which never change: making the image of one is slow.
-private enum SymbolSizes {
-    private struct Key: Hashable {
-        let name: String
-        let pointSize: Double
-        let weight: Double
-    }
-
-    private static let lock = NSLock()
-    private nonisolated(unsafe) static var known: [Key: (size: LayoutSize, baseline: Double)] = [:]
-
-    /// The size of a symbol and how far below its top its baseline is.
-    static func metrics(named name: String, pointSize: Double, weight: Double) -> (size: LayoutSize, baseline: Double) {
-        let key = Key(name: name, pointSize: pointSize, weight: weight)
-        lock.lock()
-        defer { lock.unlock() }
-        if let found = known[key] { return found }
-        let image = NSImage(systemSymbolName: name, pointSize: pointSize, weight: weight)
-        let size = LayoutSize(width: image?.size.width ?? 0, height: image?.size.height ?? 0)
-        let metrics = (size, size.height - (image?.alignmentRect.origin.y ?? 0))
-        if known.count >= 1024 { known.removeAll(keepingCapacity: true) }
-        known[key] = metrics
-        return metrics
-    }
-}
-
 /// Sizes images the way AppKit draws them. An image that cannot be found takes no room.
 struct AppKitImages: PlatformImageProvider {
     func size(of image: Image.Storage, pointSize: Double) -> LayoutSize? {
         size(of: image, pointSize: pointSize, weight: nil)
     }
 
-    func symbolBaseline(of image: Image.Storage, pointSize: Double, weight: Double?) -> Double? {
-        guard case .system(let name) = image else { return nil }
-        return SymbolSizes.metrics(named: name, pointSize: pointSize, weight: weight ?? 400).baseline
+    func symbol(named name: String, pointSize: Double, weight: Double, imageScale: Image.Scale, scale: Double) -> SymbolMetrics? {
+        guard let found = NativeMacRenderer.symbolMetrics(named: name, pointSize: pointSize, weight: weight, imageScale: imageScale.drawn, scale: scale)
+        else { return nil }
+        return SymbolMetrics(size: found.size, baseline: found.baseline, ink: found.ink, box: found.box, boxBaseline: found.boxBaseline)
     }
 
     func spacing(pointSize: Double) -> TextSpacing? {
@@ -85,7 +61,7 @@ struct AppKitImages: PlatformImageProvider {
             let size = platformImage(named: name, bundle: bundle)?.size ?? .zero
             return LayoutSize(width: size.width, height: size.height)
         case .system(let name):
-            return SymbolSizes.metrics(named: name, pointSize: pointSize, weight: weight ?? 400).size
+            return symbol(named: name, pointSize: pointSize, weight: weight ?? 400, imageScale: .medium, scale: 1)?.size ?? .zero
         case .loaded:
             return .zero
         }

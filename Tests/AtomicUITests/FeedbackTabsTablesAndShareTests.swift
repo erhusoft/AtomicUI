@@ -1,4 +1,5 @@
 import Testing
+import Combine
 import Foundation
 @testable import AtomicUI
 import AtomicCore
@@ -102,7 +103,7 @@ struct FeedbackTabsTablesAndShareTests {
     @Test("SubscriptionView, SurroundingsEffect, SymbolEffectTransition")
     @MainActor
     func testViewsAndEffects() {
-        let subView = SubscriptionView(content: Text("Stream"))
+        let subView = SubscriptionView(content: Text("Stream"), publisher: Just(1)) { _ in }
         let _ = subView.body
 
         let surroundings = SurroundingsEffect.systemDefault

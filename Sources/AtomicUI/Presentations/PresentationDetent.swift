@@ -80,11 +80,8 @@ public struct PresentationDetent: Hashable, Equatable, Sendable {
 
 /// An anchor for popover presentation (`SwiftUI.PopoverAttachmentAnchor`).
 public enum PopoverAttachmentAnchor: Sendable {
-    case rect(LayoutRect)
-    case point(LayoutPoint)
-
-    /// Uses a normalized point in the presenting view.
-    public static func point(_ point: UnitPoint) -> Self {
-        .point(LayoutPoint(x: point.x, y: point.y))
-    }
+    /// A part of the presenting view, or all of it.
+    case rect(Anchor<LayoutRect>.Source)
+    /// A point of the presenting view, as a share of its size.
+    case point(UnitPoint)
 }

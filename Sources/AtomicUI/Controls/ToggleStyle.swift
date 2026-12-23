@@ -81,6 +81,7 @@ public struct SwitchToggleStyle: ToggleStyle {
             }
             .frame(width: 38, height: 22)
             ._onPress { isOn.wrappedValue.toggle() }
+            ._accessibilityToggle(.switch, isOn: isOn.wrappedValue)
         }
         #endif
     }
@@ -119,6 +120,7 @@ public struct CheckboxToggleStyle: ToggleStyle {
         }
         // The box and the label both toggle.
         ._onPress { isOn.wrappedValue.toggle() }
+        ._accessibilityToggle(.checkBox, isOn: isOn.wrappedValue)
         #endif
     }
 }
@@ -129,7 +131,6 @@ public struct CheckboxToggleStyle: ToggleStyle {
 private struct _NativeCheckbox: View {
     let configuration: ToggleStyleConfiguration
     @Environment(\.controlSize) private var controlSize
-    @Environment(\.font) private var font
     @Environment(\.labelsHidden) private var labelsHidden
 
     var body: some View {
@@ -140,66 +141,86 @@ private struct _NativeCheckbox: View {
             box.isMixed = configuration.isMixed
             return box
         }()
-        // On the line of the title when there is more under it.
-        HStack(alignment: configuration.hasDetail ? .firstTextBaseline : .center,
+        // On the first line of the title when there is more under it.
+        HStack(alignment: configuration.hasDetail ? .firstTextBaseline : ._firstLineCenter,
                spacing: labelsHidden ? 0 : metrics.spacing) {
             _NativeControlBezel(box)
                 .frame(width: metrics.box, height: metrics.box)
-                .alignmentGuide(.firstTextBaseline) { $0.height - 2 }
+                // Without a label, a text beside it stands on its bottom.
+                .alignmentGuide(.firstTextBaseline) { $0.height - (labelsHidden ? 0 : 2) }
                 // A checkbox keeps the system accent whatever the tint, as on the Mac.
                 .tint(nil)
-            configuration.label
-                .font(font ?? .system(size: metrics.fontSize))
+            configuration.label._controlLabel().environment(\._listLabel, nil)
+                .alignmentGuide(._firstLineCenter) { label in
+                    (label.height - (label[.lastTextBaseline] - label[.firstTextBaseline])) / 2
+                }
         }
         ._onPress { isOn.wrappedValue.toggle() }
+        ._accessibilityLabel(from: configuration.label.environment(\.labelsHidden, false))
+        ._accessibilityToggle(.checkBox, isOn: isOn.wrappedValue, isMixed: configuration.isMixed)
     }
+}
+
+extension VerticalAlignment {
+    private enum FirstLineCenter: AlignmentID {
+        static func defaultValue(in context: ViewDimensions) -> CGFloat { context.height / 2 }
+    }
+
+    /// The middle of the first line of a title. What is around does not see it.
+    fileprivate static let _firstLineCenter = VerticalAlignment(FirstLineCenter.self)
 }
 
 /// A checkbox, or in a grouped form a small switch at the end of its row.
 private struct _DefaultToggle: View {
     let configuration: ToggleStyleConfiguration
     @Environment(\._formLayout) private var form
-    @Environment(\.controlSize) private var controlSize
+    @Environment(\._isInToolbar) private var isInToolbar
 
     var body: some View {
-        if form == .grouped {
+        if isInToolbar {
+            _NativeToggleButton(configuration: configuration)
+        } else if form == .grouped {
             _NativeSwitch(configuration: configuration)
-                .controlSize(controlSize == .regular ? .mini : controlSize)
         } else {
             _NativeCheckbox(configuration: configuration)
         }
     }
 }
 
-/// A toggle that is a push button, filled while it is on.
+/// A toggle that is a button, of the style that buttons have there.
 private struct _NativeToggleButton: View {
     let configuration: ToggleStyleConfiguration
-    @State private var isPressed = false
 
     var body: some View {
         let isOn = configuration.$isOn
         // The label is what the button shows, so hiding labels leaves it.
-        _PushButton(configuration: ButtonStyleConfiguration(
-            isPressed: isPressed,
-            label: ButtonStyleConfiguration.Label(configuration.label.environment(\.labelsHidden, false))),
-            isProminent: isOn.wrappedValue)
-            ._onPress(pressing: { isPressed = $0 }) { isOn.wrappedValue.toggle() }
+        Button { isOn.wrappedValue.toggle() } label: { configuration.label.environment(\.labelsHidden, false) }
+            .environment(\._toggledButton, isOn.wrappedValue)
+            .layoutValue(key: _IsOnInGroup.self, value: isOn.wrappedValue)
+            ._accessibilityToggle(.toggle, isOn: isOn.wrappedValue)
     }
 }
 
 /// A switch as the Mac draws it: the label, then the native switch, which alone toggles.
 private struct _NativeSwitch: View {
     let configuration: ToggleStyleConfiguration
-    @Environment(\.controlSize) private var controlSize
+    @Environment(\._formLayout) private var form
+    @Environment(\.controlSize) private var givenSize
+    @Environment(\._hasControlSize) private var hasControlSize
 
     var body: some View {
         let isOn = configuration.$isOn
+        // In a grouped form it is mini when nothing says how large controls are, and it sits a point higher.
+        let isDefault = form == .grouped && !hasControlSize
+        let controlSize = isDefault ? .mini : givenSize
         let size = controlSize.switchSize
-        _LabeledControl(configuration.label) {
+        let line = isDefault ? 11 : form == .grouped && controlSize == .large ? 13 : _ControlBaseline.switch[controlSize]
+        _LabeledControl(configuration.label._bodyLabel()) {
             _NativeControlBezel(RenderControl(.switch, size: controlSize.renderSize, isOn: isOn.wrappedValue))
                 .frame(width: size.width, height: size.height)
-                ._controlBaseline(controlSize == .mini ? 0 : max(0, size.height - 16) / 2)
+                ._controlBaseline(line)
                 ._onPress { isOn.wrappedValue.toggle() }
+                ._accessibilityToggle(.switch, isOn: isOn.wrappedValue)
         }
     }
 }
@@ -248,6 +269,7 @@ public struct ButtonToggleStyle: ToggleStyle {
                 }
             )
             ._onPress { isOn.wrappedValue.toggle() }
+            ._accessibilityToggle(.toggle, isOn: isOn.wrappedValue)
         #endif
     }
 }

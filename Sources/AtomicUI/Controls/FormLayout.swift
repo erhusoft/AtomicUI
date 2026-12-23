@@ -1,5 +1,5 @@
+import Foundation
 @_spi(Host) import AtomicCore
-import struct AtomicGraphics.CGFloat
 
 /// How the form around a control arranges its label.
 enum _FormLayout {
@@ -9,6 +9,8 @@ enum _FormLayout {
     case columns
     /// The label is at the start of the row and the control at its end.
     case grouped
+    /// In a row of a list, with the label at its start and the control at its end.
+    case listRow
 }
 
 private struct FormLayoutKey: EnvironmentKey {
@@ -19,7 +21,23 @@ private struct InSidebarKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+/// How a list arranges and colors the labels of its rows.
+struct _ListLabelLook {
+    /// The room the icons are centered in, and the room between it and the titles.
+    var column: Double
+    var gap: Double
+    /// The color the row asks for its icon.
+    var tint: Color?
+    /// Whether the icon takes the tint around it. Other lists always use the accent.
+    var takesTint = false
+    /// How strong the color of the icon is.
+    var opacity = 1.0
+}
+
 extension EnvironmentValues {
+    /// How the labels look in the row of a list, when the view is in one.
+    @Entry var _listLabel: _ListLabelLook?
+
     var _formLayout: _FormLayout {
         get { self[FormLayoutKey.self] }
         set { self[FormLayoutKey.self] = newValue }
@@ -43,24 +61,49 @@ extension HorizontalAlignment {
 
 /// A control after its label, arranged as the form around them asks for.
 struct _LabeledControl<Label: View, Control: View>: View {
-    var spacing = 8.0
     let label: Label
     let control: Control
+    /// How they are lined up outside a form. Inside, they share the first line of text.
+    let alignment: VerticalAlignment
+    /// Whether the control goes to the end of the row of a list.
+    let fillsRows: Bool
     @Environment(\._formLayout) private var form
-    @Environment(\.labelsHidden) private var labelsHidden
+    @Environment(\.labelsHidden) private var givesNoLabel
+    @Environment(\._isInToolbar) private var isInToolbar
+    /// A toolbar has no room for the labels of its controls.
+    private var labelsHidden: Bool { givesNoLabel || isInToolbar }
 
-    init(_ label: Label, spacing: Double = 8, @ViewBuilder control: () -> Control) {
+    init(_ label: Label, alignment: VerticalAlignment = .center, fillsRows: Bool = true, @ViewBuilder control: () -> Control) {
         self.label = label
-        self.spacing = spacing
+        self.alignment = alignment
+        self.fillsRows = fillsRows
         self.control = control()
     }
 
     var body: some View {
+        _AccessibilityPair(label: label, control: control, isLabelHidden: labelsHidden, content: arranged)
+    }
+
+    @ViewBuilder private func arranged(_ label: AnyView, _ control: AnyView) -> some View {
         switch form {
         case .none:
-            HStack(spacing: labelsHidden ? 0 : spacing) {
-                _HideableLabel(label)
+            if labelsHidden {
                 control
+            } else {
+                HStack(alignment: alignment, spacing: 8) {
+                    label.layoutPriority(1)
+                    control
+                }
+            }
+        case .listRow:
+            if labelsHidden {
+                control
+            } else {
+                HStack(alignment: .firstTextBaseline, spacing: fillsRows ? 0 : 8) {
+                    label.layoutPriority(1)
+                    if fillsRows { Spacer(minLength: 8) }
+                    control
+                }
             }
         case .columns:
             if labelsHidden {
@@ -74,10 +117,14 @@ struct _LabeledControl<Label: View, Control: View>: View {
                 }
             }
         case .grouped:
-            _GroupedRowLayout(hasLabel: !labelsHidden) {
-                if !labelsHidden { _ControlLabel(label) }
-                // What is inside is not a row of the form.
+            // What is inside is not a row of the form.
+            if labelsHidden {
                 control.environment(\._formLayout, .none)
+            } else {
+                _GroupedRowLayout {
+                    _ControlLabel(label)
+                    control.environment(\._formLayout, .none)
+                }
             }
         }
     }
@@ -144,11 +191,9 @@ struct _FormColumnsLayout: Layout {
 /// A row of a grouped form: the label at the start and the control at the end, on the same line of text, or under the
 /// label when there is no room beside it.
 struct _GroupedRowLayout: Layout {
-    let hasLabel: Bool
-
     private struct Arrangement {
-        var label = LayoutRect(size: LayoutSize(width: 0, height: 0))
-        var control = LayoutRect(size: LayoutSize(width: 0, height: 0))
+        var label = LayoutRect.zero
+        var control = LayoutRect.zero
         var labelProposal = ProposedLayoutSize.unspecified
         var controlProposal = ProposedLayoutSize.unspecified
         var size: LayoutSize {
@@ -156,11 +201,11 @@ struct _GroupedRowLayout: Layout {
         }
     }
 
-    private func arrange(_ width: Double?, _ subviews: LayoutSubviews) -> Arrangement {
+    private func arrange(_ width: CGFloat?, _ subviews: LayoutSubviews) -> Arrangement {
         var result = Arrangement()
         guard let last = subviews.last else { return result }
         let ideal = last.sizeThatFits(.unspecified).width
-        guard hasLabel, subviews.count > 1 else {
+        guard subviews.count > 1 else {
             result.controlProposal = ProposedLayoutSize(width: width, height: nil)
             let size = last.sizeThatFits(result.controlProposal)
             result.control = LayoutRect(x: max(0, (width ?? size.width) - size.width), y: 0, width: size.width, height: size.height)
@@ -172,21 +217,23 @@ struct _GroupedRowLayout: Layout {
             result.labelProposal = ProposedLayoutSize(width: total, height: nil)
             result.controlProposal = ProposedLayoutSize(width: total, height: nil)
             let above = label.sizeThatFits(result.labelProposal), below = last.sizeThatFits(result.controlProposal)
-            result.label = LayoutRect(size: above)
+            result.label = LayoutRect(origin: .zero, size: above)
             result.control = LayoutRect(x: total - below.width, y: above.height + 4, width: below.width, height: below.height)
             return result
         }
         // A control that grows takes a little more than half of the row.
         result.controlProposal = ProposedLayoutSize(width: width == nil ? nil : max(ideal, total * 0.55), height: nil)
         let control = last.dimensions(in: result.controlProposal)
-        result.labelProposal = ProposedLayoutSize(width: max(0, total - Double(control.width) - 8), height: nil)
+        result.labelProposal = ProposedLayoutSize(width: max(0, total - control.width - 8), height: nil)
         let title = label.dimensions(in: result.labelProposal)
-        // A title with no text, such as a shape, starts where its control does.
-        let controlLine = Double(control[.firstTextBaseline])
-        let titleLine = Double(title[explicit: .firstTextBaseline] ?? CGFloat(controlLine))
-        let line = max(titleLine, controlLine)
-        result.label = LayoutRect(x: 0, y: line - titleLine, width: title.width, height: title.height)
-        result.control = LayoutRect(x: total - control.width, y: line - controlLine,
+        // The label is at the top. The control goes a little into the margin above to share its line of text; one that
+        // would go further stays at the top too.
+        let controlLine = control[.firstTextBaseline]
+        // A label with nothing to read has no line to share.
+        let titleLine = title.width > 0 ? title[explicit: .firstTextBaseline] : nil
+        let top = (titleLine ?? controlLine) - controlLine
+        result.label = LayoutRect(x: 0, y: 0, width: title.width, height: title.height)
+        result.control = LayoutRect(x: total - control.width, y: top < -5 ? 0 : top,
                                     width: control.width, height: control.height)
         return result
     }
@@ -198,7 +245,7 @@ struct _GroupedRowLayout: Layout {
 
     func placeSubviews(in bounds: LayoutRect, proposal: ProposedLayoutSize, subviews: LayoutSubviews, cache: inout Void) {
         let result = arrange(bounds.width, subviews)
-        if hasLabel, subviews.count > 1 {
+        if subviews.count > 1 {
             subviews[0].place(at: LayoutPoint(x: bounds.origin.x + result.label.origin.x, y: bounds.origin.y + result.label.origin.y),
                               proposal: result.labelProposal)
         }
@@ -217,12 +264,41 @@ struct _MenuArrow: View {
             .frame(width: 16, height: 16)
             .background(RoundedRectangle(cornerRadius: 4).fill(Color.primary.opacity(0.08)))
             .padding(.trailing, 2)
+            .accessibilityHidden(true)
+    }
+}
+
+/// How far below the top of a control its line of text is, for each size, as AppKit says it.
+struct _ControlBaseline {
+    let mini, small, regular, large: Double
+
+    static let segmented = _ControlBaseline(mini: 11, small: 13, regular: 15, large: 19)
+    static let pushButton = _ControlBaseline(mini: 9, small: 12, regular: 14, large: 18)
+    static let menu = _ControlBaseline(mini: 10, small: 12, regular: 14, large: 18)
+    static let `switch` = _ControlBaseline(mini: 10, small: 11, regular: 14, large: 14)
+    static let slider = _ControlBaseline(mini: 10, small: 12, regular: 14, large: 14)
+    static let stepper = _ControlBaseline(mini: 10, small: 12, regular: 15, large: 15)
+    static let colorWell = _ControlBaseline(mini: 9, small: 10, regular: 15, large: 17)
+
+    subscript(size: ControlSize) -> Double {
+        switch size {
+        case .mini: mini
+        case .small: small
+        case .regular: regular
+        case .large, .extraLarge: large
+        }
     }
 }
 
 extension View {
-    /// Says where the text that a control has beside it goes: `top` points below the top of the control.
-    func _controlBaseline(_ top: Double) -> some View {
-        alignmentGuide(.firstTextBaseline) { _ in CGFloat(top + 13) }
+    /// Says where the text that a control has beside it goes: `y` points below the top of the control.
+    /// Without a distance, where the control says it is.
+    func _controlBaseline(_ y: Double?) -> some View {
+        alignmentGuide(.firstTextBaseline) { y.map { CGFloat($0) } ?? $0[.firstTextBaseline] }
+    }
+
+    /// Gives the label of a control the usual font of texts at every size of controls.
+    func _bodyLabel() -> some View {
+        transformEnvironment(\.font) { if $0 == nil { $0 = .body } }
     }
 }

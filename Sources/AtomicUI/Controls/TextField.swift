@@ -23,7 +23,9 @@ public struct TextField<Label: View>: View {
     private init(_ text: Binding<String>, _ prompt: Text?, _ label: Label, showsLabel: Bool = true,
                  axis: Axis = .horizontal, selection: Binding<TextSelection?>? = nil, commit: ((String) -> Void)? = nil) {
         self._text = text
-        self.prompt = prompt
+        // A text that labels the field is what an empty one shows, unless there is a prompt.
+        let title = prompt == nil ? label as? Text : nil
+        self.prompt = prompt ?? title
         self.label = label
         self.showsLabel = showsLabel
         self.axis = axis
@@ -106,7 +108,7 @@ public struct TextField<Label: View>: View {
 
     #if os(macOS) || os(Windows)
     /// Pastes text from the system clipboard into this textfield. Linux clipboard integration is pending.
-    @MainActor
+    @MainActor @preconcurrency
     public func pasteFromClipboard() {
         if let clipboardString = NSPasteboard.general.string(forType: .string) {
             text.append(clipboardString)
@@ -237,12 +239,19 @@ struct _LineEditor<Label: View>: View {
     @Environment(\.font) private var font
 
     @Environment(\._formLayout) private var form
+    @Environment(\._textSuggestions) private var suggestions
+
+    /// The box, with what it suggests under it.
+    @ViewBuilder private var field: some View {
+        let box = box._fieldWidth(ideal: isSecure ? 0 : nil)
+        if let suggestions, !isSecure { box.modifier(_Suggesting(suggestions: suggestions, text: text)) } else { box }
+    }
 
     var body: some View {
         #if os(macOS)
         // Outside a form the label of a field is only read by accessibility on the Mac: the title without a prompt is
         // the placeholder of the empty box.
-        if form == .none {
+        if form == .none || form == .listRow {
             field
         } else {
             _LabeledControl(label) {
@@ -259,12 +268,28 @@ struct _LineEditor<Label: View>: View {
     }
 
     @Environment(\.multilineTextAlignment) private var alignment
+    @Environment(\._isInToolbar) private var isInToolbar
 
-    private var field: some View {
+    private func accessibility(_ select: @escaping (_TextSelection, String) -> Void) -> _AccessibilityDetails {
+        let text = text, state = state
+        var details = _AccessibilityDetails()
+        details.role = isSecure ? .secureField : .textField
+        // What is typed in a secure field is not told, only how long it is.
+        details.value = isSecure ? String(repeating: "•", count: text.wrappedValue.count) : text.wrappedValue
+        details.placeholder = form == .none || form == .listRow || showsLabel ? prompt : nil
+        details.setValue = { new in
+            state.wrappedValue.history.endCoalescing()
+            text.wrappedValue = new
+            select(_TextSelection(anchor: new.count, head: new.count), new)
+        }
+        return details
+    }
+
+    private var box: some View {
         let text = text
         let state = state
         // The title is beside the box in a form.
-        let prompt = form == .none || showsLabel ? prompt : ""
+        let prompt = form == .none || form == .listRow || showsLabel ? prompt : ""
         let isSecure = isSecure
         let box = state.wrappedValue.box
         let isVertical = axis == .vertical
@@ -291,22 +316,25 @@ struct _LineEditor<Label: View>: View {
             state.wrappedValue.history.endCoalescing()
             select(new, text.wrappedValue)
         }
-        let plain = style is PlainTextFieldStyle || (form == .grouped && style is DefaultTextFieldStyle)
+        let plain = style is PlainTextFieldStyle || ((form == .grouped || form == .listRow) && style is DefaultTextFieldStyle)
         let rounded = style is RoundedBorderTextFieldStyle
         let metrics = rounded ? controlSize.roundedTextFieldMetrics : controlSize.textFieldMetrics
-        // The rounded border has one height for each size; the others grow with the font given to the text.
-        let custom = rounded ? nil : font?._pointSize
-        let extra: Double? = custom.map { (12..<16).contains($0) ? 5 : 4 }
+        // The rounded border has one height for each size; the others are as high as their line and this.
+        let extra: Double? = rounded ? nil : (font.map { $0._pointSize } ?? metrics.fontSize) == 9 ? 4 : 5
+        let top = rounded || font == nil ? metrics.top + (isInToolbar && !rounded ? 1 : 0) : 2
+        // By itself it leaves two points more than its bezel, or than its text, at each side.
+        let idealMargin = plain ? 6.0 : 2
         return HStack(spacing: 0) {
             Group {
                 if isVertical {
                     _EditableText(
                         text: text.wrappedValue, selection: selected(), isFocused: state.wrappedValue.isFocused,
                         box: box, revision: state.wrappedValue.revision, onSelect: onSelect,
-                        onScroll: { state.wrappedValue.revision += 1 }, growsWithText: true)
+                        onScroll: { state.wrappedValue.revision += 1 }, growsWithText: true,
+                        ideal: (text.wrappedValue.isEmpty ? prompt : text.wrappedValue, idealMargin), isInBezel: !plain && !rounded)
                         .overlay(alignment: .topLeading) {
                             if text.wrappedValue.isEmpty {
-                                Text(verbatim: prompt).foregroundStyle(HierarchicalShapeStyle.tertiary)
+                                Text(verbatim: prompt).foregroundStyle(Color(white: colorScheme == .dark ? 1 : 0, opacity: 0.25))
                                     .allowsHitTesting(false)
                             }
                         }
@@ -314,20 +342,25 @@ struct _LineEditor<Label: View>: View {
                 } else {
                     _EditableLine(
                         text: text.wrappedValue, prompt: prompt, isSecure: isSecure, selection: selected(),
-                        isFocused: state.wrappedValue.isFocused, scroll: state.wrappedValue.scroll, onSelect: onSelect)
+                        isFocused: state.wrappedValue.isFocused, scroll: state.wrappedValue.scroll, idealMargin: idealMargin,
+                        onSelect: onSelect)
                 }
             }
                 .font(font ?? .system(size: metrics.fontSize))
+                .transformEnvironment(\.self) { $0._dimFieldText() }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.leading, plain ? 0 : metrics.horizontalPadding)
-                .padding(.trailing, metrics.horizontalPadding)
-                .padding(.top, plain ? 0 : extra == nil ? metrics.top : 2)
-                .padding(.bottom, plain ? 0 : extra.map { $0 - 2 } ?? (isVertical ? 3 : 0))
+                // A long text goes on two points over the room of the other side.
+                .padding(.trailing, (plain ? 0 : metrics.horizontalPadding) - 2)
+                .padding(.top, plain ? 0 : top)
+                .padding(.bottom, plain ? 0 : extra.map { $0 - top } ?? (isVertical ? 3 : 0))
                 .frame(height: plain || extra != nil || isVertical ? nil : metrics.height, alignment: .top)
                 .background {
                     // The bezel is drawn by the platform: the sunken one of the default and square
                     // styles, the rounded one of the rounded border style. The plain style has none.
-                    if !plain {
+                    if !plain, isInToolbar {
+                        RoundedRectangle(cornerRadius: 6).strokeBorder(_ToolbarLook(isDark: colorScheme == .dark).color(_ToolbarLook.line))
+                    } else if !plain {
                         _NativeControlBezel(RenderControl(
                             rounded ? .textFieldRounded : .textField, size: controlSize.renderSize))
                             // A field of the dark appearance draws its bezel two points shorter.
@@ -335,6 +368,7 @@ struct _LineEditor<Label: View>: View {
                             .padding(.top, metrics.bezelTop)
                     }
                 }
+                .compositingGroup()
         }
         ._onTextInput(
             focus: { focused in
@@ -360,6 +394,7 @@ struct _LineEditor<Label: View>: View {
                 state.wrappedValue.history.endCoalescing()
                 select(_TextSelection(anchor: 0, head: text.wrappedValue.count), text.wrappedValue)
             })
+            ._accessible(as: accessibility(select))
     }
 }
 
@@ -368,7 +403,7 @@ struct _TextFieldMetrics {
     let fontSize: Double
     let horizontalPadding: Double
     let top: Double
-    let height: Double
+    var height: Double
     /// The room above the bezel of the smaller fields, inside the frame.
     var bezelTop = 0.0
 }
@@ -386,8 +421,8 @@ extension ControlSize {
     /// The metrics of a field with the rounded border.
     var roundedTextFieldMetrics: _TextFieldMetrics {
         switch self {
-        case .mini: _TextFieldMetrics(fontSize: 9, horizontalPadding: 8, top: 4, height: 17)
-        case .small: _TextFieldMetrics(fontSize: 11, horizontalPadding: 9, top: 3, height: 19)
+        case .mini: _TextFieldMetrics(fontSize: 9, horizontalPadding: 8, top: 3, height: 17, bezelTop: 2)
+        case .small: _TextFieldMetrics(fontSize: 11, horizontalPadding: 9, top: 3, height: 19, bezelTop: 1)
         case .regular: _TextFieldMetrics(fontSize: 13, horizontalPadding: 11, top: 3, height: 22)
         case .large, .extraLarge: _TextFieldMetrics(fontSize: 13, horizontalPadding: 11, top: 7, height: 30)
         }

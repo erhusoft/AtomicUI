@@ -25,6 +25,7 @@ public struct ColorPicker<Label: View>: View {
         self.supportsOpacity = supportsOpacity
     }
 
+    @_disfavoredOverload
     public init<S: StringProtocol>(
         _ title: S,
         selection: Binding<Color>,
@@ -47,49 +48,58 @@ public struct ColorPicker<Label: View>: View {
         self.supportsOpacity = supportsOpacity
     }
 
+    /// A color that a program keeps as the system's (`SwiftUI.ColorPicker.init(selection:supportsOpacity:label:)`).
+    public init(selection: Binding<CoreGraphics.CGColor>, supportsOpacity: Bool = true, @ViewBuilder label: () -> Label) {
+        self.init(selection: Binding(get: { Color(cgColor: selection.wrappedValue) },
+                                     set: { selection.wrappedValue = $0.resolve(in: EnvironmentValues()).cgColor }),
+                  supportsOpacity: supportsOpacity, label: label)
+    }
+
+    public init(_ titleKey: LocalizedStringKey, selection: Binding<CoreGraphics.CGColor>, supportsOpacity: Bool = true)
+    where Label == Text {
+        self.init(selection: selection, supportsOpacity: supportsOpacity) { Text(titleKey) }
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, selection: Binding<CoreGraphics.CGColor>, supportsOpacity: Bool = true)
+    where Label == Text {
+        self.init(selection: selection, supportsOpacity: supportsOpacity) { Text(title) }
+    }
+
     @Environment(\._formLayout) private var form
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.controlSize) private var controlSize
     @State private var showsPanel = false
 
+    @Environment(\._isInMenu) private var isInMenu
+
     public var body: AnyView {
+        if isInMenu { return AnyView(label._menuText()) }
         let well = controlSize.colorWellSize
         let selection = selection
         let supportsOpacity = supportsOpacity
         let showsPanel = $showsPanel
         let chosen = selection.wrappedValue
-        let dark = colorScheme == .dark
-        let wellFill = dark ? Color(white: 0.25) : Color.white
-        let wellBorder = dark ? Color(white: 1, opacity: 0.18) : Color(white: 0, opacity: 0.16)
-        let swatchBorder = dark ? Color(white: 0, opacity: 0.45) : Color(white: 0, opacity: 0.35)
         return AnyView(
-            _LabeledControl(label) {
+            _LabeledControl(label._bodyLabel()) {
                 Button {
                     showsPanel.wrappedValue = true
                 } label: {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 6)
-                            .fill(wellFill)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 5.5)
-                                    .stroke(wellBorder, lineWidth: 1)
-                                    .padding(0.5)
-                            )
-                        RoundedRectangle(cornerRadius: 2.5)
-                            .fill(chosen)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 2.5)
-                                    .stroke(swatchBorder, lineWidth: 1)
-                                    .padding(0.5)
-                            )
-                            .padding(3)
-                    }
-                    .frame(width: well.width, height: form == .grouped ? well.height - 2 : well.height)
+                    _ColorSwatch(color: chosen)
+                        .padding(controlSize == .mini || controlSize == .small ? 2 : 3)
+                        .frame(width: well.width, height: well.height)
+                        // A disabled one looks the same, so that its color is seen.
+                        .background(_NativeControlBezel(RenderControl(.pushButton, size: controlSize.renderSize)).environment(\.isEnabled, true))
+                        .compositingGroup()
                 }
-                .buttonStyle(.plain)
-                ._controlBaseline(form == .grouped ? 0 : 2)
+                .buttonStyle(_BareButtonStyle())
+                ._controlBaseline(_ControlBaseline.colorWell[controlSize])
                 ._anchoredPopover(isPresented: showsPanel) {
                     _ColorPickerPanel(selection: selection, supportsOpacity: supportsOpacity)
+                }
+                ._accessibility(.colorWell) {
+                    let color = chosen.resolve(in: EnvironmentValues())
+                    $0.value = "rgb \(color.red) \(color.green) \(color.blue) \(color.opacity)"
                 }
             }
             ._standardSpacing()
@@ -106,6 +116,51 @@ extension ControlSize {
         case .regular: (44, 23)
         case .large, .extraLarge: (55, 29)
         }
+    }
+}
+
+/// The color that a color well shows.
+private struct _ColorSwatch: View {
+    let color: Color
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// The half below the line that goes up from the bottom left.
+    private struct LowerHalf: Shape {
+        func path(in rect: LayoutRect) -> Path {
+            Path { path in
+                path.move(to: LayoutPoint(x: rect.minX, y: rect.maxY))
+                path.addLine(to: LayoutPoint(x: rect.maxX, y: rect.minY))
+                path.addLine(to: LayoutPoint(x: rect.maxX, y: rect.maxY))
+                path.closeSubpath()
+            }
+        }
+    }
+
+    var body: some View {
+        let dark = colorScheme == .dark
+        let rim = Color(white: dark ? 1 : 0, opacity: 0.2)
+        ZStack {
+            // What is seen through a color is black above and white below.
+            if color.opacity < 1 {
+                Color(white: 0)
+                LowerHalf().fill(Color(white: 1))
+            }
+            color
+            if color._changesWithAppearance {
+                // A line inside its edge leaves another of the color above and below.
+                Rectangle().strokeBorder(rim, lineWidth: 1)
+                let line = Color(white: 1.0 / 3), side = Color(white: dark ? 0.467 : 0.267)
+                VStack(spacing: 0) {
+                    line.frame(height: 1)
+                    HStack(spacing: 0) { side.frame(width: 1); Spacer(minLength: 0); side.frame(width: 1) }
+                    line.frame(height: 1)
+                }
+                .padding(.vertical, 1)
+            } else {
+                RoundedRectangle(cornerRadius: 2).strokeBorder(rim, lineWidth: 1)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 2))
     }
 }
 
@@ -520,11 +575,26 @@ public struct MenuControlGroupStyle: ControlGroupStyle {
 public struct NavigationControlGroupStyle: ControlGroupStyle {
     public init() {}
     public func makeBody(configuration: ControlGroupStyleConfiguration) -> some View {
-        HStack(spacing: 2) {
-            configuration.content
-        }
-        .buttonStyle(.borderless)
+        _NavigationControlGroup(content: configuration.content)
     }
+}
+
+private struct _NavigationControlGroup<Content: View>: View {
+    let content: Content
+    @Environment(\._isInToolbar) private var isInToolbar
+
+    var body: some View {
+        if isInToolbar {
+            HStack(spacing: 2) { content }.environment(\._isInNavigationGroup, true)
+        } else {
+            HStack(spacing: 2) { content }.buttonStyle(.borderless)
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether it is in a group of a toolbar that goes back and forward, whose buttons are broader.
+    @Entry var _isInNavigationGroup = false
 }
 
 /// A control group style that formats controls into a palette (`SwiftUI.PaletteControlGroupStyle`).
@@ -538,6 +608,22 @@ public struct PaletteControlGroupStyle: ControlGroupStyle {
         .padding(.vertical, 4)
         .background(_WithControlPalette { RoundedRectangle(cornerRadius: 6).fill($0.subtle) })
     }
+}
+
+extension ControlGroupStyle where Self == CompactMenuControlGroupStyle {
+    public static var compactMenu: CompactMenuControlGroupStyle { CompactMenuControlGroupStyle() }
+}
+
+extension ControlGroupStyle where Self == MenuControlGroupStyle {
+    public static var menu: MenuControlGroupStyle { MenuControlGroupStyle() }
+}
+
+extension ControlGroupStyle where Self == NavigationControlGroupStyle {
+    public static var navigation: NavigationControlGroupStyle { NavigationControlGroupStyle() }
+}
+
+extension ControlGroupStyle where Self == PaletteControlGroupStyle {
+    public static var palette: PaletteControlGroupStyle { PaletteControlGroupStyle() }
 }
 
 // MARK: - LabeledControlGroupContent
@@ -556,8 +642,14 @@ public struct LabeledControlGroupContent<Content: View, Label: View>: View {
     public var body: some View { content }
 }
 
-private protocol _LabeledGroupContent { var controls: AnyView { get } }
-extension LabeledControlGroupContent: _LabeledGroupContent { fileprivate var controls: AnyView { AnyView(content) } }
+private protocol _LabeledGroupContent {
+    var controls: AnyView { get }
+    var name: AnyView { get }
+}
+extension LabeledControlGroupContent: _LabeledGroupContent {
+    fileprivate var controls: AnyView { AnyView(content) }
+    fileprivate var name: AnyView { AnyView(label) }
+}
 
 // MARK: - ControlGroup
 
@@ -566,6 +658,8 @@ public struct ControlGroup<Content: View>: View {
     public let content: Content
     @Environment(\.controlSize) private var controlSize
     @Environment(\.controlGroupStyle) private var style
+    @Environment(\._isInMenu) private var isInMenu
+    @Environment(\._isInToolbar) private var isInToolbar
     /// The style that draws the group it was made from, if a style made it.
     private var styleInUse: Any.Type?
 
@@ -608,6 +702,16 @@ public struct ControlGroup<Content: View>: View {
     }
 
     public var body: AnyView {
+        if isInMenu {
+            let labeled = content as? any _LabeledGroupContent
+            let isPalette = style is PaletteControlGroupStyle
+            let controls = labeled?.controls ?? AnyView(content)
+            return AnyView(_Submenu(.init(isPalette: isPalette), isNamedByItems: style is AutomaticControlGroupStyle) {
+                if isPalette { controls.labelStyle(.titleAndIcon) } else { controls }
+            } label: {
+                labeled?.name ?? AnyView(EmptyView())
+            })
+        }
         if !(style is AutomaticControlGroupStyle), styleInUse != type(of: style) {
             var configuration = ControlGroupStyleConfiguration(content: .init(content))
             configuration.styleInUse = type(of: style)
@@ -615,24 +719,28 @@ public struct ControlGroup<Content: View>: View {
             return _openExistential(style, do: open)
         }
         #if os(macOS)
+        // In a toolbar each one is a button by itself.
+        if isInToolbar { return AnyView(HStack(spacing: 8) { (content as? any _LabeledGroupContent)?.controls ?? AnyView(content) }) }
         let size = controlSize
         return AnyView(
             Group(subviews: (content as? any _LabeledGroupContent)?.controls ?? AnyView(content)) { subviews in
-                HStack(spacing: 0) {
+                _SegmentsLayout {
+                    _NativeControlBezel(.plainBezel(size: size.renderSize))
+                        .frame(height: size.popupMetrics.height)
+                        .padding(.horizontal, size.groupedButtonMetrics.bezelInset)
+                        .offset(y: size.groupedButtonMetrics.bezelOffset)
+                        // Only the labels tell a disabled one.
+                        .environment(\.isEnabled, true)
                     ForEach(subviews.indices, id: \.self) { index in
-                        if index > 0 { _SegmentLine() }
-                        subviews[index]
-                            .frame(maxWidth: .infinity)
-                            .offset(y: 1)
+                        if index > 0 { _SegmentLine(isDark: true, height: size.groupedButtonMetrics.lineHeight) }
+                        subviews[index].environment(\._groupPlace, _GroupPlace(isFirst: index == 0, isLast: index == subviews.count - 1))
                     }
                 }
                 .environment(\._inControlGroup, true)
                 .frame(height: size.popupMetrics.height)
-                .background(alignment: .top) {
-                    _NativeControlBezel(.plainBezel(size: size.renderSize))
-                        .frame(height: size.popupMetrics.height)
-                }
+                .compositingGroup()
             }
+            ._accessibilityContainer(.group)
         )
         #else
         AnyView(
@@ -654,12 +762,50 @@ extension RenderControl {
     }
 }
 
+/// Puts the pieces of a control beside each other on its bezel, which comes first, with a line between every two. What
+/// the control has to spare is shared by the pieces in equal parts of whole points [O].
+private struct _SegmentsLayout: Layout {
+    private func widths(in width: Double?, _ subviews: LayoutSubviews) -> [Double] {
+        var widths = subviews.dropFirst().map { Double($0.sizeThatFits(.unspecified).width.rounded(.up)) }
+        guard let width, width.isFinite, !widths.isEmpty else { return widths }
+        let count = (widths.count + 1) / 2
+        let part = ((width - widths.reduce(0, +)) / Double(count)).rounded(.down)
+        for index in stride(from: 0, to: widths.count, by: 2) { widths[index] = max(0, widths[index] + part) }
+        return widths
+    }
+
+    func sizeThatFits(proposal: ProposedLayoutSize, subviews: LayoutSubviews, cache: inout Void) -> LayoutSize {
+        let height = subviews.dropFirst().map { $0.sizeThatFits(.unspecified).height }.max() ?? 0
+        let width = proposal.width.map { Double($0) }.flatMap { $0.isFinite ? $0 : nil } ?? widths(in: nil, subviews).reduce(0, +)
+        return LayoutSize(width: width, height: proposal.height.map { Double($0) } ?? Double(height))
+    }
+
+    func placeSubviews(in bounds: LayoutRect, proposal: ProposedLayoutSize, subviews: LayoutSubviews, cache: inout Void) {
+        let widths = widths(in: Double(bounds.width), subviews)
+        subviews.first?.place(at: LayoutPoint(x: bounds.minX, y: bounds.minY),
+                              proposal: ProposedLayoutSize(width: widths.reduce(0, +), height: bounds.height))
+        var x = Double(bounds.minX)
+        let isOn = subviews.dropFirst().map { $0[_IsOnInGroup.self] }
+        for (index, (view, width)) in zip(subviews.dropFirst(), widths).enumerated() {
+            // No line shows beside a control that is on.
+            let isHidden = index % 2 == 1 && (isOn[index - 1] || index + 1 < isOn.count && isOn[index + 1])
+            view.place(at: LayoutPoint(x: x, y: bounds.midY), anchor: .leading,
+                       proposal: ProposedLayoutSize(width: isHidden ? 0 : width, height: bounds.height))
+            x += width
+        }
+    }
+}
+
 /// The line between two pieces of a control that share a border.
 struct _SegmentLine: View {
+    /// Whether it is dark in the dark as well, as the ones between buttons are.
+    var isDark = false
+    var height = 13.0
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        Rectangle().fill(Color(white: colorScheme == .dark ? 1 : 0, opacity: 0.12)).frame(width: 1, height: 13)
+        Rectangle().fill(isDark ? Color(white: 0, opacity: colorScheme == .dark ? 0.16 : 0.10)
+            : Color(white: colorScheme == .dark ? 1 : 0, opacity: 0.12)).frame(height: height).frame(maxWidth: 1)
     }
 }
 #endif
@@ -721,82 +867,35 @@ public struct DisclosureGroup<Label: View, Content: View>: View {
         self.init(external: isExpanded, label: Text(title), content: content())
     }
 
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.controlSize) private var controlSize
+    @Environment(\.disclosureGroupStyle) private var style
 
     public var body: AnyView {
-        let expanded = isExpanded
-        let chevronColor = colorScheme == .dark
-            ? Color(white: 1, opacity: 0.35)
-            : Color(white: 0, opacity: 0.28)
-        return AnyView(
-            VStack(alignment: .leading, spacing: 0) {
-                Button {
-                    expanded.wrappedValue.toggle()
-                } label: {
-                    HStack(spacing: 0) {
-                        Image(systemName: expanded.wrappedValue ? "chevron.down" : "chevron.right")
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundColor(chevronColor)
-                            .frame(width: controlSize == .mini ? 5 : 10)
-                        label
-                            ._controlFont()
-                            .padding(.leading, 2)
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.trailing, 3.5)
-                    .padding(.vertical, 4)
-                }
-                .buttonStyle(.plain)
-                ._controlHoverHighlight()
-                if expanded.wrappedValue {
-                    VStack {
-                        content
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            ._standardSpacing()
-        )
+        let configuration = DisclosureGroupStyleConfiguration(isExpanded: isExpanded, content: .init(content), label: .init(label))
+        func open<S: DisclosureGroupStyle>(_ style: S) -> AnyView { AnyView(style.makeBody(configuration: configuration)) }
+        return open(style)
     }
+}
+
+extension DisclosureGroup: _ListDisclosure {
+    var _listParts: (isExpanded: Binding<Bool>?, label: Any, content: Any) { (external, label, content) }
 }
 
 // MARK: - ContentUnavailableView
 
 /// An interface element that indicates content is missing or unavailable (`SwiftUI.ContentUnavailableView`).
-public struct ContentUnavailableView<LabelView: View, Description: View, Actions: View>: View {
-    public let label: LabelView
-    public let description: Description
-    public let actions: Actions
+public struct ContentUnavailableView<Label: View, Description: View, Actions: View>: View {
+    let label: Label
+    let description: Description
+    let actions: Actions
 
     public init(
-        @ViewBuilder label: () -> LabelView,
+        @ViewBuilder label: () -> Label,
         @ViewBuilder description: () -> Description = { EmptyView() },
         @ViewBuilder actions: () -> Actions = { EmptyView() }
     ) {
         self.label = label()
         self.description = description()
         self.actions = actions()
-    }
-
-    public init<S: StringProtocol>(
-        _ title: S,
-        image: String? = nil,
-        description: Description = EmptyView()
-    ) where LabelView == Label<Text, Image>, Actions == EmptyView {
-        self.label = Label(title: { Text(title) }, icon: { Image(image ?? "") })
-        self.description = description
-        self.actions = EmptyView()
-    }
-
-    public init<S: StringProtocol>(
-        _ title: S,
-        systemImage: String,
-        description: Description = EmptyView()
-    ) where LabelView == Label<Text, Image>, Actions == EmptyView {
-        self.label = Label(title: { Text(title) }, icon: { Image(systemName: systemImage) })
-        self.description = description
-        self.actions = EmptyView()
     }
 
     public var body: some View {
@@ -845,13 +944,63 @@ private struct _UnavailableLabelStyle: LabelStyle {
     }
 }
 
-public extension ContentUnavailableView where LabelView == Label<Text, Image>, Description == Text, Actions == EmptyView {
-    static func search(text: String) -> ContentUnavailableView<Label<Text, Image>, Text, EmptyView> {
-        ContentUnavailableView(
-            "No Results for '\(text)'",
-            systemImage: "magnifyingglass",
-            description: Text("Check the spelling or try a new search.")
-        )
+extension ContentUnavailableView where Label == AtomicUI.Label<Text, Image>, Description == Text?, Actions == EmptyView {
+    /// Says what there is not, under an image of the app.
+    public init(_ title: LocalizedStringKey, image name: String, description: Text? = nil) {
+        self.init(label: { AtomicUI.Label(title, image: name) }, description: { description })
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, image name: String, description: Text? = nil) {
+        self.init(label: { AtomicUI.Label(title, image: name) }, description: { description })
+    }
+
+    /// Says what there is not, under a symbol of the system.
+    public init(_ title: LocalizedStringKey, systemImage name: String, description: Text? = nil) {
+        self.init(label: { AtomicUI.Label(title, systemImage: name) }, description: { description })
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, systemImage name: String, description: Text? = nil) {
+        self.init(label: { AtomicUI.Label(title, systemImage: name) }, description: { description })
+    }
+}
+
+/// The parts of the view that says that nothing was found (`SwiftUI.SearchUnavailableContent`).
+public struct SearchUnavailableContent {
+    public struct Label: View {
+        let given: String?
+        @Environment(\._searchedText) private var searched
+
+        init(_ text: String?) { given = text }
+
+        public var body: some View {
+            let text = given ?? searched
+            AtomicUI.Label(text.isEmpty ? "No Results" : "No Results for “\(text)”", systemImage: "magnifyingglass")
+        }
+    }
+
+    public struct Description: View {
+        public var body: some View { Text("Check the spelling or try a new search.") }
+    }
+
+    public struct Actions: View {
+        public var body: some View { EmptyView() }
+    }
+}
+
+extension ContentUnavailableView
+where Label == SearchUnavailableContent.Label, Description == SearchUnavailableContent.Description,
+      Actions == SearchUnavailableContent.Actions {
+    /// Says that what is being searched for was not found (`SwiftUI.ContentUnavailableView.search`).
+    public static var search: ContentUnavailableView<Label, Description, Actions> { found(nil) }
+
+    /// Says that `text` was not found (`SwiftUI.ContentUnavailableView.search(text:)`).
+    public static func search(text: String) -> ContentUnavailableView<Label, Description, Actions> { found(text) }
+
+    private static func found(_ text: String?) -> Self {
+        Self(label: { SearchUnavailableContent.Label(text) }, description: { SearchUnavailableContent.Description() },
+             actions: { SearchUnavailableContent.Actions() })
     }
 }
 

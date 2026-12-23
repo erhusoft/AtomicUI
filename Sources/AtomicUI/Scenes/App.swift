@@ -2,7 +2,7 @@ import AtomicCore
 import AtomicKit
 
 /// A type that represents the structure and behavior of an app (`SwiftUI.App`).
-@MainActor
+@MainActor @preconcurrency
 public protocol App {
     /// The type of scene representing the content of all windows in the app.
     associatedtype Body: Scene
@@ -18,19 +18,19 @@ extension App {
     /// Initializes and runs the app.
     public static func main() {
         let app = Self()
-        let scene = app.body
         #if os(macOS) || os(Windows)
         let appInstance = NSApplication.shared
         appInstance.setActivationPolicy(.regular)
         #if os(macOS)
         _installApplicationDelegate(of: app)
         #endif
-        _SceneRegistry.shared.launch(scene._sceneEntries())
+        let runner = _AppRunner(app)
+        runner.launch()
         #if os(macOS)
         _MainMenu.shared.install()
         #endif
         appInstance.activate(ignoringOtherApps: true)
-        appInstance.run()
+        withExtendedLifetime(runner) { appInstance.run() }
         #else
         fatalError("AtomicUI application hosting is not implemented on this platform; the Linux backend is pending.")
         #endif

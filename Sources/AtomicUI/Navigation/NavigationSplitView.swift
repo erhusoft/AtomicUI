@@ -1,3 +1,4 @@
+import Foundation
 @_spi(Host) import AtomicCore
 
 /// Visibility options for columns in a navigation split view (`SwiftUI.NavigationSplitViewVisibility`).
@@ -27,10 +28,6 @@ private struct SceneRootSplitKey: EnvironmentKey {
     static let defaultValue = false
 }
 
-private struct SceneWindowTitleKey: EnvironmentKey {
-    static let defaultValue: String = ""
-}
-
 private struct SceneTitlebarHeightKey: EnvironmentKey {
     static let defaultValue: Double = 52
 }
@@ -39,11 +36,6 @@ extension EnvironmentValues {
     @_spi(Host) public var _isSceneRoot: Bool {
         get { self[SceneRootSplitKey.self] }
         set { self[SceneRootSplitKey.self] = newValue }
-    }
-
-    @_spi(Host) public var _sceneWindowTitle: String {
-        get { self[SceneWindowTitleKey.self] }
-        set { self[SceneWindowTitleKey.self] = newValue }
     }
 
     @_spi(Host) public var _sceneTitlebarHeight: Double {
@@ -69,9 +61,9 @@ struct _SplitViewWindowChromeKey: PreferenceKey {
 
 /// Column width preference set via `.navigationSplitViewColumnWidth(...)`.
 struct _SplitColumnWidth: Equatable, Sendable {
-    var min: Double?
-    var ideal: Double
-    var max: Double?
+    var min: CGFloat?
+    var ideal: CGFloat
+    var max: CGFloat?
 }
 
 private struct SplitColumnWidthPreference: PreferenceKey {
@@ -91,12 +83,56 @@ extension View {
 
     /// Sets flexible width bounds for a column in a `NavigationSplitView`.
     public func navigationSplitViewColumnWidth(
-        min: Double? = nil,
+        min: CGFloat? = nil,
         ideal: Double,
-        max: Double? = nil
+        max: CGFloat? = nil
     ) -> some View {
         frame(minWidth: min, idealWidth: ideal, maxWidth: max)
             .preference(key: SplitColumnWidthPreference.self, value: _SplitColumnWidth(min: min, ideal: ideal, max: max))
+    }
+}
+
+/// What the links of a column of a split view show in the next one.
+private struct _ColumnLinks {
+    private let shared = Navigator()
+    var page: AnyView?
+    var presentation: UUID?
+    /// The types of value that have a destination, to draw the column again when one appears.
+    var types: Set<ObjectIdentifier> = []
+
+    /// What takes the place of the next column.
+    var shown: AnyView? { presentation.flatMap { shared.presented[$0] } ?? page }
+
+    func navigator(_ links: Binding<_ColumnLinks>) -> Navigator {
+        let shared = shared
+        shared.isColumn = true
+        shared.push = { links.wrappedValue.page = $0 }
+        // A value without a destination leaves the column as it is.
+        shared.pushValue = { value in
+            if let page = shared.destinations[ObjectIdentifier(type(of: value.base) as Any.Type)]?(value.base) {
+                links.wrappedValue.page = page
+            }
+        }
+        shared.pop = { links.wrappedValue.page = nil }
+        shared.present = { id, _ in links.wrappedValue.presentation = id }
+        shared.withdraw = { id in if links.wrappedValue.presentation == id { links.wrappedValue.presentation = nil } }
+        return shared
+    }
+}
+
+private extension View {
+    /// Takes no room and draws nothing while the column of this view is closed.
+    func _column(isShown: Bool) -> some View {
+        hidden(!isShown).frame(width: isShown ? nil : 0, alignment: .leading)
+    }
+}
+
+private struct _LinkedColumn<Own: View>: View {
+    let shown: AnyView?
+    let own: Own
+
+    var body: some View {
+        if let shown { shown } else { own }
     }
 }
 
@@ -116,23 +152,27 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
     private let externalVisibility: Binding<NavigationSplitViewVisibility>?
     @State private var internalVisibility: NavigationSplitViewVisibility = .automatic
     @State private var sidebarBounds: _SplitColumnWidth?
-    @State private var resizedSidebar: Double?
-    @State private var sidebarDragStart: Double?
+    @State private var resizedSidebar: CGFloat?
+    @State private var sidebarDragStart: CGFloat?
     @State private var contentBounds: _SplitColumnWidth?
     @State private var detailBounds: _SplitColumnWidth?
-    @State private var availableWidth: Double?
-    @State private var measuredContent: Double?
-    @State private var resizedContent: Double?
-    @State private var contentDragStart: Double?
+    @State private var availableWidth: CGFloat?
+    @State private var measuredContent: CGFloat?
+    @State private var resizedContent: CGFloat?
+    @State private var contentDragStart: CGFloat?
+    /// The title of the middle column, which goes before that of the last one.
+    @State private var contentTitle = ""
+    @State private var sidebarLinks = _ColumnLinks()
+    @State private var contentLinks = _ColumnLinks()
     @Environment(\._isSceneRoot) private var isSceneRoot
-    @Environment(\._sceneWindowTitle) private var windowTitle
+    @Environment(\._windowReference) private var windowReference
     @Environment(\._sceneTitlebarHeight) private var sceneTitlebarHeight
     @Environment(\.colorScheme) private var colorScheme
 
     private static var hasMiddleColumn: Bool { Content.self != EmptyView.self }
-    private static var defaultSidebarWidth: Double { 200 }
-    private static var defaultContentWidth: Double { 240 }
-    private static var defaultDetailMinimumWidth: Double { 160 }
+    private static var defaultSidebarWidth: Double { 140 }
+    private static var defaultContentWidth: Double { 200 }
+    private static var defaultDetailMinimumWidth: Double { 0 }
     private static var dividerWidth: Double { 1 }
 
     /// Creates a three-column navigation split view.
@@ -217,52 +257,66 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
         }
     }
 
+    @Environment(\._sidebarSearch) private var sidebarSearch
+    @Environment(\.controlActiveState) private var activeState
+
     public var body: some View {
+        #if os(macOS)
+        // What the commands of the sidebar act on.
+        windowReference?.sidebar = _WindowPane(isShown: showsSidebar, toggle: toggleSidebar)
+        #endif
         let isDark = colorScheme == .dark
-        let sidebarSurface = Color(white: isDark ? 0.14 : 0.945)
-        let titlebarSurface = Color(white: isDark ? 0.16 : 0.96)
-        let titlebarSeparator = Color(white: isDark ? 0.0 : 0.0, opacity: isDark ? 0.65 : 0.12)
-        let contentMinimum = contentBounds?.min ?? min(Self.defaultContentWidth, contentBounds?.max ?? .infinity)
-        let detailMinimum = detailBounds?.min ?? min(Self.defaultDetailMinimumWidth, detailBounds?.max ?? .infinity)
-        let sidebarMinimum = sidebarBounds?.min ?? min(160, sidebarBounds?.max ?? .infinity)
-        let sidebarRoom = availableWidth.map { $0 - contentMinimum - detailMinimum - 2 * Self.dividerWidth }
-        let sidebarLimit = showsContent ? sidebarRoom ?? .infinity : .infinity
-        let sidebarMaximum = max(sidebarMinimum, min(sidebarBounds?.max ?? 420, sidebarLimit))
-        let sidebarWidth = min(sidebarMaximum, max(sidebarMinimum, resizedSidebar ?? sidebarBounds?.ideal ?? Self.defaultSidebarWidth))
-        let remainingWidth = availableWidth.map { $0 - (showsSidebar ? sidebarWidth + Self.dividerWidth : 0) }
-        let contentRoom = remainingWidth.map { $0 - detailMinimum - Self.dividerWidth }
-        let contentMaximum = max(contentMinimum, min(contentBounds?.max ?? .infinity, contentRoom ?? .infinity))
-        let contentWidth = (resizedContent ?? contentBounds?.ideal).map { min(contentMaximum, max(contentMinimum, $0)) }
+        let sidebarSurface = _ListMetrics.sidebarSurface(isDark: isDark)
+        let sidebarNavigator = sidebarLinks.navigator($sidebarLinks), contentNavigator = contentLinks.navigator($contentLinks)
+        // As the title bar of AppKit, which changes when the window is not the active one.
+        let titlebarShade: Double = activeState == .inactive ? (isDark ? 40 : 240) : (isDark ? 56 : 252)
+        let titlebarSurface = Color(red: titlebarShade / 255, green: titlebarShade / 255, blue: titlebarShade / 255)
+        let contentMinimum: CGFloat = contentBounds?.min ?? min(Self.defaultContentWidth, contentBounds?.max ?? .infinity)
+        let detailMinimum: CGFloat = detailBounds?.min ?? min(Self.defaultDetailMinimumWidth, detailBounds?.max ?? .infinity)
+        let sidebarMinimum: CGFloat = sidebarBounds?.min ?? min(Self.defaultSidebarWidth, sidebarBounds?.max ?? .infinity)
+        let sidebarRoom: CGFloat? = availableWidth.map { $0 - contentMinimum - detailMinimum - 2 * Self.dividerWidth }
+        let sidebarLimit: CGFloat = showsContent ? sidebarRoom ?? .infinity : .infinity
+        let sidebarMaximum: CGFloat = max(sidebarMinimum, min(sidebarBounds?.max ?? 420, sidebarLimit))
+        let sidebarWidth: CGFloat = min(sidebarMaximum, max(sidebarMinimum, resizedSidebar ?? sidebarBounds?.ideal ?? CGFloat(Self.defaultSidebarWidth)))
+        let remainingWidth: CGFloat? = availableWidth.map { $0 - (showsSidebar ? sidebarWidth + Self.dividerWidth : 0) }
+        let contentRoom: CGFloat? = remainingWidth.map { $0 - detailMinimum - Self.dividerWidth }
+        let contentMaximum: CGFloat = max(contentMinimum, min(contentBounds?.max ?? .infinity, contentRoom ?? .infinity))
+        let contentWidth: CGFloat? = min(contentMaximum, max(contentMinimum, resizedContent ?? contentBounds?.ideal ?? CGFloat(Self.defaultContentWidth)))
         let titlebarH = max(28, sceneTitlebarHeight)
 
         let splitLayout = HStack(spacing: 0) {
-            if showsSidebar {
-                sidebar
-                    .safeAreaPadding(.top, isSceneRoot ? titlebarH : 0)
-                    .onPreferenceChange(SplitColumnWidthPreference.self) { sidebarBounds = $0 }
-                    .frame(width: sidebarWidth)
-                    .frame(maxHeight: .infinity, alignment: .topLeading)
-                    .background(sidebarSurface)
-                    .overlay(alignment: .top) {
-                        if isSceneRoot {
-                            HStack(spacing: 0) {
-                                Button(action: toggleSidebar) {
-                                    Image(systemName: "sidebar.left")
-                                }
-                                .buttonStyle(.borderless)
-                                .padding(.leading, 84)
-                                Spacer()
-                            }
-                            .frame(height: titlebarH)
-                            .windowDragHandle()
-                        }
+            // A column that is closed keeps its views, with their state and what they ask of the toolbar.
+            VStack(spacing: 0) {
+                if let sidebarSearch { sidebarSearch.modifier(Searchable._InSidebar()) }
+                sidebar.environment(\._sidebarSearch, nil)
+            }
+                // Nothing covers what would show behind the buttons of the window.
+                .transformEnvironment(\._scrollSettings) { ($0.staysInSafeArea, $0.hidesBarStrip) = (isSceneRoot, true) }
+                .safeAreaPadding(.top, isSceneRoot ? titlebarH : 0)
+                .onPreferenceChange(SplitColumnWidthPreference.self) { sidebarBounds = $0 }
+                .frame(width: sidebarWidth)
+                .frame(maxHeight: .infinity)
+                .background(sidebarSurface)
+                .overlay(alignment: .top) {
+                    if isSceneRoot {
+                        // The button of the sidebar and the title are in the toolbar of the window.
+                        Color.clear.frame(height: titlebarH).windowDragHandle()
                     }
-                    .clipped()
-                    .environment(\._isInSidebar, true)
-                    .environment(\._isSceneRoot, false)
+                }
+                .clipped()
+                ._toolbarColumn(0)
+                .environment(\._isInSidebar, true)
+                .environment(\.navigator, sidebarNavigator)
+                .onPreferenceChange(NavigationDestinationsKey.self) { sidebarLinks.types = $0 }
+                .environment(\._isSceneRoot, false)
+                // The window has the title of the other columns.
+                .transformPreference(NavigationTitleKey.self) { $0 = "" }
+                .transformPreference(NavigationSubtitleKey.self) { $0 = "" }
+                ._column(isShown: showsSidebar)
 
+            if showsSidebar {
                 // Only the sidebar divider extends all the way to y = 0 through the titlebar.
-                _ResizableSplitDivider(axis: .horizontal, onStart: {
+                _ResizableSplitDivider(axis: .horizontal, isSidebarEdge: true, onStart: {
                     sidebarDragStart = sidebarWidth
                 }) { offset in
                     guard let sidebarDragStart else { return }
@@ -274,43 +328,30 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
             VStack(alignment: .leading, spacing: 0) {
                 if isSceneRoot {
                     // Split titlebar scoped to the content + detail region (never over the sidebar).
-                    HStack(spacing: 10) {
-                        if !showsSidebar {
-                            Button(action: toggleSidebar) {
-                                Image(systemName: "sidebar.left")
-                            }
-                            .buttonStyle(.borderless)
-                            .padding(.leading, 84)
-                        }
-                        if !windowTitle.isEmpty {
-                            Text(windowTitle)
-                                .font(.system(size: 15, weight: .semibold))
-                                .padding(.leading, showsSidebar ? 14 : 4)
-                        }
-                        Spacer()
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(height: titlebarH)
-                    .background(titlebarSurface)
-                    .windowDragHandle()
-
-                    // Horizontal separator only below the content + detail titlebar.
-                    titlebarSeparator
+                    titlebarSurface
                         .frame(maxWidth: .infinity)
-                        .frame(height: 1)
+                        .frame(height: titlebarH)
+                        .windowDragHandle()
                 }
 
                 // Content and detail sit below the titlebar, so their divider stops at y = titlebarH.
                 HStack(spacing: 0) {
-                    if showsContent {
-                        content
+                    if Self.hasMiddleColumn {
+                        // What a link of the sidebar shows takes the place of the next column.
+                        _LinkedColumn(shown: sidebarLinks.shown, own: content)
+                            .environment(\.navigator, contentNavigator)
+                            .onPreferenceChange(NavigationDestinationsKey.self) { contentLinks.types = $0 }
                             .onPreferenceChange(SplitColumnWidthPreference.self) { contentBounds = $0 }
-                            .frame(minWidth: contentMinimum, maxHeight: .infinity, alignment: .topLeading)
-                            .frame(width: contentWidth, alignment: .topLeading)
-                            .onGeometryChange(for: Double.self) { $0.size.width } action: { measuredContent = $0 }
+                            .frame(minWidth: contentMinimum, maxHeight: .infinity)
+                            .frame(width: contentWidth)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { measuredContent = $0 }
                             .clipped()
+                            ._toolbarColumn(1)
                             .environment(\._isSceneRoot, false)
-
+                            .onPreferenceChange(NavigationTitleKey.self) { contentTitle = $0 }
+                            ._column(isShown: showsContent)
+                    }
+                    if showsContent {
                         _ResizableSplitDivider(axis: .horizontal, onStart: {
                             contentDragStart = contentWidth ?? measuredContent
                         }) { offset in
@@ -320,23 +361,40 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: V
                         }
                     }
 
-                    detail
+                    _LinkedColumn(shown: Self.hasMiddleColumn ? contentLinks.shown : sidebarLinks.shown, own: detail)
                         .onPreferenceChange(SplitColumnWidthPreference.self) { detailBounds = $0 }
                         .frame(minWidth: showsContent ? detailMinimum : nil, maxWidth: .infinity,
-                               maxHeight: .infinity, alignment: .topLeading)
+                               maxHeight: .infinity)
                         .clipped()
+                        ._toolbarColumn(nil)
+                        .transformPreference(NavigationTitleKey.self) { if showsContent, !contentTitle.isEmpty { $0 = "" } }
                         .environment(\._isSceneRoot, false)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .overlay(alignment: .top) {
+                // The line under the title bar is over the first point of the content and detail.
+                if isSceneRoot {
+                    Color.black.opacity(isDark ? 1 : 0.155)
+                        .frame(height: 1)
+                        .padding(.top, titlebarH)
+                        .allowsHitTesting(false)
+                }
+            }
             .clipped()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
         return splitLayout
-            .onGeometryChange(for: Double.self) { $0.size.width } action: { availableWidth = $0 }
+            ._expanding()
+            ._accessibilityContainer(.split)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { availableWidth = $0 }
             .transformPreference(SplitColumnWidthPreference.self) { $0 = nil }
+            .transformPreference(_SplitToolbarKey.self) {
+                $0 = _SplitToolbar(isSidebarShown: showsSidebar, sidebarWidth: Double(sidebarWidth),
+                                   contentWidth: showsContent ? Double(contentWidth ?? measuredContent ?? 0) : nil, toggle: toggleSidebar)
+            }
             .preference(
                 key: _SplitViewWindowChromeKey.self,
                 value: isSceneRoot
