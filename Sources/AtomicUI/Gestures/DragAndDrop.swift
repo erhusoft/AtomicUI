@@ -205,13 +205,15 @@ private struct _DropDelegateModifier: ViewModifier {
 }
 
 /// What a drop delegate's view knows of the drag over it.
-private final class DropDelegateSession: @unchecked Sendable {
+private final class DropDelegateSession: _Replaceable, @unchecked Sendable {
     private enum State { case away, entered, refused }
 
     var delegate: (any DropDelegate)?
     private var payload = _DragPayload(items: [])
     private var location = AtomicGraphics.CGPoint.zero
     private var state = State.away
+
+    var _isReplaceable: Bool { state == .away }
 
     private var info: DropInfo { DropInfo(location: location.platformValue, providers: itemProviders(of: payload)) }
 

@@ -1,5 +1,6 @@
 #if os(macOS)
 import AppKit
+import AtomicGraph
 import Observation
 import Testing
 @_spi(Host) @testable import AtomicUI
@@ -25,11 +26,25 @@ private struct Row: View {
     }
 }
 
+private struct Field: View {
+    let index: Int
+    let built: Built
+    @State private var text = ""
+
+    var body: some View {
+        let _ = built.rows.insert(index)
+        HStack(spacing: 0) {
+            Text(verbatim: "row \(index)")
+            TextField("name", text: $text).frame(width: 80)
+        }.frame(height: 20)
+    }
+}
+
 /// Of each height, so that the rows not made are not as long as they are taken to be.
 private func varied(_ index: Int) -> Double { Double(20 + (index * 37) % 60) }
 
 private struct Lists: View {
-    enum Kind { case plain, varied, sections, grid, columns, group, eager }
+    enum Kind { case plain, varied, sections, grid, tiles, columns, fields, group, eager }
     let model: Model
     let built: Built
     let kind: Kind
@@ -54,10 +69,16 @@ private struct Lists: View {
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 0) {
                 ForEach(model.rows, id: \.self) { Row(index: $0, built: built) }
             }
+        case .tiles:
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 0) {
+                ForEach(model.rows, id: \.self) { Row(index: $0, built: built, height: varied($0)) }
+            }
         case .columns:
             LazyHStack(spacing: 0) {
                 ForEach(model.rows, id: \.self) { index in Row(index: index, built: built).frame(width: 80) }
             }
+        case .fields:
+            LazyVStack(spacing: 0) { ForEach(model.rows, id: \.self) { Field(index: $0, built: built) } }
         case .group:
             LazyVStack(spacing: 0) { VStack(spacing: 0) { ForEach(model.rows, id: \.self) { Row(index: $0, built: built) } } }
         case .eager:
@@ -74,6 +95,69 @@ private struct Lists: View {
                 ScrollView(kind == .columns ? .horizontal : .vertical) { list }.frame(height: 200)
             }
         }
+    }
+}
+
+@Observable private final class Away {
+    var rows = Array(0..<1000)
+    var title = "old"
+}
+
+private final class Presses: ObservableObject {
+    var count = 0
+}
+
+private final class Diary {
+    /// How often the objects of each row were pressed.
+    var pressed: [Int: [Int]] = [:]
+    var events: [String] = []
+}
+
+/// Rows that have more to remember than a value.
+private struct Remembering: View {
+    struct Row: View {
+        let index: Int
+        let away: Away
+        let diary: Diary
+        @State private var own = Presses()
+        @StateObject private var watched = Presses()
+        @State private var text = ""
+
+        var body: some View {
+            HStack(spacing: 0) {
+                Button("press \(index) \(away.title)") {
+                    own.count += 1
+                    watched.count += 1
+                    diary.pressed[index] = [own.count, watched.count]
+                }.buttonStyle(.plain)
+                TextField("field \(index)", text: $text).frame(width: 80)
+            }.frame(height: 20)
+        }
+    }
+
+    let away: Away
+    let diary: Diary
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) { ForEach(away.rows, id: \.self) { Row(index: $0, away: away, diary: diary) } }
+        }.frame(height: 200)
+    }
+}
+
+private struct Coming: View {
+    let diary: Diary
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(0..<1000, id: \.self) { row in
+                    Text(verbatim: "row \(row)").frame(height: 20)
+                        .onAppear { if row == 3 { diary.events.append("appears") } }
+                        .onDisappear { if row == 3 { diary.events.append("goes") } }
+                }
+            }
+        }.frame(height: 200)
     }
 }
 
@@ -177,6 +261,103 @@ private struct Lists: View {
         screen.scroll(y: 100_000)
         screen.settle()
         #expect(screen.strings.contains("row 2 pressed"))
+    }
+
+    /// However many rows were seen, there are only those around what is shown.
+    @Test(arguments: [Lists.Kind.plain, .varied, .sections, .grid, .tiles, .columns, .fields])
+    private func rowsFarAwayAreReleased(_ kind: Lists.Kind) throws {
+        let built = Built()
+        let screen = screen(kind, Model(), built)
+        let graph = try #require(screen.hosting.graphHost?.data.graph)
+        func scroll(_ steps: Int) {
+            for _ in 0..<steps {
+                screen.scroll(x: kind == .columns ? -100 : 0, y: kind == .columns ? 0 : -100)
+                screen.settle()
+            }
+        }
+        scroll(30)
+        let few = graph.counter(for: .nodes), seen = built.rows.count
+        scroll(60)
+        let many = graph.counter(for: .nodes)
+        #expect(built.rows.count > seen + 60)
+        #expect(Double(many) < Double(few) * 1.4, "\(few) \(many)")
+        // Back at the start, the first ones are made again. A grid keeps its first lines.
+        let first = kind == .grid || kind == .tiles ? 5 : 1
+        built.rows = []
+        screen.scroll(x: 1_000_000, y: 1_000_000)
+        screen.settle()
+        #expect(screen.strings.contains("row \(first)") && built.rows.contains(first))
+    }
+
+    /// The room of the rows that were released is exactly the one they had.
+    @Test(arguments: [Lists.Kind.varied, .tiles]) private func releasedRowsLeaveTheirRoom(_ kind: Lists.Kind) throws {
+        let screen = screen(kind)
+        for _ in 0..<340 {
+            screen.scroll(y: -150)
+            screen.settle()
+        }
+        #expect(screen.strings.contains("row 999"))
+        let lengths = kind == .varied ? (0..<1000).map(varied)
+            : stride(from: 0, to: 1000, by: 2).map { max(varied($0), varied($0 + 1)) }
+        let line = kind == .varied ? 500 : 250
+        screen.scroll(y: 1_000_000)
+        screen.settle()
+        screen.scroll(y: -lengths[..<line].reduce(0, +))
+        screen.settle()
+        let text = try #require(screen.hosting.presentedItems.first {
+            if case .text("row 500", _, _, _, _, _, _, _, _)? = $0.content { true } else { false }
+        })
+        #expect(abs(text.frame.y + text.size.height / 2 - lengths[line] / 2 - areaTop(screen)) < 1)
+    }
+
+    @Test func theObjectsOfARowAreTheSameAfterBeingAway() throws {
+        let away = Away(), diary = Diary()
+        let screen = Screen(Remembering(away: away, diary: diary), width: 240, height: 300)
+        try screen.click("press 3 old")
+        #expect(diary.pressed[3] == [1, 1])
+        for _ in 0..<60 { screen.scroll(y: -100); screen.settle() }
+        // What changes meanwhile is seen on the way back.
+        away.title = "new"
+        screen.settle()
+        for _ in 0..<60 { screen.scroll(y: 100); screen.settle() }
+        #expect(!screen.strings.contains("press 3 old"))
+        try screen.click("press 3 new")
+        #expect(diary.pressed[3] == [2, 2])
+    }
+
+    @Test func aRowThatIsRemovedWhileItIsAwayIsForgotten() throws {
+        let away = Away(), diary = Diary()
+        let screen = Screen(Remembering(away: away, diary: diary), width: 240, height: 300)
+        try screen.click("press 3 old")
+        for _ in 0..<30 { screen.scroll(y: -100); screen.settle() }
+        away.rows.remove(at: 3)
+        screen.settle()
+        away.rows.insert(3, at: 3)
+        screen.settle()
+        screen.scroll(y: 1_000_000)
+        screen.settle()
+        try screen.click("press 3 old")
+        #expect(diary.pressed[3] == [1, 1])
+    }
+
+    @Test func aRowWithTheKeyboardKeepsItWhileItIsAway() throws {
+        let away = Away(), diary = Diary()
+        let screen = Screen(Remembering(away: away, diary: diary), width: 240, height: 300)
+        try screen.click("field 2")
+        for _ in 0..<60 { screen.scroll(y: -100); screen.settle() }
+        for _ in 0..<60 { screen.scroll(y: 100); screen.settle() }
+        screen.hosting.insertText("typed", replacementRange: NSRange(location: NSNotFound, length: 0))
+        screen.settle()
+        #expect(screen.strings.contains("typed"))
+    }
+
+    @Test func aRowAppearsAndGoesOnceEachTime() {
+        let diary = Diary()
+        let screen = Screen(Coming(diary: diary), width: 240, height: 300)
+        for _ in 0..<60 { screen.scroll(y: -100); screen.settle() }
+        #expect(diary.events == ["appears", "goes"])
+        for _ in 0..<60 { screen.scroll(y: 100); screen.settle() }
+        #expect(diary.events == ["appears", "goes", "appears"])
     }
 
     @Test func theRowsFollowTheData() throws {
