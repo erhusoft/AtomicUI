@@ -49,7 +49,7 @@ public struct ScrollView<Content: View>: View {
                 return LayoutPoint(x: origin.x, y: origin.y)
             }
         }
-        return _ScrolledContent(isHorizontal: axes == .horizontal, content: content).environment(\._scrollPositionRequest, nil).environment(\._scrollGeometryObservers, [])
+        return _ScrolledContent(content: content).environment(\._scrollPositionRequest, nil).environment(\._scrollGeometryObservers, [])
             .environment(\._scrollSettings, _ScrollSettings())
             ._scrollable(axes, showsIndicators: showsIndicators, position: $offset, isDisabled: !isScrollEnabled,
                          indicatorAxes: indicatorAxes, hasBar: hasBar, settle: settle)
