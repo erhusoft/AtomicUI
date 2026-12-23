@@ -9,7 +9,7 @@ import AtomicRender
     let screen = Screen(view)
     guard let output = screen.hosting.currentDisplayListOutput,
           let list = screen.hosting.graphHost?.readWeakRootOutput(output) else { return [] }
-    return list.items.compactMap { item -> [Double]? in
+    return list.items.withPicturesOpened.compactMap { item -> [Double]? in
         switch item.content {
         case let .capsule(r, g, b, _)?, let .roundedRect(_, r, g, b, _)?, let .fillRect(r, g, b, _)?, let .ellipse(r, g, b, _)?:
             return [r, g, b]

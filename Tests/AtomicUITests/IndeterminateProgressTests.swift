@@ -9,7 +9,7 @@ import AppKit
 private func items(_ hosting: NSHostingView<some View>) -> [DisplayListItem] {
     guard let output = hosting.currentDisplayListOutput,
           let list = hosting.graphHost?.readWeakRootOutput(output) else { return [] }
-    return list.items
+    return list.items.withPicturesOpened
 }
 
 @MainActor

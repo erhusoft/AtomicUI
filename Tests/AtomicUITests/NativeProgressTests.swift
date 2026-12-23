@@ -81,7 +81,7 @@ import AtomicRender
         hosting.frame = NSRect(x: 0, y: 0, width: 200, height: 40)
         hosting.layout()
         func segment() -> Double? {
-            hosting.presentedItems.compactMap { item -> Double? in
+            hosting.presentedItems.withPicturesOpened.compactMap { item -> Double? in
                 if case let .roundedRect(cornerRadius, r, g, b, _)? = item.content, r == g, g == b,
                    r > 0.8 && r < 0.88, item.size.width > 10, item.size.width < 100 {
                     return item.frame.x
@@ -99,7 +99,7 @@ import AtomicRender
         }
         let first = segment()
         var dump = ""
-        for item in hosting.presentedItems {
+        for item in hosting.presentedItems.withPicturesOpened {
             let kind = { () -> String in
                 switch item.content {
                 case .capsule: return "capsule"

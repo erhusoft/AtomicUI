@@ -1671,7 +1671,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     cgContext.fill(itemRect)
                 case .linearGradient, .radialGradient, .conicGradient:
                     cgContext.fill(itemRect)
-                case .encodedImage, .control:
+                case .encodedImage, .control, .picture:
                     // This legacy renderer has no image decoder or native control executor.
                     break
                 case .hitRegion, .lifecycle, .beginClip, .beginGroup, .beginMask, .beginBlend, .beginShadow, .beginBlur, .beginColorMatrix, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .beginTransform, .endEffect, .overlay, .platformView:

@@ -47,7 +47,8 @@ import Testing
         let screen = Screen(Drawing(model: model, count: count), width: 200, height: 120)
         settle(screen.hosting)
         func width() -> Double? {
-            screen.hosting.presentedItems.first { if case .path? = $0.content { true } else if case .fillRect? = $0.content { true } else { false } }
+            screen.hosting.presentedItems.withPicturesOpened
+                .first { if case .path? = $0.content { true } else if case .fillRect? = $0.content { true } else { false } }
                 .map { Double($0.size.width) }
         }
         #expect(width() == 1)
