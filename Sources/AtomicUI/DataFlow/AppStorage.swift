@@ -18,8 +18,12 @@ private final class DefaultsCell: Observable, @unchecked Sendable {
         token = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: store, queue: nil
         ) { [weak self] _ in
-            if Thread.isMainThread { self?.check() } else { DispatchQueue.main.async { self?.check() } }
+            self?.noteChange()
         }
+    }
+
+    private func noteChange() {
+        if Thread.isMainThread { check() } else { DispatchQueue.main.async { self.check() } }
     }
 
     /// The object under the key, noting that whoever reads it depends on it.
@@ -30,7 +34,7 @@ private final class DefaultsCell: Observable, @unchecked Sendable {
 
     func set(_ write: () -> Void) {
         write()
-        check()
+        noteChange()
     }
 
     private func check() {
