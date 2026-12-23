@@ -189,7 +189,7 @@ private struct _PanelUnderField<Panel: View>: ViewModifier {
         window.revision += 1
         let revision = window.revision
         return content
-            .onGeometryChange(for: Placement.self) {
+            ._onGeometry(for: Placement.self) {
                 Placement(frame: $0.frameInRoot, isPresented: isPresented, revision: revision)
             } action: { placement in
                 nonisolated(unsafe) let content = AnyView(_PresentedPanel(content: panel))

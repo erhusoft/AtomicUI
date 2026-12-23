@@ -112,7 +112,7 @@ public struct Menu<Label: View, Content: View>: View {
     private var button: some View {
         let presenter = self.presenter
         let source = self.source
-        var configuration = MenuStyleConfiguration(label: AnyView(label), content: AnyView(content))
+        var configuration = MenuStyleConfiguration(label: AnyView(label._orStandIn()), content: AnyView(content))
         let style: any MenuStyle = styleInUse == type(of: style) ? DefaultMenuStyle() : style
         configuration.styleInUse = type(of: style)
         let primaryAction = self.primaryAction

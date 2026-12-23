@@ -168,7 +168,7 @@ struct _BorderlessButton: View {
     @Environment(\.self) private var environment
 
     var body: some View {
-        let label = configuration.label.multilineTextAlignment(.center)._standardSpacing(), isPressed = configuration.isPressed
+        let label = configuration.label._orStandIn().multilineTextAlignment(.center)._standardSpacing(), isPressed = configuration.isPressed
         let isOn = environment._toggledButton
         if environment._hasForegroundStyle {
             label.opacity(isPressed ? 0.6 : 1)

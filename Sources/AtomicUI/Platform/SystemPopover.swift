@@ -55,7 +55,7 @@ struct _SystemPopover<Panel: View>: ViewModifier, _AppliedOnce, @unchecked Senda
         let owner = self
         attachment.revision += 1
         let revision = attachment.revision
-        return content.onGeometryChange(for: Placement.self) {
+        return content._onGeometry(for: Placement.self) {
             Placement(frame: $0.frameInRoot, isPresented: presented, isDark: isDark, revision: revision)
         } action: { placement in
             MainActor.assumeIsolated {

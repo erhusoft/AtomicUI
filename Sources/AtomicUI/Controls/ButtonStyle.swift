@@ -192,7 +192,7 @@ struct _PushButton: View {
         let isKey = activeState == .key, isOn = toggled == true
         let isProminent = isProminent && isKey && toggled != false
         // AppKit centers the title of a button in a frame with whole points.
-        let label = configuration.label.multilineTextAlignment(.center)._controlLabel().foregroundColor(!isEnabled ? nil
+        let label = configuration.label._orStandIn().multilineTextAlignment(.center)._controlLabel().foregroundColor(!isEnabled ? nil
             : isKey && (isProminent || isOn) ? Color(white: 1, opacity: colorScheme == .dark || configuration.isPressed ? 0.85 : 1)
             : isOn && colorScheme == .dark ? Color(white: self.isProminent ? 1 : 0, opacity: self.isProminent ? 0.85 : 0.75) : nil)
         if inControlGroup {

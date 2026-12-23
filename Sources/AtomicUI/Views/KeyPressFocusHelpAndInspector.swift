@@ -89,7 +89,7 @@ extension EnvironmentValues {
 }
 
 /// A view that takes the keyboard when it, or a view inside, is clicked, or when Tab reaches it.
-private struct FocusableView<Content: View>: View {
+private struct FocusableView<Content: View>: View, _ViewAround {
     let isFocusable: Bool
     let content: Content
     @State private var isFocused = false
