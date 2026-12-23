@@ -115,9 +115,11 @@ private struct _TimerSchedule: TimelineSchedule {
 
     func entries(from startDate: Date, mode: TimelineScheduleMode) -> AnySequence<Date> {
         let end = interval.upperBound
-        return AnySequence(sequence(first: max(startDate, interval.lowerBound)) { date in
+        let dates = sequence(first: max(startDate, interval.lowerBound)) { date in
             date >= end ? nil : min(end, date.addingTimeInterval(step))
-        })
+        }
+        // A timeline does not show the last date, so the end is there twice.
+        return AnySequence([AnySequence(dates), AnySequence([end])].joined())
     }
 }
 

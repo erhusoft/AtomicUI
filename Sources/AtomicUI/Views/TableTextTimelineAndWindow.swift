@@ -3,6 +3,7 @@ import struct AtomicGraphics.CGRect
 import class AtomicKit.NSWindow
 import class AtomicKit.NSPanel
 @_spi(Host) import AtomicCore
+import func AtomicGraph.compareValues
 
 // MARK: - TextEditorStyleConfiguration and TextFieldLink
 /// Properties of a text editor instance being styled (`SwiftUI.TextEditorStyleConfiguration`).
@@ -60,22 +61,27 @@ public struct TextInputDictationBehavior: Sendable, Hashable {
 // MARK: - TimelineView
 /// The context a `TimelineView` gives its content (`SwiftUI.TimelineViewDefaultContext`).
 public struct TimelineViewDefaultContext: Sendable {
-    public var date: Date
-    public var cadence: Cadence
+    /// The date of the schedule that is being shown.
+    public let date: Date
+    /// How much detail there is time for. It is always `live` on a Mac.
+    public let cadence: Cadence
 
-    public enum Cadence: Sendable, Hashable {
+    public enum Cadence: Comparable, Hashable, Sendable {
         case live
         case seconds
         case minutes
     }
 
-    public init(date: Date = Date(), cadence: Cadence = .seconds) {
+    public init(date: Date = Date(), cadence: Cadence = .live) {
         self.date = date
         self.cadence = cadence
     }
 }
 
 /// A view that updates according to a timeline schedule (`SwiftUI.TimelineView`).
+///
+/// It shows the last date of the schedule that has passed, or the first one when none has. As in SwiftUI, the last date
+/// of a schedule only ends the one before: it is not shown unless it is the only one.
 public struct TimelineView<Schedule: TimelineSchedule, Content: View>: View {
     /// The date and cadence handed to the content (`SwiftUI.TimelineView.Context`).
     public typealias Context = TimelineViewDefaultContext
@@ -91,32 +97,82 @@ public struct TimelineView<Schedule: TimelineSchedule, Content: View>: View {
     public var body: some View {
         _TimelineRunner(schedule: schedule, content: content)
     }
+}
 
-    /// How often a schedule updates, judged by the gap between its next two dates.
-    static func cadence(of schedule: Schedule, at date: Date) -> Context.Cadence {
-        var dates = schedule.entries(from: date, mode: .normal).makeIterator()
-        guard let first = dates.next(), let second = dates.next() else { return .seconds }
-        let gap = second.timeIntervalSince(first)
-        return gap < 1 ? (schedule is AnimationTimelineSchedule ? .live : .seconds) : gap < 60 ? .seconds : .minutes
+/// Goes over the dates of a schedule as they pass.
+struct TimelineClock<Schedule: TimelineSchedule> {
+    private var schedule: Schedule?
+    private var dates: Schedule.Entries.Iterator?
+    private var date: Date?
+    /// When there is something to do again, if ever.
+    private(set) var next: Date?
+
+    /// The date that is shown `now`. The dates are asked for again only when the schedule is another one.
+    mutating func date(of schedule: Schedule, at now: Date) -> Date {
+        if self.schedule.map({ !compareValues($0, schedule) }) ?? true {
+            self.schedule = schedule
+            var dates = schedule.entries(from: now, mode: .normal).makeIterator()
+            next = nil
+            if let first = dates.next() {
+                date = first
+                next = dates.next()
+            }
+            self.dates = dates
+        }
+        advance(to: now)
+        let shown = date ?? now
+        date = shown
+        return shown
+    }
+
+    /// Goes over the dates that have passed.
+    ///
+    /// - Returns: Whether there is another one to show.
+    @discardableResult
+    mutating func advance(to now: Date) -> Bool {
+        let before = date
+        while let passed = next, passed <= now {
+            next = dates?.next()
+            if next != nil { date = passed }
+            // Dates that do not go forward would never end.
+            if let next, next <= passed { break }
+        }
+        return date != before
     }
 }
 
-/// Holds the current date of a `TimelineView` and sleeps until the next one in its schedule.
+/// Shows the content of a `TimelineView` for each date of its schedule, and sleeps until the next one.
 private struct _TimelineRunner<Schedule: TimelineSchedule, Content: View>: View {
     let schedule: Schedule
     let content: (TimelineView<Schedule, Content>.Context) -> Content
-    @State private var date = Date()
+
+    private final class Storage {
+        var clock = TimelineClock<Schedule>()
+    }
+
+    private struct Wake: Equatable {
+        let next: Date?
+        let count: Int
+    }
+
+    @State private var storage = Storage()
+    /// How many times it woke up.
+    @State private var count = 0
 
     var body: some View {
-        content(TimelineView<Schedule, Content>.Context(
-            date: date, cadence: TimelineView<Schedule, Content>.cadence(of: schedule, at: date)))
-            .task(id: date) {
-                // The first date after the current one; a schedule that has none stops here.
-                guard let next = schedule.entries(from: date, mode: .normal).lazy.first(where: { $0 > date })
-                else { return }
-                let wait = max(0, next.timeIntervalSinceNow)
-                try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
-                if !Task.isCancelled { date = next }
+        let now = Date()
+        let date = storage.clock.date(of: schedule, at: now)
+        content(TimelineView<Schedule, Content>.Context(date: date, cadence: .live))
+            .task(id: Wake(next: storage.clock.next, count: count)) {
+                var last = now
+                while let next = storage.clock.next {
+                    // No more often than the screen is drawn.
+                    let wait = max(next.timeIntervalSinceNow, 1.0 / 60 + last.timeIntervalSinceNow, 0)
+                    try? await Task.sleep(nanoseconds: UInt64(min(wait, 1e9) * 1_000_000_000))
+                    guard !Task.isCancelled else { return }
+                    last = Date()
+                    if storage.clock.advance(to: last) { return count += 1 }
+                }
             }
     }
 }

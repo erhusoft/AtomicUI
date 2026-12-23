@@ -57,7 +57,8 @@ public enum SquareAzimuth: Equatable, Hashable, Sendable {
 
 /// A timeline schedule driven by ongoing animations (`SwiftUI.AnimationTimelineSchedule`).
 ///
-/// Its entries are spaced by `minimumInterval` (1/60 s when nil); a paused schedule gives only its first date.
+/// Its entries are spaced by `minimumInterval`, which is 1/120 s when there is none. There are none when it is paused, or
+/// when updates are to be few.
 public struct AnimationTimelineSchedule: TimelineSchedule, Sendable, Equatable {
     public var minimumInterval: Double?
     public var paused: Bool
@@ -67,10 +68,19 @@ public struct AnimationTimelineSchedule: TimelineSchedule, Sendable, Equatable {
         self.paused = paused
     }
 
-    public func entries(from startDate: Date, mode: TimelineScheduleMode = .normal) -> AnySequence<Date> {
-        if paused { return AnySequence(CollectionOfOne(startDate)) }
-        let step = max(0.001, minimumInterval ?? 1.0 / 60)
-        return AnySequence(sequence(first: startDate) { $0.addingTimeInterval(step) })
+    public func entries(from start: Date, mode: TimelineScheduleMode = .normal) -> Entries {
+        Entries(upcoming: paused || mode == .lowFrequency ? nil : start, interval: minimumInterval ?? 1.0 / 120)
+    }
+
+    /// An endless sequence of evenly spaced dates, or an empty one.
+    public struct Entries: Sequence, IteratorProtocol, Sendable {
+        var upcoming: Date?
+        let interval: TimeInterval
+
+        public mutating func next() -> Date? {
+            defer { upcoming = upcoming?.addingTimeInterval(interval) }
+            return upcoming
+        }
     }
 }
 
