@@ -18,7 +18,13 @@ func platformSymbol(named name: String, pointSize: Double, color: NSColor? = nil
 
 /// Keeps decoded images available for later frames.
 enum DecodedImages {
-    private nonisolated(unsafe) static let cache = NSCache<NSData, MacImageDecoder.DecodedImage>()
+    /// It lets go of them by itself when there is little memory left.
+    private nonisolated(unsafe) static let cache = {
+        let cache = NSCache<NSData, MacImageDecoder.DecodedImage>()
+        // Room for what a window may show at once: those that do not fit are decoded for every frame.
+        cache.totalCostLimit = Int(ProcessInfo.processInfo.physicalMemory / 32)
+        return cache
+    }()
 
     static func image(for data: Data) -> CGImage? {
         decoded(for: data)?.image
