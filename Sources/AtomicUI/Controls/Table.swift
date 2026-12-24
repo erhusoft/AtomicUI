@@ -61,6 +61,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
     }
     @Environment(\.colorScheme) private var scheme
     @Environment(\.tableStyle) private var style
+    @Environment(\.font) private var font
     @Environment(\._scrollContentBackground) private var backgroundVisibility
     @Environment(\._listSettings) private var listSettings
     @Environment(\._scrollerGutter) private var gutter
@@ -438,7 +439,9 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
     }
 
     private func cell<V: View>(_ view: V, _ spec: Spec, _ width: Double) -> some View {
-        view.frame(width: width, alignment: Alignment(horizontal: spec.alignment.horizontal, vertical: .center))
+        // A cell has one line unless it says other itself, whatever the table was told.
+        view.lineLimit(1)
+            .frame(width: width, alignment: Alignment(horizontal: spec.alignment.horizontal, vertical: .center))
             .padding(.horizontal, 6)
     }
 
@@ -448,7 +451,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                 let ascending = isAscending(spec, index)
                 // The arrow of the column that gives the order is at its end.
                 let heading = HStack(spacing: 4) {
-                    let title = spec.label.font(.system(size: 11, weight: ascending != nil ? .bold : dark ? .medium : .regular))
+                    let title = spec.label.font(font ?? .system(size: 11, weight: ascending != nil ? .bold : dark ? .medium : .regular))
                     if let ascending {
                         title.frame(maxWidth: .infinity, alignment: Alignment(horizontal: spec.alignment.horizontal, vertical: .center))
                         Image(systemName: ascending ? "chevron.up" : "chevron.down")
@@ -475,10 +478,17 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                         cell(heading, spec, widths[index])
                     }
                 }
+                .overlay(alignment: .trailing) {
+                    if index == specs.count - 1 {
+                        Color(white: dark ? 1 : 0, opacity: 0.10).frame(width: 1, height: 16).offset(x: -1)
+                    }
+                }
                 .overlay(alignment: .leading) {
-                    if index > 0 {
-                        Color(white: dark ? 1 : 0, opacity: 0.10)
-                            .frame(width: 1, height: 16)
+                    let line = Color(white: dark ? 1 : 0, opacity: 0.10).frame(width: 1, height: 16)
+                    if index == 0 {
+                        line.frame(width: 7).offset(x: -6)
+                    } else {
+                        line
                             .frame(width: 7, height: 28)
                             .contentShape(Rectangle())
                             ._onPointerDrag(onStart: { point, _ in
@@ -493,7 +503,6 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .trailing) { Color(white: dark ? 1 : 0, opacity: 0.10).frame(width: 1, height: 16) }
         .frame(height: 28)
         ._accessibilityContainer(.group)
         .modifier(_TableHeaderMenu(columns: columns._tableColumns().compactMap { spec in

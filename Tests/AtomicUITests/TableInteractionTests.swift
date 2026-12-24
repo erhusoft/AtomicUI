@@ -86,6 +86,27 @@ private struct Selecting: View {
         #expect(try #require(at["City"]).x - (try #require(at["Name"]).x) == 90 + 17)
     }
 
+    @Test func aCellHasOneLineUnlessItSaysOther() throws {
+        struct Long: View {
+            var lines: Int??
+            var body: some View {
+                Table([Person(id: 1, name: "Una comida de nombre muy largo", city: "Lima", age: 1)]) {
+                    TableColumn("Name") { person in
+                        if let lines { Text(person.name).lineLimit(lines) } else { Text(person.name) }
+                    }.width(90)
+                    TableColumn("City", value: \.city).width(90)
+                }.lineLimit(3)
+            }
+        }
+        func rowHeight(_ view: Long) throws -> Double {
+            let at = places(Screen(view, width: 360, height: 240))
+            return 2 * (Double(try #require(at["Lima"]).y) - Double(try #require(at["City"]).y))
+        }
+        let one = try rowHeight(Long())
+        #expect(try rowHeight(Long(lines: .some(1))) == one)
+        #expect(try rowHeight(Long(lines: .some(nil))) > one)
+    }
+
     @Test func aClickSelectsTheRow() throws {
         let log = Log()
         let screen = Screen(Selecting(log: log, multiple: false), width: 360, height: 240)
