@@ -273,7 +273,9 @@ extension WindowLevel {
 /// Keeps a window within the sizes its content can take.
 @MainActor enum _WindowResizing {
     static func apply(_ resizability: WindowResizability, to window: AppKit.NSWindow) {
-        guard resizability != .automatic, let content = window.contentView as? any _FittingView else { return }
+        guard let content = window.contentView as? any _FittingView else { return }
+        content.resizability = resizability
+        guard resizability != .automatic else { return }
         let smallest = content._fittingSize(width: 0, height: 0)
         window.contentMinSize = smallest
         if resizability == .contentSize {
@@ -290,6 +292,8 @@ extension WindowLevel {
 /// A hosted view that knows the size it takes for a proposal.
 @MainActor protocol _FittingView: AppKit.NSView {
     func _fittingSize(_ proposal: ProposedLayoutSize) -> AppKit.NSSize
+    /// Keeps the window within the sizes of the content when these change.
+    var resizability: WindowResizability? { get set }
 }
 
 extension _FittingView {

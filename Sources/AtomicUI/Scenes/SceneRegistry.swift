@@ -349,15 +349,15 @@ extension Scene {
         guard let native = window.nativeAppKitWindow, let screen = native.screen ?? AppKit.NSScreen.main else {
             return window.center()
         }
-        if let position {
+        let isFirst = windows.last?.window.nativeAppKitWindow?.isVisible != true
+        // The first window goes in the middle, without AppKit's rise above it.
+        if let position = position ?? (isFirst ? .center : nil) {
             let area = screen.visibleFrame, size = native.frame.size
             native.setFrameOrigin(NSPoint(x: area.minX + (area.width - size.width) * position.x,
                                           y: area.minY + (area.height - size.height) * (1 - position.y)))
-        } else if let last = windows.last?.window.nativeAppKitWindow, last.isVisible {
+        } else if let last = windows.last?.window.nativeAppKitWindow {
             // Each window a little below the last one, as AppKit's are.
             native.setFrameTopLeftPoint(last.cascadeTopLeft(from: NSPoint(x: last.frame.minX, y: last.frame.maxY)))
-        } else {
-            window.center()
         }
         #else
         window.center()

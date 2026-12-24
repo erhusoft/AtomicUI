@@ -743,6 +743,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// How small and how large the window it is the content of can be.
     private var windowLimits: (least: NSSize?, most: NSSize?)?
     private var idealSize: NSSize?
+    /// How the window of a scene follows the size of what it shows; nil in the windows an app makes itself.
+    var resizability: WindowResizability? {
+        didSet {
+            guard resizability != oldValue else { return }
+            sizedEngine = nil
+            updateSizes()
+        }
+    }
     /// Told of the size the content takes when it is offered none.
     var onIdealSize: ((NSSize) -> Void)?
 
@@ -765,7 +773,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// Brings what is said of the size up to date with what was laid out.
     private func updateSizes() {
-        guard !sizingOptions.isEmpty || !sizeLimits.isEmpty || onIdealSize != nil,
+        guard !sizingOptions.isEmpty || !sizeLimits.isEmpty || onIdealSize != nil || resizability != nil,
               let engine = layoutComputer?.engine, engine !== sizedEngine else { return }
         let isContent = window?.contentView === self
         guard usesAutoLayout || isContent || onIdealSize != nil else { return }
@@ -780,8 +788,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             onIdealSize?(ideal)
             if usesAutoLayout { invalidateIntrinsicContentSize() }
         }
-        let least = sizingOptions.contains(.minSize) ? size(.zero) : nil
-        let most = sizingOptions.contains(.maxSize) ? size(.infinity) : nil
+        let isInScene = isContent && resizability != nil
+        let least = isInScene || sizingOptions.contains(.minSize) ? size(.zero) : nil
+        let most = isInScene && resizability == .contentSize || sizingOptions.contains(.maxSize) ? size(.infinity) : nil
         if usesAutoLayout {
             var limits: [AppKit.NSLayoutConstraint] = []
             func add(_ anchor: AppKit.NSLayoutDimension, _ least: Double?, _ most: Double?) {
@@ -809,6 +818,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         guard let window, window.contentView === self, let (least, most) = windowLimits else { return }
         if let least { window.contentMinSize = least }
         if let most { window.contentMaxSize = most }
+        if resizability == .contentSize, let least, let most {
+            // A content of one size leaves nothing to drag.
+            if least == most { window.styleMask.remove(.resizable) } else { window.styleMask.insert(.resizable) }
+        }
         let size = frame.size
         let fitting = NSSize(width: max(least?.width ?? 0, min(size.width, most?.width ?? .infinity)),
                              height: max(least?.height ?? 0, min(size.height, most?.height ?? .infinity)))

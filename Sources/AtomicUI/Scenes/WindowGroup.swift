@@ -62,6 +62,11 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
                 .environment(\._isSceneRoot, true)
         )
         #if os(macOS)
+        hostingView.resizability = .automatic
+        #endif
+        #if os(macOS)
+        // 900 by 450 with its title bar.
+        let contentRect = AtomicGraphics.CGRect(x: 100, y: 100, width: 900, height: 422)
         let window = NSWindow(
             contentRect: contentRect,
             styleMask: [.titled, .closable, .resizable, .miniaturizable],
@@ -69,6 +74,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
             defer: false
         )
         #elseif os(Windows)
+        let contentRect = AtomicGraphics.CGRect(x: 100, y: 100, width: 900, height: 450)
         let window = NSWindow(
             contentRect: contentRect,
             styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],

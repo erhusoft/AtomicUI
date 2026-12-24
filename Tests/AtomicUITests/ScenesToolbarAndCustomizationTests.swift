@@ -16,8 +16,35 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
         let window = WindowGroup("Window geometry") { Color.clear }.makeNativeWindow()
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        #expect(window.contentView?.bounds.size.width == 1050)
-        #expect(window.contentView?.bounds.size.height == 650)
+        #expect(window.contentView?.bounds.size.width == 900)
+        #expect(window.contentView?.bounds.size.height == 422)
+    }
+
+    private final class Shown: ObservableObject { @Published var size: Double? }
+    private struct Sized: View {
+        @ObservedObject var shown: Shown
+        var body: some View {
+            if let size = shown.size { Color.red.frame(width: size, height: size) }
+        }
+    }
+
+    @Test func aWindowOfTheSizeOfItsContentFollowsIt() async throws {
+        let shown = Shown()
+        let entry = try #require(WindowGroup("Follows") { Sized(shown: shown) }
+            .windowResizability(.contentSize)._sceneEntries().first)
+        let window = try #require(entry.makeWindow()?.window)
+        let native = window.ensureNativeAppKitWindow()
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        for size in [200.0, 320] {
+            shown.size = size
+            for _ in 0..<40 where native.contentLayoutRect.width != size {
+                native.contentView?.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(25))
+            }
+            #expect(native.contentLayoutRect.size == NSSize(width: size, height: size))
+            #expect(!native.styleMask.contains(.resizable))
+        }
     }
 
     @Test func toolbarPlacementsSeparateLeadingPrincipalAndTrailing() {
