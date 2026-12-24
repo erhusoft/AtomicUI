@@ -45,6 +45,7 @@ private struct PresentationChrome<Content: View>: _RemoveGlobalActorIsolation, V
             _SheetLayout(sizing: settings.sizing ?? AutomaticPresentationSizing(), isSheet: width == nil) {
                 content
                     .onPreferenceChange(PresentationSettingsKey.self) { settings = $0 }
+                    .modifier(_SheetToolbar(isSheet: width == nil))
                     .padding(width == nil ? 0 : 16)
             }
                 .frame(width: width)
@@ -65,9 +66,47 @@ private struct PresentationChrome<Content: View>: _RemoveGlobalActorIsolation, V
     }
 }
 
+/// A sheet: a window over the one of the view, or a card drawn over the views where there is none.
+private struct _Sheet<Content: View>: _RemoveGlobalActorIsolation, View {
+    let isPresented: Binding<Bool>
+    let onDismiss: (() -> Void)?
+    let content: () -> Content
+    #if os(macOS)
+    @Environment(\._systemPopoverHost) private var host
+    /// What was chosen when it was presented.
+    @State private var isWindow = Choice()
+
+    private final class Choice { var value: Bool? }
+
+    private var usesWindow: Bool {
+        if let value = isWindow.value { return value }
+        let host = host
+        let value = MainActor.assumeIsolated { _presentsWindows(host) }
+        isWindow.value = value
+        return value
+    }
+    #endif
+
+    var body: some View {
+        #if os(macOS)
+        if usesWindow {
+            _SystemSheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
+        } else {
+            drawn
+        }
+        #else
+        drawn
+        #endif
+    }
+
+    private var drawn: some View {
+        Color.clear.allowsHitTesting(false).presentation(isPresented: isPresented, onDismiss: onDismiss, content: content)
+    }
+}
+
 nonisolated extension View {
     /// Shows `content` over the window while `isPresented` is true.
-    private func presentation<Content: View>(
+    fileprivate func presentation<Content: View>(
         isPresented: Binding<Bool>,
         width: CGFloat? = nil,
         dismissesOutside: Bool = false,
@@ -87,6 +126,7 @@ nonisolated extension View {
                     content: content()
                         .environment(\._isSceneRoot, false)
                         .environment(\._usesWindowToolbar, false)
+                        .environment(\._isInSheet, width == nil)
                         .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
                 )
                 .onDisappear { onDismiss?() }
@@ -101,7 +141,11 @@ nonisolated extension View {
         onDismiss: (() -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
-        presentation(isPresented: isPresented, onDismiss: onDismiss, content: content)
+        overlay {
+            if isPresented.wrappedValue {
+                _Sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
+            }
+        }
     }
 
     /// Presents a sheet for the item of a binding, while there is one.
@@ -113,7 +157,7 @@ nonisolated extension View {
         let isPresented = Binding<Bool>(
             get: { item.wrappedValue != nil },
             set: { if !$0 { item.wrappedValue = nil } })
-        return presentation(isPresented: isPresented, onDismiss: onDismiss) {
+        return sheet(isPresented: isPresented, onDismiss: onDismiss) {
             if let value = item.wrappedValue {
                 content(value)
             }

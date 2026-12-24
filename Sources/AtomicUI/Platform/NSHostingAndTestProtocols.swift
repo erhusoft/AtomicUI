@@ -600,6 +600,13 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
     }
 
+    /// Puts the keyboard in the first field of the views, as a window does when it is shown.
+    func focusFirstField() {
+        guard graphHost?.hasFocusedView == false else { return }
+        deliver(.focusNext)
+        takeKeyboard()
+    }
+
     /// Makes the window send the keys here once one of the views has the focus, with no click needed.
     private func takeKeyboard() {
         guard graphHost?.hasFocusedView == true, let window, window.firstResponder !== self else { return }

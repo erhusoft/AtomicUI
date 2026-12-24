@@ -98,6 +98,8 @@ public struct PagePresentationSizing: PresentationSizing, Sendable, Equatable {
 struct _SheetLayout: Layout, @unchecked Sendable {
     let sizing: any PresentationSizing
     var isSheet = true
+    /// The room there is for a content that takes any size.
+    var limit = LayoutSize(width: Double.infinity, height: Double.infinity)
 
     final class Cache { var size: LayoutSize? }
 
@@ -109,6 +111,9 @@ struct _SheetLayout: Layout, @unchecked Sendable {
         let root = PresentationSizingRoot { content.sizeThatFits($0) }
         let offered = sizing.proposedSize(for: root, context: PresentationSizingContext(current: cache.size))
         var size = content.sizeThatFits(offered)
+        if size.width > limit.width || size.height > limit.height {
+            size = content.sizeThatFits(ProposedViewSize(width: min(size.width, limit.width), height: min(size.height, limit.height)))
+        }
         // The sheets of the Mac are not smaller than this.
         if !(sizing is FittedPresentationSizing) { size = LayoutSize(width: max(size.width, 100), height: max(size.height, 80)) }
         cache.size = size

@@ -22,6 +22,7 @@ extension App {
         let appInstance = AtomicKit.NSApplication.shared
         appInstance.setActivationPolicy(.regular)
         #if os(macOS)
+        _isInApp = true
         _installApplicationDelegate(of: app)
         #endif
         let runner = _AppRunner(app)

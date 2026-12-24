@@ -17,6 +17,7 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
     /// The pages that do not show the button that goes back.
     @State private var hidesBack: Set<AnyHashable> = []
     @Environment(\._usesWindowToolbar) private var usesWindowToolbar
+    @Environment(\._isInSheet) private var isInSheet
 
     public init(@ViewBuilder root: () -> Root) {
         self.root = root()
@@ -108,7 +109,7 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
         let top = entries.last?.id
         #if os(macOS)
         // On the Mac the title is the one of the window.
-        let title = ""
+        let title = isInSheet ? titles[top ?? AnyHashable(RootPage())] ?? "" : ""
         #else
         let title = titles[top ?? AnyHashable(RootPage())] ?? ""
         #endif
@@ -116,7 +117,9 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
         let goesBack = !pages.isEmpty && !hidesBack.contains(top ?? AnyHashable(RootPage()))
         return VStack(spacing: 0) {
             // In the window of a scene the button is in the toolbar.
-            if !usesWindowToolbar, goesBack || !title.isEmpty {
+            if isInSheet, goesBack || !title.isEmpty {
+                _SheetTitleBar(title: title, goesBack: goesBack, action: navigator.pop)
+            } else if !usesWindowToolbar, goesBack || !title.isEmpty {
                 HStack(spacing: 8) {
                     if goesBack {
                         Button("‹ Back") { navigator.pop() }
