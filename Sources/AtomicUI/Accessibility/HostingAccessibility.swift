@@ -92,6 +92,18 @@ import Accessibility
         return made
     }
 
+    /// The innermost element that has the focus.
+    var focusedElement: Any? {
+        func find(in elements: [Any]) -> HostingAccessibilityElement? {
+            for case let element as HostingAccessibilityElement in elements {
+                if let inner = find(in: element.accessibilityChildren() ?? []) { return inner }
+                if element.isAccessibilityFocused() { return element }
+            }
+            return nil
+        }
+        return find(in: children ?? [])
+    }
+
     /// The element that `target` of a rotor stands for.
     fileprivate func element(for target: _AccessibilityRotor.Entry.Target, of owner: HostingAccessibilityElement) -> HostingAccessibilityElement? {
         switch target {
@@ -128,6 +140,8 @@ import Accessibility
 struct _AccessibilityKeyboard {
     let current: () -> UInt64?
     let give: (Bool, UInt64) -> Void
+    /// Presses Return in what has the keyboard.
+    let submit: () -> Void
 }
 
 /// What the system calls a symbol, in the language of the person.
@@ -216,6 +230,26 @@ private extension _AccessibilityRole {
     }
 }
 
+private extension _AccessibilityText {
+    /// The line with a character.
+    func line(of character: Int) -> Int { max(0, (lineStarts().lastIndex { $0 <= character }) ?? 0) }
+}
+
+private extension String {
+    /// Where some characters are, as far as there are.
+    func indices(ofCharacters range: Range<Int>) -> Range<String.Index> {
+        let start = index(startIndex, offsetBy: range.lowerBound, limitedBy: endIndex) ?? endIndex
+        return start..<(index(start, offsetBy: range.count, limitedBy: endIndex) ?? endIndex)
+    }
+
+    /// The characters at a place given in UTF-16 units.
+    func characters(at range: NSRange) -> Range<Int>? {
+        guard let range = Range(range, in: self) else { return nil }
+        let start = distance(from: startIndex, to: range.lowerBound)
+        return start..<(start + distance(from: range.lowerBound, to: range.upperBound))
+    }
+}
+
 private extension NSAccessibility.Subrole {
     static let tabButtonSubrole = NSAccessibility.Subrole(rawValue: "AXTabButton")
 }
@@ -225,7 +259,7 @@ private extension NSAccessibility.Subrole {
     private(set) var details = _AccessibilityDetails()
     private var node: _AccessibilityNode?
     /// What was last said of it, to tell when it changes.
-    private var announced: (value: String, isFocused: Bool)?
+    private var announced: (value: String, isFocused: Bool, selection: Range<Int>?)?
     private var rotorSearches: [RotorSearch] = []
     var accessibilityCustomContent: [AXCustomContent]! = []
     /// The chart whose description the element keeps: the first one, brought up to date by the next.
@@ -409,6 +443,77 @@ private extension NSAccessibility.Subrole {
         }
     }
 
+    /// Return, in a field.
+    override func accessibilityPerformConfirm() -> Bool {
+        onMain { element in
+            guard element.canConfirm, let region = element.details.keyboardRegion, let keyboard = element.owner?.keyboard else { return false }
+            return element.run {
+                if keyboard.current() != region { keyboard.give(true, region) }
+                keyboard.submit()
+            }
+        }
+    }
+
+    private var canConfirm: Bool { details.text != nil && node?.role != .textArea && details.keyboardRegion != nil }
+
+    // MARK: Its text, whose places are given in UTF-16 units
+
+    private nonisolated func inText<T: Sendable>(_ otherwise: T, _ body: @MainActor (_AccessibilityText, String) -> T) -> T {
+        onMain { element in element.details.text.map { body($0, $0.text()) } ?? otherwise }
+    }
+
+    override func accessibilityNumberOfCharacters() -> Int { inText(0) { $1.utf16.count } }
+    override func accessibilityVisibleCharacterRange() -> NSRange { NSRange(location: 0, length: accessibilityNumberOfCharacters()) }
+
+    override func accessibilitySelectedText() -> String? {
+        inText(nil) { field, text in String(text[text.indices(ofCharacters: field.selection())]) }
+    }
+
+    override func accessibilitySelectedTextRange() -> NSRange {
+        inText(NSRange(location: 0, length: 0)) { field, text in NSRange(text.indices(ofCharacters: field.selection()), in: text) }
+    }
+
+    override func setAccessibilitySelectedTextRange(_ range: NSRange) {
+        onMain { element in
+            guard let field = element.details.text, let chosen = field.text().characters(at: range) else { return }
+            _ = element.run { field.select(chosen) }
+        }
+    }
+
+    override func setAccessibilitySelectedText(_ new: String?) {
+        onMain { element in
+            if let field = element.details.text { _ = element.run { field.replaceSelection(new ?? "") } }
+        }
+    }
+
+    override func accessibilityString(for range: NSRange) -> String? {
+        inText(nil) { _, text in Range(range, in: text).map { String(text[$0]) } }
+    }
+
+    override func accessibilityAttributedString(for range: NSRange) -> NSAttributedString? {
+        accessibilityString(for: range).map { NSAttributedString(string: $0) }
+    }
+
+    /// The whole field: where each character is drawn is not told.
+    override func accessibilityFrame(for range: NSRange) -> NSRect { accessibilityFrame() }
+
+    override func accessibilityInsertionPointLineNumber() -> Int {
+        inText(0) { field, _ in field.line(of: field.selection().upperBound) }
+    }
+
+    override func accessibilityLine(for index: Int) -> Int {
+        inText(0) { field, text in field.line(of: text.characters(at: NSRange(location: index, length: 0))?.lowerBound ?? text.count) }
+    }
+
+    override func accessibilityRange(forLine line: Int) -> NSRange {
+        inText(NSRange(location: NSNotFound, length: 0)) { field, text in
+            let starts = field.lineStarts()
+            guard starts.indices.contains(line) else { return NSRange(location: NSNotFound, length: 0) }
+            let end = line + 1 < starts.count ? starts[line + 1] : text.count
+            return NSRange(text.indices(ofCharacters: starts[line]..<max(starts[line], end)), in: text)
+        }
+    }
+
     override func isAccessibilityFocused() -> Bool {
         onMain { element in
             if element.details.focus.contains(where: { $0.get() }) { return true }
@@ -428,9 +533,11 @@ private extension NSAccessibility.Subrole {
     /// Says what has changed since the last time.
     func announceChanges() {
         let value = accessibilityValue().map { "\($0)" } ?? "", isFocused = isAccessibilityFocused()
-        defer { announced = (value, isFocused) }
+        let selection = details.text?.selection()
+        defer { announced = (value, isFocused, selection) }
         guard let announced else { return }
         if announced.value != value { NSAccessibility.post(element: self, notification: .valueChanged) }
+        if announced.selection != selection { NSAccessibility.post(element: self, notification: .selectedTextChanged) }
         if isFocused, !announced.isFocused { NSAccessibility.post(element: self, notification: .focusedUIElementChanged) }
     }
 
@@ -442,7 +549,15 @@ private extension NSAccessibility.Subrole {
             case #selector(accessibilityPerformDelete): element.action(.delete) != nil
             case #selector(accessibilityPerformShowMenu): element.action(.showMenu) != nil
             case #selector(accessibilityPerformIncrement), #selector(accessibilityPerformDecrement): element.details.adjust != nil
-            case #selector(accessibilityPerformConfirm), #selector(accessibilityPerformPick), #selector(accessibilityPerformRaise),
+            case #selector(accessibilityPerformConfirm): element.canConfirm
+            case #selector(setAccessibilitySelectedText(_:)), #selector(setAccessibilitySelectedTextRange(_:)):
+                element.details.text != nil && element.details.isDisabled != true
+            case #selector(accessibilitySelectedText), #selector(accessibilitySelectedTextRange),
+                 #selector(accessibilityNumberOfCharacters), #selector(accessibilityVisibleCharacterRange),
+                 #selector(accessibilityInsertionPointLineNumber), #selector(accessibilityLine(for:)),
+                 #selector(accessibilityRange(forLine:)), #selector(accessibilityString(for:)),
+                 #selector(accessibilityAttributedString(for:)): element.details.text != nil
+            case #selector(accessibilityPerformPick), #selector(accessibilityPerformRaise),
                  #selector(accessibilityPerformShowAlternateUI), #selector(accessibilityPerformShowDefaultUI): false
             case #selector(setAccessibilityValue(_:)): element.details.setValue != nil
             case #selector(setAccessibilityFocused(_:)): !element.details.focus.isEmpty || element.details.keyboardRegion != nil

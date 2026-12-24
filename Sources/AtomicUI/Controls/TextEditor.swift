@@ -116,6 +116,20 @@ public struct TextEditor: _RemoveGlobalActorIsolation, View {
                     text.wrappedValue = new
                     select(_TextSelection(anchor: new.count, head: new.count), in: new)
                 }
+                details.text = _AccessibilityText(
+                    text: { text.wrappedValue }, selection: { selected().range },
+                    select: { range in
+                        editor.wrappedValue.history.endCoalescing()
+                        select(_TextSelection(anchor: range.lowerBound, head: range.upperBound), in: text.wrappedValue)
+                    },
+                    replaceSelection: { new in
+                        var value = text.wrappedValue
+                        var selection = selected()
+                        editor.wrappedValue.history.apply(.insert(new), to: &value, selection: &selection, multiline: true)
+                        text.wrappedValue = value
+                        select(selection, in: value)
+                    },
+                    lineStarts: { box.lineStarts })
                 return details
             }())
             ._accessibilityContainer(.scrollArea)

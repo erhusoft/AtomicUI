@@ -114,7 +114,7 @@ public struct TextField<Label: View>: _RemoveGlobalActorIsolation, View {
                         guard let typed = draft.wrappedValue else { return }
                         commit(typed)
                         draft.wrappedValue = nil
-                    } })
+                    } }, onSetValue: commit)
     }
 
     #if os(macOS) || os(Windows)
@@ -314,6 +314,8 @@ struct _LineEditor<Label: View>: _RemoveGlobalActorIsolation, View {
     var selection: Binding<TextSelection?>?
     /// Runs when the text is submitted and when the field is left.
     var onCommit: (() -> Void)?
+    /// Hears the text that was put whole in the field, and not typed, which a format reads at once.
+    var onSetValue: ((String) -> Void)?
     @Environment(\.textFieldStyle) private var style
     @Environment(\.controlSize) private var controlSize
     @Environment(\.colorScheme) private var colorScheme
@@ -351,8 +353,10 @@ struct _LineEditor<Label: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.multilineTextAlignment) private var alignment
     @Environment(\._isInToolbar) private var isInToolbar
 
-    private func accessibility(_ select: @escaping (_TextSelection, String) -> Void) -> _AccessibilityDetails {
-        let text = text, state = state
+    private func accessibility(_ selected: @escaping () -> _TextSelection,
+                               _ select: @escaping (_TextSelection, String) -> Void) -> _AccessibilityDetails {
+        let text = text, state = state, isSecure = isSecure, isVertical = axis == .vertical, onSetValue = onSetValue
+        let box = state.wrappedValue.box
         var details = _AccessibilityDetails()
         details.role = isSecure ? .secureField : .textField
         // What is typed in a secure field is not told, only how long it is.
@@ -362,7 +366,23 @@ struct _LineEditor<Label: View>: _RemoveGlobalActorIsolation, View {
             state.wrappedValue.history.endCoalescing()
             text.wrappedValue = new
             select(_TextSelection(anchor: new.count, head: new.count), new)
+            onSetValue?(new)
         }
+        details.text = _AccessibilityText(
+            text: { isSecure ? String(repeating: "•", count: text.wrappedValue.count) : text.wrappedValue },
+            selection: { selected().range },
+            select: { range in
+                state.wrappedValue.history.endCoalescing()
+                select(_TextSelection(anchor: range.lowerBound, head: range.upperBound), text.wrappedValue)
+            },
+            replaceSelection: { new in
+                var value = text.wrappedValue
+                var selection = selected()
+                state.wrappedValue.history.apply(.insert(new), to: &value, selection: &selection, multiline: isVertical)
+                text.wrappedValue = value
+                select(selection, value)
+            },
+            lineStarts: { isVertical ? box.lineStarts : [0] })
         return details
     }
 
@@ -475,7 +495,7 @@ struct _LineEditor<Label: View>: _RemoveGlobalActorIsolation, View {
                 state.wrappedValue.history.endCoalescing()
                 select(_TextSelection(anchor: 0, head: text.wrappedValue.count), text.wrappedValue)
             })
-            ._accessible(as: accessibility(select))
+            ._accessible(as: accessibility(selected, select))
     }
 }
 

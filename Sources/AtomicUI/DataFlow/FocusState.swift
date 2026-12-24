@@ -8,6 +8,8 @@ public struct FocusState<Value>: DynamicProperty {
     public struct Binding: Sendable {
         private let get: @Sendable () -> Value
         private let set: @Sendable (Value) -> Void
+        /// Which state it is of, and how many times that was written.
+        fileprivate var state: (id: ObjectIdentifier, writes: @Sendable () -> Int)?
 
         public init(get: @escaping @Sendable () -> Value, set: @escaping @Sendable (Value) -> Void) {
             self.get = get
@@ -74,10 +76,12 @@ public struct FocusState<Value>: DynamicProperty {
 
     public var projectedValue: Binding {
         let storage = storage
-        return Binding(
+        var binding = Binding(
             get: { storage.value },
             set: { storage.value = $0 }
         )
+        binding.state = (ObjectIdentifier(storage.box), { storage.box.writes })
+        return binding
     }
 }
 
@@ -95,6 +99,8 @@ nonisolated extension View {
             } else if binding.wrappedValue == value {
                 binding.wrappedValue = nil
             }
+        }, state: binding.state.map { state in
+            _SharedFocus(id: state.id, hasValue: { binding.wrappedValue != nil }, version: state.writes) { binding.wrappedValue = nil }
         })
     }
 }

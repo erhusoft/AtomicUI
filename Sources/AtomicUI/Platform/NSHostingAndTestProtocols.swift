@@ -345,11 +345,23 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 guard let self else { return }
                 if isGiven { window?.makeFirstResponder(self) }
                 graphHost?.setKeyboard(isGiven, region: region)
-            }),
+            }, submit: { [weak self] in self?.graphHost?.send(.submit) }),
             platformChildren: { platformViews.accessibilityChildren(of: $0) }) { [weak self] in
             self?.renderPass()
             self?.needsDisplay = true
         }
+    }
+
+    /// The element that has the keyboard, which assistive technologies follow. AppKit's views answer for themselves.
+    open override var accessibilityFocusedUIElement: Any? {
+        nonisolated(unsafe) var focused: Any?
+        // Assistive technologies are answered on the main thread.
+        MainActor.assumeIsolated {
+            guard window?.firstResponder === self else { return }
+            _ = accessibilityChildren()
+            focused = hostingAccessibility.focusedElement
+        }
+        return focused ?? super.accessibilityFocusedUIElement
     }
 
     /// The AppKit views in the hierarchy.
