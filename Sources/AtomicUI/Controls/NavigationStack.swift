@@ -16,6 +16,7 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
     @State private var navigator = Navigator()
     /// The pages that do not show the button that goes back.
     @State private var hidesBack: Set<AnyHashable> = []
+    @Environment(\._usesWindowToolbar) private var usesWindowToolbar
 
     public init(@ViewBuilder root: () -> Root) {
         self.root = root()
@@ -112,10 +113,12 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
         let title = titles[top ?? AnyHashable(RootPage())] ?? ""
         #endif
         let pages = entries.map { NavigationPage(id: $0.id, view: $0.view, isActive: $0.id == top) }
+        let goesBack = !pages.isEmpty && !hidesBack.contains(top ?? AnyHashable(RootPage()))
         return VStack(spacing: 0) {
-            if !pages.isEmpty || !title.isEmpty {
+            // In the window of a scene the button is in the toolbar.
+            if !usesWindowToolbar, goesBack || !title.isEmpty {
                 HStack(spacing: 8) {
-                    if !pages.isEmpty, !hidesBack.contains(top ?? AnyHashable(RootPage())) {
+                    if goesBack {
                         Button("‹ Back") { navigator.pop() }
                             .buttonStyle(.borderless)
                     }
@@ -128,6 +131,7 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
             ZStack {
                 root
                     .onPreferenceChange(NavigationTitleKey.self) { titles[AnyHashable(RootPage())] = $0 }
+                    .modifier(_PageBars(isActive: pages.isEmpty))
                     ._page(isActive: pages.isEmpty)
                 ForEach(pages) { page in
                     page.view
@@ -138,13 +142,51 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
                         .onPreferenceChange(BackButtonHiddenKey.self) {
                             if $0 { hidesBack.insert(page.id) } else { hidesBack.remove(page.id) }
                         }
+                        .modifier(_PageBars(isActive: page.isActive))
                         ._page(isActive: page.isActive)
                 }
             }
             .onPreferenceChange(NavigationDestinationsKey.self) { destinationTypes = $0 }
         }
+        .modifier(_BackInToolbar(isShown: usesWindowToolbar && goesBack, action: navigator.pop))
         .environment(\.navigator, navigator)
     }
+}
+
+/// Leaves in the bars of the window only what the page on top says.
+private struct _PageBars: _RemoveGlobalActorIsolation, ViewModifier {
+    let isActive: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .transformPreference(ToolbarItemsKey.self) { if !isActive { $0 = ToolbarItemsKey.defaultValue } }
+            .transformPreference(ToolbarSettingsKey.self) { if !isActive { $0 = ToolbarSettingsKey.defaultValue } }
+    }
+}
+
+/// The button that goes back to the page before, in the toolbar of the window as on the Mac.
+private struct _BackInToolbar: _RemoveGlobalActorIsolation, ViewModifier {
+    let isShown: Bool
+    let action: () -> Void
+
+    func body(content: Content) -> some View {
+        content.toolbar {
+            if isShown {
+                ToolbarItem(placement: .navigation) {
+                    Button(action: action) {
+                        Image(systemName: "chevron.backward").frame(width: 29, height: 28).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Back")
+                }
+            }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// Whether what is said of the toolbar goes to the one of the window.
+    @Entry var _usesWindowToolbar = false
 }
 
 /// The path of an app, whatever its type.

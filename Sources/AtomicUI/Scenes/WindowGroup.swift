@@ -52,6 +52,15 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         Self.makeNativeWindow(title: title, showing: _SceneContent(content: makeContent?(value) ?? content, environment: environment))
     }
 
+    /// Whether windows have the toolbar of the system.
+    private static var _usesToolbars: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
+
     /// A window with the title of a scene that shows `root`.
     @MainActor
     static func makeNativeWindow<Root: View>(title: Text?, showing root: Root) -> AtomicKit.NSWindow {
@@ -60,6 +69,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
             inScene: root
                 .environment(\._sceneStorage, _SceneStorageValues())
                 .environment(\._isSceneRoot, true)
+                .environment(\._usesWindowToolbar, _usesToolbars)
         )
         #if os(macOS)
         hostingView.resizability = .automatic

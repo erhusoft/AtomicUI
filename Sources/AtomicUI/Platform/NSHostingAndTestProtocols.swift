@@ -1306,7 +1306,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             #else
             let pressed = false
             #endif
-            guard ran || moved || hovered || pressed || host.hasPendingViewportUpdate else { break }
+            // A preference that changed while it was drawn may have changed a state: the toolbar is read after that.
+            guard ran || moved || hovered || pressed || host.hasPendingViewportUpdate || host.hasPendingTransactions
+            else { break }
             renderer.render(at: Time(seconds: 0)) { _ in }
         }
         #if os(macOS)
@@ -1381,6 +1383,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var appliedToolbarSettings = ToolbarSettings()
     private var titlebarBackground: NSView?
     private var appliedTitle: (title: String, subtitle: String, document: URL?) = ("", "", nil)
+    /// The title the window has while no view gives it one.
+    private var titleOfScene = ""
 
     /// Gives the window the title, the second line and the file its views ask for.
     private func updateWindowTitle(_ window: AppKit.NSWindow) {
@@ -1389,7 +1393,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let subtitle = host.readRootPreference(NavigationSubtitleKey.self) ?? ""
         let document = host.readRootPreference(NavigationDocumentKey.self) ?? nil
         guard title != appliedTitle.title || subtitle != appliedTitle.subtitle || document != appliedTitle.document else { return }
-        if !title.isEmpty { window.title = title }
+        if appliedTitle.title.isEmpty { titleOfScene = window.title }
+        window.title = title.isEmpty ? titleOfScene : title
         window.subtitle = subtitle
         if document != appliedTitle.document { window.representedURL = document }
         appliedTitle = (title, subtitle, document)

@@ -86,6 +86,7 @@ nonisolated extension View {
                     dismiss: { isPresented.wrappedValue = false },
                     content: content()
                         .environment(\._isSceneRoot, false)
+                        .environment(\._usesWindowToolbar, false)
                         .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
                 )
                 .onDisappear { onDismiss?() }
@@ -315,6 +316,7 @@ private struct AttachedPopover<Panel: View>: _RemoveGlobalActorIsolation, ViewMo
         let dismiss = { isPresented.wrappedValue = false }
         let popup = isPresented.wrappedValue ? panel()
             .environment(\._isSceneRoot, false)
+            .environment(\._usesWindowToolbar, false)
             .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
             .padding(12)
             ._onPress(isButton: false) {} : nil

@@ -171,6 +171,7 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
             guard let anchor = anchorView, let presentingWindow = anchor.window else { return }
             let content = AnyView(_PresentedPanel(content: modifier.panel)
                 .environment(\._isSceneRoot, false)
+                .environment(\._usesWindowToolbar, false)
                 .environment(\.dismiss, DismissAction { presented.wrappedValue = false }))
             if shown, let hosting {
                 hosting.appearance = AppKit.NSAppearance(named: modifier.isDark ? .darkAqua : .aqua)
