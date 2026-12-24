@@ -7,12 +7,12 @@ import AtomicRender
 @_spi(Host) import AtomicCore
 
 /// The image of an asset, from the bundle with that identifier or the main one.
-func platformImage(named name: String, bundle: String?) -> NSImage? {
+func platformImage(named name: String, bundle: String?) -> AtomicKit.NSImage? {
     NSImage(named: name, bundleIdentifier: bundle)
 }
 
 /// The system symbol at a size, optionally painted in one color.
-func platformSymbol(named name: String, pointSize: Double, color: NSColor? = nil) -> NSImage? {
+func platformSymbol(named name: String, pointSize: Double, color: AtomicKit.NSColor? = nil) -> AtomicKit.NSImage? {
     NSImage(systemSymbolName: name, pointSize: pointSize, color: color)
 }
 

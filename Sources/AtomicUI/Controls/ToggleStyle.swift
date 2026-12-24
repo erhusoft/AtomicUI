@@ -8,7 +8,7 @@ public struct ToggleStyleConfiguration {
     /// The style that is drawing it.
     var styleInUse: Any.Type?
     /// A type-erased label for the toggle.
-    public struct Label: View {
+    public struct Label: _RemoveGlobalActorIsolation, View {
         public typealias Body = AnyView
         nonisolated public let body: AnyView
 
@@ -35,7 +35,7 @@ public struct ToggleStyleConfiguration {
 }
 
 /// A type that applies standard interaction behavior and a custom appearance to all toggles within a view hierarchy (`SwiftUI.ToggleStyle`).
-public protocol ToggleStyle: Sendable {
+@MainActor @preconcurrency public protocol ToggleStyle: Sendable {
     /// A view that represents the appearance of a toggle.
     associatedtype Body: View
     typealias Configuration = ToggleStyleConfiguration
@@ -45,7 +45,7 @@ public protocol ToggleStyle: Sendable {
 }
 
 /// The default toggle style (`SwiftUI.DefaultToggleStyle`): a checkbox on macOS, as there, and a switch elsewhere.
-public struct DefaultToggleStyle: ToggleStyle {
+public struct DefaultToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
@@ -58,7 +58,7 @@ public struct DefaultToggleStyle: ToggleStyle {
 }
 
 /// A toggle style that displays a switch (`SwiftUI.SwitchToggleStyle`).
-public struct SwitchToggleStyle: ToggleStyle {
+public struct SwitchToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
@@ -88,7 +88,7 @@ public struct SwitchToggleStyle: ToggleStyle {
 }
 
 /// A toggle style that displays a checkbox (`SwiftUI.CheckboxToggleStyle`).
-public struct CheckboxToggleStyle: ToggleStyle {
+public struct CheckboxToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
@@ -128,7 +128,7 @@ public struct CheckboxToggleStyle: ToggleStyle {
 #if os(macOS)
 /// A checkbox as the Mac draws it: the native box, then the label in the system font of the control's size. The box
 /// and the label both toggle.
-private struct _NativeCheckbox: View {
+private struct _NativeCheckbox: _RemoveGlobalActorIsolation, View {
     let configuration: ToggleStyleConfiguration
     @Environment(\.controlSize) private var controlSize
     @Environment(\.labelsHidden) private var labelsHidden
@@ -171,7 +171,7 @@ extension VerticalAlignment {
 }
 
 /// A checkbox, or in a grouped form a small switch at the end of its row.
-private struct _DefaultToggle: View {
+private struct _DefaultToggle: _RemoveGlobalActorIsolation, View {
     let configuration: ToggleStyleConfiguration
     @Environment(\._formLayout) private var form
     @Environment(\._isInToolbar) private var isInToolbar
@@ -188,7 +188,7 @@ private struct _DefaultToggle: View {
 }
 
 /// A toggle that is a button, of the style that buttons have there.
-private struct _NativeToggleButton: View {
+private struct _NativeToggleButton: _RemoveGlobalActorIsolation, View {
     let configuration: ToggleStyleConfiguration
 
     var body: some View {
@@ -202,7 +202,7 @@ private struct _NativeToggleButton: View {
 }
 
 /// A switch as the Mac draws it: the label, then the native switch, which alone toggles.
-private struct _NativeSwitch: View {
+private struct _NativeSwitch: _RemoveGlobalActorIsolation, View {
     let configuration: ToggleStyleConfiguration
     @Environment(\._formLayout) private var form
     @Environment(\.controlSize) private var givenSize
@@ -248,7 +248,7 @@ extension ControlSize {
 #endif
 
 /// A toggle style that displays as a button (`SwiftUI.ButtonToggleStyle`).
-public struct ButtonToggleStyle: ToggleStyle {
+public struct ButtonToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
@@ -285,7 +285,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the style for toggles within this view hierarchy.
     public func toggleStyle<S: ToggleStyle>(_ style: S) -> some View {
         environment(\.toggleStyle, style)
@@ -293,32 +293,32 @@ extension View {
 }
 
 /// Colors the text and symbols inside with the tint, or the system blue.
-struct _AccentForeground: ViewModifier {
+struct _AccentForeground: _RemoveGlobalActorIsolation, ViewModifier {
     func body(content: Content) -> some View {
         _WithControlPalette { palette in content.foregroundColor(palette.accent) }
     }
 }
 
-extension View {
+nonisolated extension View {
     func _accentForeground() -> some View { modifier(_AccentForeground()) }
 }
 
-extension ToggleStyle where Self == DefaultToggleStyle {
+nonisolated extension ToggleStyle where Self == DefaultToggleStyle {
     /// The default toggle style (`SwiftUI.ToggleStyle.automatic`).
     public static var automatic: DefaultToggleStyle { DefaultToggleStyle() }
 }
 
-extension ToggleStyle where Self == SwitchToggleStyle {
+nonisolated extension ToggleStyle where Self == SwitchToggleStyle {
     /// A toggle drawn as a switch (`SwiftUI.ToggleStyle.switch`).
     public static var `switch`: SwitchToggleStyle { SwitchToggleStyle() }
 }
 
-extension ToggleStyle where Self == CheckboxToggleStyle {
+nonisolated extension ToggleStyle where Self == CheckboxToggleStyle {
     /// A toggle drawn as a box to tick (`SwiftUI.ToggleStyle.checkbox`).
     public static var checkbox: CheckboxToggleStyle { CheckboxToggleStyle() }
 }
 
-extension ToggleStyle where Self == ButtonToggleStyle {
+nonisolated extension ToggleStyle where Self == ButtonToggleStyle {
     /// A toggle drawn as a button (`SwiftUI.ToggleStyle.button`).
     public static var button: ButtonToggleStyle { ButtonToggleStyle() }
 }

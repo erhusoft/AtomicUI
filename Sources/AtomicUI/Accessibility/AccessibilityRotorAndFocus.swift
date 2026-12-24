@@ -179,7 +179,7 @@ private struct OnMainThread<Value>: @unchecked Sendable {
     let value: Value
 }
 
-extension View {
+nonisolated extension View {
     nonisolated private func rotor(_ rotor: _AccessibilityRotor) -> some View { _accessibility { $0.rotors = [rotor] } }
 
     nonisolated private func rotor<Content: AccessibilityRotorContent>(
@@ -312,7 +312,7 @@ public struct AccessibilityFocusState<Value: Hashable>: DynamicProperty {
     public var projectedValue: Binding { Binding(state: state.projectedValue) }
 }
 
-extension View {
+nonisolated extension View {
     nonisolated private func accessibilityFocus(get: @escaping () -> Bool, set: @escaping (Bool) -> Void) -> _AccessibleView<Self> {
         var modifier = AccessibilityAttachmentModifier()
         modifier.focus = _AccessibilityFocus(get: get, set: set)

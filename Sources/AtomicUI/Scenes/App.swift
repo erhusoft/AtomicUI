@@ -19,7 +19,7 @@ extension App {
     public static func main() {
         let app = Self()
         #if os(macOS) || os(Windows)
-        let appInstance = NSApplication.shared
+        let appInstance = AtomicKit.NSApplication.shared
         appInstance.setActivationPolicy(.regular)
         #if os(macOS)
         _installApplicationDelegate(of: app)

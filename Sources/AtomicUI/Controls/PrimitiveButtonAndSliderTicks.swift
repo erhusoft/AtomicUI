@@ -26,7 +26,7 @@ public struct PrimitiveButtonStyleConfiguration: @unchecked Sendable {
 }
 
 /// A type that applies custom interaction behavior and visual styling to all buttons within a view hierarchy (`SwiftUI.PrimitiveButtonStyle`).
-public protocol PrimitiveButtonStyle: Sendable {
+@MainActor @preconcurrency public protocol PrimitiveButtonStyle: Sendable {
     associatedtype Body: View
     typealias Configuration = PrimitiveButtonStyleConfiguration
 
@@ -44,7 +44,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets a style that draws the buttons within this view and decides when their actions run. It takes the place of
     /// any style set further out, and a style set further in takes its place.
     public func buttonStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View {
@@ -137,12 +137,12 @@ public struct SliderTickContentForEach<Data: RandomAccessCollection, Content: Sl
 // MARK: - PreviewProvider Protocol
 
 /// A type that produces view previews in Xcode (`SwiftUI.PreviewProvider`).
-public protocol PreviewProvider {
+@MainActor @preconcurrency public protocol PreviewProvider {
     associatedtype Previews: View
 
     @ViewBuilder static var previews: Self.Previews { get }
 }
 
-public protocol _PreviewProvider: PreviewProvider {}
+@MainActor @preconcurrency public protocol _PreviewProvider: PreviewProvider {}
 
 public protocol _PreviewProviderLocator {}

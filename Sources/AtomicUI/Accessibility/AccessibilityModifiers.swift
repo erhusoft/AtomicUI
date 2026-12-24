@@ -1,7 +1,7 @@
 import Foundation
 import AtomicCore
 
-extension View {
+nonisolated extension View {
     /// Sets an explicit accessibility label for the view.
     public func accessibilityLabel(_ label: Text) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {
         modifier(AccessibilityAttachmentModifier(label: label))

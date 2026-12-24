@@ -6,7 +6,7 @@ import Testing
 @_spi(Host) import AtomicCore
 
 private struct HalfPlusTwentyDetent: CustomPresentationDetent {
-    static func height(in context: PresentationDetent.Context) -> Double? {
+    static func height(in context: PresentationDetent.Context) -> CGFloat? {
         context.maxDetentValue * 0.5 + 20
     }
 }

@@ -6,7 +6,7 @@ public protocol _ToggleActionTrigger {
 }
 
 /// A control that toggles between on and off states (`SwiftUI.Toggle`).
-public struct Toggle<Label: View>: View, _ToggleActionTrigger {
+public struct Toggle<Label: View>: _RemoveGlobalActorIsolation, View, _ToggleActionTrigger {
     @Environment(\.toggleStyle) private var toggleStyle: any ToggleStyle
     @Environment(\._isInMenu) private var isInMenu
     @Binding private var isOn: Bool

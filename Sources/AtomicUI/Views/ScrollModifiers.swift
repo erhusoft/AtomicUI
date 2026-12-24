@@ -3,7 +3,7 @@ import Foundation
 
 // MARK: - Margins, anchors and clipping
 
-extension View {
+nonisolated extension View {
     /// Leaves room around the content of the scroll views within, or around their indicators
     /// (`SwiftUI.View.contentMargins(_:_:for:)`).
     nonisolated public func contentMargins(
@@ -71,7 +71,7 @@ extension View {
 
 // MARK: - Transitions
 
-extension View {
+nonisolated extension View {
     /// Changes how this view is drawn as it comes into and goes out of the scroll view around it
     /// (`SwiftUI.View.scrollTransition(_:axis:transition:)`).
     nonisolated public func scrollTransition<Effect: VisualEffect>(
@@ -127,7 +127,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets how the scroll views within bounce. The ones of this framework stop at their ends, as with
     /// `.basedOnSize` content that fits; the value is there for the views that read it
     /// (`SwiftUI.View.scrollBounceBehavior(_:axes:)`).

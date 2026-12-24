@@ -6,27 +6,27 @@ public struct NavigationSplitViewStyleConfiguration: @unchecked Sendable {
     public init() {}
 }
 
-public protocol NavigationSplitViewStyle: Sendable {}
+@MainActor @preconcurrency public protocol NavigationSplitViewStyle: Sendable {}
 
-public struct BalancedNavigationSplitViewStyle: NavigationSplitViewStyle, Sendable, Equatable {
+public struct BalancedNavigationSplitViewStyle: _RemoveGlobalActorIsolation, NavigationSplitViewStyle, Sendable, Equatable {
     public init() {}
 }
 
-public struct ProminentDetailNavigationSplitViewStyle: NavigationSplitViewStyle, Sendable, Equatable {
+public struct ProminentDetailNavigationSplitViewStyle: _RemoveGlobalActorIsolation, NavigationSplitViewStyle, Sendable, Equatable {
     public init() {}
 }
 
 extension AutomaticNavigationSplitViewStyle: NavigationSplitViewStyle {}
 
-extension NavigationSplitViewStyle where Self == AutomaticNavigationSplitViewStyle {
+nonisolated extension NavigationSplitViewStyle where Self == AutomaticNavigationSplitViewStyle {
     public static var automatic: AutomaticNavigationSplitViewStyle { AutomaticNavigationSplitViewStyle() }
 }
 
-extension NavigationSplitViewStyle where Self == BalancedNavigationSplitViewStyle {
+nonisolated extension NavigationSplitViewStyle where Self == BalancedNavigationSplitViewStyle {
     public static var balanced: BalancedNavigationSplitViewStyle { BalancedNavigationSplitViewStyle() }
 }
 
-extension NavigationSplitViewStyle where Self == ProminentDetailNavigationSplitViewStyle {
+nonisolated extension NavigationSplitViewStyle where Self == ProminentDetailNavigationSplitViewStyle {
     public static var prominentDetail: ProminentDetailNavigationSplitViewStyle { ProminentDetailNavigationSplitViewStyle() }
 }
 
@@ -41,7 +41,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     public func navigationSplitViewStyle<S: NavigationSplitViewStyle>(_ style: S) -> some View {
         environment(\.navigationSplitViewStyle, style)
     }
@@ -98,7 +98,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     public func navigationViewStyle<S: NavigationViewStyle>(_ style: S) -> some View {
         environment(\.navigationViewStyle, style)
     }

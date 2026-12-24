@@ -12,7 +12,7 @@ public struct TextEditorStyleConfiguration: Sendable {
 }
 
 /// A control that presents a text field when activated (`SwiftUI.TextFieldLink`).
-public struct TextFieldLink: View {
+public struct TextFieldLink: _RemoveGlobalActorIsolation, View {
     public var title: Text
     public var text: Binding<String>
 
@@ -82,7 +82,7 @@ public struct TimelineViewDefaultContext: Sendable {
 ///
 /// It shows the last date of the schedule that has passed, or the first one when none has. As in SwiftUI, the last date
 /// of a schedule only ends the one before: it is not shown unless it is the only one.
-public struct TimelineView<Schedule: TimelineSchedule, Content: View>: View {
+public struct TimelineView<Schedule: TimelineSchedule, Content: View>: _RemoveGlobalActorIsolation, View {
     /// The date and cadence handed to the content (`SwiftUI.TimelineView.Context`).
     public typealias Context = TimelineViewDefaultContext
 
@@ -142,7 +142,7 @@ struct TimelineClock<Schedule: TimelineSchedule> {
 }
 
 /// Shows the content of a `TimelineView` for each date of its schedule, and sleeps until the next one.
-private struct _TimelineRunner<Schedule: TimelineSchedule, Content: View>: View {
+private struct _TimelineRunner<Schedule: TimelineSchedule, Content: View>: _RemoveGlobalActorIsolation, View {
     let schedule: Schedule
     let content: (TimelineView<Schedule, Content>.Context) -> Content
 
@@ -232,14 +232,14 @@ public struct ToolbarTitleMenu<Content: View>: ToolbarContent, CustomizableToolb
     nonisolated public func _entriesView() -> AnyView { AnyView(EmptyView()) }
 }
 
-extension View {
+nonisolated extension View {
     /// Gives the title of the window a menu, which it does not show on a Mac
     /// (`SwiftUI.View.toolbarTitleMenu(content:)`).
     nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { self }
 }
 
 /// A scene or view component representing a macOS Touch Bar (`SwiftUI.TouchBar`).
-public struct TouchBar<Content: View>: View {
+public struct TouchBar<Content: View>: _RemoveGlobalActorIsolation, View {
     public var content: Content
 
     public init(@ViewBuilder content: () -> Content) {
@@ -316,7 +316,7 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
 }
 
 /// A view arranging children vertically with split dividers (`SwiftUI.VSplitView`).
-public struct VSplitView<Content: View>: View {
+public struct VSplitView<Content: View>: _RemoveGlobalActorIsolation, View {
     public var content: Content
 
     public init(@ViewBuilder content: () -> Content) {
@@ -436,7 +436,7 @@ public struct Window<Content: View>: Scene, _SceneInternal {
 }
 
 /// A gesture for moving or dragging a window (`SwiftUI.WindowDragGesture`).
-public struct WindowDragGesture: Gesture {
+public struct WindowDragGesture: _RemoveGlobalActorIsolation, Gesture {
     public typealias Value = Void
 
     public init() {}

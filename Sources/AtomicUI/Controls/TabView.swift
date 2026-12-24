@@ -7,7 +7,7 @@ import AtomicRender
 ///
 /// The tabs are the views written in its content, one by one or with `ForEach`; a `tabItem` inside the body of another
 /// view is not seen.
-public struct TabView<SelectionValue: Hashable, Content: View>: View {
+public struct TabView<SelectionValue: Hashable, Content: View>: _RemoveGlobalActorIsolation, View {
     public let selection: Binding<SelectionValue>?
     public let content: Content
 
@@ -183,7 +183,7 @@ private struct _TabPaneLayout: Layout {
 }
 
 /// The pane of the tabs, which does not go on under their titles.
-private struct _TabPane: View {
+private struct _TabPane: _RemoveGlobalActorIsolation, View {
     /// Where the strip of titles is.
     let strip: LayoutRect
     @Environment(\.colorScheme) private var colorScheme
@@ -217,7 +217,7 @@ private struct _TabStripPlace: PreferenceKey {
 }
 
 /// The titles of the tabs in one control, each as wide as its title and always of the regular size, as on the Mac.
-private struct _TabStrip: View {
+private struct _TabStrip: _RemoveGlobalActorIsolation, View {
     let pages: [TabPage]
     let current: Int
     let choose: (TabPage) -> Void
@@ -289,7 +289,7 @@ private struct _TabStrip: View {
 }
 
 /// Takes the room it is offered, with its content in the middle, and is as wide as it when it is offered none.
-private struct _TabRoom: ViewModifier {
+private struct _TabRoom: _RemoveGlobalActorIsolation, ViewModifier {
     func body(content: Content) -> some View { content.frame(maxWidth: .infinity, maxHeight: .infinity) }
 }
 #endif
@@ -317,7 +317,7 @@ extension EnvironmentValues {
     public var isTabBarShowingSections: Bool { false }
 }
 
-extension View {
+nonisolated extension View {
     /// Shows a view over the tabs of a sidebar, which scrolls with them (`SwiftUI.View.tabViewSidebarHeader(content:)`).
     nonisolated public func tabViewSidebarHeader<Content: View>(@ViewBuilder content: () -> Content) -> some View {
         let view = AnyView(content())
@@ -361,7 +361,7 @@ public struct TabItemKey: PreferenceKey {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the tab items for this view within a `TabView` (`SwiftUI.View.tabItem`).
     public func tabItem<V: View>(@ViewBuilder _ label: () -> V) -> ModifiedContent<Self, _TabItemModifier> {
         modifier(_TabItemModifier(label: AnyView(label())))
@@ -369,7 +369,7 @@ extension View {
 }
 
 /// Carries the label of a tab for the `TabView` to read.
-public struct _TabItemModifier: ViewModifier {
+public struct _TabItemModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let label: AnyView
 
     public func body(content: Content) -> some View {

@@ -4,7 +4,7 @@ import AtomicRender
 /// Properties of a button being created (`SwiftUI.ButtonStyleConfiguration`).
 public struct ButtonStyleConfiguration {
     /// A type-erased label for the button.
-    public struct Label: View {
+    public struct Label: _RemoveGlobalActorIsolation, View {
         public typealias Body = AnyView
         nonisolated public let body: AnyView
 
@@ -30,7 +30,7 @@ public struct ButtonStyleConfiguration {
 }
 
 /// A type that applies standard interaction behavior and a custom appearance to all buttons within a view hierarchy (`SwiftUI.ButtonStyle`).
-public protocol ButtonStyle: Sendable {
+@MainActor @preconcurrency public protocol ButtonStyle: Sendable {
     /// A view that represents the appearance of a button.
     associatedtype Body: View
     typealias Configuration = ButtonStyleConfiguration
@@ -40,7 +40,7 @@ public protocol ButtonStyle: Sendable {
 }
 
 /// A style of the system, that draws the button as it looks and leaves to it when it answers.
-public protocol _SystemButtonStyle: PrimitiveButtonStyle {
+public protocol _SystemButtonStyle: _RemoveGlobalActorIsolation, PrimitiveButtonStyle {
     associatedtype Look: View
 
     @ViewBuilder func _look(_ configuration: ButtonStyleConfiguration) -> Look
@@ -57,7 +57,7 @@ extension _SystemButtonStyle {
 }
 
 /// What a style of the system draws, for a button to use it as one of the app.
-private struct _SystemLook<Style: _SystemButtonStyle>: ButtonStyle {
+private struct _SystemLook<Style: _SystemButtonStyle>: _RemoveGlobalActorIsolation, ButtonStyle {
     let style: Style
 
     func makeBody(configuration: ButtonStyleConfiguration) -> some View { style._look(configuration) }
@@ -66,7 +66,7 @@ private struct _SystemLook<Style: _SystemButtonStyle>: ButtonStyle {
 /// The look of a button that is pressed anywhere in its frame.
 protocol _FramedLook {}
 
-private struct _FramedSystemLook<Style: _SystemButtonStyle>: ButtonStyle, _FramedLook {
+private struct _FramedSystemLook<Style: _SystemButtonStyle>: _RemoveGlobalActorIsolation, ButtonStyle, _FramedLook {
     let style: Style
 
     func makeBody(configuration: ButtonStyleConfiguration) -> some View { style._look(configuration) }
@@ -123,7 +123,7 @@ public struct BorderlessButtonStyle: _SystemButtonStyle {
 }
 
 /// What a button without a bezel shows, all of it by half when the button is disabled.
-struct _DimmingLabel<Content: View>: View {
+struct _DimmingLabel<Content: View>: _RemoveGlobalActorIsolation, View {
     let content: Content
     var opacity = 1.0
     @Environment(\.isEnabled) private var isEnabled
@@ -175,7 +175,7 @@ extension EnvironmentValues {
 
 /// A push button as the Mac draws it: the label in the system font of the control's size, with room around it, on the
 /// native bezel. Inside a `ControlGroup`, the group draws one unified bezel around all buttons.
-struct _PushButton: View {
+struct _PushButton: _RemoveGlobalActorIsolation, View {
     let configuration: ButtonStyleConfiguration
     let isProminent: Bool
     /// Whether it stands for a toggle that is on.
@@ -277,7 +277,7 @@ extension ControlSize {
     }
 }
 
-private struct _PaddedButtonLabel<Label: View>: View {
+private struct _PaddedButtonLabel<Label: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.controlSize) private var controlSize
     @ViewBuilder let label: () -> Label
 
@@ -301,33 +301,33 @@ extension ControlSize {
     }
 }
 
-extension PrimitiveButtonStyle where Self == DefaultButtonStyle {
+nonisolated extension PrimitiveButtonStyle where Self == DefaultButtonStyle {
     /// The style of where the button is.
     public static var automatic: DefaultButtonStyle { DefaultButtonStyle() }
 }
 
-extension PrimitiveButtonStyle where Self == BorderedButtonStyle {
+nonisolated extension PrimitiveButtonStyle where Self == BorderedButtonStyle {
     /// A button style that applies a border.
     public static var bordered: BorderedButtonStyle {
         BorderedButtonStyle()
     }
 }
 
-extension PrimitiveButtonStyle where Self == BorderlessButtonStyle {
+nonisolated extension PrimitiveButtonStyle where Self == BorderlessButtonStyle {
     /// A button style that applies no border.
     public static var borderless: BorderlessButtonStyle {
         BorderlessButtonStyle()
     }
 }
 
-extension PrimitiveButtonStyle where Self == PlainButtonStyle {
+nonisolated extension PrimitiveButtonStyle where Self == PlainButtonStyle {
     /// A button style that applies no decoration.
     public static var plain: PlainButtonStyle {
         PlainButtonStyle()
     }
 }
 
-extension PrimitiveButtonStyle where Self == BorderedProminentButtonStyle {
+nonisolated extension PrimitiveButtonStyle where Self == BorderedProminentButtonStyle {
     /// A button style that fills the button with a prominent tint color.
     public static var borderedProminent: BorderedProminentButtonStyle {
         BorderedProminentButtonStyle()
@@ -345,7 +345,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the style for buttons within this view hierarchy.
     public func buttonStyle<S: ButtonStyle>(_ style: S) -> some View {
         // A primitive style set further out no longer applies.
@@ -368,7 +368,7 @@ extension ButtonStyleConfiguration {
 }
 
 /// The choices of a dialog or alert: macOS-style rounded button pills preserving role colors.
-struct _DialogButtonStyle: ButtonStyle {
+struct _DialogButtonStyle: _RemoveGlobalActorIsolation, ButtonStyle {
     func makeBody(configuration: ButtonStyleConfiguration) -> some View {
         _WithControlPalette { palette in
             _DimmingLabel(content: configuration._labelShowingRole)
@@ -384,7 +384,7 @@ struct _DialogButtonStyle: ButtonStyle {
     }
 }
 
-private struct ControlHoverHighlight: ViewModifier {
+private struct ControlHoverHighlight: _RemoveGlobalActorIsolation, ViewModifier {
     @Environment(\.isEnabled) private var enabled
     @Environment(\.colorScheme) private var scheme
     @State private var hovered = false
@@ -400,7 +400,7 @@ private struct ControlHoverHighlight: ViewModifier {
     }
 }
 
-extension View {
+nonisolated extension View {
     func _controlHoverHighlight() -> some View {
         modifier(ControlHoverHighlight())
     }

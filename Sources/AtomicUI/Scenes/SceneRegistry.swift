@@ -87,7 +87,7 @@ typealias _SceneEnvironment = (inout EnvironmentValues) -> Void
     }
 }
 
-struct _SceneRoot: View {
+struct _SceneRoot: _RemoveGlobalActorIsolation, View {
     let source: _SceneSource
 
     var body: some View {
@@ -478,7 +478,7 @@ struct _EntryScene<Base: Scene>: Scene, _SceneInternal, _SceneEntryProviding {
 #endif
 
 /// The content of a scene, with the environment its modifiers give it.
-struct _SceneContent<Content: View>: View {
+struct _SceneContent<Content: View>: _RemoveGlobalActorIsolation, View {
     let content: Content
     let environment: _SceneEnvironment
 
@@ -491,7 +491,7 @@ struct _SceneContent<Content: View>: View {
     init(_ value: Value) { self.value = value }
 }
 
-struct _WindowValueContent<Value, Content: View>: View {
+struct _WindowValueContent<Value, Content: View>: _RemoveGlobalActorIsolation, View {
     let value: _WindowValue<Value>
     let content: (Binding<Value>) -> Content
 
@@ -526,7 +526,7 @@ struct _ExternalEventsKey: PreferenceKey {
 @MainActor protocol _ExternalEventsReading { var externalEvents: _ExternalEvents? { get } }
 #endif
 
-extension View {
+nonisolated extension View {
     /// The events from outside the app that this window would rather take, and those it lets in when no other does
     /// (`SwiftUI.View.handlesExternalEvents(preferring:allowing:)`).
     nonisolated public func handlesExternalEvents(preferring: Set<String>, allowing: Set<String>) -> some View {

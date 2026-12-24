@@ -114,7 +114,7 @@ extension ToolbarContent {
 extension Never: ToolbarContent, CustomizableToolbarContent {}
 
 /// Evaluates the body of a type of the app as that of a view, so that its state is kept.
-private struct _CustomToolbarContent<Content: ToolbarContent>: View {
+private struct _CustomToolbarContent<Content: ToolbarContent>: _RemoveGlobalActorIsolation, View {
     nonisolated(unsafe) let content: Content
 
     nonisolated init(content: Content) { self.content = content }
@@ -123,7 +123,7 @@ private struct _CustomToolbarContent<Content: ToolbarContent>: View {
 }
 
 /// Has some items as a preference.
-struct _ToolbarEntriesView: View {
+struct _ToolbarEntriesView: _RemoveGlobalActorIsolation, View {
     nonisolated(unsafe) let entries: [_ToolbarEntry]
 
     nonisolated init(_ entries: [_ToolbarEntry]) { self.entries = entries }
@@ -234,7 +234,7 @@ extension ToolbarContent {
     }
 }
 
-extension CustomizableToolbarContent {
+nonisolated extension CustomizableToolbarContent {
     nonisolated public func hidden(_ hidden: Bool = true) -> some CustomizableToolbarContent {
         _ChangedToolbarContent(base: self) { if hidden { $0 = [] } }
     }

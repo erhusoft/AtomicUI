@@ -29,7 +29,7 @@ struct WindowBehaviorsKey: PreferenceKey {
     }
 }
 
-extension View {
+nonisolated extension View {
     nonisolated private func window(_ change: @escaping (inout WindowBehaviors) -> Void) -> some View {
         transformPreference(WindowBehaviorsKey.self, change)
     }
@@ -112,7 +112,7 @@ extension View {
     }
 }
 
-private struct _SystemEventModifier: ViewModifier, _AppliedOnce {
+private struct _SystemEventModifier: _RemoveGlobalActorIsolation, ViewModifier, _AppliedOnce {
     let register: @MainActor (UUID) -> Void
     @State private var id = UUID()
 
@@ -124,7 +124,7 @@ private struct _SystemEventModifier: ViewModifier, _AppliedOnce {
     }
 }
 
-private struct _UserActivityModifier: ViewModifier {
+private struct _UserActivityModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let type: String
     let isActive: Bool
     let update: (NSUserActivity) -> Void
@@ -146,7 +146,7 @@ private struct _UserActivityModifier: ViewModifier {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Runs an action when the system asks the app to open a URL (`SwiftUI.View.onOpenURL(perform:)`).
     nonisolated public func onOpenURL(perform action: @escaping (URL) -> Void) -> some View {
         nonisolated(unsafe) let action = action
@@ -193,7 +193,7 @@ struct CommandActionsKey: PreferenceKey {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Runs an action when the app sends `selector` to the window of this view
     /// (`SwiftUI.View.onCommand(_:perform:)`).
     nonisolated public func onCommand(_ selector: Selector, perform action: (() -> Void)?) -> some View {
@@ -214,7 +214,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// What the rename buttons within do (`SwiftUI.View.renameAction(_:)`).
     nonisolated public func renameAction(_ action: @escaping () -> Void) -> some View {
         nonisolated(unsafe) let action = action
@@ -279,7 +279,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// How the labeled contents within look (`SwiftUI.View.labeledContentStyle(_:)`).
     nonisolated public func labeledContentStyle<S: LabeledContentStyle>(_ style: S) -> some View {
         environment(\._labeledContentStyle, style)
@@ -298,7 +298,7 @@ extension Text {
 
 /// These say something only other systems act on: touch screens, spoken text of the system's own controls, the preview
 /// canvas or a Touch Bar. The views stay as they are, as they do in SwiftUI on a Mac without those.
-extension View {
+nonisolated extension View {
     nonisolated public func persistentSystemOverlays(_ visibility: Visibility) -> some View { self }
     nonisolated public func speechAdjustedPitch(_ value: Double) -> some View { self }
     nonisolated public func speechAlwaysIncludesPunctuation(_ value: Bool = true) -> some View { self }
@@ -308,6 +308,9 @@ extension View {
     nonisolated public func onPencilDoubleTap(perform action: @escaping (_ value: PencilDoubleTapGestureValue) -> Void) -> some View { self }
     nonisolated public func onPencilSqueeze(perform action: @escaping (_ phase: PencilSqueezeGesturePhase) -> Void) -> some View { self }
     nonisolated public func previewDevice(_ value: PreviewDevice?) -> some View { self }
+
+    /// The size of a preview in Xcode; the app itself does not change.
+    nonisolated public func previewLayout(_ value: PreviewLayout) -> some View { self }
     nonisolated public func previewContext<C: PreviewContext>(_ value: C) -> some View { self }
     nonisolated public func previewInterfaceOrientation(_ value: InterfaceOrientation) -> some View { self }
     nonisolated public func touchBar<Content: View>(@ViewBuilder content: () -> Content) -> some View { self }
@@ -322,7 +325,7 @@ extension View {
 }
 
 #if os(macOS)
-extension View {
+nonisolated extension View {
     /// What the text is for, which the fields do not offer to complete yet (`SwiftUI.View.textContentType(_:)`).
     nonisolated public func textContentType(_ textContentType: NSTextContentType?) -> some View { self }
 }
@@ -386,7 +389,7 @@ extension EnvironmentValues {
     public var accessibilityAssistiveAccessEnabled: Bool { false }
 }
 
-extension View {
+nonisolated extension View {
     /// How bright the images within may be (`SwiftUI.View.allowedDynamicRange(_:)`).
     nonisolated public func allowedDynamicRange(_ range: Image.DynamicRange?) -> some View {
         environment(\.allowedDynamicRange, range)
@@ -475,7 +478,7 @@ extension EnvironmentValues {
     #endif
 }
 
-extension View {
+nonisolated extension View {
     /// Whether the system may correct what is typed within (`SwiftUI.View.autocorrectionDisabled(_:)`).
     nonisolated public func autocorrectionDisabled(_ disable: Bool = true) -> some View {
         environment(\.autocorrectionDisabled, disable)

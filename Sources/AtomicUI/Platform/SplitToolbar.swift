@@ -27,7 +27,7 @@ struct _SplitToolbarKey: PreferenceKey {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Says in which column of a split view the toolbar items of this view are, or that they are in the last one.
     func _toolbarColumn(_ column: Int?) -> some View {
         transformPreference(ToolbarItemsKey.self) { entries in

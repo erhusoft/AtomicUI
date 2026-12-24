@@ -62,7 +62,7 @@ public struct WindowToolbarFullScreenVisibility: Sendable, Hashable {
 
 /// A command that opens the window with a name, or closes it when it is open (`SwiftUI.WindowVisibilityToggle`). It has
 /// the title of the window, and those of a group are only opened.
-public struct WindowVisibilityToggle<Label: View>: View {
+public struct WindowVisibilityToggle<Label: View>: _RemoveGlobalActorIsolation, View {
     private let windowID: String
     private let label: (String) -> Label
     @State private var changes = 0
@@ -138,7 +138,7 @@ extension EnvironmentValues {
 }
 
 /// A view modifier that configures whether an element ignores inverted colors (`SwiftUI._AccessibilityIgnoresInvertColorsViewModifier`).
-public struct _AccessibilityIgnoresInvertColorsViewModifier: ViewModifier, Sendable {
+public struct _AccessibilityIgnoresInvertColorsViewModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var active: Bool
 
     public init(active: Bool) {
@@ -166,7 +166,7 @@ public struct _ContainedScrollViewKey: EnvironmentKey {
 }
 
 /// An indicator displayed for collapsible or disclosure content (`SwiftUI._DisclosureIndicator`).
-public struct _DisclosureIndicator: View {
+public struct _DisclosureIndicator: _RemoveGlobalActorIsolation, View {
     public var isExpanded: Bool
 
     public init(isExpanded: Bool) {
@@ -180,7 +180,7 @@ public struct _DisclosureIndicator: View {
 
 // MARK: - Symbol Effect Modifiers
 /// A view modifier that applies a conditional symbol effect (`SwiftUI._ConditionalSymbolEffectModifier`).
-public struct _ConditionalSymbolEffectModifier: ViewModifier, Sendable {
+public struct _ConditionalSymbolEffectModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var isActive: Bool
 
     public init(isActive: Bool) {
@@ -193,7 +193,7 @@ public struct _ConditionalSymbolEffectModifier: ViewModifier, Sendable {
 }
 
 /// A view modifier that applies a discrete symbol effect (`SwiftUI._DiscreteSymbolEffectModifier`).
-public struct _DiscreteSymbolEffectModifier: ViewModifier, Sendable {
+public struct _DiscreteSymbolEffectModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var triggerCount: Int
 
     public init(triggerCount: Int) {
@@ -245,7 +245,7 @@ public struct _FocusSystem: Sendable {
 
 // MARK: - Grid Alignment, Anchor, and Cell Size Modifiers
 /// A view modifier specifying alignment within a grid cell (`SwiftUI._GridAlignmentModifier`).
-public struct _GridAlignmentModifier: ViewModifier, Sendable {
+public struct _GridAlignmentModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var alignment: Alignment
 
     public init(alignment: Alignment) {
@@ -258,7 +258,7 @@ public struct _GridAlignmentModifier: ViewModifier, Sendable {
 }
 
 /// A view modifier specifying the anchor of a grid cell (`SwiftUI._GridAnchorModifier`).
-public struct _GridAnchorModifier: ViewModifier, Sendable {
+public struct _GridAnchorModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var anchor: UnitPoint
 
     public init(anchor: UnitPoint) {
@@ -271,7 +271,7 @@ public struct _GridAnchorModifier: ViewModifier, Sendable {
 }
 
 /// A view modifier specifying explicit grid cell size (`SwiftUI._GridCellSizeModifier`).
-public struct _GridCellSizeModifier: ViewModifier, Sendable {
+public struct _GridCellSizeModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var size: CGSize
 
     public init(size: CGSize) {

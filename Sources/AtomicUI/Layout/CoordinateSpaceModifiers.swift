@@ -2,7 +2,7 @@ import Foundation
 @_spi(Host) import AtomicCore
 
 /// A view modifier that assigns a coordinate space name to a view.
-public struct _CoordinateSpaceModifier<T: Hashable>: ViewModifier {
+public struct _CoordinateSpaceModifier<T: Hashable>: _RemoveGlobalActorIsolation, ViewModifier {
     public var name: T
 
     public init(name: T) {
@@ -14,7 +14,7 @@ public struct _CoordinateSpaceModifier<T: Hashable>: ViewModifier {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Assigns a coordinate space name to the view.
     public func coordinateSpace<T: Hashable>(name: T) -> ModifiedContent<Self, _CoordinateSpaceModifier<T>> {
         modifier(_CoordinateSpaceModifier(name: name))

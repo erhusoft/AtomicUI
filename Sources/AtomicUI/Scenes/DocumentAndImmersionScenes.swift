@@ -103,7 +103,7 @@ public struct DismissImmersiveSpaceAction: Sendable {
 // MARK: - _FocusableModifier
 
 /// Internal modifier that applies focusability to a view (`SwiftUI._FocusableModifier`).
-public struct _FocusableModifier: ViewModifier {
+public struct _FocusableModifier: _RemoveGlobalActorIsolation, ViewModifier {
     public let isFocusable: Bool
 
     public init(isFocusable: Bool = true) {

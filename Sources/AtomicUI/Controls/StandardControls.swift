@@ -8,7 +8,7 @@ import AtomicRender
 // MARK: - ColorPicker
 
 /// A control used to select a color (`SwiftUI.ColorPicker`).
-public struct ColorPicker<Label: View>: View {
+public struct ColorPicker<Label: View>: _RemoveGlobalActorIsolation, View {
     public let titleKey: LocalizedStringKey?
     public let label: Label
     public let selection: Binding<Color>
@@ -120,7 +120,7 @@ extension ControlSize {
 }
 
 /// The color that a color well shows.
-private struct _ColorSwatch: View {
+private struct _ColorSwatch: _RemoveGlobalActorIsolation, View {
     let color: Color
     @Environment(\.colorScheme) private var colorScheme
 
@@ -175,7 +175,7 @@ private let colorPickerPalette: [Color] = [
 ]
 
 /// Apple-style SwiftUI `Colors` popover with Grid, Spectrum, Sliders, Opacity, Eyedropper, and saved swatches.
-struct _ColorPickerPanel: View {
+struct _ColorPickerPanel: _RemoveGlobalActorIsolation, View {
     let selection: Binding<Color>
     let supportsOpacity: Bool
     @State private var mode = 2 // 0: Grid, 1: Spectrum, 2: Sliders
@@ -366,7 +366,7 @@ struct _ColorPickerPanel: View {
 }
 
 /// 10×5 Apple-style color grid (grayscale row + 4 hue/brightness bands).
-private struct _ColorGridPickerView: View {
+private struct _ColorGridPickerView: _RemoveGlobalActorIsolation, View {
     let selection: Binding<Color>
     let supportsOpacity: Bool
 
@@ -413,7 +413,7 @@ private struct _ColorGridPickerView: View {
 }
 
 /// Interactive 2D smooth Saturation×Brightness gradient + Rainbow Hue slider matching modern macOS/SwiftUI pickers.
-private struct _ColorSpectrumPickerView: View {
+private struct _ColorSpectrumPickerView: _RemoveGlobalActorIsolation, View {
     let selection: Binding<Color>
     let supportsOpacity: Bool
     @State private var rememberedHue: Double?
@@ -551,7 +551,7 @@ private func _hsbColor(hue: Double, saturation: Double, brightness: Double) -> C
 // MARK: - ControlGroup Styles & Protocol
 
 /// A control group style that presents controls in a compact popup menu (`SwiftUI.CompactMenuControlGroupStyle`).
-public struct CompactMenuControlGroupStyle: ControlGroupStyle {
+public struct CompactMenuControlGroupStyle: _RemoveGlobalActorIsolation, ControlGroupStyle {
     public init() {}
     public func makeBody(configuration: ControlGroupStyleConfiguration) -> some View {
         HStack(spacing: 4) {
@@ -562,7 +562,7 @@ public struct CompactMenuControlGroupStyle: ControlGroupStyle {
 }
 
 /// A control group style that presents controls in a menu (`SwiftUI.MenuControlGroupStyle`).
-public struct MenuControlGroupStyle: ControlGroupStyle {
+public struct MenuControlGroupStyle: _RemoveGlobalActorIsolation, ControlGroupStyle {
     public init() {}
     public func makeBody(configuration: ControlGroupStyleConfiguration) -> some View {
         HStack(spacing: 6) {
@@ -572,14 +572,14 @@ public struct MenuControlGroupStyle: ControlGroupStyle {
 }
 
 /// A control group style for navigation controls (`SwiftUI.NavigationControlGroupStyle`).
-public struct NavigationControlGroupStyle: ControlGroupStyle {
+public struct NavigationControlGroupStyle: _RemoveGlobalActorIsolation, ControlGroupStyle {
     public init() {}
     public func makeBody(configuration: ControlGroupStyleConfiguration) -> some View {
         _NavigationControlGroup(content: configuration.content)
     }
 }
 
-private struct _NavigationControlGroup<Content: View>: View {
+private struct _NavigationControlGroup<Content: View>: _RemoveGlobalActorIsolation, View {
     let content: Content
     @Environment(\._isInToolbar) private var isInToolbar
 
@@ -598,7 +598,7 @@ extension EnvironmentValues {
 }
 
 /// A control group style that formats controls into a palette (`SwiftUI.PaletteControlGroupStyle`).
-public struct PaletteControlGroupStyle: ControlGroupStyle {
+public struct PaletteControlGroupStyle: _RemoveGlobalActorIsolation, ControlGroupStyle {
     public init() {}
     public func makeBody(configuration: ControlGroupStyleConfiguration) -> some View {
         HStack(spacing: 6) {
@@ -610,26 +610,26 @@ public struct PaletteControlGroupStyle: ControlGroupStyle {
     }
 }
 
-extension ControlGroupStyle where Self == CompactMenuControlGroupStyle {
+nonisolated extension ControlGroupStyle where Self == CompactMenuControlGroupStyle {
     public static var compactMenu: CompactMenuControlGroupStyle { CompactMenuControlGroupStyle() }
 }
 
-extension ControlGroupStyle where Self == MenuControlGroupStyle {
+nonisolated extension ControlGroupStyle where Self == MenuControlGroupStyle {
     public static var menu: MenuControlGroupStyle { MenuControlGroupStyle() }
 }
 
-extension ControlGroupStyle where Self == NavigationControlGroupStyle {
+nonisolated extension ControlGroupStyle where Self == NavigationControlGroupStyle {
     public static var navigation: NavigationControlGroupStyle { NavigationControlGroupStyle() }
 }
 
-extension ControlGroupStyle where Self == PaletteControlGroupStyle {
+nonisolated extension ControlGroupStyle where Self == PaletteControlGroupStyle {
     public static var palette: PaletteControlGroupStyle { PaletteControlGroupStyle() }
 }
 
 // MARK: - LabeledControlGroupContent
 
 /// Content wrapper for labeled control groups (`SwiftUI.LabeledControlGroupContent`).
-public struct LabeledControlGroupContent<Content: View, Label: View>: View {
+public struct LabeledControlGroupContent<Content: View, Label: View>: _RemoveGlobalActorIsolation, View {
     public let content: Content
     /// What names the group where it turns into a menu; it does not show beside the controls.
     public let label: Label
@@ -654,7 +654,7 @@ extension LabeledControlGroupContent: _LabeledGroupContent {
 // MARK: - ControlGroup
 
 /// A container that presents related controls together (`SwiftUI.ControlGroup`).
-public struct ControlGroup<Content: View>: View {
+public struct ControlGroup<Content: View>: _RemoveGlobalActorIsolation, View {
     public let content: Content
     @Environment(\.controlSize) private var controlSize
     @Environment(\.controlGroupStyle) private var style
@@ -797,7 +797,7 @@ private struct _SegmentsLayout: Layout {
 }
 
 /// The line between two pieces of a control that share a border.
-struct _SegmentLine: View {
+struct _SegmentLine: _RemoveGlobalActorIsolation, View {
     /// Whether it is dark in the dark as well, as the ones between buttons are.
     var isDark = false
     var height = 13.0
@@ -813,7 +813,7 @@ struct _SegmentLine: View {
 // MARK: - DisclosureGroup
 
 /// A view that shows or hides another content view (`SwiftUI.DisclosureGroup`).
-public struct DisclosureGroup<Label: View, Content: View>: View {
+public struct DisclosureGroup<Label: View, Content: View>: _RemoveGlobalActorIsolation, View {
     public let label: Label
     public let content: Content
     private let external: Binding<Bool>?
@@ -883,7 +883,7 @@ extension DisclosureGroup: _ListDisclosure {
 // MARK: - ContentUnavailableView
 
 /// An interface element that indicates content is missing or unavailable (`SwiftUI.ContentUnavailableView`).
-public struct ContentUnavailableView<Label: View, Description: View, Actions: View>: View {
+public struct ContentUnavailableView<Label: View, Description: View, Actions: View>: _RemoveGlobalActorIsolation, View {
     let label: Label
     let description: Description
     let actions: Actions
@@ -928,7 +928,7 @@ public struct ContentUnavailableView<Label: View, Description: View, Actions: Vi
 }
 
 /// The label of a view that has nothing to show: a large icon over a large title.
-private struct _UnavailableLabelStyle: LabelStyle {
+private struct _UnavailableLabelStyle: _RemoveGlobalActorIsolation, LabelStyle {
     let showsIcon: Bool
 
     func makeBody(configuration: LabelStyleConfiguration) -> some View {
@@ -968,7 +968,7 @@ extension ContentUnavailableView where Label == AtomicUI.Label<Text, Image>, Des
 
 /// The parts of the view that says that nothing was found (`SwiftUI.SearchUnavailableContent`).
 public struct SearchUnavailableContent {
-    public struct Label: View {
+    public struct Label: _RemoveGlobalActorIsolation, View {
         let given: String?
         @Environment(\._searchedText) private var searched
 
@@ -980,11 +980,11 @@ public struct SearchUnavailableContent {
         }
     }
 
-    public struct Description: View {
+    public struct Description: _RemoveGlobalActorIsolation, View {
         public var body: some View { Text("Check the spelling or try a new search.") }
     }
 
-    public struct Actions: View {
+    public struct Actions: _RemoveGlobalActorIsolation, View {
         public var body: some View { EmptyView() }
     }
 }
@@ -1007,7 +1007,7 @@ where Label == SearchUnavailableContent.Label, Description == SearchUnavailableC
 // MARK: - ContextMenu & Modifiers
 
 /// A container that defines a contextual menu (`SwiftUI.ContextMenu`).
-public struct ContextMenu<MenuItems: View>: View {
+public struct ContextMenu<MenuItems: View>: _RemoveGlobalActorIsolation, View {
     public let menuItems: MenuItems
 
     public init(@ViewBuilder menuItems: () -> MenuItems) {

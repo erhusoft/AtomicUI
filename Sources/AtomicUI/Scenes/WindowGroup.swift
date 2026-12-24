@@ -45,23 +45,22 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
     #if os(macOS) || os(Windows)
     /// Instantiates a native window hosting this content scene. Linux hosting is pending.
     @MainActor @preconcurrency
-    public func makeNativeWindow() -> NSWindow { makeNativeWindow(for: nil, environment: { _ in }) }
+    public func makeNativeWindow() -> AtomicKit.NSWindow { makeNativeWindow(for: nil, environment: { _ in }) }
 
     @MainActor
-    func makeNativeWindow(for value: Any?, environment: @escaping _SceneEnvironment) -> NSWindow {
+    func makeNativeWindow(for value: Any?, environment: @escaping _SceneEnvironment) -> AtomicKit.NSWindow {
         Self.makeNativeWindow(title: title, showing: _SceneContent(content: makeContent?(value) ?? content, environment: environment))
     }
 
     /// A window with the title of a scene that shows `root`.
     @MainActor
-    static func makeNativeWindow<Root: View>(title: Text?, showing root: Root) -> NSWindow {
+    static func makeNativeWindow<Root: View>(title: Text?, showing root: Root) -> AtomicKit.NSWindow {
         let titleString = title?.plainString ?? ""
         let hostingView = NSHostingView(
             inScene: root
                 .environment(\._sceneStorage, _SceneStorageValues())
                 .environment(\._isSceneRoot, true)
         )
-        let contentRect = AtomicGraphics.CGRect(x: 100, y: 100, width: 1050, height: 650)
         #if os(macOS)
         let window = NSWindow(
             contentRect: contentRect,
@@ -90,7 +89,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
     }
 
     @MainActor @preconcurrency
-    public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
         let window = makeNativeWindow()
         window.makeKeyAndOrderFront(nil)
         return [window]
@@ -169,7 +168,7 @@ extension WindowGroup {
 }
 
 /// The content of a window that presents a value (`SwiftUI.PresentedWindowContent`).
-public struct PresentedWindowContent<Value, Content: View>: View {
+public struct PresentedWindowContent<Value, Content: View>: _RemoveGlobalActorIsolation, View {
     let value: _WindowValue<Value?>
     let content: (Binding<Value?>) -> Content
 
@@ -190,7 +189,7 @@ extension Text {
 
 #if os(macOS) || os(Windows)
 /// Internal wrapper that automatically injects the titlebar and window controls in environments requiring custom chrome.
-public struct _WindowChromeRootView<Content: View>: View {
+public struct _WindowChromeRootView<Content: View>: _RemoveGlobalActorIsolation, View {
     public let title: Text?
     public let content: Content
 

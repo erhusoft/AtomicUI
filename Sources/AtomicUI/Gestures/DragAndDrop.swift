@@ -77,7 +77,7 @@ private final class LoadResults<T>: @unchecked Sendable {
 
 // MARK: - Drag sources
 
-extension View {
+nonisolated extension View {
     /// Lets this view be dragged, carrying `payload` (`SwiftUI.View.draggable(_:)`).
     nonisolated public func draggable<T: Transferable>(_ payload: @autoclosure @escaping () -> T) -> some View {
         _onDragSource { _DragPayload(items: [payload()]) }
@@ -105,7 +105,7 @@ extension View {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Lets this view be dragged, carrying what `action` provides, when it provides something
     /// (`SwiftUI.View.itemProvider(_:)`).
     @ViewBuilder nonisolated public func itemProvider(_ action: (() -> NSItemProvider?)?) -> some View {
@@ -119,7 +119,7 @@ extension View {
 
 // MARK: - Drop destinations
 
-extension View {
+nonisolated extension View {
     /// Takes the values of `T` dropped on this view (`SwiftUI.View.dropDestination(for:action:isTargeted:)`).
     ///
     /// Values dragged in this window arrive at once; those from other apps once they are read.
@@ -183,7 +183,7 @@ extension View {
 
 /// Follows a drag for a drop delegate. What it knows of the drag is kept across renders, since the delegate often
 /// changes what is drawn while the drag is over the view.
-private struct _DropDelegateModifier: ViewModifier {
+private struct _DropDelegateModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let types: [UTType]
     let delegate: any DropDelegate
     @State private var session = DropDelegateSession()

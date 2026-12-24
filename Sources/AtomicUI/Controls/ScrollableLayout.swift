@@ -38,7 +38,7 @@ public protocol _ScrollableLayout {
 // MARK: - _ScrollableLayoutView
 
 /// A view configured with a scrollable layout engine (`SwiftUI._ScrollableLayoutView`).
-public struct _ScrollableLayoutView<Content: View>: View {
+public struct _ScrollableLayoutView<Content: View>: _RemoveGlobalActorIsolation, View {
     public let content: Content
 
     public init(@ViewBuilder content: () -> Content) {

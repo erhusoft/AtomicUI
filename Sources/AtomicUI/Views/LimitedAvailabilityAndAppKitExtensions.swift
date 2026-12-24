@@ -56,7 +56,7 @@ open class LimitedAvailabilityTableColumnContentStorageBase<TableRowValue: Ident
 }
 
 /// Table column content with limited platform availability (`SwiftUI.LimitedAvailabilityTableColumnContent`).
-public struct LimitedAvailabilityTableColumnContent<TableRowValue: Identifiable, TableColumnSortComparator: SortComparator>: TableColumnContent, Sendable {
+public struct LimitedAvailabilityTableColumnContent<TableRowValue: Identifiable, TableColumnSortComparator: SortComparator>: _RemoveGlobalActorIsolation, TableColumnContent, Sendable {
     public typealias TableColumnBody = Never
     public let storage: LimitedAvailabilityTableColumnContentStorageBase<TableRowValue, TableColumnSortComparator>
 
@@ -78,7 +78,7 @@ public struct LimitedAvailabilityToolbarContent: ToolbarContent, CustomizableToo
 }
 
 /// Widget with limited platform availability (`SwiftUI.LimitedAvailabilityWidget`).
-public struct LimitedAvailabilityWidget: Widget, _LimitedAvailabilityWidgetMarker, Sendable {
+public struct LimitedAvailabilityWidget: _RemoveGlobalActorIsolation, Widget, _LimitedAvailabilityWidgetMarker, Sendable {
     public var body: some WidgetConfiguration {
         EmptyWidgetConfiguration()
     }
@@ -108,7 +108,7 @@ public struct LocalSession: Sendable, Hashable {
 // MARK: - Gauge Value Labels
 
 /// Marked value label view container (`SwiftUI.MarkedValueLabel`).
-public struct MarkedValueLabel: View, Sendable {
+public struct MarkedValueLabel: _RemoveGlobalActorIsolation, View, Sendable {
     public var title: String
 
     public init(title: String) {
@@ -121,7 +121,7 @@ public struct MarkedValueLabel: View, Sendable {
 }
 
 /// Maximum value label wrapper for Gauge configurations (`SwiftUI.MaximumValueLabel`).
-public struct MaximumValueLabel: View, Sendable {
+public struct MaximumValueLabel: _RemoveGlobalActorIsolation, View, Sendable {
     public var title: String
 
     public init(title: String) {
@@ -134,7 +134,7 @@ public struct MaximumValueLabel: View, Sendable {
 }
 
 /// Minimum value label wrapper for Gauge configurations (`SwiftUI.MinimumValueLabel`).
-public struct MinimumValueLabel: View, Sendable {
+public struct MinimumValueLabel: _RemoveGlobalActorIsolation, View, Sendable {
     public var title: String
 
     public init(title: String) {
@@ -160,6 +160,7 @@ extension Color {
         self.init(_light: color(.aqua), dark: color(.darkAqua))
     }
 
+    @_disfavoredOverload
     public init(_ color: NSColor) {
         self.init(nsColor: color)
     }

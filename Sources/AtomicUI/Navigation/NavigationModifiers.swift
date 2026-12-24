@@ -60,7 +60,7 @@ struct ToolbarSettingsKey: PreferenceKey {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Names the window with a text the user can change (`SwiftUI.View.navigationTitle(_:)`).
     public func navigationTitle(_ title: Binding<String>) -> some View { navigationTitle(title.wrappedValue) }
 
@@ -133,7 +133,7 @@ struct BackButtonHiddenKey: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
-private struct PresentedDestination: ViewModifier, _AppliedOnce {
+private struct PresentedDestination: _RemoveGlobalActorIsolation, ViewModifier, _AppliedOnce {
     @Binding var isPresented: Bool
     let page: AnyView?
     @Environment(\.navigator) private var navigator: Navigator?
@@ -154,7 +154,7 @@ private struct PresentedDestination: ViewModifier, _AppliedOnce {
 
 // MARK: - Toolbars
 
-extension View {
+nonisolated extension View {
     nonisolated private func toolbarSettings(_ change: @escaping (inout ToolbarSettings) -> Void) -> some View {
         transformPreference(ToolbarSettingsKey.self, change)
     }

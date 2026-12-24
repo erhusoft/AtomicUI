@@ -36,14 +36,14 @@ public struct LabelStyleConfiguration: @unchecked Sendable {
 }
 
 /// A type that applies standard appearance and interaction behavior to all labels within a view hierarchy (`SwiftUI.LabelStyle`).
-public protocol LabelStyle: Sendable {
+@MainActor @preconcurrency public protocol LabelStyle: Sendable {
     associatedtype Body: View
     typealias Configuration = LabelStyleConfiguration
 
     @ViewBuilder func makeBody(configuration: LabelStyleConfiguration) -> Self.Body
 }
 
-public struct TitleAndIconLabelStyle: LabelStyle {
+public struct TitleAndIconLabelStyle: _RemoveGlobalActorIsolation, LabelStyle {
     public init() {}
     public func makeBody(configuration: LabelStyleConfiguration) -> AnyView {
         AnyView(HStack(alignment: ._capitalCenter) {
@@ -54,21 +54,21 @@ public struct TitleAndIconLabelStyle: LabelStyle {
     }
 }
 
-public struct TitleOnlyLabelStyle: LabelStyle {
+public struct TitleOnlyLabelStyle: _RemoveGlobalActorIsolation, LabelStyle {
     public init() {}
     public func makeBody(configuration: LabelStyleConfiguration) -> AnyView {
         AnyView(configuration.title)
     }
 }
 
-public struct IconOnlyLabelStyle: LabelStyle {
+public struct IconOnlyLabelStyle: _RemoveGlobalActorIsolation, LabelStyle {
     public init() {}
     public func makeBody(configuration: LabelStyleConfiguration) -> AnyView {
         configuration.titledIcon
     }
 }
 
-public struct ToolbarLabelStyle: LabelStyle, Hashable {
+public struct ToolbarLabelStyle: _RemoveGlobalActorIsolation, LabelStyle, Hashable {
     private enum Kind: Hashable { case automatic, titleAndIcon, titleOnly, iconOnly }
     private var kind = Kind.automatic
 
@@ -101,7 +101,7 @@ public struct ToolbarLabelStyle: LabelStyle, Hashable {
     #endif
 }
 
-public struct DefaultLabelStyle: LabelStyle {
+public struct DefaultLabelStyle: _RemoveGlobalActorIsolation, LabelStyle {
     public init() {}
     public func makeBody(configuration: LabelStyleConfiguration) -> AnyView {
         guard let look = configuration.listLook else {
@@ -118,7 +118,7 @@ public struct DefaultLabelStyle: LabelStyle {
 }
 
 /// The icon of a label in a list, in the column of the icons and with their color unless it has its own.
-private struct _ListIcon: ViewModifier {
+private struct _ListIcon: _RemoveGlobalActorIsolation, ViewModifier {
     let look: _ListLabelLook
     @Environment(\._hasForegroundStyle) private var hasOwn
     @Environment(\._tint) private var tint
@@ -131,19 +131,19 @@ private struct _ListIcon: ViewModifier {
     }
 }
 
-extension LabelStyle where Self == TitleAndIconLabelStyle {
+nonisolated extension LabelStyle where Self == TitleAndIconLabelStyle {
     public static var titleAndIcon: TitleAndIconLabelStyle { TitleAndIconLabelStyle() }
 }
 
-extension LabelStyle where Self == TitleOnlyLabelStyle {
+nonisolated extension LabelStyle where Self == TitleOnlyLabelStyle {
     public static var titleOnly: TitleOnlyLabelStyle { TitleOnlyLabelStyle() }
 }
 
-extension LabelStyle where Self == IconOnlyLabelStyle {
+nonisolated extension LabelStyle where Self == IconOnlyLabelStyle {
     public static var iconOnly: IconOnlyLabelStyle { IconOnlyLabelStyle() }
 }
 
-extension LabelStyle where Self == DefaultLabelStyle {
+nonisolated extension LabelStyle where Self == DefaultLabelStyle {
     public static var automatic: DefaultLabelStyle { DefaultLabelStyle() }
 }
 
@@ -158,7 +158,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     public func labelStyle<S: LabelStyle>(_ style: S) -> some View {
         environment(\.labelStyle, style)
     }
@@ -189,14 +189,14 @@ public struct GroupBoxStyleConfiguration: @unchecked Sendable {
     }
 }
 
-public protocol GroupBoxStyle: Sendable {
+@MainActor @preconcurrency public protocol GroupBoxStyle: Sendable {
     associatedtype Body: View
     typealias Configuration = GroupBoxStyleConfiguration
 
     @ViewBuilder func makeBody(configuration: GroupBoxStyleConfiguration) -> Self.Body
 }
 
-public struct DefaultGroupBoxStyle: GroupBoxStyle {
+public struct DefaultGroupBoxStyle: _RemoveGlobalActorIsolation, GroupBoxStyle {
     public init() {}
 
     /// The label above, and the content in a rounded box that hugs its content, as on macOS 15.
@@ -205,7 +205,7 @@ public struct DefaultGroupBoxStyle: GroupBoxStyle {
     }
 }
 
-private struct _MacGroupBox: View {
+private struct _MacGroupBox: _RemoveGlobalActorIsolation, View {
     let configuration: GroupBoxStyleConfiguration
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\._formLayout) private var form
@@ -234,7 +234,7 @@ private struct _MacGroupBox: View {
     }
 }
 
-extension GroupBoxStyle where Self == DefaultGroupBoxStyle {
+nonisolated extension GroupBoxStyle where Self == DefaultGroupBoxStyle {
     public static var automatic: DefaultGroupBoxStyle { DefaultGroupBoxStyle() }
 }
 
@@ -249,7 +249,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     public func groupBoxStyle<S: GroupBoxStyle>(_ style: S) -> some View {
         environment(\.groupBoxStyle, style)
     }
@@ -258,7 +258,7 @@ extension View {
 /// A box that groups related content under an optional label (`SwiftUI.GroupBox`).
 ///
 /// The group box is drawn by the `groupBoxStyle` of its environment.
-public struct GroupBox<Label: View, Content: View>: View {
+public struct GroupBox<Label: View, Content: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.groupBoxStyle) private var style: any GroupBoxStyle
     public let label: Label
     public let content: Content
@@ -336,32 +336,32 @@ public struct FormStyleConfiguration: @unchecked Sendable {
     }
 }
 
-public protocol FormStyle: Sendable {
+@MainActor @preconcurrency public protocol FormStyle: Sendable {
     associatedtype Body: View
     typealias Configuration = FormStyleConfiguration
 
     @ViewBuilder func makeBody(configuration: FormStyleConfiguration) -> Self.Body
 }
 
-public struct ColumnsFormStyle: FormStyle {
+public struct ColumnsFormStyle: _RemoveGlobalActorIsolation, FormStyle {
     public init() {}
     public func makeBody(configuration: FormStyleConfiguration) -> AnyView {
         AnyView(configuration.content)
     }
 }
 
-public struct GroupedFormStyle: FormStyle {
+public struct GroupedFormStyle: _RemoveGlobalActorIsolation, FormStyle {
     public init() {}
     public func makeBody(configuration: FormStyleConfiguration) -> AnyView {
         AnyView(configuration.content)
     }
 }
 
-extension FormStyle where Self == ColumnsFormStyle {
+nonisolated extension FormStyle where Self == ColumnsFormStyle {
     public static var columns: ColumnsFormStyle { ColumnsFormStyle() }
 }
 
-extension FormStyle where Self == GroupedFormStyle {
+nonisolated extension FormStyle where Self == GroupedFormStyle {
     public static var grouped: GroupedFormStyle { GroupedFormStyle() }
 }
 
@@ -376,7 +376,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     public func formStyle<S: FormStyle>(_ style: S) -> some View {
         environment(\.formStyle, style)
     }
@@ -400,7 +400,7 @@ public struct LabeledContentStyleConfiguration: @unchecked Sendable {
     }
 }
 
-public protocol LabeledContentStyle: Sendable {
+@MainActor @preconcurrency public protocol LabeledContentStyle: Sendable {
     associatedtype Body: View
     typealias Configuration = LabeledContentStyleConfiguration
 

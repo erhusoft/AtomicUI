@@ -34,7 +34,7 @@ struct _TableSort {
 }
 
 /// A container that presents rows of data arranged in columns (`SwiftUI.Table`). A click on a row selects it.
-public struct Table<Value, Rows: TableRowContent, Columns: TableColumnContent>: View
+public struct Table<Value, Rows: TableRowContent, Columns: TableColumnContent>: _RemoveGlobalActorIsolation, View
 where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
     let rows: Rows
     let columns: Columns
@@ -546,7 +546,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
 }
 
 /// The triangle that opens a row, or the room it takes in a row without others inside.
-private struct _TableDisclosure: View {
+private struct _TableDisclosure: _RemoveGlobalActorIsolation, View {
     let isExpanded: Binding<Bool>?
 
     var body: some View {
@@ -568,7 +568,7 @@ private struct _TableDisclosure: View {
 }
 
 /// The menu of the headers, to show and hide the columns that can be.
-private struct _TableHeaderMenu<Value: Identifiable>: ViewModifier {
+private struct _TableHeaderMenu<Value: Identifiable>: _RemoveGlobalActorIsolation, ViewModifier {
     let columns: [(id: String, label: AnyView, visibility: Visibility)]
     let customization: Binding<TableColumnCustomization<Value>>?
 

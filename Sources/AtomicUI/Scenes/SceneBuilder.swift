@@ -72,20 +72,20 @@ public struct TupleScene<T>: Scene {
 extension Optional: _SceneInternal, _SceneEntryProviding where Wrapped: Scene {
     func _entries() -> [_SceneEntry] { self?._sceneEntries() ?? [] }
 
-    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
         self?._makeAndPresentNativeWindows() ?? []
     }
 }
 
 extension EmptyScene: _SceneInternal {
-    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
         []
     }
 }
 
 extension TupleScene: _SceneInternal {
-    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
-        var windows: [NSWindow] = []
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
+        var windows: [AtomicKit.NSWindow] = []
         for child in Mirror(reflecting: value).children {
             if let scene = child.value as? any Scene {
                 windows.append(contentsOf: scene._makeAndPresentNativeWindows())

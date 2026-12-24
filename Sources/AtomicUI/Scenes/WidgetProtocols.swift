@@ -21,12 +21,12 @@ public struct _WidgetOutputs: Sendable {
 // MARK: - WidgetConfiguration Protocol
 
 /// The configuration and content of a widget (`SwiftUI.WidgetConfiguration`).
-public protocol WidgetConfiguration {
+@MainActor @preconcurrency public protocol WidgetConfiguration {
     associatedtype ConfigurationBody: WidgetConfiguration
     var configurationBody: Self.ConfigurationBody { get }
 }
 
-public struct _EmptyWidgetConfigurationBody: WidgetConfiguration {
+public struct _EmptyWidgetConfigurationBody: _RemoveGlobalActorIsolation, WidgetConfiguration {
     public var configurationBody: _EmptyWidgetConfigurationBody {
         self
     }
@@ -35,7 +35,7 @@ public struct _EmptyWidgetConfigurationBody: WidgetConfiguration {
 // MARK: - EmptyWidgetConfiguration
 
 /// An empty widget configuration (`SwiftUI.EmptyWidgetConfiguration`).
-public struct EmptyWidgetConfiguration: WidgetConfiguration, Sendable {
+public struct EmptyWidgetConfiguration: _RemoveGlobalActorIsolation, WidgetConfiguration, Sendable {
     public init() {}
 
     public var configurationBody: _EmptyWidgetConfigurationBody {
@@ -46,7 +46,7 @@ public struct EmptyWidgetConfiguration: WidgetConfiguration, Sendable {
 // MARK: - Widget Protocol
 
 /// A component that presents lightweight information on platform surfaces (`SwiftUI.Widget`).
-public protocol Widget {
+@MainActor @preconcurrency public protocol Widget {
     associatedtype Body: WidgetConfiguration
     @MainActor var body: Self.Body { get }
 }
@@ -54,7 +54,7 @@ public protocol Widget {
 // MARK: - WidgetBundle Protocol & WidgetBundleBuilder
 
 /// A container that combines multiple widgets (`SwiftUI.WidgetBundle`).
-public protocol WidgetBundle {
+@MainActor @preconcurrency public protocol WidgetBundle {
     associatedtype Body: Widget
     @WidgetBundleBuilder var body: Self.Body { get }
 }
@@ -88,7 +88,7 @@ public struct WidgetBundleBuilder {
 }
 
 /// A widget that combines multiple widgets into a tuple.
-public struct _TupleWidget<T>: Widget, @unchecked Sendable {
+public struct _TupleWidget<T>: _RemoveGlobalActorIsolation, Widget, @unchecked Sendable {
     public let value: T
 
     public init(value: T) {

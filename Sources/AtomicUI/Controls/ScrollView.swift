@@ -6,7 +6,7 @@ import struct AtomicGraphics.CGVector
 @_spi(Host) import AtomicCore
 
 /// A scrollable view (`SwiftUI.ScrollView`).
-public struct ScrollView<Content: View>: View {
+public struct ScrollView<Content: View>: _RemoveGlobalActorIsolation, View {
     public let axes: Axis.Set
     public let showsIndicators: Bool
     public let content: Content
@@ -94,7 +94,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Turns scrolling off for the scroll views within. A view that cannot scroll passes scrolling on to the views
     /// around it.
     public func scrollDisabled(_ disabled: Bool) -> some View {

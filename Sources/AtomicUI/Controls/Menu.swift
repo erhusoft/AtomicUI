@@ -2,7 +2,7 @@
 import AtomicRender
 
 /// A control for presenting a menu of actions (`SwiftUI.Menu`).
-public struct Menu<Label: View, Content: View>: View {
+public struct Menu<Label: View, Content: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\._actionMenuPresenter) private var presenter: _ActionMenuPresenter?
     @Environment(\.menuStyle) private var style
     @Environment(\.controlSize) private var controlSize
@@ -109,6 +109,10 @@ public struct Menu<Label: View, Content: View>: View {
         }
     }
 
+    private static func styled<S: MenuStyle>(_ style: S, _ configuration: MenuStyleConfiguration) -> AnyView {
+        AnyView(onMain({ $0.0.makeBody(configuration: $0.1) }, (style, configuration)))
+    }
+
     private var button: some View {
         let presenter = self.presenter
         let source = self.source
@@ -116,7 +120,7 @@ public struct Menu<Label: View, Content: View>: View {
         let style: any MenuStyle = styleInUse == type(of: style) ? DefaultMenuStyle() : style
         configuration.styleInUse = type(of: style)
         let primaryAction = self.primaryAction
-        let styled = AnyView(style.makeBody(configuration: configuration)._controlLabel())
+        let styled = AnyView(Self.styled(style, configuration)._controlLabel())
         let isBorderless = style is BorderlessButtonMenuStyle
         let isAutomaticToolbarMenu = isInToolbar && !isBorderless
         let metrics = controlSize.popupMetrics
@@ -233,7 +237,7 @@ extension ControlSize {
 }
 
 /// Keeps the items of a context menu with their view.
-private struct _ContextMenu<Items: View>: ViewModifier {
+private struct _ContextMenu<Items: View>: _RemoveGlobalActorIsolation, ViewModifier {
     @State private var source = _MenuSource()
     let items: Items
 
@@ -244,7 +248,7 @@ private struct _ContextMenu<Items: View>: ViewModifier {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Opens a menu of actions on a secondary click on this view.
     public func contextMenu<MenuItems: View>(@ViewBuilder menuItems: () -> MenuItems) -> some View {
         modifier(_ContextMenu(items: menuItems()))

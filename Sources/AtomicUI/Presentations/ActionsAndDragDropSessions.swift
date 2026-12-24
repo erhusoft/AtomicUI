@@ -78,7 +78,7 @@ public struct DragDropPreviewsFormation: Sendable, Equatable, Hashable {
 }
 
 /// An internal modifier applied during dragging (`SwiftUI._DraggingModifier`).
-public struct _DraggingModifier: ViewModifier, Sendable {
+public struct _DraggingModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public init() {}
     public func body(content: Content) -> some View {
         content
@@ -88,7 +88,7 @@ public struct _DraggingModifier: ViewModifier, Sendable {
 // MARK: - Edit Actions & Controls
 
 /// A button that triggers editing mode (`SwiftUI.EditButton`).
-public struct EditButton: View {
+public struct EditButton: _RemoveGlobalActorIsolation, View {
     public init() {}
 
     public var body: some View {

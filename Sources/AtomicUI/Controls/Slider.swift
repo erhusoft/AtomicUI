@@ -4,7 +4,7 @@ import AtomicRender
 #endif
 
 /// A control for selecting a value from a bounded linear range of values (`SwiftUI.Slider`).
-public struct Slider<Label: View, ValueLabel: View>: View {
+public struct Slider<Label: View, ValueLabel: View>: _RemoveGlobalActorIsolation, View {
     @Binding private var value: Double
     private let bounds: ClosedRange<Double>
     private let step: Double?

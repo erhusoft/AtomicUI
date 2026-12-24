@@ -4,7 +4,7 @@ import AtomicKit
 // MARK: - Commands Protocol
 
 /// A type that represents a collection of menu commands for an application (`SwiftUI.Commands`).
-public protocol Commands {
+@MainActor @preconcurrency public protocol Commands {
     associatedtype Body: Commands
 
     @CommandsBuilder @MainActor @preconcurrency var body: Self.Body { get }
@@ -13,7 +13,7 @@ public protocol Commands {
 // MARK: - EmptyCommands
 
 /// An empty collection of commands (`SwiftUI.EmptyCommands`).
-public struct EmptyCommands: Commands {
+public struct EmptyCommands: _RemoveGlobalActorIsolation, Commands {
     public init() {}
 
     public var body: EmptyCommands { self }
@@ -54,7 +54,7 @@ public struct CommandGroupPlacement: Sendable, Equatable, Hashable {
 // MARK: - CommandGroup
 
 /// A group of commands inserted at a specific menu location (`SwiftUI.CommandGroup`).
-public struct CommandGroup<Content: View>: Commands {
+public struct CommandGroup<Content: View>: _RemoveGlobalActorIsolation, Commands {
     public enum Behavior: Sendable, Equatable, Hashable {
         case replacing
         case addingBefore
@@ -91,7 +91,7 @@ public struct CommandGroup<Content: View>: Commands {
 // MARK: - CommandMenu
 
 /// A top-level menu containing commands (`SwiftUI.CommandMenu`).
-public struct CommandMenu<Content: View>: Commands {
+public struct CommandMenu<Content: View>: _RemoveGlobalActorIsolation, Commands {
     public let name: Text
     public let content: Content
 
@@ -113,44 +113,44 @@ public struct CommandMenu<Content: View>: Commands {
 // MARK: - Built-in Standard Commands
 
 /// Standard commands for managing sidebar visibility (`SwiftUI.SidebarCommands`).
-public struct SidebarCommands: Commands {
+public struct SidebarCommands: _RemoveGlobalActorIsolation, Commands {
     public init() {}
     public var body: EmptyCommands { EmptyCommands() }
 }
 
 /// Standard commands for managing inspector visibility (`SwiftUI.InspectorCommands`).
-public struct InspectorCommands: Commands {
+public struct InspectorCommands: _RemoveGlobalActorIsolation, Commands {
     public init() {}
     public var body: EmptyCommands { EmptyCommands() }
 }
 
 /// Standard commands for managing toolbar visibility (`SwiftUI.ToolbarCommands`).
-public struct ToolbarCommands: Commands {
+public struct ToolbarCommands: _RemoveGlobalActorIsolation, Commands {
     public init() {}
     public var body: EmptyCommands { EmptyCommands() }
 }
 
 /// Standard commands for editing text (`SwiftUI.TextEditingCommands`).
-public struct TextEditingCommands: Commands {
+public struct TextEditingCommands: _RemoveGlobalActorIsolation, Commands {
     public init() {}
     public var body: EmptyCommands { EmptyCommands() }
 }
 
 /// Standard commands for formatting text (`SwiftUI.TextFormattingCommands`).
-public struct TextFormattingCommands: Commands {
+public struct TextFormattingCommands: _RemoveGlobalActorIsolation, Commands {
     public init() {}
     public var body: EmptyCommands { EmptyCommands() }
 }
 
 /// Standard commands for importing assets from devices (`SwiftUI.ImportFromDevicesCommands`).
-public struct ImportFromDevicesCommands: Commands {
+public struct ImportFromDevicesCommands: _RemoveGlobalActorIsolation, Commands {
     public init() {}
     public var body: EmptyCommands { EmptyCommands() }
 }
 
 // MARK: - Tuple & Compound Commands
 
-public struct _TupleCommands<C0: Commands, C1: Commands>: Commands {
+public struct _TupleCommands<C0: Commands, C1: Commands>: _RemoveGlobalActorIsolation, Commands {
     public let c0: C0
     public let c1: C1
 
@@ -200,7 +200,7 @@ public struct CommandsBuilder {
     }
 }
 
-public struct _ConditionalCommands<TrueC: Commands, FalseC: Commands>: Commands {
+public struct _ConditionalCommands<TrueC: Commands, FalseC: Commands>: _RemoveGlobalActorIsolation, Commands {
     public enum Storage {
         case first(TrueC)
         case second(FalseC)
@@ -295,7 +295,7 @@ protocol _PrimitiveCommands {
     @MainActor func _resolve(into list: inout _CommandList)
 }
 
-extension Commands {
+nonisolated extension Commands {
     @MainActor func _resolveCommands(into list: inout _CommandList) {
         if let primitive = self as? any _PrimitiveCommands {
             primitive._resolve(into: &list)
@@ -360,7 +360,7 @@ public struct _CommandsScene<Base: Scene, C: Commands>: Scene {
 
 #if os(macOS) || os(Windows)
 extension _CommandsScene: _SceneInternal {
-    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
         #if os(macOS)
         if let content { _MainMenu.shared.add { content()._resolveCommands(into: &$0) } }
         #endif

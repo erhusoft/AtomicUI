@@ -81,7 +81,7 @@ public struct FocusState<Value>: DynamicProperty {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Modifies this view by binding its focus state to the given state value.
     public func focused(_ condition: FocusState<Bool>.Binding) -> some View {
         _focusRequest(get: { condition.wrappedValue }, set: { condition.wrappedValue = $0 })

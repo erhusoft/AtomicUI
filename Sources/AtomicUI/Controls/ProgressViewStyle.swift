@@ -5,7 +5,7 @@ import struct AtomicKit.NSColor
 /// Properties of a progress view being created (`SwiftUI.ProgressViewStyleConfiguration`).
 public struct ProgressViewStyleConfiguration {
     /// A type-erased label for the progress view.
-    public struct Label: View {
+    public struct Label: _RemoveGlobalActorIsolation, View {
         public typealias Body = AnyView
         nonisolated public let body: AnyView
 
@@ -15,7 +15,7 @@ public struct ProgressViewStyleConfiguration {
     }
 
     /// A type-erased current-value label for the progress view.
-    public struct CurrentValueLabel: View {
+    public struct CurrentValueLabel: _RemoveGlobalActorIsolation, View {
         public typealias Body = AnyView
         nonisolated public let body: AnyView
 
@@ -48,7 +48,7 @@ public struct ProgressViewStyleConfiguration {
 }
 
 /// A type that applies standard interaction behavior and a custom appearance to all progress views within a view hierarchy (`SwiftUI.ProgressViewStyle`).
-public protocol ProgressViewStyle: Sendable {
+@MainActor @preconcurrency public protocol ProgressViewStyle: Sendable {
     /// A view that represents the appearance of a progress view.
     associatedtype Body: View
     typealias Configuration = ProgressViewStyleConfiguration
@@ -62,12 +62,17 @@ public protocol ProgressViewStyle: Sendable {
 /// On the Mac, a capsule of 6 points inside an 18-point frame (3 inside 12 at the small sizes), filled in
 /// the accent or tint in the key window and gray when inactive. Without a fraction, a shorter segment slides
 /// across the track.
-public struct LinearProgressViewStyle: ProgressViewStyle {
-    public init() {}
+public struct LinearProgressViewStyle: _RemoveGlobalActorIsolation, ProgressViewStyle {
+    private let tint: Color?
+
+    public init() { tint = nil }
+
+    /// The same with a color of its own (`SwiftUI.LinearProgressViewStyle.init(tint:)`).
+    public init(tint: Color) { self.tint = tint }
 
     public func makeBody(configuration: ProgressViewStyleConfiguration) -> some View {
         #if os(macOS)
-        _MacLinearProgress(configuration: configuration)
+        _MacLinearProgress(configuration: configuration, ownTint: tint)
         #else
         VStack(alignment: .leading, spacing: 4) {
             if let label = configuration.label {
@@ -144,15 +149,17 @@ private struct _ProgressColors: Sendable {
 }
 
 /// The linear bar as the Mac draws it.
-private struct _MacLinearProgress: View {
+private struct _MacLinearProgress: _RemoveGlobalActorIsolation, View {
     let configuration: ProgressViewStyleConfiguration
+    /// The color given to the style, before the one around it.
+    var ownTint: Color?
     @Environment(\.controlSize) private var controlSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.controlActiveState) private var activeState
     @Environment(\._tint) private var tint
 
     var body: some View {
-        let colors = _ProgressColors(dark: colorScheme == .dark, active: activeState == .key, tint: tint)
+        let colors = _ProgressColors(dark: colorScheme == .dark, active: activeState == .key, tint: ownTint ?? tint)
         let barHeight = controlSize == .mini || controlSize == .small ? 3.0 : 6.0
         let frameHeight = controlSize == .mini || controlSize == .small ? 12.0 : 18.0
         VStack(alignment: .leading, spacing: 0) {
@@ -195,7 +202,7 @@ func _progressPhase(_ date: Date, period: Double) -> Double {
 }
 
 /// A track and its filled part; with a phase, the filled part slides from the leading edge to the trailing one.
-private struct _LinearProgressBar: View {
+private struct _LinearProgressBar: _RemoveGlobalActorIsolation, View {
     let track: Color
     let accent: Color
     let fraction: Double
@@ -216,12 +223,17 @@ private struct _LinearProgressBar: View {
 ///
 /// On the Mac, a ring of 32 points (16 at the small sizes) filled in the accent or tint in the key window and
 /// gray when inactive; without a fraction, the burst of ten rays turns once a second.
-public struct CircularProgressViewStyle: ProgressViewStyle {
-    public init() {}
+public struct CircularProgressViewStyle: _RemoveGlobalActorIsolation, ProgressViewStyle {
+    private let tint: Color?
+
+    public init() { tint = nil }
+
+    /// The same with a color of its own (`SwiftUI.CircularProgressViewStyle.init(tint:)`).
+    public init(tint: Color) { self.tint = tint }
 
     public func makeBody(configuration: ProgressViewStyleConfiguration) -> some View {
         #if os(macOS)
-        _MacCircularProgress(configuration: configuration)
+        _MacCircularProgress(configuration: configuration, ownTint: tint)
         #else
         VStack(spacing: 6) {
             ZStack {
@@ -292,15 +304,17 @@ extension ControlSize {
 }
 
 /// The circular progress as the Mac draws it.
-private struct _MacCircularProgress: View {
+private struct _MacCircularProgress: _RemoveGlobalActorIsolation, View {
     let configuration: ProgressViewStyleConfiguration
+    /// The color given to the style, before the one around it.
+    var ownTint: Color?
     @Environment(\.controlSize) private var controlSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.controlActiveState) private var activeState
     @Environment(\._tint) private var tint
 
     var body: some View {
-        let colors = _ProgressColors(dark: colorScheme == .dark, active: activeState == .key, tint: tint)
+        let colors = _ProgressColors(dark: colorScheme == .dark, active: activeState == .key, tint: ownTint ?? tint)
         let metrics = controlSize.circularProgressMetrics
         VStack(spacing: metrics.spacing) {
             if let fraction = configuration.fractionCompleted {
@@ -341,7 +355,7 @@ private struct _MacCircularProgress: View {
 }
 
 /// The indeterminate linear bar: the segment that slides across the track.
-private struct _MacLinearIndeterminateBar: View {
+private struct _MacLinearIndeterminateBar: _RemoveGlobalActorIsolation, View {
     let colors: _ProgressColors
     let barHeight: Double
     let frameHeight: Double
@@ -383,20 +397,20 @@ private func point(on center: CGPoint, radius: Double, at degrees: Double) -> CG
     return CGPoint(x: center.x + cos(angle) * radius, y: center.y + sin(angle) * radius)
 }
 
-extension ProgressViewStyle where Self == LinearProgressViewStyle {
+nonisolated extension ProgressViewStyle where Self == LinearProgressViewStyle {
     public static var linear: LinearProgressViewStyle { LinearProgressViewStyle() }
 }
 
-extension ProgressViewStyle where Self == CircularProgressViewStyle {
+nonisolated extension ProgressViewStyle where Self == CircularProgressViewStyle {
     public static var circular: CircularProgressViewStyle { CircularProgressViewStyle() }
 }
 
-extension ProgressViewStyle where Self == DefaultProgressViewStyle {
+nonisolated extension ProgressViewStyle where Self == DefaultProgressViewStyle {
     public static var automatic: DefaultProgressViewStyle { DefaultProgressViewStyle() }
 }
 
 /// The default progress view style (`SwiftUI.DefaultProgressViewStyle`).
-public struct DefaultProgressViewStyle: ProgressViewStyle {
+public struct DefaultProgressViewStyle: _RemoveGlobalActorIsolation, ProgressViewStyle {
     public init() {}
 
     /// A spinner while the amount of work is unknown, as on macOS, and a bar once it is known.
@@ -420,7 +434,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the style for progress views within this view hierarchy.
     public func progressViewStyle<S: ProgressViewStyle>(_ style: S) -> some View {
         environment(\.progressViewStyle, style)

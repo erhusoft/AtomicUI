@@ -3,7 +3,7 @@ import Foundation
 
 // MARK: - Key presses
 
-extension View {
+nonisolated extension View {
     /// Runs `action` when `key` is pressed or held while this view or one inside has the keyboard
     /// (`SwiftUI.View.onKeyPress(_:action:)`).
     nonisolated public func onKeyPress(_ key: KeyEquivalent, action: @escaping () -> KeyPress.Result) -> some View {
@@ -89,7 +89,7 @@ extension EnvironmentValues {
 }
 
 /// A view that takes the keyboard when it, or a view inside, is clicked, or when Tab reaches it.
-private struct FocusableView<Content: View>: View, _ViewAround {
+private struct FocusableView<Content: View>: _RemoveGlobalActorIsolation, View, _ViewAround {
     let isFocusable: Bool
     let content: Content
     @State private var isFocused = false
@@ -108,7 +108,7 @@ private struct FocusableView<Content: View>: View, _ViewAround {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Lets this view take the keyboard when it or a view inside is clicked, or when Tab reaches it
     /// (`SwiftUI.View.focusable(_:)`).
     nonisolated public func focusable(_ isFocusable: Bool = true) -> some View {
@@ -147,7 +147,7 @@ private func isUnfocused(_ value: Any) -> Bool {
 
 // MARK: - Help
 
-extension View {
+nonisolated extension View {
     /// Shows `text` as a tooltip while the pointer rests on this view (`SwiftUI.View.help(_:)`).
     nonisolated public func help(_ textKey: LocalizedStringKey) -> some View {
         _help(textKey.plainString)
@@ -177,7 +177,7 @@ private struct InspectorWidthKey: PreferenceKey {
 }
 
 /// A view with an inspector beside it, at its trailing edge, while it is presented.
-private struct InspectorView<Main: View, Inspector: View>: View {
+private struct InspectorView<Main: View, Inspector: View>: _RemoveGlobalActorIsolation, View {
     @Binding var isPresented: Bool
     let main: Main
     let inspector: Inspector
@@ -206,7 +206,7 @@ private struct InspectorView<Main: View, Inspector: View>: View {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Shows `content` in a column at the trailing edge of this view while `isPresented` is true
     /// (`SwiftUI.View.inspector(isPresented:content:)`).
     nonisolated public func inspector<V: View>(

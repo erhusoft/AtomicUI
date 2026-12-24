@@ -2,7 +2,7 @@ import Foundation
 import AtomicCore
 
 /// Internal scroll root wrapper.
-public struct _ScrollViewRoot<Content: View>: View {
+public struct _ScrollViewRoot<Content: View>: _RemoveGlobalActorIsolation, View {
     public var content: Content
 
     public init(content: Content) {
@@ -16,7 +16,7 @@ public struct _ScrollViewRoot<Content: View>: View {
 extension _ScrollViewRoot: Sendable where Content: Sendable {}
 
 /// Internal shadow view wrapper.
-public struct _ShadowView<Content: View>: View {
+public struct _ShadowView<Content: View>: _RemoveGlobalActorIsolation, View {
     public var content: Content
     public var radius: Double
 
@@ -32,7 +32,7 @@ public struct _ShadowView<Content: View>: View {
 extension _ShadowView: Sendable where Content: Sendable {}
 
 /// Internal size-fitting root view.
-public struct _SizeFittingRoot<Content: View>: View {
+public struct _SizeFittingRoot<Content: View>: _RemoveGlobalActorIsolation, View {
     public var content: Content
 
     public init(content: Content) {
@@ -46,7 +46,7 @@ public struct _SizeFittingRoot<Content: View>: View {
 extension _SizeFittingRoot: Sendable where Content: Sendable {}
 
 /// Internal split view container view.
-public struct _SplitViewContainer<Leading: View, Trailing: View>: View {
+public struct _SplitViewContainer<Leading: View, Trailing: View>: _RemoveGlobalActorIsolation, View {
     public var leading: Leading
     public var trailing: Trailing
 
@@ -65,7 +65,7 @@ public struct _SplitViewContainer<Leading: View, Trailing: View>: View {
 extension _SplitViewContainer: Sendable where Leading: Sendable, Trailing: Sendable {}
 
 /// Modifier that removes symbol effects.
-public struct _SymbolEffectsRemovedModifier: ViewModifier, Sendable {
+public struct _SymbolEffectsRemovedModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var isEnabled: Bool
 
     public init(isEnabled: Bool = true) {
@@ -78,7 +78,7 @@ public struct _SymbolEffectsRemovedModifier: ViewModifier, Sendable {
 }
 
 /// Internal symmetrically scaled text view.
-public struct _SymmetricallyScaledText: View, Sendable {
+public struct _SymmetricallyScaledText: _RemoveGlobalActorIsolation, View, Sendable {
     public var text: String
     public var scale: Double
 
@@ -106,7 +106,7 @@ public struct _SystemShapeStyle: ShapeStyle, Sendable {
 }
 
 /// Internal tab content body adaptor.
-public struct _TabContentBodyAdaptor<Content: View>: View {
+public struct _TabContentBodyAdaptor<Content: View>: _RemoveGlobalActorIsolation, View {
     public var content: Content
 
     public init(content: Content) {
@@ -167,7 +167,7 @@ public struct _TableRowOutputs: Sendable {
 }
 
 /// Modifier that runs an async task.
-public struct _TaskModifier: ViewModifier, _AppliedOnce, Sendable {
+public struct _TaskModifier: _RemoveGlobalActorIsolation, ViewModifier, _AppliedOnce, Sendable {
     public var priority: TaskPriority
     public var action: @Sendable () async -> Void
 
@@ -182,7 +182,7 @@ public struct _TaskModifier: ViewModifier, _AppliedOnce, Sendable {
 }
 
 /// Modifier that runs an async task triggered by a value change.
-public struct _TaskValueModifier<V: Equatable & Sendable>: ViewModifier, _AppliedOnce, Sendable {
+public struct _TaskValueModifier<V: Equatable & Sendable>: _RemoveGlobalActorIsolation, ViewModifier, _AppliedOnce, Sendable {
     public var value: V
     public var priority: TaskPriority
     public var action: @Sendable (V) async -> Void
@@ -199,7 +199,7 @@ public struct _TaskValueModifier<V: Equatable & Sendable>: ViewModifier, _Applie
 }
 
 /// Internal label for text field styles.
-public struct _TextFieldStyleLabel: View, Sendable {
+public struct _TextFieldStyleLabel: _RemoveGlobalActorIsolation, View, Sendable {
     public var title: String
 
     public init(title: String) {
@@ -239,7 +239,7 @@ public struct _ToolbarOutputs: Sendable {
 }
 
 /// Internal modifier for TouchBar configuration.
-public struct _TouchBarModifier: ViewModifier, Sendable {
+public struct _TouchBarModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var identifier: String
 
     public init(identifier: String) {
@@ -252,7 +252,7 @@ public struct _TouchBarModifier: ViewModifier, Sendable {
 }
 
 /// Internal content wrapper for WatchKit storyboards.
-public struct _WKStoryboardContent: View, Sendable {
+public struct _WKStoryboardContent: _RemoveGlobalActorIsolation, View, Sendable {
     public var storyboardName: String
 
     public init(storyboardName: String) {
@@ -274,7 +274,7 @@ public struct __DesignTimeSelectionIdentifier: Sendable, Hashable {
 }
 
 /// The line between two panels, as the thin divider of AppKit: a light one lets the background through, a dark one is black.
-private struct _SplitLine: View {
+private struct _SplitLine: _RemoveGlobalActorIsolation, View {
     let axis: Axis
     let isSidebarEdge: Bool
     @Environment(\.colorScheme) private var colorScheme
@@ -301,7 +301,7 @@ private struct _SplitLine: View {
 }
 
 /// A one-point divider with an eight-point pointer target.
-struct _ResizableSplitDivider: View {
+struct _ResizableSplitDivider: _RemoveGlobalActorIsolation, View {
     let axis: Axis
     /// Whether the panel before it is the sidebar of a split view.
     var isSidebarEdge = false
@@ -324,7 +324,7 @@ struct _ResizableSplitDivider: View {
     }
 }
 
-struct _ResizableSplit<Content: View>: View {
+struct _ResizableSplit<Content: View>: _RemoveGlobalActorIsolation, View {
     let axis: Axis
     let content: Content
     @State private var overrides: [Int: CGFloat] = [:]

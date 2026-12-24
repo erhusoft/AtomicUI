@@ -12,7 +12,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Hides the labels of the controls within, such as toggles, pickers, sliders and date pickers, and keeps the
     /// controls (`SwiftUI.View.labelsHidden()`).
     public func labelsHidden() -> some View {
@@ -21,7 +21,7 @@ extension View {
 }
 
 /// The label of a control: nothing while labels are hidden.
-public struct _HideableLabel<Label: View>: View {
+public struct _HideableLabel<Label: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.labelsHidden) private var labelsHidden
     let label: Label
 

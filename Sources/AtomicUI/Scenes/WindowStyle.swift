@@ -107,13 +107,13 @@ public extension WindowToolbarStyle where Self == ExpandedWindowToolbarStyle {
 /// A scene wrapper that configures each `AtomicKit.NSWindow` created by `base`.
 public struct _ConfiguredWindowScene<Base: Scene>: Scene, _SceneInternal {
     public let base: Base
-    public let configure: @MainActor (NSWindow) -> Void
+    public let configure: @MainActor (AtomicKit.NSWindow) -> Void
 
     public var body: Never {
         fatalError("_ConfiguredWindowScene is a primitive scene")
     }
 
-    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
         let windows = base._makeAndPresentNativeWindows()
         for window in windows {
             configure(window)
@@ -164,7 +164,7 @@ public struct _ConfiguredWindowScene<Base: Scene>: Scene, _SceneInternal {
 }
 #endif
 
-extension View {
+nonisolated extension View {
     /// The style of the windows that the views within open (`SwiftUI.View.presentedWindowStyle(_:)`).
     nonisolated public func presentedWindowStyle<S: WindowStyle>(_ style: S) -> some View {
         transformEnvironment(\.openWindow) { $0.styles.window = style }

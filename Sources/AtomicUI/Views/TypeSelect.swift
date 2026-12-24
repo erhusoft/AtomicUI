@@ -2,14 +2,14 @@ import Foundation
 @_spi(Host) import AtomicCore
 
 /// What finds a view of a list when its first letters are typed.
-struct _TypeSelectModifier: ViewModifier {
+struct _TypeSelectModifier: _RemoveGlobalActorIsolation, ViewModifier {
     /// `nil` when nothing typed finds the view.
     let text: Text?
 
     func body(content: Content) -> some View { content }
 }
 
-extension View {
+nonisolated extension View {
     /// The text that, typed with the keyboard in a list or a table, chooses the row of this view. Without one, nothing
     /// typed chooses it (`SwiftUI.View.typeSelectEquivalent(_:)`).
     nonisolated public func typeSelectEquivalent(_ text: Text?) -> some View {

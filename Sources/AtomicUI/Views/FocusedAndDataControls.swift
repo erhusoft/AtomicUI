@@ -3,7 +3,7 @@ import Foundation
 
 // MARK: - Gauge
 /// A view that shows a value within a range (`SwiftUI.Gauge`).
-public struct Gauge<Label: View, CurrentValueLabel: View, BoundsLabel: View, MarkedValueLabels: View>: View {
+public struct Gauge<Label: View, CurrentValueLabel: View, BoundsLabel: View, MarkedValueLabels: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.gaugeStyle) private var gaugeStyle: any GaugeStyle
     public var value: Double
     public var bounds: ClosedRange<Double>
@@ -86,11 +86,11 @@ public struct Gauge<Label: View, CurrentValueLabel: View, BoundsLabel: View, Mar
     }
 }
 
-private extension GaugeStyle {
+nonisolated private extension GaugeStyle {
     func makeBody(configuration: GaugeStyleConfiguration) -> AnyView {
         let erased = (self as any GaugeStyle)
         func open<S: GaugeStyle>(_ style: S) -> AnyView {
-            AnyView(style.makeBody(configuration: configuration))
+            AnyView(onMain({ $0.0.makeBody(configuration: $0.1) }, (style, configuration)))
         }
         return _openExistential(erased, do: open)
     }
@@ -98,7 +98,7 @@ private extension GaugeStyle {
 
 // MARK: - LinearGaugeStyle
 /// A gauge style that displays a gauge as a linear bar (`SwiftUI.LinearGaugeStyle`).
-public struct LinearGaugeStyle: GaugeStyle {
+public struct LinearGaugeStyle: _RemoveGlobalActorIsolation, GaugeStyle {
     public var tint: Color
 
     public init(tint: Color = .blue) {

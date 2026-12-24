@@ -64,7 +64,7 @@ public struct WindowPlacement: Sendable {
 }
 
 /// The content of a window being placed, which can be measured (`SwiftUI.WindowLayoutRoot`).
-public struct WindowLayoutRoot: View {
+public struct WindowLayoutRoot: _RemoveGlobalActorIsolation, View {
     var measure: (@MainActor (ProposedLayoutSize) -> AtomicGraphics.CGSize)?
 
     public init() {}

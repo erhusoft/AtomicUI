@@ -9,7 +9,7 @@ import UniformTypeIdentifiers
 
 // MARK: - Taps and presses
 
-extension View {
+nonisolated extension View {
     /// Runs `action` with where this view was tapped `count` times (`SwiftUI.View.onTapGesture(count:coordinateSpace:perform:)`).
     nonisolated public func onTapGesture(
         count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol, perform action: @escaping (SpatialTapGesture.Value) -> Void
@@ -97,7 +97,7 @@ public enum FrameResizeDirection: Int8, CaseIterable, Hashable, Sendable {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Shows the pointer in `style` over this view (`SwiftUI.View.pointerStyle(_:)`).
     @ViewBuilder nonisolated public func pointerStyle(_ style: PointerStyle?) -> some View {
         if let style { _pointerCursor(style.cursor) } else { self }
@@ -111,7 +111,7 @@ extension View {
 
 // MARK: - Keyboard commands
 
-extension View {
+nonisolated extension View {
     /// Runs `action` when Escape is pressed while this view or one inside has the keyboard
     /// (`SwiftUI.View.onExitCommand(perform:)`).
     nonisolated public func onExitCommand(perform action: (() -> Void)?) -> some View {
@@ -158,7 +158,7 @@ extension View {
 }
 
 #if os(macOS)
-private struct ModifierKeysModifier: ViewModifier {
+private struct ModifierKeysModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let mask: EventModifiers
     let initial: Bool
     let action: (EventModifiers, EventModifiers) -> Void
@@ -202,7 +202,7 @@ extension EventModifiers {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Puts the items `payloadAction` gives on the pasteboard when Copy is chosen while this view or one inside has the
     /// keyboard (`SwiftUI.View.onCopyCommand(perform:)`).
     nonisolated public func onCopyCommand(perform payloadAction: (() -> [NSItemProvider])?) -> some View {
@@ -315,7 +315,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Runs `action` when a text input or a search field inside is submitted (`SwiftUI.View.onSubmit(of:_:)`).
     nonisolated public func onSubmit(of triggers: SubmitTriggers, _ action: @escaping () -> Void) -> some View {
         _onSubmit(triggers: triggers.rawValue, action)
@@ -387,7 +387,7 @@ public struct SensoryFeedback: Sendable, Hashable {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Plays `feedback` when `trigger` changes (`SwiftUI.View.sensoryFeedback(_:trigger:)`).
     nonisolated public func sensoryFeedback<T: Equatable>(_ feedback: SensoryFeedback, trigger: T) -> some View {
         sensoryFeedback(trigger: trigger) { _, _ in feedback }
@@ -444,7 +444,7 @@ extension View {
     }
 }
 
-private struct FocusedValueModifier<Value>: ViewModifier {
+private struct FocusedValueModifier<Value>: _RemoveGlobalActorIsolation, ViewModifier {
     let inScene: Bool
     let value: Value
     let set: (inout FocusedValues) -> Void
@@ -481,7 +481,7 @@ private struct FocusedValueModifier<Value>: ViewModifier {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Offers `value` to the rest of the app while this view or one inside has the keyboard
     /// (`SwiftUI.View.focusedValue(_:_:)`).
     nonisolated public func focusedValue<Value>(_ keyPath: WritableKeyPath<FocusedValues, Value?>, _ value: Value) -> some View {

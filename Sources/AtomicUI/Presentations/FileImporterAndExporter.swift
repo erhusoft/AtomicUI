@@ -86,7 +86,7 @@ private final class FilePanelFilter: NSObject, NSOpenSavePanelDelegate {
 
 /// Shows a file panel each time `isPresented` becomes true, and hides it, setting `isPresented` back to false,
 /// once the user is done.
-struct FilePanelModifier: ViewModifier, _AppliedOnce {
+struct FilePanelModifier: _RemoveGlobalActorIsolation, ViewModifier, _AppliedOnce {
     @Binding var isPresented: Bool
     @Environment(\._fileDialog) private var settings
     let request: (_ done: @escaping () -> Void) -> FilePanel.Request
@@ -109,7 +109,7 @@ struct FilePanelModifier: ViewModifier, _AppliedOnce {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Lets the user choose a file of one of `allowedContentTypes` while `isPresented` is true
     /// (`SwiftUI.View.fileImporter(isPresented:allowedContentTypes:onCompletion:)`).
     ///

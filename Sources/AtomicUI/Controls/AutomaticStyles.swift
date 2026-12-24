@@ -7,7 +7,7 @@ public struct ControlGroupStyleConfiguration {
     /// The style that is drawing it.
     var styleInUse: Any.Type?
     /// A type-erased content view for the control group.
-    public struct Content: View {
+    public struct Content: _RemoveGlobalActorIsolation, View {
         public typealias Body = AnyView
         nonisolated public let body: AnyView
 
@@ -25,7 +25,7 @@ public struct ControlGroupStyleConfiguration {
 }
 
 /// A type that applies standard appearance and interaction behavior to all control groups within a view hierarchy (`SwiftUI.ControlGroupStyle`).
-public protocol ControlGroupStyle: Sendable {
+@MainActor @preconcurrency public protocol ControlGroupStyle: Sendable {
     /// A view representing the appearance of a control group.
     associatedtype Body: View
     typealias Configuration = ControlGroupStyleConfiguration
@@ -35,7 +35,7 @@ public protocol ControlGroupStyle: Sendable {
 }
 
 /// The default control group style (`SwiftUI.AutomaticControlGroupStyle`).
-public struct AutomaticControlGroupStyle: ControlGroupStyle {
+public struct AutomaticControlGroupStyle: _RemoveGlobalActorIsolation, ControlGroupStyle {
     public init() {}
 
     public func makeBody(configuration: ControlGroupStyleConfiguration) -> AnyView {
@@ -43,7 +43,7 @@ public struct AutomaticControlGroupStyle: ControlGroupStyle {
     }
 }
 
-extension ControlGroupStyle where Self == AutomaticControlGroupStyle {
+nonisolated extension ControlGroupStyle where Self == AutomaticControlGroupStyle {
     /// The default control group style based on the current context.
     public static var automatic: AutomaticControlGroupStyle { AutomaticControlGroupStyle() }
 }
@@ -59,7 +59,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the style for control groups within this view.
     public func controlGroupStyle<S: ControlGroupStyle>(_ style: S) -> some View {
         environment(\.controlGroupStyle, style)
@@ -71,7 +71,7 @@ extension View {
 /// The properties of a disclosure group instance (`SwiftUI.DisclosureGroupStyleConfiguration`).
 public struct DisclosureGroupStyleConfiguration {
     /// A type-erased content view for the disclosure group.
-    public struct Content: View {
+    public struct Content: _RemoveGlobalActorIsolation, View {
         public typealias Body = AnyView
         nonisolated public let body: AnyView
 
@@ -81,7 +81,7 @@ public struct DisclosureGroupStyleConfiguration {
     }
 
     /// A type-erased label view for the disclosure group.
-    public struct Label: View {
+    public struct Label: _RemoveGlobalActorIsolation, View {
         public typealias Body = AnyView
         nonisolated public let body: AnyView
 
@@ -108,7 +108,7 @@ public struct DisclosureGroupStyleConfiguration {
 }
 
 /// A type that applies standard appearance and interaction behavior to all disclosure groups within a view hierarchy (`SwiftUI.DisclosureGroupStyle`).
-public protocol DisclosureGroupStyle: Sendable {
+@MainActor @preconcurrency public protocol DisclosureGroupStyle: Sendable {
     /// A view representing the appearance of a disclosure group.
     associatedtype Body: View
     typealias Configuration = DisclosureGroupStyleConfiguration
@@ -118,7 +118,7 @@ public protocol DisclosureGroupStyle: Sendable {
 }
 
 /// The default disclosure group style (`SwiftUI.AutomaticDisclosureGroupStyle`).
-public struct AutomaticDisclosureGroupStyle: DisclosureGroupStyle {
+public struct AutomaticDisclosureGroupStyle: _RemoveGlobalActorIsolation, DisclosureGroupStyle {
     public init() {}
 
     public func makeBody(configuration: DisclosureGroupStyleConfiguration) -> some View {
@@ -147,7 +147,7 @@ private struct _DisclosureArrow: Shape {
 }
 
 /// A row with a triangle and the label, which opens what is under it.
-private struct _StandardDisclosure: View {
+private struct _StandardDisclosure: _RemoveGlobalActorIsolation, View {
     let configuration: DisclosureGroupStyleConfiguration
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.controlSize) private var controlSize
@@ -191,7 +191,7 @@ private struct _StandardDisclosure: View {
     }
 }
 
-extension DisclosureGroupStyle where Self == AutomaticDisclosureGroupStyle {
+nonisolated extension DisclosureGroupStyle where Self == AutomaticDisclosureGroupStyle {
     /// The default disclosure group style based on the current context.
     public static var automatic: AutomaticDisclosureGroupStyle { AutomaticDisclosureGroupStyle() }
 }
@@ -207,7 +207,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the style for disclosure groups within this view.
     public func disclosureGroupStyle<S: DisclosureGroupStyle>(_ style: S) -> some View {
         environment(\.disclosureGroupStyle, style)
@@ -217,7 +217,7 @@ extension View {
 // MARK: - AutomaticFormStyle
 
 /// The default form style based on the current context (`SwiftUI.AutomaticFormStyle`).
-public struct AutomaticFormStyle: FormStyle, Equatable {
+public struct AutomaticFormStyle: _RemoveGlobalActorIsolation, FormStyle, Equatable {
     public init() {}
 
     public func makeBody(configuration: FormStyleConfiguration) -> AnyView {
@@ -225,7 +225,7 @@ public struct AutomaticFormStyle: FormStyle, Equatable {
     }
 }
 
-extension FormStyle where Self == AutomaticFormStyle {
+nonisolated extension FormStyle where Self == AutomaticFormStyle {
     /// The style of the system: two columns (`SwiftUI.FormStyle.automatic`).
     public static var automatic: AutomaticFormStyle { AutomaticFormStyle() }
 }
@@ -233,13 +233,13 @@ extension FormStyle where Self == AutomaticFormStyle {
 // MARK: - AutomaticLabeledContentStyle
 
 /// The default labeled content style based on the current context (`SwiftUI.AutomaticLabeledContentStyle`).
-public struct AutomaticLabeledContentStyle: LabeledContentStyle, Equatable {
+public struct AutomaticLabeledContentStyle: _RemoveGlobalActorIsolation, LabeledContentStyle, Equatable {
     public init() {}
 
     public func makeBody(configuration: LabeledContentStyleConfiguration) -> some View { LabeledContent(configuration) }
 }
 
-extension LabeledContentStyle where Self == AutomaticLabeledContentStyle {
+nonisolated extension LabeledContentStyle where Self == AutomaticLabeledContentStyle {
     /// The style of where the content is (`SwiftUI.LabeledContentStyle.automatic`).
     public static var automatic: AutomaticLabeledContentStyle { AutomaticLabeledContentStyle() }
 }
@@ -268,13 +268,13 @@ public struct AutomaticPresentationSizing: Sendable, Equatable {
 // MARK: - AutomaticTableStyle
 
 /// The default table style based on the current context (`SwiftUI.AutomaticTableStyle`).
-public struct AutomaticTableStyle: TableStyle, Equatable {
+public struct AutomaticTableStyle: _RemoveGlobalActorIsolation, TableStyle, Equatable {
     public init() {}
 
     public func makeBody(configuration: TableStyleConfiguration) -> AnyView { AnyView(EmptyView()) }
 }
 
-extension TableStyle where Self == AutomaticTableStyle {
+nonisolated extension TableStyle where Self == AutomaticTableStyle {
     public static var automatic: AutomaticTableStyle { AutomaticTableStyle() }
 }
 

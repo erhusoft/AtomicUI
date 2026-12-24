@@ -1,4 +1,8 @@
 @_exported import AtomicCore
+#if os(macOS)
+// As SwiftUI does: an app that imports it has AppKit too.
+@_exported import AppKit
+#endif
 
 #if !os(macOS)
 #if os(Windows)

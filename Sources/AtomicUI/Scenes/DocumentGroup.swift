@@ -137,7 +137,7 @@ extension DocumentGroup where Document: ReferenceFileDocument {
     }
 }
 
-private struct _ValueDocumentView<Document: FileDocument, Content: View>: View {
+private struct _ValueDocumentView<Document: FileDocument, Content: View>: _RemoveGlobalActorIsolation, View {
     let open: _OpenValue<Document>
     let url: URL?
     let isEditable: Bool
@@ -158,7 +158,7 @@ private struct _ValueDocumentView<Document: FileDocument, Content: View>: View {
     }
 }
 
-private struct _ReferenceDocumentView<Document: ReferenceFileDocument, Content: View>: View {
+private struct _ReferenceDocumentView<Document: ReferenceFileDocument, Content: View>: _RemoveGlobalActorIsolation, View {
     let open: _OpenReference<Document>
     let url: URL?
     let isEditable: Bool

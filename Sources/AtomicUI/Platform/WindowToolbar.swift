@@ -85,7 +85,7 @@ struct _ToolbarArrangement: Equatable {
 }
 
 /// The button that shows and hides the sidebar of a split view.
-private struct _SidebarToggle: View {
+private struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
     let split: _SplitToolbar
 
     var body: some View {
@@ -100,10 +100,10 @@ private struct _SidebarToggle: View {
 /// Each item is hosted by an `NSHostingView` of its own. While the arrangement stays the same, the items keep their
 /// hosting views, and only the content that changed is replaced and measured again: the window's view asks for its
 /// toolbar on every frame.
-@MainActor final class _WindowToolbarController: NSToolbarDelegate {
+@MainActor final class _WindowToolbarController: AtomicKit.NSToolbarDelegate {
     static let prefix = "atomic.toolbar."
 
-    let toolbar: NSToolbar
+    let toolbar: AtomicKit.NSToolbar
     /// The items the user can arrange have names; the others are known by their place.
     private let isCustomizable: Bool
     private var entries: [_ToolbarEntry] = []
@@ -244,15 +244,15 @@ private struct _SidebarToggle: View {
         return host
     }
 
-    private static func separator(_ column: Int) -> NSToolbarItem.Identifier {
+    private static func separator(_ column: Int) -> AtomicKit.NSToolbarItem.Identifier {
         NSToolbarItem.Identifier("atomic.splitViewSeparator-\(column)")
     }
 
-    private func identifier(_ index: Int) -> NSToolbarItem.Identifier {
+    private func identifier(_ index: Int) -> AtomicKit.NSToolbarItem.Identifier {
         NSToolbarItem.Identifier(Self.prefix + ((isCustomizable ? entries[index].id : nil) ?? String(index)))
     }
 
-    private func identifiers(_ isIncluded: (_ToolbarEntry) -> Bool) -> [NSToolbarItem.Identifier] {
+    private func identifiers(_ isIncluded: (_ToolbarEntry) -> Bool) -> [AtomicKit.NSToolbarItem.Identifier] {
         (arrangement?.items ?? []).compactMap { item in
             switch item {
             case .space: .space
@@ -263,7 +263,7 @@ private struct _SidebarToggle: View {
         }
     }
 
-    private var defaultIdentifiers: [NSToolbarItem.Identifier] { identifiers(\.isShownByDefault) }
+    private var defaultIdentifiers: [AtomicKit.NSToolbarItem.Identifier] { identifiers(\.isShownByDefault) }
 
     /// Gives an item's view the size its content asks for.
     private func fit(_ host: NSHostingView<AnyView>) {
@@ -312,10 +312,10 @@ private struct _SidebarToggle: View {
     }
 
     func toolbar(
-        _ toolbar: NSToolbar,
-        itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
+        _ toolbar: AtomicKit.NSToolbar,
+        itemForItemIdentifier itemIdentifier: AtomicKit.NSToolbarItem.Identifier,
         willBeInsertedIntoToolbar flag: Bool
-    ) -> NSToolbarItem? {
+    ) -> AtomicKit.NSToolbarItem? {
         for column in 0..<2 where itemIdentifier == Self.separator(column) {
             return mirror.map {
                 NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: $0.splitView, dividerIndex: column)
@@ -342,9 +342,9 @@ private struct _SidebarToggle: View {
         return item
     }
 
-    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { defaultIdentifiers }
+    func toolbarDefaultItemIdentifiers(_ toolbar: AtomicKit.NSToolbar) -> [AtomicKit.NSToolbarItem.Identifier] { defaultIdentifiers }
 
-    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+    func toolbarAllowedItemIdentifiers(_ toolbar: AtomicKit.NSToolbar) -> [AtomicKit.NSToolbarItem.Identifier] {
         identifiers { _ in true } + (isCustomizable ? [.space, .flexibleSpace] : [])
     }
 }

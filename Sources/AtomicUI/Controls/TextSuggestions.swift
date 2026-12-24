@@ -29,7 +29,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Shows `suggestions` under the text inputs of this view while they have the keyboard
     /// (`SwiftUI.View.textInputSuggestions(_:)`).
     nonisolated public func textInputSuggestions<S: View>(@ViewBuilder _ suggestions: () -> S) -> some View {
@@ -58,7 +58,7 @@ extension View {
 
 /// Shows the suggestions for a text input under it while it has the keyboard. The arrows go through them, Return
 /// chooses one and Escape puts them away until something else is typed.
-struct _Suggesting: ViewModifier {
+struct _Suggesting: _RemoveGlobalActorIsolation, ViewModifier {
     let suggestions: AnyView
     let text: Binding<String>
     /// Takes a chosen token.
@@ -123,7 +123,7 @@ struct _Suggesting: ViewModifier {
     }
 }
 
-private struct SuggestionRows: View {
+private struct SuggestionRows: _RemoveGlobalActorIsolation, View {
     let suggestions: AnyView
     let highlighted: Binding<Int?>
     let choose: (_Completion) -> Void
@@ -157,7 +157,7 @@ private struct SuggestionRows: View {
         }
     }
 
-    private struct Chosen: ViewModifier {
+    private struct Chosen: _RemoveGlobalActorIsolation, ViewModifier {
         let action: (() -> Void)?
 
         @ViewBuilder func body(content: Content) -> some View {
@@ -169,7 +169,7 @@ private struct SuggestionRows: View {
 // MARK: - The panel
 
 /// Shows a panel under a field that leaves the keyboard to it.
-private struct _PanelUnderField<Panel: View>: ViewModifier {
+private struct _PanelUnderField<Panel: View>: _RemoveGlobalActorIsolation, ViewModifier {
     let isPresented: Bool
     let panel: () -> Panel
     #if os(macOS)

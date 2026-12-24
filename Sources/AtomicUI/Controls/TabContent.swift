@@ -17,25 +17,25 @@ public struct _TabSpec {
 }
 
 /// Content of a tab view (`SwiftUI.TabContent`).
-public protocol TabContent<TabValue> {
+@MainActor @preconcurrency public protocol TabContent<TabValue> {
     associatedtype TabValue: Hashable where Self.TabValue == Self.Body.TabValue
     associatedtype Body: TabContent
     @TabContentBuilder<TabValue> var body: Body { get }
 
     /// The tabs this content stands for, in order.
-    func _tabs() -> [_TabSpec]
+    nonisolated func _tabs() -> [_TabSpec]
 }
 
-extension TabContent {
+nonisolated extension TabContent {
     public func _tabs() -> [_TabSpec] { Body.self == Self.self ? [] : _connected(self).body._tabs() }
 }
 
-extension TabContent where Body == Self {
+nonisolated extension TabContent where Body == Self {
     public var body: Self { self }
 }
 
 /// Tab content of any kind (`SwiftUI.AnyTabContent`).
-public struct AnyTabContent<TabValue: Hashable>: TabContent {
+public struct AnyTabContent<TabValue: Hashable>: _RemoveGlobalActorIsolation, TabContent {
     public typealias Body = Self
     private let tabs: () -> [_TabSpec]
 
@@ -255,7 +255,7 @@ where TrueContent: TabContent, FalseContent: TabContent, TrueContent.TabValue ==
 }
 
 /// Several tabs, one after another (`SwiftUI._TupleTabContent`).
-public struct _TupleTabContent<TabValue: Hashable, T>: TabContent {
+public struct _TupleTabContent<TabValue: Hashable, T>: _RemoveGlobalActorIsolation, TabContent {
     public typealias Body = Self
     public var value: T
     let tabs: () -> [_TabSpec]
@@ -266,7 +266,7 @@ public struct _TupleTabContent<TabValue: Hashable, T>: TabContent {
 @resultBuilder
 public struct TabContentBuilder<TabValue: Hashable> {
     /// The tabs of a tab view (`SwiftUI.TabContentBuilder.Content`).
-    public struct Content<C: TabContent>: View, _TabSource {
+    public struct Content<C: TabContent>: _RemoveGlobalActorIsolation, View, _TabSource {
         let content: C
         var specs: [_TabSpec] { content._tabs() }
 
@@ -320,7 +320,7 @@ extension TabView {
 // MARK: - Modifiers
 
 /// The tabs of `content`, changed.
-private struct _ModifiedTab<Base: TabContent>: TabContent {
+private struct _ModifiedTab<Base: TabContent>: _RemoveGlobalActorIsolation, TabContent {
     typealias TabValue = Base.TabValue
     typealias Body = Self
     let base: Base
@@ -335,7 +335,7 @@ private struct _ModifiedTab<Base: TabContent>: TabContent {
     }
 }
 
-extension TabContent {
+nonisolated extension TabContent {
     private func changed(_ change: @escaping (inout _TabSpec) -> Void) -> some TabContent<TabValue> {
         _ModifiedTab(base: self, change: change)
     }
@@ -523,7 +523,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Lets the person show and hide the tabs that have a name, and keeps it (`SwiftUI.View.tabViewCustomization(_:)`).
     nonisolated public func tabViewCustomization(_ customization: Binding<TabViewCustomization>?) -> some View {
         environment(\._tabCustomization, customization)

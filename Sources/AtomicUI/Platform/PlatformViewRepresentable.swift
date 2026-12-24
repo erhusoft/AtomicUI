@@ -36,7 +36,7 @@ public extension NSViewRepresentableContext where Representable.Coordinator == V
 }
 
 /// A wrapper that presents an AppKit NSView in SwiftUI.
-public protocol NSViewRepresentable: View {
+@MainActor @preconcurrency public protocol NSViewRepresentable: View {
     associatedtype NSViewType: AnyObject
     associatedtype Coordinator = Void
 
@@ -49,7 +49,7 @@ public protocol NSViewRepresentable: View {
     @MainActor @preconcurrency func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSViewType, context: Context) -> CGSize?
 }
 
-public extension NSViewRepresentable {
+nonisolated public extension NSViewRepresentable {
     @MainActor static func dismantleNSView(_ nsView: NSViewType, coordinator: Coordinator) {}
 
     @MainActor func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSViewType, context: Context) -> CGSize? {
@@ -69,7 +69,7 @@ public extension NSViewRepresentable {
     }
 }
 
-public extension NSViewRepresentable where Coordinator == Void {
+nonisolated public extension NSViewRepresentable where Coordinator == Void {
     @MainActor func makeCoordinator() -> Coordinator {
         ()
     }
@@ -97,7 +97,7 @@ public extension NSViewControllerRepresentableContext where Representable.Coordi
 }
 
 /// A wrapper that presents an AppKit NSViewController in SwiftUI.
-public protocol NSViewControllerRepresentable: View {
+@MainActor @preconcurrency public protocol NSViewControllerRepresentable: View {
     associatedtype NSViewControllerType: AnyObject
     associatedtype Coordinator = Void
 
@@ -110,7 +110,7 @@ public protocol NSViewControllerRepresentable: View {
     @MainActor @preconcurrency func sizeThatFits(_ proposal: ProposedViewSize, nsViewController: NSViewControllerType, context: Context) -> CGSize?
 }
 
-public extension NSViewControllerRepresentable {
+nonisolated public extension NSViewControllerRepresentable {
     @MainActor static func dismantleNSViewController(_ nsViewController: NSViewControllerType, coordinator: Coordinator) {}
 
     @MainActor func sizeThatFits(_ proposal: ProposedViewSize, nsViewController: NSViewControllerType, context: Context) -> CGSize? {
@@ -130,7 +130,7 @@ public extension NSViewControllerRepresentable {
     }
 }
 
-public extension NSViewControllerRepresentable where Coordinator == Void {
+nonisolated public extension NSViewControllerRepresentable where Coordinator == Void {
     @MainActor func makeCoordinator() -> Coordinator {
         ()
     }
@@ -178,7 +178,7 @@ public extension NSGestureRecognizerRepresentableContext where Representable.Coo
 }
 
 /// A wrapper that presents an AppKit NSGestureRecognizer in SwiftUI.
-public protocol NSGestureRecognizerRepresentable {
+@MainActor @preconcurrency public protocol NSGestureRecognizerRepresentable {
     associatedtype NSGestureRecognizerType: AnyObject
     associatedtype Coordinator = Void
 
@@ -190,11 +190,11 @@ public protocol NSGestureRecognizerRepresentable {
     func makeCoordinator() -> Coordinator
 }
 
-public extension NSGestureRecognizerRepresentable {
+nonisolated public extension NSGestureRecognizerRepresentable {
     static func dismantleNSGestureRecognizer(_ nsGestureRecognizer: NSGestureRecognizerType, coordinator: Coordinator) {}
 }
 
-public extension NSGestureRecognizerRepresentable where Coordinator == Void {
+nonisolated public extension NSGestureRecognizerRepresentable where Coordinator == Void {
     func makeCoordinator() -> Coordinator {
         ()
     }

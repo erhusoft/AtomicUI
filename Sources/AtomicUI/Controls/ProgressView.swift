@@ -2,7 +2,7 @@ import Foundation
 @_spi(Host) import AtomicCore
 
 /// A view that shows the progress of a task over time (`SwiftUI.ProgressView`).
-public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
+public struct ProgressView<Label: View, CurrentValueLabel: View>: _RemoveGlobalActorIsolation, View {
     private enum Source {
         case value(Double?, total: Double)
         case timer(ClosedRange<Date>, countsDown: Bool)
@@ -95,7 +95,7 @@ public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
         func open<S: ProgressViewStyle>(_ style: S) -> AnyView {
             var configuration = configuration
             configuration.styleInUse = S.self
-            return AnyView(style.makeBody(configuration: configuration))
+            return AnyView(onMain({ $0.0.makeBody(configuration: $0.1) }, (style, configuration)))
         }
         guard used == nil else {
             return used == type(of: style) ? open(DefaultProgressViewStyle()) : _openExistential(style, do: open)
@@ -124,7 +124,7 @@ private struct _TimerSchedule: TimelineSchedule {
 }
 
 /// The progress of a `Progress`, followed while it is on screen.
-private struct _ObservedProgress: View {
+private struct _ObservedProgress: _RemoveGlobalActorIsolation, View {
     let progress: Progress
     @State private var fraction: Double?
     @State private var observation: NSKeyValueObservation?

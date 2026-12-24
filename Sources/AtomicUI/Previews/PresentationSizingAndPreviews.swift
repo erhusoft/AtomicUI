@@ -137,7 +137,7 @@ extension PresentationSizing where Self == PagePresentationSizing {
     public static var page: PagePresentationSizing { PagePresentationSizing() }
 }
 
-extension View {
+nonisolated extension View {
     /// Says how big the sheet this view is in is (`SwiftUI.View.presentationSizing(_:)`).
     nonisolated public func presentationSizing(_ sizing: some PresentationSizing) -> some View {
         transformPreference(PresentationSettingsKey.self) { $0.sizing = $0.sizing ?? sizing }
@@ -153,13 +153,13 @@ public protocol PreviewContextKey {
     static var defaultValue: Value { get }
 }
 
-public struct PreviewModifierContent<Modifier: PreviewModifier>: View {
+public struct PreviewModifierContent<Modifier: PreviewModifier>: _RemoveGlobalActorIsolation, View {
     public var body: AnyView {
         AnyView(EmptyView())
     }
 }
 
-public protocol PreviewModifier: Sendable {
+@MainActor @preconcurrency public protocol PreviewModifier: Sendable {
     associatedtype Context: Sendable = Void
     associatedtype Body: View
 

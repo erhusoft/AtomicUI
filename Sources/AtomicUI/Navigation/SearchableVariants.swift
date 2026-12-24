@@ -3,7 +3,7 @@ import Foundation
 
 // The forms of `searchable`: with a prompt of each kind, tokens or none, and a binding to whether it is presented.
 
-extension View {
+nonisolated extension View {
     nonisolated private func search(
         _ text: Binding<String>, _ isPresented: Binding<Bool>?, _ placement: SearchFieldPlacement, _ prompt: Text?,
         _ tokens: SearchTokens? = nil

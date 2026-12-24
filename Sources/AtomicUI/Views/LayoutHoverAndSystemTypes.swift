@@ -23,11 +23,11 @@ public struct GlassProminentButtonStyle: _SystemButtonStyle {
     }
 }
 
-public extension PrimitiveButtonStyle where Self == GlassButtonStyle {
+nonisolated public extension PrimitiveButtonStyle where Self == GlassButtonStyle {
     static var glass: GlassButtonStyle { GlassButtonStyle() }
 }
 
-public extension PrimitiveButtonStyle where Self == GlassProminentButtonStyle {
+nonisolated public extension PrimitiveButtonStyle where Self == GlassProminentButtonStyle {
     static var glassProminent: GlassProminentButtonStyle { GlassProminentButtonStyle() }
 }
 
@@ -71,7 +71,7 @@ public struct HoverEffectPhaseOverride: Sendable, Hashable {
 
 // MARK: - HSplitView
 /// A view that arranges its children horizontally with a split divider (`SwiftUI.HSplitView`).
-public struct HSplitView<Content: View>: View {
+public struct HSplitView<Content: View>: _RemoveGlobalActorIsolation, View {
     public var content: Content
 
     public init(@ViewBuilder content: () -> Content) {
@@ -97,7 +97,7 @@ public struct HandGestureShortcut: Sendable, Hashable {
 
 // MARK: - HelpLink
 /// The round button with a question mark that opens the help of what it is next to (`SwiftUI.HelpLink`).
-public struct HelpLink: View {
+public struct HelpLink: _RemoveGlobalActorIsolation, View {
     private enum Target {
         case action(() -> Void)
         case destination(URL)

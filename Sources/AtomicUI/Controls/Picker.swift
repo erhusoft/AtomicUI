@@ -1,7 +1,7 @@
 @_spi(Host) import AtomicCore
 
 /// A control for selecting from a set of mutually exclusive values (`SwiftUI.Picker`).
-public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View {
+public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.pickerStyle) private var pickerStyle: any PickerStyle
     @Environment(\._isInMenu) private var isInMenu
     @Environment(\.labelsHidden) private var labelsHidden

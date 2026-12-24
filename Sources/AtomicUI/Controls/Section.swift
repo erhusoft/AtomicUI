@@ -17,7 +17,7 @@ public struct Section<Parent, Content, Footer> {
 }
 
 /// Reads the header of a section as a heading.
-public struct _HeadingModifier: ViewModifier {
+public struct _HeadingModifier: _RemoveGlobalActorIsolation, ViewModifier {
     public func body(content: Content) -> some View { content._accessibility(.heading) }
 }
 
@@ -37,6 +37,25 @@ extension Section: View where Parent: View, Content: View, Footer: View {
     /// Its pieces are arranged by the container around it, one after another.
     public var body: TupleView<(ModifiedContent<Parent, _HeadingModifier>, Content, Footer)> {
         ViewBuilder.buildBlock(header.modifier(_HeadingModifier()), content, footer)
+    }
+}
+
+// The older ways to give the header and the footer, as values.
+extension Section where Parent: View, Content: View, Footer: View {
+    public init(header: Parent, footer: Footer, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { header }, footer: { footer })
+    }
+}
+
+extension Section where Parent == EmptyView, Content: View, Footer: View {
+    public init(footer: Footer, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { EmptyView() }, footer: { footer })
+    }
+}
+
+extension Section where Parent: View, Content: View, Footer == EmptyView {
+    public init(header: Parent, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { header }, footer: { EmptyView() })
     }
 }
 

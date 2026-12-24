@@ -45,7 +45,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Gives the views within a refresh action that runs `action` (`SwiftUI.View.refreshable(action:)`).
     public func refreshable(action: @escaping @Sendable () async -> Void) -> some View {
         environment(\.refresh, RefreshAction(action: action))
@@ -81,7 +81,7 @@ public struct PopUpButtonPickerStyle: PickerStyle {
 #if !os(macOS)
 // MARK: - PasteButton
 /// A button that pastes items from the clipboard (`SwiftUI.PasteButton`).
-public struct PasteButton: View {
+public struct PasteButton: _RemoveGlobalActorIsolation, View {
     public var supportedContentTypes: [String]
     public var payloadAction: ([Any]) -> Void
 

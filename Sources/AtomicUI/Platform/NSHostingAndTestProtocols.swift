@@ -5,7 +5,7 @@ import AtomicCore
 // MARK: - Testing Protocols
 
 /// A view that defines animatable content for UI testing (`SwiftUI._AnimatableView`).
-public protocol _AnimatableView: View {}
+public protocol _AnimatableView: _RemoveGlobalActorIsolation, View {}
 
 /// An internal interface for running performance tests (`SwiftUI._PerformanceTest`).
 public protocol _PerformanceTest {

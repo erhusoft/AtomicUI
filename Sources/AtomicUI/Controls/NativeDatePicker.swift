@@ -4,7 +4,7 @@ import AppKit
 
 /// The date picker of the Mac, which is AppKit's in every style: each part of the date is chosen with the keyboard or
 /// the stepper, and its calendar opens under the field.
-struct _NativeDatePicker: NSViewRepresentable {
+struct _NativeDatePicker: _RemoveGlobalActorIsolation, NSViewRepresentable {
     let selection: Binding<Date>
     let components: DatePickerComponents
     let bounds: _DateBounds

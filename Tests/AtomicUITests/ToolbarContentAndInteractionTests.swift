@@ -126,7 +126,7 @@ struct ToolbarContentAndInteractionTests {
     }
 
     // 6. AnimatableModifier
-    struct OpacityModifier: AnimatableModifier {
+    struct OpacityModifier: _RemoveGlobalActorIsolation, AnimatableModifier {
         var opacity: Double
 
         var animatableData: Double {

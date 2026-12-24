@@ -2,7 +2,7 @@
 
 /// Asks the list that holds a row to draw `background` behind it (`.listRowBackground(_:)`). Outside a list it changes
 /// nothing.
-public struct _ListRowBackgroundModifier: ViewModifier {
+public struct _ListRowBackgroundModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let background: AnyView?
 
     public func body(content: Content) -> some View { content }
@@ -10,13 +10,13 @@ public struct _ListRowBackgroundModifier: ViewModifier {
 
 /// Asks the list that holds a row to pad it by `insets` instead of the default (`.listRowInsets(_:)`). Outside a list it
 /// changes nothing.
-public struct _ListRowInsetsModifier: ViewModifier {
+public struct _ListRowInsetsModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let insets: EdgeInsets?
 
     public func body(content: Content) -> some View { content }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the view drawn behind this row of a list, across the whole row.
     public func listRowBackground<V: View>(_ view: V?) -> some View {
         modifier(_ListRowBackgroundModifier(background: view.map { AnyView($0) }))
@@ -30,7 +30,7 @@ extension View {
 
 /// Asks the list that holds a row to show `actions` when the row is swiped from `edge` (`.swipeActions`). Outside a list
 /// it changes nothing.
-public struct _SwipeActionsModifier: ViewModifier {
+public struct _SwipeActionsModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let edge: HorizontalEdge
     let allowsFullSwipe: Bool
     let actions: [AnyView]
@@ -38,7 +38,7 @@ public struct _SwipeActionsModifier: ViewModifier {
     public func body(content: Content) -> some View { content }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the buttons shown when this row of a list is swiped: with two fingers to the left for the `.trailing` edge,
     /// to the right for the `.leading` one.
     public func swipeActions<Actions: View>(
@@ -53,7 +53,7 @@ private func erased(_ view: any View) -> AnyView { AnyView(view) }
 
 /// Asks the list that holds a row to show `label` at the row's trailing end (`.badge`). Outside a list it changes
 /// nothing.
-public struct _BadgeModifier: ViewModifier {
+public struct _BadgeModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let label: Text?
     var count: Int?
 
@@ -63,7 +63,7 @@ public struct _BadgeModifier: ViewModifier {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Shows `count` at the trailing end of this row of a list; zero shows nothing (`SwiftUI.View.badge(_:)`).
     public func badge(_ count: Int) -> some View {
         modifier(_BadgeModifier(label: count == 0 ? nil : Text("\(count)"), count: count == 0 ? nil : count))
@@ -128,7 +128,7 @@ struct _ListRowDecoration {
 }
 
 /// A row of a list that moves aside, as it is swiped, to show the buttons behind it.
-struct _SwipeRow<Content: View>: View {
+struct _SwipeRow<Content: View>: _RemoveGlobalActorIsolation, View {
     static var actionWidth: Double { 72 }
 
     let content: Content

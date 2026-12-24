@@ -59,7 +59,7 @@ public struct KeyboardShortcut: Sendable, Hashable {
     public static let cancelAction = KeyboardShortcut(.escape, modifiers: [])
 }
 
-extension View {
+nonisolated extension View {
     /// Presses the button in this view with the given keys.
     nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command)
         -> some View {
@@ -87,7 +87,7 @@ extension EnvironmentValues {
 
 // MARK: - LabeledContent
 /// A container that presents content alongside a label (`SwiftUI.LabeledContent`).
-public struct LabeledContent<Label: View, Content: View>: View {
+public struct LabeledContent<Label: View, Content: View>: _RemoveGlobalActorIsolation, View {
     public var label: Label
     public var content: Content
 
@@ -188,7 +188,7 @@ public struct LimitedAvailabilityConfiguration: Sendable, Hashable {
 ///
 /// A click hands the destination to the `openURL` action of the environment. When the action answers
 /// `.systemAction`, the system opens the URL (or the one the answer names) in the default app.
-public struct Link<Label: View>: View {
+public struct Link<Label: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.openURL) private var openURL: OpenURLAction
     public var destination: URL
     public var label: Label
@@ -244,7 +244,7 @@ public struct LinkButtonStyle: _SystemButtonStyle {
     }
 }
 
-private struct _LinkLabel: View {
+private struct _LinkLabel: _RemoveGlobalActorIsolation, View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.colorScheme) private var colorScheme
 
@@ -257,7 +257,7 @@ private struct _LinkLabel: View {
     }
 }
 
-public extension PrimitiveButtonStyle where Self == LinkButtonStyle {
+nonisolated public extension PrimitiveButtonStyle where Self == LinkButtonStyle {
     static var link: LinkButtonStyle { LinkButtonStyle() }
 }
 
@@ -299,7 +299,7 @@ public struct ListSectionSpacing: Sendable, Hashable {
 
 // MARK: - MenuButton, MenuOrder
 /// A button that displays a menu of choices (`SwiftUI.MenuButton`).
-public struct MenuButton<Label: View, Content: View>: View {
+public struct MenuButton<Label: View, Content: View>: _RemoveGlobalActorIsolation, View {
     public var label: Label
     public var content: Content
 
@@ -522,7 +522,7 @@ public struct NavigationPath: Equatable, @unchecked Sendable {
 }
 
 /// A view for presenting a stack of views in a navigation interface (`SwiftUI.NavigationView`).
-public struct NavigationView<Content: View>: View {
+public struct NavigationView<Content: View>: _RemoveGlobalActorIsolation, View {
     public var content: Content
 
     public init(@ViewBuilder content: () -> Content) {

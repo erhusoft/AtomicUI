@@ -37,7 +37,7 @@ import Foundation
     }
 }
 
-private struct DefaultFocusModifier: ViewModifier {
+private struct DefaultFocusModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let isPreferred: Bool
     let scope: Namespace.ID
     @State private var isFocused = false
@@ -63,7 +63,7 @@ private struct DefaultFocusModifier: ViewModifier {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Gives this view the keyboard when its scope appears, and when `resetFocus` asks for it again
     /// (`SwiftUI.View.prefersDefaultFocus(_:in:)`).
     nonisolated public func prefersDefaultFocus(_ prefersDefaultFocus: Bool = true, in namespace: Namespace.ID) -> some View {

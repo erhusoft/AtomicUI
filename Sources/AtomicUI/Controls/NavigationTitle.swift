@@ -11,7 +11,7 @@ public struct NavigationTitleKey: PreferenceKey {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Configures the view's title for purposes of navigation (`SwiftUI.View.navigationTitle`).
     public func navigationTitle<S: StringProtocol>(_ title: S) -> ModifiedContent<Self, _PreferenceWritingModifier<NavigationTitleKey>> {
         preference(key: NavigationTitleKey.self, value: String(title))

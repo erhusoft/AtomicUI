@@ -28,7 +28,7 @@ open class LimitedAvailabilityCommandContentStorageBase: @unchecked Sendable {
 }
 
 /// Commands container for limited platform availability (`SwiftUI.LimitedAvailabilityCommandContent`).
-public struct LimitedAvailabilityCommandContent: Commands, Sendable {
+public struct LimitedAvailabilityCommandContent: _RemoveGlobalActorIsolation, Commands, Sendable {
     public let storage: LimitedAvailabilityCommandContentStorageBase
 
     public init(storage: LimitedAvailabilityCommandContentStorageBase = LimitedAvailabilityCommandContentStorageBase()) {

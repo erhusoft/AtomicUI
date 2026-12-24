@@ -34,7 +34,7 @@ public struct DatePickerStyleConfiguration: @unchecked Sendable {
 // MARK: - DatePickerStyle Protocol
 
 /// A type that specifies the appearance and interaction of all date pickers within a view hierarchy (`SwiftUI.DatePickerStyle`).
-public protocol DatePickerStyle: Sendable {
+@MainActor @preconcurrency public protocol DatePickerStyle: Sendable {
     associatedtype Body: View
     typealias Configuration = DatePickerStyleConfiguration
 
@@ -44,7 +44,7 @@ public protocol DatePickerStyle: Sendable {
 // MARK: - Standard DatePickerStyles
 
 /// The default date picker style (`SwiftUI.DefaultDatePickerStyle`).
-public struct DefaultDatePickerStyle: DatePickerStyle {
+public struct DefaultDatePickerStyle: _RemoveGlobalActorIsolation, DatePickerStyle {
     public init() {}
 
     public func makeBody(configuration: DatePickerStyleConfiguration) -> AnyView {
@@ -53,7 +53,7 @@ public struct DefaultDatePickerStyle: DatePickerStyle {
 }
 
 /// A date picker style that displays components in a compact popover or dropdown (`SwiftUI.CompactDatePickerStyle`).
-public struct CompactDatePickerStyle: DatePickerStyle {
+public struct CompactDatePickerStyle: _RemoveGlobalActorIsolation, DatePickerStyle {
     public init() {}
 
     public func makeBody(configuration: DatePickerStyleConfiguration) -> AnyView {
@@ -62,7 +62,7 @@ public struct CompactDatePickerStyle: DatePickerStyle {
 }
 
 /// A date picker style that displays an interactive calendar and clock widget (`SwiftUI.GraphicalDatePickerStyle`).
-public struct GraphicalDatePickerStyle: DatePickerStyle {
+public struct GraphicalDatePickerStyle: _RemoveGlobalActorIsolation, DatePickerStyle {
     public init() {}
 
     public func makeBody(configuration: DatePickerStyleConfiguration) -> AnyView {
@@ -71,7 +71,7 @@ public struct GraphicalDatePickerStyle: DatePickerStyle {
 }
 
 /// A date picker style that displays components using scrolling wheels (`SwiftUI.WheelDatePickerStyle`).
-public struct WheelDatePickerStyle: DatePickerStyle {
+public struct WheelDatePickerStyle: _RemoveGlobalActorIsolation, DatePickerStyle {
     public init() {}
 
     public func makeBody(configuration: DatePickerStyleConfiguration) -> AnyView {
@@ -80,7 +80,7 @@ public struct WheelDatePickerStyle: DatePickerStyle {
 }
 
 /// A date picker style that displays components as editable text fields (`SwiftUI.FieldDatePickerStyle`).
-public struct FieldDatePickerStyle: DatePickerStyle {
+public struct FieldDatePickerStyle: _RemoveGlobalActorIsolation, DatePickerStyle {
     public init() {}
 
     public func makeBody(configuration: DatePickerStyleConfiguration) -> AnyView {
@@ -89,7 +89,7 @@ public struct FieldDatePickerStyle: DatePickerStyle {
 }
 
 /// A date picker style that displays components as editable fields with steppers (`SwiftUI.StepperFieldDatePickerStyle`).
-public struct StepperFieldDatePickerStyle: DatePickerStyle {
+public struct StepperFieldDatePickerStyle: _RemoveGlobalActorIsolation, DatePickerStyle {
     public init() {}
 
     public func makeBody(configuration: DatePickerStyleConfiguration) -> AnyView {
@@ -97,27 +97,27 @@ public struct StepperFieldDatePickerStyle: DatePickerStyle {
     }
 }
 
-extension DatePickerStyle where Self == DefaultDatePickerStyle {
+nonisolated extension DatePickerStyle where Self == DefaultDatePickerStyle {
     public static var automatic: DefaultDatePickerStyle { DefaultDatePickerStyle() }
 }
 
-extension DatePickerStyle where Self == CompactDatePickerStyle {
+nonisolated extension DatePickerStyle where Self == CompactDatePickerStyle {
     public static var compact: CompactDatePickerStyle { CompactDatePickerStyle() }
 }
 
-extension DatePickerStyle where Self == GraphicalDatePickerStyle {
+nonisolated extension DatePickerStyle where Self == GraphicalDatePickerStyle {
     public static var graphical: GraphicalDatePickerStyle { GraphicalDatePickerStyle() }
 }
 
-extension DatePickerStyle where Self == WheelDatePickerStyle {
+nonisolated extension DatePickerStyle where Self == WheelDatePickerStyle {
     public static var wheel: WheelDatePickerStyle { WheelDatePickerStyle() }
 }
 
-extension DatePickerStyle where Self == FieldDatePickerStyle {
+nonisolated extension DatePickerStyle where Self == FieldDatePickerStyle {
     public static var field: FieldDatePickerStyle { FieldDatePickerStyle() }
 }
 
-extension DatePickerStyle where Self == StepperFieldDatePickerStyle {
+nonisolated extension DatePickerStyle where Self == StepperFieldDatePickerStyle {
     public static var stepperField: StepperFieldDatePickerStyle { StepperFieldDatePickerStyle() }
 }
 
@@ -134,7 +134,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the style for date pickers within this view hierarchy.
     public func datePickerStyle<S: DatePickerStyle>(_ style: S) -> some View {
         environment(\.datePickerStyle, style)
@@ -144,7 +144,7 @@ extension View {
 // MARK: - _DatePickerStyleLabel
 
 /// A label used within date picker styling (`SwiftUI._DatePickerStyleLabel`).
-public struct _DatePickerStyleLabel: View {
+public struct _DatePickerStyleLabel: _RemoveGlobalActorIsolation, View {
     public init() {}
 
     public var body: AnyView {
@@ -156,7 +156,7 @@ public struct _DatePickerStyleLabel: View {
 
 /// A control for choosing a date and a time (`SwiftUI.DatePicker`): AppKit's on the Mac. Elsewhere the date opens a
 /// month calendar and the time opens steppers for its hours and minutes.
-public struct DatePicker<Label: View>: View {
+public struct DatePicker<Label: View>: _RemoveGlobalActorIsolation, View {
     public let label: Label
     public let selection: Binding<Date>
     public typealias Components = DatePickerComponents
@@ -357,7 +357,7 @@ extension DatePicker where Label == Text {
 }
 
 /// A localized field commits a complete date, time or both while keeping the omitted components.
-private struct _DatePickerField: View {
+private struct _DatePickerField: _RemoveGlobalActorIsolation, View {
     let selection: Binding<Date>
     let components: DatePickerComponents
     let bounds: _DateBounds
@@ -424,7 +424,7 @@ struct _DateBounds {
 }
 
 /// The month around the selection, a day of which can be chosen.
-struct _DatePickerCalendar: View {
+struct _DatePickerCalendar: _RemoveGlobalActorIsolation, View {
     let selection: Binding<Date>
     let bounds: _DateBounds
     let dismiss: () -> Void
@@ -568,7 +568,7 @@ struct _DatePickerCalendar: View {
 }
 
 /// Steppers for the hours and minutes of the selection. Each goes round without changing the rest of the date.
-struct _DatePickerTime: View {
+struct _DatePickerTime: _RemoveGlobalActorIsolation, View {
     let selection: Binding<Date>
     let bounds: _DateBounds
     @Environment(\.colorScheme) private var scheme
@@ -648,7 +648,7 @@ struct _DatePickerTime: View {
 // MARK: - MultiDatePicker
 
 /// A control for selecting multiple dates in a calendar (`SwiftUI.MultiDatePicker`).
-public struct MultiDatePicker: View {
+public struct MultiDatePicker: _RemoveGlobalActorIsolation, View {
     public let title: Text
     public let selection: Binding<Set<DateComponents>>
     @Environment(\.labelsHidden) private var labelsHidden
@@ -682,7 +682,7 @@ public struct MultiDatePicker: View {
 }
 
 /// Interactive multi-date calendar grid sharing SwiftUI's graphical calendar design.
-struct _MultiDatePickerCalendar: View {
+struct _MultiDatePickerCalendar: _RemoveGlobalActorIsolation, View {
     let selection: Binding<Set<DateComponents>>
     @State private var turned = 0
     @State private var pickingMonthYear = false

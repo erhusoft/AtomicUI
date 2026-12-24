@@ -60,7 +60,7 @@ extension HorizontalAlignment {
 }
 
 /// A control after its label, arranged as the form around them asks for.
-struct _LabeledControl<Label: View, Control: View>: View {
+struct _LabeledControl<Label: View, Control: View>: _RemoveGlobalActorIsolation, View {
     let label: Label
     let control: Control
     /// How they are lined up outside a form. Inside, they share the first line of text.
@@ -131,7 +131,7 @@ struct _LabeledControl<Label: View, Control: View>: View {
 }
 
 /// The label of a control: a title and, under it, what else it has in smaller and fainter text.
-struct _ControlLabel<Label: View>: View {
+struct _ControlLabel<Label: View>: _RemoveGlobalActorIsolation, View {
     let label: Label
 
     init(_ label: Label) { self.label = label }
@@ -255,7 +255,7 @@ struct _GroupedRowLayout: Layout {
 }
 
 /// The small box with an arrow that a menu has at the end of a row of a grouped form.
-struct _MenuArrow: View {
+struct _MenuArrow: _RemoveGlobalActorIsolation, View {
     let symbol: String
 
     var body: some View {
@@ -290,7 +290,7 @@ struct _ControlBaseline {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Says where the text that a control has beside it goes: `y` points below the top of the control.
     /// Without a distance, where the control says it is.
     func _controlBaseline(_ y: Double?) -> some View {

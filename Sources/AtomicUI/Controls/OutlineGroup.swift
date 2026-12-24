@@ -9,14 +9,14 @@ struct _OutlineNode {
 }
 
 /// The contents of an element of an `OutlineGroup` (`SwiftUI.OutlineSubgroupChildren`).
-public struct OutlineSubgroupChildren: View {
+public struct OutlineSubgroupChildren: _RemoveGlobalActorIsolation, View {
     let nodes: [_OutlineNode]
 
     public var body: some View { _OutlineRows(nodes: nodes) }
 }
 
 /// One row for each element, with a disclosure group for those that hold others.
-private struct _OutlineRows: View {
+private struct _OutlineRows: _RemoveGlobalActorIsolation, View {
     let nodes: [_OutlineNode]
 
     /// Its container places them one by one.

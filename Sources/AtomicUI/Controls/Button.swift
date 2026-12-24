@@ -1,4 +1,4 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 /// Internal protocol for triggering button actions from hosting containers.
 public protocol _ButtonActionTrigger {
@@ -7,7 +7,7 @@ public protocol _ButtonActionTrigger {
 }
 
 /// A control that initiates an action (`SwiftUI.Button`).
-public struct Button<Label: View>: View, _ButtonActionTrigger {
+public struct Button<Label: View>: _RemoveGlobalActorIsolation, View, _ButtonActionTrigger {
     private let action: () -> Void
     private let label: Label
     public let _buttonLabelText: String?
@@ -88,11 +88,11 @@ public struct Button<Label: View>: View, _ButtonActionTrigger {
     }
 
     private static func styled<S: PrimitiveButtonStyle>(_ style: S, _ configuration: PrimitiveButtonStyleConfiguration) -> AnyView {
-        AnyView(style.makeBody(configuration: configuration))
+        AnyView(onMain({ $0.0.makeBody(configuration: $0.1) }, (style, configuration)))
     }
 
     private static func styled<S: ButtonStyle>(_ style: S, _ configuration: ButtonStyleConfiguration) -> AnyView {
-        AnyView(style.makeBody(configuration: configuration))
+        AnyView(onMain({ $0.0.makeBody(configuration: $0.1) }, (style, configuration)))
     }
 
     /// Creates a button with a title and a system symbol.

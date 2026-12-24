@@ -5,7 +5,7 @@ import Foundation
 ///
 /// With a selection, the rows are the views written in its content, one by one, with `ForEach` or in a `Section`; a
 /// row is chosen by the value of its `tag`, or else by the identifier its `ForEach` gave it.
-public struct List<SelectionValue: Hashable, Content: View>: View {
+public struct List<SelectionValue: Hashable, Content: View>: _RemoveGlobalActorIsolation, View {
     public let content: Content
     let selection: _ListSelection?
     @Environment(\.colorScheme) private var colorScheme
@@ -441,7 +441,7 @@ struct RowSelectionCursor {
     }
 }
 
-private struct RowSelectionKeys: ViewModifier {
+private struct RowSelectionKeys: _RemoveGlobalActorIsolation, ViewModifier {
     let selection: _ListSelection?
     let rows: [AnyHashable]
     @Binding var cursor: RowSelectionCursor
@@ -477,7 +477,7 @@ private struct RowSelectionKeys: ViewModifier {
     }
 }
 
-extension View {
+nonisolated extension View {
     func _rowSelectionKeys(_ selection: _ListSelection?, rows: [AnyHashable],
                            cursor: Binding<RowSelectionCursor>, scroll: ScrollViewProxy,
                            title: @escaping (Int) -> String?,
@@ -621,7 +621,7 @@ extension Section: _SectionView {
 }
 
 /// The header of a section that opens and closes.
-private struct _CollapsibleHeader: View {
+private struct _CollapsibleHeader: _RemoveGlobalActorIsolation, View {
     let header: AnyView
     let isExpanded: Binding<Bool>
 
@@ -775,7 +775,7 @@ private func listRows(of content: Any, expanded: Set<AnyHashable>, opensGroups: 
 }
 
 /// The rows of a list, which take its whole width.
-public struct _ListRows<Content: View>: View {
+public struct _ListRows<Content: View>: _RemoveGlobalActorIsolation, View {
     let content: Content
     let selection: _ListSelection?
     @Environment(\.colorScheme) private var scheme
@@ -1108,7 +1108,7 @@ enum _RowSelection {
 }
 
 /// Draws what is on the accent of a selected row in white, as the Mac does while the keyboard is on the list.
-struct _SelectedRow: ViewModifier {
+struct _SelectedRow: _RemoveGlobalActorIsolation, ViewModifier {
     let isSelected: Bool
     let isFocused: Bool
 
@@ -1159,7 +1159,7 @@ struct _EmptyStripes: Shape {
 }
 
 /// Opens the menu a list was given for its rows.
-private struct _RowMenu: ViewModifier {
+private struct _RowMenu: _RemoveGlobalActorIsolation, ViewModifier {
     let menu: ((Set<AnyHashable>) -> AnyView)?
     let items: () -> Set<AnyHashable>
 
@@ -1174,7 +1174,7 @@ private struct ListDrag {
     let source: AnyHashable
 }
 
-private struct ListDropZones: View {
+private struct ListDropZones: _RemoveGlobalActorIsolation, View {
     let list: UUID
     let move: ListRowMove
     @State private var marker: Edge?
@@ -1229,7 +1229,7 @@ private struct ListDropZones: View {
     }
 }
 
-private extension View {
+nonisolated private extension View {
     /// The row inside a `_SwipeRow` when its modifiers gave it swipe actions.
     @ViewBuilder func swipeable(_ decoration: _ListRowDecoration, delete: (() -> Void)?) -> some View {
         if decoration.hasSwipeActions || delete != nil {

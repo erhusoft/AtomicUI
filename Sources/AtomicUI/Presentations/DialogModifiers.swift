@@ -4,7 +4,7 @@ import AtomicGraph
 
 // MARK: - Titles, visibility and data
 
-extension View {
+nonisolated extension View {
     /// Presents an alert with a title, buttons and a message (`SwiftUI.View.alert(_:isPresented:actions:message:)`).
     public func alert<A: View, M: View>(
         _ title: Text, isPresented: Binding<Bool>, @ViewBuilder actions: () -> A, @ViewBuilder message: () -> M
@@ -194,7 +194,7 @@ extension EnvironmentValues {
 }
 
 /// What a dialog shows over its title: its icon, and whether it is critical.
-struct _DialogIcon: View {
+struct _DialogIcon: _RemoveGlobalActorIsolation, View {
     @Environment(\._dialogSettings) private var settings
 
     var body: some View {
@@ -207,7 +207,7 @@ struct _DialogIcon: View {
 }
 
 /// The checkbox under the buttons with which the user asks not to be asked again.
-struct _DialogSuppression: View {
+struct _DialogSuppression: _RemoveGlobalActorIsolation, View {
     @Environment(\._dialogSettings) private var settings
 
     var body: some View {
@@ -217,7 +217,7 @@ struct _DialogSuppression: View {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Shows `icon` in the dialogs of this view (`SwiftUI.View.dialogIcon(_:)`).
     nonisolated public func dialogIcon(_ icon: Image?) -> some View {
         transformEnvironment(\._dialogSettings) { $0.icon = icon }
@@ -287,7 +287,7 @@ struct PresentationSettingsKey: PreferenceKey {
     }
 }
 
-private struct DismissalConfirmation<Actions: View, Message: View>: ViewModifier, _AppliedOnce {
+private struct DismissalConfirmation<Actions: View, Message: View>: _RemoveGlobalActorIsolation, ViewModifier, _AppliedOnce {
     let title: Text
     let shouldPresent: Bool
     let actions: Actions
@@ -304,7 +304,7 @@ private struct DismissalConfirmation<Actions: View, Message: View>: ViewModifier
     }
 }
 
-extension View {
+nonisolated extension View {
     nonisolated private func presentation(_ change: @escaping (inout PresentationSettings) -> Void) -> some View {
         transformPreference(PresentationSettingsKey.self, change)
     }

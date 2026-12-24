@@ -5,7 +5,7 @@ import AtomicRender
 #endif
 
 /// A control that performs increment and decrement actions (`SwiftUI.Stepper`).
-public struct Stepper<Label: View>: View {
+public struct Stepper<Label: View>: _RemoveGlobalActorIsolation, View {
     private let label: Label
     private let onIncrement: (() -> Void)?
     private let onDecrement: (() -> Void)?
@@ -204,7 +204,7 @@ extension Stepper where Label == Text {
 }
 
 #if os(macOS)
-struct _InteractiveStepper: View {
+struct _InteractiveStepper: _RemoveGlobalActorIsolation, View {
     @Environment(\.controlSize) private var controlSize
     @Environment(\.colorScheme) private var scheme
     @State private var pressed: Int?

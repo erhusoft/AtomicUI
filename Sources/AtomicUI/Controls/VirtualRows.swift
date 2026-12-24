@@ -22,7 +22,7 @@ func shouldUpdateVirtualViewport(
 }
 
 /// Mounts only the rows around the viewport, with measured heights replacing estimates as rows are visited.
-struct VirtualRows<Rows: RandomAccessCollection, RowID: Hashable, Row: View>: View {
+struct VirtualRows<Rows: RandomAccessCollection, RowID: Hashable, Row: View>: _RemoveGlobalActorIsolation, View {
     let rows: Rows
     let viewport: ScrollGeometry
     var topInset: Double = 0

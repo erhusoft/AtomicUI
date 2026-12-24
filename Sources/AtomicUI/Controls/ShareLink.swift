@@ -138,7 +138,7 @@ struct _SharedContent {
 #endif
 
 /// A button that offers the ways the system has to share something (`SwiftUI.ShareLink`).
-public struct ShareLink<Data, PreviewImage, PreviewIcon, Label>: View
+public struct ShareLink<Data, PreviewImage, PreviewIcon, Label>: _RemoveGlobalActorIsolation, View
 where Data: RandomAccessCollection, PreviewImage: Transferable, PreviewIcon: Transferable, Label: View, Data.Element: Transferable {
     let items: Data
     let subject: Text?

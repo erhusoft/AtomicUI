@@ -2,7 +2,7 @@ import AtomicCore
 
 // MARK: - Alternates
 
-extension View {
+nonisolated extension View {
     /// Shows another view in place of this one while the given keys are held: in a menu, another item
     /// (`SwiftUI.View.modifierKeyAlternate(_:_:)`).
     nonisolated public func modifierKeyAlternate<V: View>(
@@ -12,7 +12,7 @@ extension View {
     }
 }
 
-private struct _ModifierKeyAlternate<Alternate: View>: ViewModifier {
+private struct _ModifierKeyAlternate<Alternate: View>: _RemoveGlobalActorIsolation, ViewModifier {
     let modifiers: EventModifiers
     let alternate: Alternate
     @Environment(\._isInMenu) private var isInMenu
@@ -67,7 +67,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// How the chosen options of the palettes within look (`SwiftUI.View.paletteSelectionEffect(_:)`).
     nonisolated public func paletteSelectionEffect(_ effect: PaletteSelectionEffect) -> some View {
         environment(\._paletteSelectionEffect, effect)

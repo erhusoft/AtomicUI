@@ -2,7 +2,7 @@ import Foundation
 @_spi(Host) import AtomicCore
 
 /// A view that can display and edit longform text (`SwiftUI.TextEditor`).
-public struct TextEditor: View {
+public struct TextEditor: _RemoveGlobalActorIsolation, View {
     @Binding public var text: String
     @State private var editor = _LineEditorState()
     @State private var box = _TextBox()
@@ -155,22 +155,22 @@ extension TextEditor {
 }
 
 /// A type that applies standard interaction behavior and a custom appearance to all text editors (`SwiftUI.TextEditorStyle`).
-public protocol TextEditorStyle: Sendable {
+@MainActor @preconcurrency public protocol TextEditorStyle: Sendable {
 }
 
 /// The default text editor style (`SwiftUI.DefaultTextEditorStyle` / `Plain`).
-public struct PlainTextEditorStyle: TextEditorStyle {
+public struct PlainTextEditorStyle: _RemoveGlobalActorIsolation, TextEditorStyle {
     public init() {}
 }
 
-extension TextEditorStyle where Self == PlainTextEditorStyle {
+nonisolated extension TextEditorStyle where Self == PlainTextEditorStyle {
     /// Without a frame (`SwiftUI.TextEditorStyle.plain`).
     public static var plain: PlainTextEditorStyle { PlainTextEditorStyle() }
 }
 
 extension AutomaticTextEditorStyle: TextEditorStyle {}
 
-extension TextEditorStyle where Self == AutomaticTextEditorStyle {
+nonisolated extension TextEditorStyle where Self == AutomaticTextEditorStyle {
     public static var automatic: AutomaticTextEditorStyle { AutomaticTextEditorStyle() }
 }
 
@@ -185,7 +185,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the style for text editors within this view hierarchy.
     public func textEditorStyle<S: TextEditorStyle>(_ style: S) -> some View {
         environment(\.textEditorStyle, style)

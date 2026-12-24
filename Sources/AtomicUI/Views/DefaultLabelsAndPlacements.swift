@@ -4,7 +4,7 @@ import AtomicCore
 // MARK: - Default Label Views
 
 /// The default label used for a button (`SwiftUI.DefaultButtonLabel`).
-public struct DefaultButtonLabel: View {
+public struct DefaultButtonLabel: _RemoveGlobalActorIsolation, View {
     public init() {}
     public var body: some View {
         Text("Button")
@@ -12,7 +12,7 @@ public struct DefaultButtonLabel: View {
 }
 
 /// The default label used for a date progress view (`SwiftUI.DefaultDateProgressLabel`).
-public struct DefaultDateProgressLabel: View {
+public struct DefaultDateProgressLabel: _RemoveGlobalActorIsolation, View {
     private var timerInterval: ClosedRange<Date>
     private var countsDown: Bool
 
@@ -32,7 +32,7 @@ public struct DefaultDateProgressLabel: View {
 }
 
 /// The default label for settings link navigation (`SwiftUI.DefaultSettingsLinkLabel`).
-public struct DefaultSettingsLinkLabel: View {
+public struct DefaultSettingsLinkLabel: _RemoveGlobalActorIsolation, View {
     public init() {}
     public var body: some View {
         Label("Settings\u{2026}", systemImage: "gear")
@@ -40,7 +40,7 @@ public struct DefaultSettingsLinkLabel: View {
 }
 
 /// The default label for share link items (`SwiftUI.DefaultShareLinkLabel`).
-public struct DefaultShareLinkLabel: View {
+public struct DefaultShareLinkLabel: _RemoveGlobalActorIsolation, View {
     private var title = Text("Share\u{2026}")
 
     public init() {}
@@ -54,7 +54,7 @@ public struct DefaultShareLinkLabel: View {
 }
 
 /// The default label for tab items (`SwiftUI.DefaultTabLabel`).
-public struct DefaultTabLabel: View {
+public struct DefaultTabLabel: _RemoveGlobalActorIsolation, View {
     private var label: AnyView?
 
     init(_ title: Text, _ image: Image) { label = AnyView(Label { title } icon: { image }) }
@@ -66,7 +66,7 @@ public struct DefaultTabLabel: View {
 }
 
 /// The default label for a window visibility toggle (`SwiftUI.DefaultWindowVisibilityToggleLabel`).
-public struct DefaultWindowVisibilityToggleLabel: View {
+public struct DefaultWindowVisibilityToggleLabel: _RemoveGlobalActorIsolation, View {
     let title: String
 
     public var body: some View { Text(verbatim: title) }
@@ -203,7 +203,7 @@ public struct DigitalCrownEvent: Sendable, Equatable {
 }
 
 /// An internal modifier that handles digital crown rotational inputs (`SwiftUI._DigitalCrownModifier`).
-public struct _DigitalCrownModifier: ViewModifier, Sendable {
+public struct _DigitalCrownModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public init() {}
     public func body(content: Content) -> some View {
         content
@@ -211,7 +211,7 @@ public struct _DigitalCrownModifier: ViewModifier, Sendable {
 }
 
 /// An internal modifier for default focus behavior (`SwiftUI._DefaultFocusModifier`).
-public struct _DefaultFocusModifier: ViewModifier, Sendable {
+public struct _DefaultFocusModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public init() {}
     public func body(content: Content) -> some View {
         content.focusable(true)

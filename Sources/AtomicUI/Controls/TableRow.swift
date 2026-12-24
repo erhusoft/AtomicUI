@@ -21,22 +21,22 @@ public struct _TableRowSpec<Value> {
 }
 
 /// Content representing rows within a table (`SwiftUI.TableRowContent`).
-public protocol TableRowContent<TableRowValue> {
+@MainActor @preconcurrency public protocol TableRowContent<TableRowValue> {
     associatedtype TableRowValue: Identifiable = TableRowBody.TableRowValue
     associatedtype TableRowBody: TableRowContent
     @TableRowBuilder<TableRowValue> var tableRowBody: TableRowBody { get }
 
     /// The rows this content stands for, in order.
-    func _tableRows() -> [_TableRowSpec<TableRowValue>]
+    nonisolated func _tableRows() -> [_TableRowSpec<TableRowValue>]
 }
 
-extension TableRowContent {
+nonisolated extension TableRowContent {
     public func _tableRows() -> [_TableRowSpec<TableRowValue>] {
         TableRowBody.self == Never.self ? [] : _connected(self).tableRowBody._tableRows() as? [_TableRowSpec<TableRowValue>] ?? []
     }
 }
 
-extension TableRowContent where TableRowBody == Never {
+nonisolated extension TableRowContent where TableRowBody == Never {
     public var tableRowBody: Never { fatalError("\(Self.self) has no body") }
 }
 
@@ -51,7 +51,7 @@ public protocol DynamicTableRowContent<TableRowValue>: TableRowContent {
 }
 
 /// An individual row in a table (`SwiftUI.TableRow`).
-public struct TableRow<Value: Identifiable>: TableRowContent {
+public struct TableRow<Value: Identifiable>: _RemoveGlobalActorIsolation, TableRowContent {
     public typealias TableRowValue = Value
     public typealias TableRowBody = Never
     public let value: Value
@@ -62,7 +62,7 @@ public struct TableRow<Value: Identifiable>: TableRowContent {
 }
 
 /// A row that opens to show others inside (`SwiftUI.DisclosureTableRow`).
-public struct DisclosureTableRow<Label: TableRowContent, Content: TableRowContent>: TableRowContent
+public struct DisclosureTableRow<Label: TableRowContent, Content: TableRowContent>: _RemoveGlobalActorIsolation, TableRowContent
 where Label.TableRowValue == Content.TableRowValue {
     public typealias TableRowValue = Label.TableRowValue
     public typealias TableRowBody = Never
@@ -93,14 +93,14 @@ where Label.TableRowValue == Content.TableRowValue {
 }
 
 /// No rows (`SwiftUI.EmptyTableRowContent`).
-public struct EmptyTableRowContent<Value: Identifiable>: TableRowContent {
+public struct EmptyTableRowContent<Value: Identifiable>: _RemoveGlobalActorIsolation, TableRowContent {
     public typealias TableRowValue = Value
     public typealias TableRowBody = Never
     public init() {}
 }
 
 /// A row for each element of a collection (`SwiftUI.TableForEachContent`).
-public struct TableForEachContent<Data: RandomAccessCollection>: DynamicTableRowContent where Data.Element: Identifiable {
+nonisolated public struct TableForEachContent<Data: RandomAccessCollection>: DynamicTableRowContent where Data.Element: Identifiable {
     public typealias TableRowValue = Data.Element
     public typealias TableRowBody = Never
     public let data: Data
@@ -111,7 +111,7 @@ public struct TableForEachContent<Data: RandomAccessCollection>: DynamicTableRow
 }
 
 /// A row for each element of a tree, which opens to show those inside (`SwiftUI.TableOutlineGroupContent`).
-public struct TableOutlineGroupContent<Data: RandomAccessCollection>: TableRowContent where Data.Element: Identifiable {
+public struct TableOutlineGroupContent<Data: RandomAccessCollection>: _RemoveGlobalActorIsolation, TableRowContent where Data.Element: Identifiable {
     public typealias TableRowValue = Data.Element
     public typealias TableRowBody = Never
     let data: Data
@@ -134,7 +134,7 @@ public struct TableOutlineGroupContent<Data: RandomAccessCollection>: TableRowCo
 }
 
 /// The header of a section of rows (`SwiftUI.TableHeaderRowContent`).
-public struct TableHeaderRowContent<Value: Identifiable, Content: View>: TableRowContent {
+public struct TableHeaderRowContent<Value: Identifiable, Content: View>: _RemoveGlobalActorIsolation, TableRowContent {
     public typealias TableRowValue = Value
     public typealias TableRowBody = Never
     let content: Content
@@ -145,7 +145,7 @@ public struct TableHeaderRowContent<Value: Identifiable, Content: View>: TableRo
 }
 
 /// Several rows, one after another (`SwiftUI.TupleTableRowContent`).
-public struct TupleTableRowContent<Value: Identifiable, T>: TableRowContent {
+public struct TupleTableRowContent<Value: Identifiable, T>: _RemoveGlobalActorIsolation, TableRowContent {
     public typealias TableRowValue = Value
     public typealias TableRowBody = Never
     public var value: T
@@ -298,8 +298,8 @@ where Parent: TableRowContent, Content: TableRowContent, Footer: TableRowContent
 // MARK: - Modifiers
 
 /// Changes the rows of a table (`SwiftUI._TableRowContentModifier`).
-public protocol _TableRowContentModifier {
-    func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int)
+@MainActor @preconcurrency public protocol _TableRowContentModifier {
+    nonisolated func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int)
 }
 
 extension ModifiedContent: TableRowContent where Content: TableRowContent, Modifier: _TableRowContentModifier {
@@ -321,23 +321,23 @@ extension ModifiedContent: DynamicTableRowContent where Content: DynamicTableRow
 }
 
 /// Does something to the view of each row.
-private struct _RowDecoration: _TableRowContentModifier {
+private struct _RowDecoration: _RemoveGlobalActorIsolation, _TableRowContentModifier {
     let decorate: (AnyView, Int) -> AnyView
 
-    func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int) {
+    nonisolated func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int) {
         let decorate = decorate
         row.decorations.append { decorate($0, index) }
     }
 }
 
-private struct _RowSelectionDisabled: _TableRowContentModifier {
+private struct _RowSelectionDisabled: _RemoveGlobalActorIsolation, _TableRowContentModifier {
     let isDisabled: Bool
-    func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int) {
+    nonisolated func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int) {
         row.isSelectionDisabled = row.isSelectionDisabled || isDisabled
     }
 }
 
-public struct _HoverTableRowModifier: _TableRowContentModifier {
+public struct _HoverTableRowModifier: _RemoveGlobalActorIsolation, _TableRowContentModifier {
     let action: (Bool) -> Void
     public init(action: @escaping (Bool) -> Void) { self.action = action }
     public func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int) {
@@ -346,7 +346,7 @@ public struct _HoverTableRowModifier: _TableRowContentModifier {
     }
 }
 
-public struct _ContextMenuTableRowModifier<MenuItems: View>: _TableRowContentModifier {
+public struct _ContextMenuTableRowModifier<MenuItems: View>: _RemoveGlobalActorIsolation, _TableRowContentModifier {
     let menuItems: MenuItems
     public init(menuItems: MenuItems) { self.menuItems = menuItems }
     public func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int) {
@@ -355,7 +355,7 @@ public struct _ContextMenuTableRowModifier<MenuItems: View>: _TableRowContentMod
     }
 }
 
-public struct ItemProviderTableRowModifier: _TableRowContentModifier {
+public struct ItemProviderTableRowModifier: _RemoveGlobalActorIsolation, _TableRowContentModifier {
     let provider: () -> NSItemProvider?
     public init(provider: @escaping () -> NSItemProvider?) { self.provider = provider }
     public func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int) {
@@ -364,7 +364,7 @@ public struct ItemProviderTableRowModifier: _TableRowContentModifier {
     }
 }
 
-public struct OnInsertTableRowModifier: _TableRowContentModifier {
+public struct OnInsertTableRowModifier: _RemoveGlobalActorIsolation, _TableRowContentModifier {
     let types: [UTType]
     let action: (Int, [NSItemProvider]) -> Void
     public init(types: [UTType], action: @escaping (Int, [NSItemProvider]) -> Void) {
@@ -382,7 +382,7 @@ public struct OnInsertTableRowModifier: _TableRowContentModifier {
     }
 }
 
-extension TableRowContent {
+nonisolated extension TableRowContent {
     fileprivate func decorated(_ decorate: @escaping (AnyView, Int) -> AnyView) -> some TableRowContent<TableRowValue> {
         ModifiedContent(content: self, modifier: _RowDecoration(decorate: decorate))
     }
@@ -430,7 +430,7 @@ extension TableRowContent {
     }
 }
 
-extension DynamicTableRowContent {
+nonisolated extension DynamicTableRowContent {
     /// Takes what is dropped between the rows (`SwiftUI.DynamicTableRowContent.onInsert(of:perform:)`).
     public func onInsert(of supportedContentTypes: [UTType], perform action: @escaping (Int, [NSItemProvider]) -> Void)
     -> ModifiedContent<Self, OnInsertTableRowModifier> {

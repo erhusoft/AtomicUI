@@ -35,7 +35,7 @@ public enum AsyncImagePhase {
 }
 
 /// A view that asynchronously loads and displays an image (`SwiftUI.AsyncImage`).
-public struct AsyncImage<Content: View>: View {
+public struct AsyncImage<Content: View>: _RemoveGlobalActorIsolation, View {
     public let url: URL?
     public let scale: Double
     private let transaction: Transaction

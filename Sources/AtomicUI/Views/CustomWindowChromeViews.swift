@@ -3,7 +3,7 @@ import AtomicKit
 
 // MARK: - Window Custom Chrome Modifiers
 
-public extension View {
+nonisolated public extension View {
     /// Configures the window to hide the traditional title bar, extending content into the title region.
     func windowTitleBarHidden(_ hidden: Bool = true) -> some View {
         self.modifier(_WindowTitleBarHiddenModifier(hidden: hidden))
@@ -15,7 +15,7 @@ public extension View {
     }
 }
 
-private struct _WindowTitleBarHiddenModifier: ViewModifier {
+private struct _WindowTitleBarHiddenModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let hidden: Bool
 
     func body(content: Content) -> some View {
@@ -24,7 +24,7 @@ private struct _WindowTitleBarHiddenModifier: ViewModifier {
     }
 }
 
-private struct _WindowDragHandleModifier: ViewModifier {
+private struct _WindowDragHandleModifier: _RemoveGlobalActorIsolation, ViewModifier {
     func body(content: Content) -> some View {
         content
             .preference(key: _WindowDragHandlePreferenceKey.self, value: true)
@@ -50,7 +50,7 @@ public struct _WindowDragHandlePreferenceKey: PreferenceKey {
 // MARK: - Window Control Buttons (Minimize, Maximize, Close)
 
 /// Custom controls for minimize, maximize/restore, and close that blend with SwiftUI design.
-public struct WindowControlButtons: View {
+public struct WindowControlButtons: _RemoveGlobalActorIsolation, View {
     @Environment(\.colorScheme) private var colorScheme
 
     public init() {}
@@ -74,7 +74,7 @@ public struct WindowControlButtons: View {
     }
 }
 
-public struct WindowControlButton: View {
+public struct WindowControlButton: _RemoveGlobalActorIsolation, View {
     public enum ButtonType: Sendable {
         case close
         case minimize

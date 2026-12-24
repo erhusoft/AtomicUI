@@ -31,7 +31,7 @@ extension GaugeStyleConfiguration: @unchecked Sendable {}
 // MARK: - GaugeStyle Protocol
 
 /// A type that applies a custom appearance and interaction to all gauges within a view hierarchy (`SwiftUI.GaugeStyle`).
-public protocol GaugeStyle: Sendable {
+@MainActor @preconcurrency public protocol GaugeStyle: Sendable {
     associatedtype Body: View
     @ViewBuilder func makeBody(configuration: Configuration) -> Self.Body
     typealias Configuration = GaugeStyleConfiguration
@@ -40,7 +40,7 @@ public protocol GaugeStyle: Sendable {
 // MARK: - DefaultGaugeStyle
 
 /// The default style for gauges (`SwiftUI.DefaultGaugeStyle`).
-public struct DefaultGaugeStyle: GaugeStyle {
+public struct DefaultGaugeStyle: _RemoveGlobalActorIsolation, GaugeStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -51,7 +51,7 @@ public struct DefaultGaugeStyle: GaugeStyle {
 // MARK: - AccessoryCircularCapacityGaugeStyle
 
 /// A gauge style that displays an accessory gauge as a circular capacity indicator (`SwiftUI.AccessoryCircularCapacityGaugeStyle`).
-public struct AccessoryCircularCapacityGaugeStyle: GaugeStyle {
+public struct AccessoryCircularCapacityGaugeStyle: _RemoveGlobalActorIsolation, GaugeStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -62,7 +62,7 @@ public struct AccessoryCircularCapacityGaugeStyle: GaugeStyle {
 // MARK: - AccessoryCircularGaugeStyle
 
 /// A gauge style that displays an accessory gauge as an open circular ring (`SwiftUI.AccessoryCircularGaugeStyle`).
-public struct AccessoryCircularGaugeStyle: GaugeStyle {
+public struct AccessoryCircularGaugeStyle: _RemoveGlobalActorIsolation, GaugeStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -73,7 +73,7 @@ public struct AccessoryCircularGaugeStyle: GaugeStyle {
 // MARK: - AccessoryLinearCapacityGaugeStyle
 
 /// A gauge style that displays an accessory gauge as a linear bar showing remaining capacity (`SwiftUI.AccessoryLinearCapacityGaugeStyle`).
-public struct AccessoryLinearCapacityGaugeStyle: GaugeStyle {
+public struct AccessoryLinearCapacityGaugeStyle: _RemoveGlobalActorIsolation, GaugeStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -91,7 +91,7 @@ HStack(spacing: 8) {
 // MARK: - AccessoryLinearGaugeStyle
 
 /// A gauge style that displays an accessory gauge as a segmented or continuous linear bar (`SwiftUI.AccessoryLinearGaugeStyle`).
-public struct AccessoryLinearGaugeStyle: GaugeStyle {
+public struct AccessoryLinearGaugeStyle: _RemoveGlobalActorIsolation, GaugeStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -102,7 +102,7 @@ public struct AccessoryLinearGaugeStyle: GaugeStyle {
 // MARK: - LinearCapacityGaugeStyle
 
 /// A gauge style that displays a gauge as a horizontal bar that fills based on capacity (`SwiftUI.LinearCapacityGaugeStyle`).
-public struct LinearCapacityGaugeStyle: GaugeStyle {
+public struct LinearCapacityGaugeStyle: _RemoveGlobalActorIsolation, GaugeStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {
@@ -112,27 +112,27 @@ public struct LinearCapacityGaugeStyle: GaugeStyle {
 
 // MARK: - GaugeStyle Environment & Static Accessors
 
-extension GaugeStyle where Self == DefaultGaugeStyle {
+nonisolated extension GaugeStyle where Self == DefaultGaugeStyle {
     public static var automatic: DefaultGaugeStyle { DefaultGaugeStyle() }
 }
 
-extension GaugeStyle where Self == LinearCapacityGaugeStyle {
+nonisolated extension GaugeStyle where Self == LinearCapacityGaugeStyle {
     public static var linearCapacity: LinearCapacityGaugeStyle { LinearCapacityGaugeStyle() }
 }
 
-extension GaugeStyle where Self == AccessoryLinearCapacityGaugeStyle {
+nonisolated extension GaugeStyle where Self == AccessoryLinearCapacityGaugeStyle {
     public static var accessoryLinearCapacity: AccessoryLinearCapacityGaugeStyle { AccessoryLinearCapacityGaugeStyle() }
 }
 
-extension GaugeStyle where Self == AccessoryLinearGaugeStyle {
+nonisolated extension GaugeStyle where Self == AccessoryLinearGaugeStyle {
     public static var accessoryLinear: AccessoryLinearGaugeStyle { AccessoryLinearGaugeStyle() }
 }
 
-extension GaugeStyle where Self == AccessoryCircularCapacityGaugeStyle {
+nonisolated extension GaugeStyle where Self == AccessoryCircularCapacityGaugeStyle {
     public static var accessoryCircularCapacity: AccessoryCircularCapacityGaugeStyle { AccessoryCircularCapacityGaugeStyle() }
 }
 
-extension GaugeStyle where Self == AccessoryCircularGaugeStyle {
+nonisolated extension GaugeStyle where Self == AccessoryCircularGaugeStyle {
     public static var accessoryCircular: AccessoryCircularGaugeStyle { AccessoryCircularGaugeStyle() }
 }
 
@@ -147,7 +147,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     public func gaugeStyle<S: GaugeStyle>(_ style: S) -> some View {
         environment(\.gaugeStyle, style)
     }
@@ -163,7 +163,7 @@ extension EnvironmentValues {
 
 private struct GaugeGradientKey: EnvironmentKey { static let defaultValue: Gradient? = nil }
 
-extension View {
+nonisolated extension View {
     /// Colors the gauges inside from their start to their end (`SwiftUI.View.tint(_:)`).
     nonisolated public func tint(_ gradient: Gradient) -> some View {
         environment(\.gaugeGradient, gradient)
@@ -187,7 +187,7 @@ extension Gradient {
 
 /// The ring of the circular gauges, 58 points across: open below with a dot where the value is, or closed and filled
 /// up to it.
-private struct _AccessoryRing: View {
+private struct _AccessoryRing: _RemoveGlobalActorIsolation, View {
     let configuration: GaugeStyleConfiguration
     let isCapacity: Bool
     @Environment(\._tint) private var tint
@@ -274,7 +274,7 @@ private struct _AccessoryRing: View {
 }
 
 /// The bar of the linear gauge of accessories: 8 points tall, with a dot where the value is.
-private struct _AccessoryLine: View {
+private struct _AccessoryLine: _RemoveGlobalActorIsolation, View {
     let configuration: GaugeStyleConfiguration
     @Environment(\._tint) private var tint
     @Environment(\.gaugeGradient) private var gradient
@@ -323,7 +323,7 @@ private struct _LineMarker: Shape {
 
 /// Linear capacity gauge layout and bar matching macOS 15 (`NSLevelIndicator` continuous capacity style):
 /// centered label above, optional min/max labels flanking a 16-point rounded bar, optional current value below.
-struct _LinearCapacityGaugeBody: View {
+struct _LinearCapacityGaugeBody: _RemoveGlobalActorIsolation, View {
     let configuration: GaugeStyleConfiguration
     let explicitTint: Color?
     @Environment(\.colorScheme) private var colorScheme

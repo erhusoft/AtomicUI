@@ -164,7 +164,7 @@ public struct DocumentLaunchGeometryProxy: Sendable, Equatable {
 // MARK: - DocumentLaunchView
 
 /// A view presented at document launch (`SwiftUI.DocumentLaunchView`).
-public struct DocumentLaunchView<Content: View>: View {
+public struct DocumentLaunchView<Content: View>: _RemoveGlobalActorIsolation, View {
     private let content: (DocumentLaunchGeometryProxy) -> Content
 
     public init(@ViewBuilder content: @escaping (DocumentLaunchGeometryProxy) -> Content) {

@@ -1,7 +1,7 @@
 @_spi(Host) import AtomicCore
 
 /// A standard label for user interface items, consisting of an icon with a title (`SwiftUI.Label`).
-public struct Label<Title: View, Icon: View>: View {
+public struct Label<Title: View, Icon: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.labelStyle) private var style
     @Environment(\._isInToolbar) private var isInToolbar
     @Environment(\._isInMenu) private var isInMenu

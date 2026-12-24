@@ -74,7 +74,7 @@ private struct SplitColumnWidthPreference: PreferenceKey {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets a fixed width for a column in a `NavigationSplitView`.
     public func navigationSplitViewColumnWidth(_ width: Double) -> some View {
         frame(width: width)
@@ -120,14 +120,14 @@ private struct _ColumnLinks {
     }
 }
 
-private extension View {
+nonisolated private extension View {
     /// Takes no room and draws nothing while the column of this view is closed.
     func _column(isShown: Bool) -> some View {
         hidden(!isShown).frame(width: isShown ? nil : 0, alignment: .leading)
     }
 }
 
-private struct _LinkedColumn<Own: View>: View {
+private struct _LinkedColumn<Own: View>: _RemoveGlobalActorIsolation, View {
     let shown: AnyView?
     let own: Own
 
@@ -144,7 +144,7 @@ private struct _LinkedColumn<Own: View>: View {
 ///   stays scoped over the content/detail area rather than spanning the full window width.
 /// - When embedded inside another view (`_isSceneRoot == false`), it renders purely inline
 ///   within its proposed frame without modifying the hosting window's titlebar.
-public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: View {
+public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _RemoveGlobalActorIsolation, View {
     public let sidebar: Sidebar
     public let content: Content
     public let detail: Detail

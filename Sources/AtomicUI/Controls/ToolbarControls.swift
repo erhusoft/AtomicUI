@@ -2,7 +2,7 @@
 @_spi(Host) import AtomicCore
 
 /// The label of a button, a toggle or a menu in a window's toolbar, as AppKit's controls show theirs there.
-struct _ToolbarControlLabel<Content: View>: View {
+struct _ToolbarControlLabel<Content: View>: _RemoveGlobalActorIsolation, View {
     enum Kind { case button, menu, splitMenu }
 
     var kind = Kind.button

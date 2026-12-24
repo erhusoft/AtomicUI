@@ -27,7 +27,7 @@ extension Color {
 }
 
 /// The label of a control in a group, or of a menu that also does something by itself, on the part of the bezel it has.
-struct _GroupedLabel<Label: View>: View {
+struct _GroupedLabel<Label: View>: _RemoveGlobalActorIsolation, View {
     var isPressed = false
     var isOn = false
     @ViewBuilder let label: () -> Label
@@ -91,7 +91,7 @@ struct _MenuChevron: Shape {
 }
 
 /// A button of the bar under a toolbar, as AppKit draws the cells of that bar.
-struct _AccessoryBarButton: View {
+struct _AccessoryBarButton: _RemoveGlobalActorIsolation, View {
     let configuration: ButtonStyleConfiguration
     /// Whether it has a line around, as the ones that do something with the bar itself.
     let hasLine: Bool
@@ -142,7 +142,7 @@ struct _AccessoryBarButton: View {
 }
 
 /// Gives what is in a control its ink, or the one of the disabled ones, unless a color was given to it around.
-struct _ControlInk: ViewModifier {
+struct _ControlInk: _RemoveGlobalActorIsolation, ViewModifier {
     let ink: Color
     @Environment(\._hasForegroundStyle) private var hasOwn
 
@@ -153,7 +153,7 @@ struct _ControlInk: ViewModifier {
     }
 }
 
-private struct _EnabledInk: ViewModifier {
+private struct _EnabledInk: _RemoveGlobalActorIsolation, ViewModifier {
     let ink: Color
     @Environment(\.isEnabled) private var isEnabled
 
@@ -163,7 +163,7 @@ private struct _EnabledInk: ViewModifier {
 }
 
 /// What a button without a bezel shows: secondary text, or in its tint, and in the accent color for a toggle that is on.
-struct _BorderlessButton: View {
+struct _BorderlessButton: _RemoveGlobalActorIsolation, View {
     let configuration: ButtonStyleConfiguration
     @Environment(\.self) private var environment
 
@@ -184,7 +184,7 @@ struct _BorderlessButton: View {
 }
 
 /// Shows only the label, which looks the same when the button is disabled.
-struct _BareButtonStyle: ButtonStyle {
+struct _BareButtonStyle: _RemoveGlobalActorIsolation, ButtonStyle {
     func makeBody(configuration: ButtonStyleConfiguration) -> some View {
         configuration.label.opacity(configuration.isPressed ? 0.8 : 1)
     }

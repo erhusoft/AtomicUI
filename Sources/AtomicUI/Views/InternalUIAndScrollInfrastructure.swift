@@ -4,7 +4,7 @@ import AtomicCore
 
 // MARK: - _GridUnsizedAxesModifier, _HoverRegionModifier, _HoverTableRowModifier
 /// A view modifier specifying unsized axes in a grid (`SwiftUI._GridUnsizedAxesModifier`).
-public struct _GridUnsizedAxesModifier: ViewModifier, Sendable {
+public struct _GridUnsizedAxesModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var axes: Axis.Set
 
     public init(axes: Axis.Set) {
@@ -17,7 +17,7 @@ public struct _GridUnsizedAxesModifier: ViewModifier, Sendable {
 }
 
 /// A view modifier that manages hover regions (`SwiftUI._HoverRegionModifier`).
-public struct _HoverRegionModifier: ViewModifier, Sendable {
+public struct _HoverRegionModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var isEnabled: Bool
 
     public init(isEnabled: Bool) {
@@ -31,7 +31,7 @@ public struct _HoverRegionModifier: ViewModifier, Sendable {
 
 // MARK: - _IdentifiedModifier, _IdentifiedViewsKey, _IndefiniteSymbolEffectModifier
 /// A view modifier tagging content with an identifier (`SwiftUI._IdentifiedModifier`).
-public struct _IdentifiedModifier: ViewModifier, _AppliedOnce, @unchecked Sendable {
+public struct _IdentifiedModifier: _RemoveGlobalActorIsolation, ViewModifier, _AppliedOnce, @unchecked Sendable {
     public var identifier: AnyHashable
 
     public init(identifier: AnyHashable) {
@@ -59,7 +59,7 @@ extension EnvironmentValues {
 }
 
 /// A view modifier applying an indefinite symbol effect (`SwiftUI._IndefiniteSymbolEffectModifier`).
-public struct _IndefiniteSymbolEffectModifier: ViewModifier, Sendable {
+public struct _IndefiniteSymbolEffectModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var isActive: Bool
 
     public init(isActive: Bool) {
@@ -98,7 +98,7 @@ public struct _MenuBarExtraValue: Sendable, Hashable {
 
 // MARK: - _ModifiersGesture, _NavigationDestinationCollection, _OverlayLayout
 /// A gesture combined with key modifiers (`SwiftUI._ModifiersGesture`).
-public struct _ModifiersGesture<G: Gesture>: Gesture {
+public struct _ModifiersGesture<G: Gesture>: _RemoveGlobalActorIsolation, Gesture {
     public typealias Value = G.Value
 
     public var gesture: G
@@ -151,7 +151,7 @@ public struct _PagingViewConfig: Sendable, Hashable {
 }
 
 /// A view arranging content in pages (`SwiftUI._PagingView`).
-public struct _PagingView<Content: View>: View {
+public struct _PagingView<Content: View>: _RemoveGlobalActorIsolation, View {
     public var config: _PagingViewConfig
     public var content: Content
 
@@ -191,7 +191,7 @@ public struct _ProjectionEffect: GeometryEffect, Sendable {
 }
 
 /// A pull-down menu button (`SwiftUI._PullDownButton`).
-public struct _PullDownButton<Label: View, Content: View>: View {
+public struct _PullDownButton<Label: View, Content: View>: _RemoveGlobalActorIsolation, View {
     public var label: Label
     public var content: Content
 
@@ -226,7 +226,7 @@ public struct _ScrollViewConfig: Sendable, Hashable {
 }
 
 /// An internal implementation of a scroll view (`SwiftUI._ScrollView`).
-public struct _ScrollView<Content: View>: View {
+public struct _ScrollView<Content: View>: _RemoveGlobalActorIsolation, View {
     public var config: _ScrollViewConfig
     public var content: Content
 
@@ -243,7 +243,7 @@ public struct _ScrollView<Content: View>: View {
 }
 
 /// A modifier tracking scroll view bounds (`SwiftUI._ScrollViewBoundsModifier`).
-public struct _ScrollViewBoundsModifier: ViewModifier, Sendable {
+public struct _ScrollViewBoundsModifier: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var coordinateSpace: String
 
     public init(coordinateSpace: String) {
@@ -256,7 +256,7 @@ public struct _ScrollViewBoundsModifier: ViewModifier, Sendable {
 }
 
 /// A secondary modifier tracking scroll view bounds (`SwiftUI._ScrollViewBoundsModifier2`).
-public struct _ScrollViewBoundsModifier2: ViewModifier, Sendable {
+public struct _ScrollViewBoundsModifier2: _RemoveGlobalActorIsolation, ViewModifier, Sendable {
     public var coordinateSpace: String
 
     public init(coordinateSpace: String) {

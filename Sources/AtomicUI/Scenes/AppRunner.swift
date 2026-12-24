@@ -74,7 +74,7 @@ import AtomicKit
     }
 }
 
-struct _AppContent<A: App>: View {
+struct _AppContent<A: App>: _RemoveGlobalActorIsolation, View {
     let app: A
     let take: @MainActor ([_SceneEntry], [_SceneChange]) -> Void
 

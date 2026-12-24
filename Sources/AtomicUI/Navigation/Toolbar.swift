@@ -98,7 +98,7 @@ private func toolbarStyled(_ content: some View) -> AnyView {
 
 /// The items of a group with a name, which says what they are for when there is no room for them
 /// (`SwiftUI.LabeledToolbarItemGroupContent`).
-public struct LabeledToolbarItemGroupContent<Content: View, Label: View>: View {
+public struct LabeledToolbarItemGroupContent<Content: View, Label: View>: _RemoveGlobalActorIsolation, View {
     let content: Content
     let label: Label
 
@@ -174,7 +174,7 @@ public struct ToolbarItemsKey: PreferenceKey {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Puts items in the toolbar of the window (`SwiftUI.View.toolbar(content:)`).
     ///
     /// The items placed as `.navigation` go before the title, those of `.principal`, `.status` and `.secondaryAction` in

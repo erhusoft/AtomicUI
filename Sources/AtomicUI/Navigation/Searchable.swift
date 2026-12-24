@@ -114,7 +114,7 @@ struct SearchTokens {
     }
 }
 
-private struct SearchToken<Content: View>: View {
+private struct SearchToken<Content: View>: _RemoveGlobalActorIsolation, View {
     let content: Content
 
     var body: some View {
@@ -133,7 +133,7 @@ private struct SearchToken<Content: View>: View {
 /// The field that `.searchable` shows: a unified macOS search bezel with leading magnifier, tokens, plain text field,
 /// and trailing clear button when there is something in it. In a toolbar it collapses to a magnifying glass button
 /// when the window is narrow.
-struct _SearchField: View {
+struct _SearchField: _RemoveGlobalActorIsolation, View {
     let text: Binding<String>
     let prompt: Text
     var tokens: SearchTokens?
@@ -213,7 +213,7 @@ struct _SearchField: View {
 }
 
 /// Gives a view a search field, and tells the views inside of the search.
-struct Searchable: ViewModifier {
+struct Searchable: _RemoveGlobalActorIsolation, ViewModifier {
     let text: Binding<String>
     let isPresented: Binding<Bool>?
     let placement: SearchFieldPlacement
@@ -279,14 +279,14 @@ struct Searchable: ViewModifier {
     }
 
     /// Where a search field is in a sidebar.
-    struct _InSidebar: ViewModifier {
+    struct _InSidebar: _RemoveGlobalActorIsolation, ViewModifier {
         func body(content: Content) -> some View { content.padding(.horizontal, 10).padding(.top, 4).padding(.bottom, 8) }
     }
 }
 
 // MARK: - Modifiers
 
-extension View {
+nonisolated extension View {
     /// Shows `suggestions` under the search field of this view while it has the keyboard
     /// (`SwiftUI.View.searchSuggestions(_:)`).
     nonisolated public func searchSuggestions<S: View>(@ViewBuilder _ suggestions: () -> S) -> some View {

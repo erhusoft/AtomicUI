@@ -27,13 +27,13 @@ public struct AccessoryBarActionButtonStyle: _SystemButtonStyle {
     }
 }
 
-extension PrimitiveButtonStyle where Self == AccessoryBarButtonStyle {
+nonisolated extension PrimitiveButtonStyle where Self == AccessoryBarButtonStyle {
     /// The buttons of the bar under a toolbar, such as those that narrow a search
     /// (`SwiftUI.PrimitiveButtonStyle.accessoryBar`).
     public static var accessoryBar: AccessoryBarButtonStyle { AccessoryBarButtonStyle() }
 }
 
-extension PrimitiveButtonStyle where Self == AccessoryBarActionButtonStyle {
+nonisolated extension PrimitiveButtonStyle where Self == AccessoryBarActionButtonStyle {
     /// The buttons of that bar that do something else with it (`SwiftUI.PrimitiveButtonStyle.accessoryBarAction`).
     public static var accessoryBarAction: AccessoryBarActionButtonStyle { AccessoryBarActionButtonStyle() }
 }
@@ -49,7 +49,7 @@ public struct CardButtonStyle: _SystemButtonStyle {
 // MARK: - CircularGaugeStyle
 
 /// A gauge style that displays a circular progress indicator (`SwiftUI.CircularGaugeStyle`).
-public struct CircularGaugeStyle: GaugeStyle {
+public struct CircularGaugeStyle: _RemoveGlobalActorIsolation, GaugeStyle {
     public init() {}
 
     public func makeBody(configuration: Configuration) -> some View {

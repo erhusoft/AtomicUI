@@ -15,14 +15,14 @@ public protocol Scene {
 @MainActor @preconcurrency
 public protocol _SceneInternal {
     #if os(macOS) || os(Windows)
-    func _makeAndPresentNativeWindows() -> [NSWindow]
+    func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow]
     #endif
 }
 
 #if os(macOS) || os(Windows)
 extension Scene {
     @MainActor @preconcurrency
-    public func _makeAndPresentNativeWindows() -> [NSWindow] {
+    public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
         if let internalScene = self as? _SceneInternal {
             return internalScene._makeAndPresentNativeWindows()
         }

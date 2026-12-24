@@ -227,7 +227,7 @@ public struct ContentOffset: Sendable, Hashable {
 }
 
 /// Current value label wrapper (`SwiftUI.CurrentValueLabel`).
-public struct CurrentValueLabel: View, Sendable {
+public struct CurrentValueLabel: _RemoveGlobalActorIsolation, View, Sendable {
     public var title: String
 
     public init(title: String) {

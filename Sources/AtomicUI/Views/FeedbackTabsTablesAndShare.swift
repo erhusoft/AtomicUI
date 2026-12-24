@@ -191,7 +191,7 @@ public struct Settings<Content: View>: Scene, _SceneInternal {
 }
 
 /// A control that opens the app settings window (`SwiftUI.SettingsLink`).
-public struct SettingsLink<Label: View>: View {
+public struct SettingsLink<Label: View>: _RemoveGlobalActorIsolation, View {
     public var label: Label
 
     public init(@ViewBuilder label: () -> Label) {
@@ -291,7 +291,7 @@ public struct SubmitTriggers: OptionSet, Sendable, Hashable {
 
 // MARK: - SubscriptionView, SurroundingsEffect, SymbolEffectTransition
 /// A view that runs an action with each value of a publisher while it is shown (`SwiftUI.SubscriptionView`).
-public struct SubscriptionView<PublisherType: Publisher, Content: View>: View where PublisherType.Failure == Never {
+public struct SubscriptionView<PublisherType: Publisher, Content: View>: _RemoveGlobalActorIsolation, View where PublisherType.Failure == Never {
     public var content: Content
     public var publisher: PublisherType
     public var action: (PublisherType.Output) -> Void
@@ -340,7 +340,7 @@ extension SymbolEffectTransition: Transition {
     }
 }
 
-extension Transition where Self == SymbolEffectTransition {
+nonisolated extension Transition where Self == SymbolEffectTransition {
     /// Has the symbols appear and disappear with the effect of the system (`SwiftUI.Transition.symbolEffect`).
     public static var symbolEffect: SymbolEffectTransition { SymbolEffectTransition() }
 

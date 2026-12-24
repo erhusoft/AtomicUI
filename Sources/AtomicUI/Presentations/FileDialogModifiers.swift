@@ -47,7 +47,7 @@ private func _exported<T: Transferable>(_ item: T, as type: UTType) async throws
     }
 }
 
-extension View {
+nonisolated extension View {
     nonisolated private func fileDialog(_ change: @escaping (inout FileDialogSettings) -> Void) -> some View {
         transformEnvironment(\._fileDialog, transform: change)
     }

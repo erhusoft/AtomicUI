@@ -24,24 +24,24 @@ public struct TableColumnAlignment: Hashable, Sendable {
 }
 
 /// Content representing a column in a table (`SwiftUI.TableColumnContent`).
-public protocol TableColumnContent<TableRowValue, TableColumnSortComparator> {
+@MainActor @preconcurrency public protocol TableColumnContent<TableRowValue, TableColumnSortComparator> {
     associatedtype TableRowValue: Identifiable
     associatedtype TableColumnSortComparator: SortComparator
     associatedtype TableColumnBody: TableColumnContent
     @TableColumnBuilder<TableRowValue, TableColumnSortComparator> var tableColumnBody: TableColumnBody { get }
 
     /// The columns this content stands for, in order.
-    func _tableColumns() -> [_TableColumnSpec<TableRowValue>]
+    nonisolated func _tableColumns() -> [_TableColumnSpec<TableRowValue>]
 }
 
-extension TableColumnContent {
+nonisolated extension TableColumnContent {
     /// Those of the body, for content written with others.
     public func _tableColumns() -> [_TableColumnSpec<TableRowValue>] {
         TableColumnBody.self == Never.self ? [] : _connected(self).tableColumnBody._tableColumns() as? [_TableColumnSpec<TableRowValue>] ?? []
     }
 }
 
-extension TableColumnContent where TableColumnBody == Never {
+nonisolated extension TableColumnContent where TableColumnBody == Never {
     public var tableColumnBody: Never { fatalError("\(Self.self) has no body") }
 }
 
@@ -77,7 +77,7 @@ public struct _TableColumnSpec<RowValue> {
 }
 
 /// A column in a table view (`SwiftUI.TableColumn`).
-public struct TableColumn<RowValue: Identifiable, Sort: SortComparator, Content: View, Label: View>: TableColumnContent {
+public struct TableColumn<RowValue: Identifiable, Sort: SortComparator, Content: View, Label: View>: _RemoveGlobalActorIsolation, TableColumnContent {
     public typealias TableRowValue = RowValue
     public typealias TableColumnSortComparator = Sort
     public typealias TableColumnBody = Never
@@ -445,7 +445,7 @@ extension TableColumn where RowValue: NSObject, Sort == SortDescriptor<RowValue>
 #endif
 
 /// The columns of `content`, changed.
-private struct _ModifiedTableColumn<Base: TableColumnContent>: TableColumnContent {
+private struct _ModifiedTableColumn<Base: TableColumnContent>: _RemoveGlobalActorIsolation, TableColumnContent {
     typealias TableRowValue = Base.TableRowValue
     typealias TableColumnSortComparator = Base.TableColumnSortComparator
     typealias TableColumnBody = Never
@@ -461,7 +461,7 @@ private struct _ModifiedTableColumn<Base: TableColumnContent>: TableColumnConten
     }
 }
 
-extension TableColumnContent {
+nonisolated extension TableColumnContent {
     /// Lines up the cells and the header of the column (`SwiftUI.TableColumnContent.alignment(_:)`).
     public func alignment(_ alignment: TableColumnAlignment)
     -> some TableColumnContent<TableRowValue, TableColumnSortComparator> {
@@ -493,7 +493,7 @@ extension TableColumnContent {
 // MARK: - Builder
 
 /// Several columns, one after another (`SwiftUI.TupleTableColumnContent`).
-public struct TupleTableColumnContent<RowValue: Identifiable, Sort: SortComparator, T>: TableColumnContent {
+public struct TupleTableColumnContent<RowValue: Identifiable, Sort: SortComparator, T>: _RemoveGlobalActorIsolation, TableColumnContent {
     public typealias TableRowValue = RowValue
     public typealias TableColumnSortComparator = Sort
     public typealias TableColumnBody = Never
@@ -578,7 +578,7 @@ extension Group: TableColumnContent where Content: TableColumnContent {
 
 /// A column for each element of a collection (`SwiftUI.TableColumnForEach`).
 public struct TableColumnForEach<Data: RandomAccessCollection, ID: Hashable, RowValue, Sort,
-                                 Content: TableColumnContent>: TableColumnContent
+                                 Content: TableColumnContent>: _RemoveGlobalActorIsolation, TableColumnContent
 where RowValue == Content.TableRowValue, Sort == Content.TableColumnSortComparator {
     public typealias TableRowValue = RowValue
     public typealias TableColumnSortComparator = Sort

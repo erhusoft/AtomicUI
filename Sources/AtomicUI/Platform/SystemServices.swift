@@ -163,7 +163,7 @@ struct _ServicesKey: PreferenceKey {
     }
 }
 
-private struct ServicesModifier: ViewModifier {
+private struct ServicesModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let change: (inout _Services) -> Void
     @State private var hasKeyboard = false
 
@@ -175,7 +175,7 @@ private struct ServicesModifier: ViewModifier {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Gives these items to the services of other apps while this view or one inside has the keyboard
     /// (`SwiftUI.View.exportsItemProviders(_:onExport:)`).
     nonisolated public func exportsItemProviders(

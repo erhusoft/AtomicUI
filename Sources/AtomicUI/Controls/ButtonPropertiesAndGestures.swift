@@ -108,7 +108,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the border shape for buttons within this view.
     public func buttonBorderShape(_ shape: ButtonBorderShape) -> some View {
         modifier(_ButtonBorderModifier(shape: shape)).environment(\._buttonBorderShape, shape)
@@ -116,7 +116,7 @@ extension View {
 }
 
 /// Lets the shapes inside draw the border of the buttons.
-private struct _ButtonBorderModifier: ViewModifier {
+private struct _ButtonBorderModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let shape: ButtonBorderShape
     @Environment(\.controlSize) private var size
 
@@ -169,7 +169,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Configures the repeat behavior of buttons inside this view.
     public func buttonRepeatBehavior(_ behavior: ButtonRepeatBehavior) -> some View {
         environment(\.buttonRepeatBehavior, behavior)
@@ -220,7 +220,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the prominence of badges in this view hierarchy.
     @inlinable
     public func badgeProminence(_ prominence: BadgeProminence) -> some View {
@@ -229,7 +229,7 @@ extension View {
 }
 
 /// A gesture recognizing button interactions including press and release phases.
-public struct _ButtonGesture: Gesture {
+public struct _ButtonGesture: _RemoveGlobalActorIsolation, Gesture {
     public typealias Body = Never
     public typealias Value = Void
 
@@ -242,7 +242,7 @@ public struct _ButtonGesture: Gesture {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Adds a button gesture recognizing pressing state changes and activation.
     @MainActor @preconcurrency
     public func _onButtonGesture(pressing: (@MainActor (Bool) -> Void)? = nil, perform action: @escaping @MainActor () -> Void) -> some View {

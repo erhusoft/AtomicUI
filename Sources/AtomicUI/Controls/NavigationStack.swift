@@ -2,7 +2,7 @@ import Foundation
 import AtomicCore
 
 /// A view that displays a root view and enables you to present additional views over the root view (`SwiftUI.NavigationStack`).
-public struct NavigationStack<Root: View>: View {
+public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
     public let root: Root
     /// The path of the app, or `nil` when the stack keeps its own.
     private let external: _NavigationPathBinding?
@@ -215,7 +215,7 @@ struct NavigationDestinationsKey: PreferenceKey {
 }
 
 /// Tells the stack around `content` how to show a type of value.
-public struct _NavigationDestination<Content: View, Value: Hashable, Destination: View>: View {
+public struct _NavigationDestination<Content: View, Value: Hashable, Destination: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.navigator) private var navigator: Navigator?
     let content: Content
     let destination: (Value) -> Destination
@@ -235,7 +235,7 @@ public struct _NavigationDestination<Content: View, Value: Hashable, Destination
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Says what to show for the values of a type that are in the path of the stack (`SwiftUI.View.navigationDestination`).
     public func navigationDestination<Value: Hashable, Destination: View>(
         for data: Value.Type,
@@ -246,7 +246,7 @@ extension View {
 }
 
 /// A view that controls a navigation presentation (`SwiftUI.NavigationLink`).
-public struct NavigationLink<Label: View, Destination: View>: View {
+public struct NavigationLink<Label: View, Destination: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.navigator) private var navigator: Navigator?
     private let destination: Destination?
     private let value: AnyHashable?

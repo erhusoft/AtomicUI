@@ -41,7 +41,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the style for accessibility quick actions within this view hierarchy.
     public func accessibilityQuickActionStyle<S: AccessibilityQuickActionStyle>(_ style: S) -> some View {
         environment(\.accessibilityQuickActionStyle, style)
@@ -51,14 +51,14 @@ extension View {
 // MARK: - ControlWidgetConfiguration
 
 /// A type that describes the configuration of a control widget (`SwiftUI.ControlWidgetConfiguration`).
-public protocol ControlWidgetConfiguration {
+@MainActor @preconcurrency public protocol ControlWidgetConfiguration {
     associatedtype Body: ControlWidgetConfiguration
 
     @ControlWidgetConfigurationBuilder var body: Self.Body { get }
 }
 
 /// An empty control widget configuration (`SwiftUI.EmptyControlWidgetConfiguration`).
-public struct EmptyControlWidgetConfiguration: ControlWidgetConfiguration {
+public struct EmptyControlWidgetConfiguration: _RemoveGlobalActorIsolation, ControlWidgetConfiguration {
     public init() {}
     public var body: EmptyControlWidgetConfiguration { self }
 }
@@ -78,14 +78,14 @@ public struct ControlWidgetConfigurationBuilder {
 // MARK: - ControlWidgetTemplate
 
 /// A template for creating control widgets (`SwiftUI.ControlWidgetTemplate`).
-public protocol ControlWidgetTemplate {
+@MainActor @preconcurrency public protocol ControlWidgetTemplate {
     associatedtype Body: ControlWidgetTemplate
 
     @ControlWidgetTemplateBuilder var body: Self.Body { get }
 }
 
 /// An empty control widget template (`SwiftUI.EmptyControlWidgetTemplate`).
-public struct EmptyControlWidgetTemplate: ControlWidgetTemplate {
+public struct EmptyControlWidgetTemplate: _RemoveGlobalActorIsolation, ControlWidgetTemplate {
     public init() {}
     public var body: EmptyControlWidgetTemplate { self }
 }
@@ -105,7 +105,7 @@ public struct ControlWidgetTemplateBuilder {
 // MARK: - ControlWidget Protocol
 
 /// A control widget that can be presented in system control spaces (`SwiftUI.ControlWidget`).
-public protocol ControlWidget {
+@MainActor @preconcurrency public protocol ControlWidget {
     associatedtype Body: ControlWidgetConfiguration
 
     @ControlWidgetConfigurationBuilder var body: Self.Body { get }
@@ -114,7 +114,7 @@ public protocol ControlWidget {
 // MARK: - _ControlWidgetAdaptor
 
 /// Internal adaptor for hosting and bridging control widgets (`SwiftUI._ControlWidgetAdaptor`).
-public struct _ControlWidgetAdaptor<Widget: ControlWidget>: View {
+public struct _ControlWidgetAdaptor<Widget: ControlWidget>: _RemoveGlobalActorIsolation, View {
     public let widget: Widget
 
     public init(_ widget: Widget) {

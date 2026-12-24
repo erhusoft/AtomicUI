@@ -2,7 +2,7 @@ import Foundation
 @_spi(Host) import AtomicCore
 
 /// Says that the label of a control names it, or gives the control the label that is hidden.
-struct _AccessibilityPair<Label: View, Control: View, Content: View>: View {
+struct _AccessibilityPair<Label: View, Control: View, Content: View>: _RemoveGlobalActorIsolation, View {
     @Namespace private var pair
     let label: Label
     let control: Control
@@ -20,7 +20,7 @@ struct _AccessibilityPair<Label: View, Control: View, Content: View>: View {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Says that the view is a control that a person turns on and off.
     nonisolated func _accessibilityToggle(_ role: _AccessibilityRole, isOn: Bool, isMixed: Bool = false) -> some View {
         _accessibility(role) { $0.number = isMixed ? 2 : isOn ? 1 : 0 }

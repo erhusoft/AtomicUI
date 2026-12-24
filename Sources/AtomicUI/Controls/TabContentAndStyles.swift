@@ -2,61 +2,61 @@ import AtomicCore
 
 // MARK: - TabViewStyle Protocol & Implementations
 
-public protocol TabViewStyle: Sendable {}
+@MainActor @preconcurrency public protocol TabViewStyle: Sendable {}
 
-public struct DefaultTabViewStyle: TabViewStyle, Sendable, Equatable {
+public struct DefaultTabViewStyle: _RemoveGlobalActorIsolation, TabViewStyle, Sendable, Equatable {
     public init() {}
 }
 
-public struct PageTabViewStyle: TabViewStyle, Sendable, Equatable {
+public struct PageTabViewStyle: _RemoveGlobalActorIsolation, TabViewStyle, Sendable, Equatable {
     public init() {}
 }
 
-public struct VerticalPageTabViewStyle: TabViewStyle, Sendable, Equatable {
+public struct VerticalPageTabViewStyle: _RemoveGlobalActorIsolation, TabViewStyle, Sendable, Equatable {
     public init() {}
 }
 
-public struct CarouselTabViewStyle: TabViewStyle, Sendable, Equatable {
+public struct CarouselTabViewStyle: _RemoveGlobalActorIsolation, TabViewStyle, Sendable, Equatable {
     public init() {}
 }
 
-public struct GroupedTabViewStyle: TabViewStyle, Sendable, Equatable {
+public struct GroupedTabViewStyle: _RemoveGlobalActorIsolation, TabViewStyle, Sendable, Equatable {
     public init() {}
 }
 
-public struct SidebarAdaptableTabViewStyle: TabViewStyle, Sendable, Equatable {
+public struct SidebarAdaptableTabViewStyle: _RemoveGlobalActorIsolation, TabViewStyle, Sendable, Equatable {
     public init() {}
 }
 
-public struct TabBarOnlyTabViewStyle: TabViewStyle, Sendable, Equatable {
+public struct TabBarOnlyTabViewStyle: _RemoveGlobalActorIsolation, TabViewStyle, Sendable, Equatable {
     public init() {}
 }
 
-extension TabViewStyle where Self == DefaultTabViewStyle {
+nonisolated extension TabViewStyle where Self == DefaultTabViewStyle {
     public static var automatic: DefaultTabViewStyle { DefaultTabViewStyle() }
 }
 
-extension TabViewStyle where Self == PageTabViewStyle {
+nonisolated extension TabViewStyle where Self == PageTabViewStyle {
     public static var page: PageTabViewStyle { PageTabViewStyle() }
 }
 
-extension TabViewStyle where Self == VerticalPageTabViewStyle {
+nonisolated extension TabViewStyle where Self == VerticalPageTabViewStyle {
     public static var verticalPage: VerticalPageTabViewStyle { VerticalPageTabViewStyle() }
 }
 
-extension TabViewStyle where Self == CarouselTabViewStyle {
+nonisolated extension TabViewStyle where Self == CarouselTabViewStyle {
     public static var carousel: CarouselTabViewStyle { CarouselTabViewStyle() }
 }
 
-extension TabViewStyle where Self == GroupedTabViewStyle {
+nonisolated extension TabViewStyle where Self == GroupedTabViewStyle {
     public static var grouped: GroupedTabViewStyle { GroupedTabViewStyle() }
 }
 
-extension TabViewStyle where Self == SidebarAdaptableTabViewStyle {
+nonisolated extension TabViewStyle where Self == SidebarAdaptableTabViewStyle {
     public static var sidebarAdaptable: SidebarAdaptableTabViewStyle { SidebarAdaptableTabViewStyle() }
 }
 
-extension TabViewStyle where Self == TabBarOnlyTabViewStyle {
+nonisolated extension TabViewStyle where Self == TabBarOnlyTabViewStyle {
     public static var tabBarOnly: TabBarOnlyTabViewStyle { TabBarOnlyTabViewStyle() }
 }
 
@@ -71,7 +71,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     public func tabViewStyle<S: TabViewStyle>(_ style: S) -> some View {
         environment(\.tabViewStyle, style)
     }

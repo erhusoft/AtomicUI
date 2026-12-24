@@ -2,7 +2,7 @@ import Foundation
 @_spi(Host) import AtomicCore
 
 /// A view modifier that associates accessibility information with a view.
-public struct AccessibilityAttachmentModifier: ViewModifier {
+public struct AccessibilityAttachmentModifier: _RemoveGlobalActorIsolation, ViewModifier {
     public var label: Text?
     public var value: Text?
     public var hint: Text?

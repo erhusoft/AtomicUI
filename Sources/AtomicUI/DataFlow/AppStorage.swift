@@ -111,7 +111,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Where `@AppStorage` keeps its values within this view (`SwiftUI.View.defaultAppStorage(_:)`).
     nonisolated public func defaultAppStorage(_ store: UserDefaults) -> some View {
         environment(\._defaultAppStorage, store)

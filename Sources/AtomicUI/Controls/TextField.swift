@@ -4,7 +4,7 @@ import AtomicKit
 import AtomicRender
 
 /// A control that displays an editable text interface (`SwiftUI.TextField`).
-public struct TextField<Label: View>: View {
+public struct TextField<Label: View>: _RemoveGlobalActorIsolation, View {
 
     @Binding private var text: String
     private let prompt: Text?
@@ -94,7 +94,18 @@ public struct TextField<Label: View>: View {
         }
     }
 
+    /// What the older initializers of `SwiftUI.TextField` are given to run.
+    private var callbacks: _FieldCallbacks?
+
     public var body: some View {
+        if let callbacks {
+            field.modifier(callbacks.modifier(isEditing: editor.isFocused))
+        } else {
+            field
+        }
+    }
+
+    @ViewBuilder private var field: some View {
         let source = $text, draft = $draft, commit = commit
         let text = commit == nil ? source
             : Binding(get: { draft.wrappedValue ?? source.wrappedValue }, set: { draft.wrappedValue = $0 })
@@ -110,11 +121,81 @@ public struct TextField<Label: View>: View {
     /// Pastes text from the system clipboard into this textfield. Linux clipboard integration is pending.
     @MainActor @preconcurrency
     public func pasteFromClipboard() {
-        if let clipboardString = NSPasteboard.general.string(forType: .string) {
+        if let clipboardString = AtomicKit.NSPasteboard.general.string(forType: .string) {
             text.append(clipboardString)
         }
     }
     #endif
+}
+
+/// Runs when the editing of a field begins and ends, and when it is submitted.
+struct _FieldCallbacks {
+    var onEditingChanged: ((Bool) -> Void)?
+    var onCommit: (() -> Void)?
+
+    func modifier(isEditing: Bool) -> Modifier { Modifier(callbacks: self, isEditing: isEditing) }
+
+    struct Modifier: _RemoveGlobalActorIsolation, ViewModifier {
+        let callbacks: _FieldCallbacks
+        let isEditing: Bool
+
+        func body(content: Content) -> some View {
+            content
+                .onSubmit { callbacks.onCommit?() }
+                .onChange(of: isEditing) { _, isEditing in callbacks.onEditingChanged?(isEditing) }
+        }
+    }
+}
+
+// The older initializers, with what to run in place of `onSubmit` and `focused`.
+extension TextField where Label == Text {
+    public init(_ titleKey: LocalizedStringKey, text: Binding<String>, onEditingChanged: @escaping (Bool) -> Void,
+                onCommit: @escaping () -> Void) {
+        self.init(titleKey, text: text)
+        callbacks = _FieldCallbacks(onEditingChanged: onEditingChanged, onCommit: onCommit)
+    }
+
+    public init(_ titleKey: LocalizedStringKey, text: Binding<String>, onEditingChanged: @escaping (Bool) -> Void) {
+        self.init(titleKey, text: text)
+        callbacks = _FieldCallbacks(onEditingChanged: onEditingChanged)
+    }
+
+    public init(_ titleKey: LocalizedStringKey, text: Binding<String>, onCommit: @escaping () -> Void) {
+        self.init(titleKey, text: text)
+        callbacks = _FieldCallbacks(onCommit: onCommit)
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, text: Binding<String>, onEditingChanged: @escaping (Bool) -> Void,
+                                   onCommit: @escaping () -> Void) {
+        self.init(title, text: text)
+        callbacks = _FieldCallbacks(onEditingChanged: onEditingChanged, onCommit: onCommit)
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, text: Binding<String>, onEditingChanged: @escaping (Bool) -> Void) {
+        self.init(title, text: text)
+        callbacks = _FieldCallbacks(onEditingChanged: onEditingChanged)
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, text: Binding<String>, onCommit: @escaping () -> Void) {
+        self.init(title, text: text)
+        callbacks = _FieldCallbacks(onCommit: onCommit)
+    }
+
+    public init<V>(_ titleKey: LocalizedStringKey, value: Binding<V>, formatter: Formatter,
+                   onEditingChanged: @escaping (Bool) -> Void = { _ in }, onCommit: @escaping () -> Void) {
+        self.init(titleKey, value: value, formatter: formatter)
+        callbacks = _FieldCallbacks(onEditingChanged: onEditingChanged, onCommit: onCommit)
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol, V>(_ title: S, value: Binding<V>, formatter: Formatter,
+                                      onEditingChanged: @escaping (Bool) -> Void = { _ in }, onCommit: @escaping () -> Void) {
+        self.init(title, value: value, formatter: formatter)
+        callbacks = _FieldCallbacks(onEditingChanged: onEditingChanged, onCommit: onCommit)
+    }
 }
 
 extension TextField where Label == Text {
@@ -222,7 +303,7 @@ struct _LineEditorState {
 }
 
 /// The box of a text input, shared by the fields.
-struct _LineEditor<Label: View>: View {
+struct _LineEditor<Label: View>: _RemoveGlobalActorIsolation, View {
     let label: Label
     var showsLabel = true
     let text: Binding<String>

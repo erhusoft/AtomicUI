@@ -1,8 +1,12 @@
 import AtomicCore
 
 /// A protocol for defining custom presentation detents (`SwiftUI.CustomPresentationDetent`).
-public protocol CustomPresentationDetent: Sendable {
-    static func height(in context: PresentationDetent.Context) -> Double?
+public protocol CustomPresentationDetent {
+    static func height(in context: Self.Context) -> CGFloat?
+}
+
+extension CustomPresentationDetent {
+    public typealias Context = PresentationDetent.Context
 }
 
 /// A type that specifies the height of a sheet presentation (`SwiftUI.PresentationDetent`).
@@ -54,7 +58,13 @@ public struct PresentationDetent: Hashable, Equatable, Sendable {
 
     /// A detent whose height is computed dynamically by a `CustomPresentationDetent` type.
     public static func custom<D: CustomPresentationDetent>(_ type: D.Type) -> PresentationDetent {
-        PresentationDetent(id: .custom(ObjectIdentifier(type)), resolver: { D.height(in: $0) })
+        PresentationDetent(id: .custom(ObjectIdentifier(type)), resolver: Self.height(of: D.self))
+    }
+
+    private static func height<D: CustomPresentationDetent>(of type: D.Type) -> @Sendable (Context) -> Double? {
+        // A type is the same everywhere.
+        nonisolated(unsafe) let type = type
+        return { type.height(in: $0).map { Double($0) } }
     }
 
     /// Resolves the concrete height in points for `context`.
@@ -70,9 +80,9 @@ public struct PresentationDetent: Hashable, Equatable, Sendable {
 
     /// Context for calculating custom presentation detents (`SwiftUI.PresentationDetent.Context`).
     public struct Context: Sendable {
-        public var maxDetentValue: Double
+        public var maxDetentValue: CGFloat
 
-        public init(maxDetentValue: Double = 0) {
+        public init(maxDetentValue: CGFloat = 0) {
             self.maxDetentValue = maxDetentValue
         }
     }

@@ -1,7 +1,7 @@
 @_spi(Host) import AtomicCore
 
 /// A container for grouping controls used for data entry, such as in settings or inspectors (`SwiftUI.Form`).
-public struct Form<Content: View>: View {
+public struct Form<Content: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.formStyle) private var style
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\._scrollContentBackground) private var backgroundVisibility

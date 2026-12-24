@@ -101,7 +101,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     public func listStyle<S: ListStyle>(_ style: S) -> some View {
         environment(\.listStyle, style)
     }
@@ -125,54 +125,54 @@ public struct MenuStyleConfiguration: @unchecked Sendable {
     }
 }
 
-public protocol MenuStyle: Sendable {
+@MainActor @preconcurrency public protocol MenuStyle: Sendable {
     associatedtype Body: View
     typealias Configuration = MenuStyleConfiguration
 
     @ViewBuilder func makeBody(configuration: MenuStyleConfiguration) -> Self.Body
 }
 
-public struct DefaultMenuStyle: MenuStyle {
+public struct DefaultMenuStyle: _RemoveGlobalActorIsolation, MenuStyle {
     public init() {}
     public func makeBody(configuration: MenuStyleConfiguration) -> AnyView {
         AnyView(configuration.label)
     }
 }
 
-public struct ButtonMenuStyle: MenuStyle {
+public struct ButtonMenuStyle: _RemoveGlobalActorIsolation, MenuStyle {
     public init() {}
     public func makeBody(configuration: MenuStyleConfiguration) -> AnyView {
         AnyView(configuration.label)
     }
 }
 
-public struct BorderedButtonMenuStyle: MenuStyle {
+public struct BorderedButtonMenuStyle: _RemoveGlobalActorIsolation, MenuStyle {
     public init() {}
     public func makeBody(configuration: MenuStyleConfiguration) -> AnyView {
         AnyView(configuration.label)
     }
 }
 
-public struct BorderlessButtonMenuStyle: MenuStyle {
+public struct BorderlessButtonMenuStyle: _RemoveGlobalActorIsolation, MenuStyle {
     public init() {}
     public func makeBody(configuration: MenuStyleConfiguration) -> AnyView {
         AnyView(configuration.label)
     }
 }
 
-extension MenuStyle where Self == DefaultMenuStyle {
+nonisolated extension MenuStyle where Self == DefaultMenuStyle {
     public static var automatic: DefaultMenuStyle { DefaultMenuStyle() }
 }
 
-extension MenuStyle where Self == ButtonMenuStyle {
+nonisolated extension MenuStyle where Self == ButtonMenuStyle {
     public static var button: ButtonMenuStyle { ButtonMenuStyle() }
 }
 
-extension MenuStyle where Self == BorderedButtonMenuStyle {
+nonisolated extension MenuStyle where Self == BorderedButtonMenuStyle {
     public static var borderedButton: BorderedButtonMenuStyle { BorderedButtonMenuStyle() }
 }
 
-extension MenuStyle where Self == BorderlessButtonMenuStyle {
+nonisolated extension MenuStyle where Self == BorderlessButtonMenuStyle {
     public static var borderlessButton: BorderlessButtonMenuStyle { BorderlessButtonMenuStyle() }
 }
 
@@ -187,7 +187,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     public func menuStyle<S: MenuStyle>(_ style: S) -> some View {
         environment(\.menuStyle, style)
     }

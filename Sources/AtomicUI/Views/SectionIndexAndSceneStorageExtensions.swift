@@ -44,7 +44,7 @@ extension SpatialEventCollection.Event {
 
 // MARK: - View Modifiers and Preview Extensions
 
-extension View {
+nonisolated extension View {
     /// Extension on View for PreviewTrait configuration.
     public func previewDisplayName(_ name: String?) -> some View {
         self

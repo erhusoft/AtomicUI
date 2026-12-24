@@ -3,7 +3,7 @@
 /// Properties of a picker being created (`SwiftUI.PickerStyleConfiguration`).
 public struct PickerStyleConfiguration {
     /// A type-erased label for the picker.
-    public struct Label: View {
+    public struct Label: _RemoveGlobalActorIsolation, View {
         public typealias Body = AnyView
         nonisolated public let body: AnyView
 
@@ -13,7 +13,7 @@ public struct PickerStyleConfiguration {
     }
 
     /// A type-erased content view for the picker options.
-    public struct Content: View {
+    public struct Content: _RemoveGlobalActorIsolation, View {
         public typealias Body = AnyView
         nonisolated public let body: AnyView
 
@@ -187,7 +187,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Sets the style for pickers within this view hierarchy.
     public func pickerStyle<S: PickerStyle>(_ style: S) -> some View {
         environment(\.pickerStyle, style)
@@ -195,7 +195,7 @@ extension View {
 }
 
 /// The choices of a radio group, one under another unless `horizontalRadioGroupLayout()` puts them side by side.
-struct _RadioGroup: View {
+struct _RadioGroup: _RemoveGlobalActorIsolation, View {
     let configuration: PickerStyleConfiguration
     @Environment(\._isRadioGroupHorizontal) private var isHorizontal
     @Environment(\._formLayout) private var form
@@ -213,7 +213,7 @@ struct _RadioGroup: View {
 
 #if os(macOS)
 /// A picker with its choices side by side in one control.
-private struct _SegmentedPicker: View {
+private struct _SegmentedPicker: _RemoveGlobalActorIsolation, View {
     let configuration: PickerStyleConfiguration
     @Environment(\.controlSize) private var controlSize
 
@@ -231,7 +231,7 @@ private struct _SegmentedPicker: View {
 }
 
 /// A picker that opens a menu: a pop up button, or the value with a small box in a grouped form.
-struct _MenuPicker: View {
+struct _MenuPicker: _RemoveGlobalActorIsolation, View {
     let configuration: PickerStyleConfiguration
     @Environment(\._formLayout) private var form
     @Environment(\.controlSize) private var controlSize

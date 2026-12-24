@@ -12,7 +12,7 @@ public typealias _AccessibleView<Base: View> = ModifiedContent<Base, Accessibili
 
 // MARK: - Attributes that can be turned off
 
-extension View {
+nonisolated extension View {
     /// The same as the one without `isEnabled`, or nothing when it is false.
     nonisolated private func when(_ isEnabled: Bool, _ change: (inout AccessibilityAttachmentModifier) -> Void) -> _AccessibleView<Self> {
         modifier(attachment { if isEnabled { change(&$0) } })
@@ -108,7 +108,7 @@ extension View {
 
 // MARK: - Actions
 
-extension View {
+nonisolated extension View {
     /// Something assistive technologies can ask the view to do (`SwiftUI.View.accessibilityAction(_:_:)`).
     nonisolated public func accessibilityAction(
         _ actionKind: AccessibilityActionKind = .default, _ handler: @escaping () -> Void
@@ -187,7 +187,7 @@ extension View {
 
 // MARK: - Labels, pairs and places
 
-extension View {
+nonisolated extension View {
     /// Names the view with the texts of `content`, which is handed the label it has
     /// (`SwiftUI.View.accessibilityLabel(content:)`).
     nonisolated public func accessibilityLabel<V: View>(

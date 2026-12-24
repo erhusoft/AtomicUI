@@ -15,7 +15,7 @@ public struct PresentationMode: Sendable {
 }
 
 /// What a presentation looks like over the window: the window dimmed, and a macOS modal card in the middle.
-private struct PresentationChrome<Content: View>: View {
+private struct PresentationChrome<Content: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.colorScheme) private var colorScheme
     let width: CGFloat?
     let dismissesOutside: Bool
@@ -65,7 +65,7 @@ private struct PresentationChrome<Content: View>: View {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Shows `content` over the window while `isPresented` is true.
     private func presentation<Content: View>(
         isPresented: Binding<Bool>,
@@ -287,7 +287,7 @@ extension View {
     }
 }
 
-private struct AttachedPopover<Panel: View>: ViewModifier, _AppliedOnce {
+private struct AttachedPopover<Panel: View>: _RemoveGlobalActorIsolation, ViewModifier, _AppliedOnce {
     @Environment(\.colorScheme) private var colorScheme
     let isPresented: Binding<Bool>
     let anchor: PopoverAttachmentAnchor

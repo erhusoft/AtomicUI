@@ -105,7 +105,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Runs `action` with whether the pointer is over this view, when that changes.
     public func onHover(perform action: @escaping (Bool) -> Void) -> some View {
         _onHover { place, changed in

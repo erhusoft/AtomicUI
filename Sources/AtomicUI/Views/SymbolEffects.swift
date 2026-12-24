@@ -101,7 +101,7 @@ extension EnvironmentValues {
 
 // MARK: - Views
 
-private extension View {
+nonisolated private extension View {
     /// Applies only the change the motion makes.
     @ViewBuilder
     func posed(_ motion: SymbolMotion, _ t: Double) -> some View {
@@ -116,7 +116,7 @@ private extension View {
 }
 
 /// A symbol with an effect that plays, or holds, while it is active.
-private struct IndefiniteSymbolEffectView<Content: View>: View {
+private struct IndefiniteSymbolEffectView<Content: View>: _RemoveGlobalActorIsolation, View {
     let content: Content
     let motion: SymbolMotion
     let settings: SymbolEffectSettings
@@ -153,7 +153,7 @@ private struct IndefiniteSymbolEffectView<Content: View>: View {
 }
 
 /// A symbol with an effect that plays once each time a value changes.
-private struct DiscreteSymbolEffectView<Content: View, Value: Equatable>: View {
+private struct DiscreteSymbolEffectView<Content: View, Value: Equatable>: _RemoveGlobalActorIsolation, View {
     let content: Content
     let motion: SymbolMotion
     let settings: SymbolEffectSettings
@@ -181,7 +181,7 @@ private struct DiscreteSymbolEffectView<Content: View, Value: Equatable>: View {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Plays `effect` on the symbols inside over and over, or holds it, while `isActive` is true
     /// (`SwiftUI.View.symbolEffect(_:options:isActive:)`).
     ///

@@ -1,7 +1,7 @@
 import AtomicCore
 
 /// What a modifier of a row asks of the list that holds it. Outside a list it changes nothing.
-public struct _ListRowTraitModifier: ViewModifier {
+public struct _ListRowTraitModifier: _RemoveGlobalActorIsolation, ViewModifier {
     enum Trait {
         case separator(Visibility, VerticalEdge.Set)
         case separatorTint(Color?, VerticalEdge.Set)
@@ -39,7 +39,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     nonisolated private func rowTrait(_ trait: _ListRowTraitModifier.Trait) -> ModifiedContent<Self, _ListRowTraitModifier> {
         modifier(_ListRowTraitModifier(trait: trait))
     }

@@ -258,7 +258,7 @@ extension EnvironmentValues {
     }
 }
 
-extension View {
+nonisolated extension View {
     /// Marks the identified children of this layout as scroll targets.
     public func scrollTargetLayout(isEnabled: Bool = true) -> some View {
         environment(\._marksScrollTargets, isEnabled)

@@ -247,7 +247,7 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
 }
 
 /// Tells when a menu bar item is to be there or not. It reads the binding in its body, so that it follows its changes.
-private struct _InsertionWatcher: View {
+private struct _InsertionWatcher: _RemoveGlobalActorIsolation, View {
     let isInserted: Binding<Bool>
     let action: @MainActor (Bool) -> Void
 

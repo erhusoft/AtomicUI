@@ -16,7 +16,7 @@ public struct RenameAction: Sendable {
 }
 
 /// A button that triggers a rename action when pressed (`SwiftUI.RenameButton`).
-public struct RenameButton: View {
+public struct RenameButton: _RemoveGlobalActorIsolation, View {
     @Environment(\.rename) private var rename
 
     public init() {}
@@ -31,7 +31,7 @@ public struct RenameButton: View {
 
 // MARK: - RoundedBorderTextEditorStyle
 /// A text editor style that displays a rounded border around the editor (`SwiftUI.RoundedBorderTextEditorStyle`).
-public struct RoundedBorderTextEditorStyle: TextEditorStyle {
+public struct RoundedBorderTextEditorStyle: _RemoveGlobalActorIsolation, TextEditorStyle {
     public init() {}
 }
 
@@ -255,7 +255,7 @@ public struct ScrollViewProxy: @unchecked Sendable {
 }
 
 /// A view whose child views can be programmatically scrolled using a proxy (`SwiftUI.ScrollViewReader`).
-public struct ScrollViewReader<Content: View>: View {
+public struct ScrollViewReader<Content: View>: _RemoveGlobalActorIsolation, View {
     public var content: (ScrollViewProxy) -> Content
 
     public init(@ViewBuilder content: @escaping (ScrollViewProxy) -> Content) {
@@ -340,7 +340,7 @@ public struct SectionedFetchResults<SectionIdentifier: Hashable & Sendable, Resu
 }
 
 /// A control into which the user securely enters private text (`SwiftUI.SecureField`).
-public struct SecureField<Label: View>: View {
+public struct SecureField<Label: View>: _RemoveGlobalActorIsolation, View {
     public var label: Label
     public var text: Binding<String>
     private var prompt: Text?
@@ -358,7 +358,17 @@ public struct SecureField<Label: View>: View {
         self.init(label: label, text: text, prompt: prompt)
     }
 
+    private var callbacks: _FieldCallbacks?
+
     public var body: some View {
+        if let callbacks {
+            field.modifier(callbacks.modifier(isEditing: editor.isFocused))
+        } else {
+            field
+        }
+    }
+
+    private var field: some View {
         _LineEditor(label: label, showsLabel: showsLabel, text: text,
                     prompt: prompt?.storage.description ?? "", isSecure: true, state: $editor)
     }
@@ -373,6 +383,18 @@ public extension SecureField where Label == Text {
 
     init(_ titleKey: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil) {
         self.init(title: Text(titleKey), text, prompt)
+    }
+
+    /// The older way to run something when it is submitted.
+    init(_ titleKey: LocalizedStringKey, text: Binding<String>, onCommit: @escaping () -> Void) {
+        self.init(title: Text(titleKey), text, nil)
+        callbacks = _FieldCallbacks(onCommit: onCommit)
+    }
+
+    @_disfavoredOverload
+    init<S: StringProtocol>(_ title: S, text: Binding<String>, onCommit: @escaping () -> Void) {
+        self.init(title: Text(title), text, nil)
+        callbacks = _FieldCallbacks(onCommit: onCommit)
     }
 
     @_disfavoredOverload

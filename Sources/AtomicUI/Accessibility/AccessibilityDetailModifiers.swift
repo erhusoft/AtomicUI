@@ -23,7 +23,7 @@ extension AccessibilityAttachmentModifier {
 private func isHigh(_ importance: AXCustomContent.Importance) -> Bool { importance == .high }
 #endif
 
-extension View {
+nonisolated extension View {
     /// Takes `traits` away from the view, such as those a control has of itself
     /// (`SwiftUI.View.accessibilityRemoveTraits(_:)`).
     public func accessibilityRemoveTraits(_ traits: AccessibilityTraits) -> ModifiedContent<Self, AccessibilityAttachmentModifier> {

@@ -4,7 +4,7 @@ import AtomicCore
 // MARK: - Tuple Containers for Commands, Toolbar, Widgets, and Scenes
 
 /// Tuple commands wrapper (`SwiftUI.TupleCommandContent`).
-public struct TupleCommandContent<T>: Commands {
+public struct TupleCommandContent<T>: _RemoveGlobalActorIsolation, Commands {
     public var value: T
 
     public init(_ value: T) {
@@ -44,7 +44,7 @@ public struct TupleToolbarContent<T>: ToolbarContent {
 }
 
 /// Tuple widget wrapper (`SwiftUI.TupleWidget`).
-public struct TupleWidget<T>: Widget {
+public struct TupleWidget<T>: _RemoveGlobalActorIsolation, Widget {
     public var value: T
 
     public init(_ value: T) {
@@ -58,7 +58,7 @@ public struct TupleWidget<T>: Widget {
 extension TupleWidget: Sendable where T: Sendable {}
 
 /// Tuple widget configuration wrapper (`SwiftUI.TupleWidgetConfiguration`).
-public struct TupleWidgetConfiguration<T>: WidgetConfiguration {
+public struct TupleWidgetConfiguration<T>: _RemoveGlobalActorIsolation, WidgetConfiguration {
     public var value: T
 
     public init(_ value: T) {
