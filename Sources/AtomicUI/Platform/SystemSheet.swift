@@ -29,6 +29,7 @@ private struct _SheetRoot: _RemoveGlobalActorIsolation, View {
     let content: AnyView
     let limit: LayoutSize
     let dismiss: () -> Void
+    let preventTermination: (Bool) -> Void
     @State private var settings = PresentationSettings()
 
     /// Closes it as the user asks without its controls: after confirming it, or not at all.
@@ -39,7 +40,10 @@ private struct _SheetRoot: _RemoveGlobalActorIsolation, View {
     var body: some View {
         _SheetLayout(sizing: settings.sizing ?? AutomaticPresentationSizing(), limit: limit) {
             content
-                .onPreferenceChange(PresentationSettingsKey.self) { settings = $0 }
+                .onPreferenceChange(PresentationSettingsKey.self) {
+                    settings = $0
+                    preventTermination($0.preventsTermination ?? true)
+                }
                 .modifier(_SheetToolbar(isSheet: true))
         }
         .background { settings.background }
@@ -123,6 +127,9 @@ private final class _SheetPresentation: @unchecked Sendable {
     @MainActor private var content: AnyView?
     @MainActor private var hosting: NSHostingView<_SheetRoot>?
     @MainActor private var window: _SheetWindow?
+    @MainActor private var preventsTermination = true {
+        didSet { window?.preventsApplicationTerminationWhenModal = preventsTermination }
+    }
     @MainActor private weak var parent: AppKit.NSWindow?
     @MainActor private var isClosed = false
     @MainActor private var observer: (any NSObjectProtocol)?
@@ -158,7 +165,8 @@ private final class _SheetPresentation: @unchecked Sendable {
         // Room for the edges of the window it is over.
         let around = parent?.contentLayoutRect.size ?? .zero
         return _SheetRoot(content: content ?? AnyView(EmptyView()), limit: LayoutSize(width: around.width, height: max(80, around.height - 12)),
-                          dismiss: { [weak self] in MainActor.assumeIsolated { self?.dismiss?() } })
+                          dismiss: { [weak self] in MainActor.assumeIsolated { self?.dismiss?() } },
+                          preventTermination: { [weak self] prevents in MainActor.assumeIsolated { self?.preventsTermination = prevents } })
     }
 
     /// The window may have asked for the sheet before it is on the screen.
@@ -194,6 +202,7 @@ private final class _SheetPresentation: @unchecked Sendable {
                                   backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.isOpaque = false
+        window.preventsApplicationTerminationWhenModal = preventsTermination
         window.appearance = AppKit.NSAppearance(named: isDark ? .darkAqua : .aqua)
         window.contentView = hosting
         self.hosting = hosting

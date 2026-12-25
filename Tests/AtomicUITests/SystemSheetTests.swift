@@ -65,6 +65,26 @@ extension SystemPopoverTests {
         #expect(window.attachedSheet == nil && model.events == ["paid"])
     }
 
+    @Test func theAppCannotQuitUnderASheetUnlessItSaysSo() async throws {
+        struct Quitting: View {
+            @ObservedObject var model: SheetModel
+            let prevents: Bool?
+            var body: some View {
+                Color.white.sheet(isPresented: $model.isPaying) {
+                    Color.red.frame(width: 100, height: 50).presentationPreventsAppTermination(prevents)
+                }
+            }
+        }
+        for (prevents, expected) in [(nil, true), (true, true), (false, false)] as [(Bool?, Bool)] {
+            let model = SheetModel(), window = window(model)
+            defer { window.close() }
+            window.contentView = NSHostingView(rootView: Quitting(model: model, prevents: prevents))
+            model.isPaying = true
+            try await settle { window.attachedSheet?.preventsApplicationTerminationWhenModal == expected }
+            #expect(window.attachedSheet?.preventsApplicationTerminationWhenModal == expected)
+        }
+    }
+
     @Test func theSheetsOverASheetGoWithIt() async throws {
         let model = SheetModel()
         let window = window(model)

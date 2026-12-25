@@ -260,6 +260,8 @@ struct PresentationSettings {
     var cornerRadius: Double?
     var detents: Set<PresentationDetent>?
     var sizing: (any PresentationSizing)?
+    /// Whether the app cannot quit while it is shown, which is so unless it says otherwise.
+    var preventsTermination: Bool?
     /// Asks for confirmation instead of dismissing.
     var confirm: (() -> Void)?
 }
@@ -267,6 +269,7 @@ struct PresentationSettings {
 extension PresentationSettings: Equatable {
     static func == (one: Self, other: Self) -> Bool {
         one.isDismissDisabled == other.isDismissDisabled && one.cornerRadius == other.cornerRadius
+            && one.preventsTermination == other.preventsTermination
             && one.detents == other.detents && (one.confirm == nil) == (other.confirm == nil)
             && haveSameContent(one.background, other.background)
             && String(describing: one.sizing) == String(describing: other.sizing)
@@ -367,6 +370,9 @@ nonisolated extension View {
     /// (`SwiftUI.View.presentationContentInteraction(_:)`)
     nonisolated public func presentationContentInteraction(_ behavior: PresentationContentInteraction) -> some View { self }
 
-    /// (`SwiftUI.View.presentationPreventsAppTermination(_:)`)
-    nonisolated public func presentationPreventsAppTermination(_ prevents: Bool?) -> some View { self }
+    /// Whether the app cannot quit while the sheet with this view is shown
+    /// (`SwiftUI.View.presentationPreventsAppTermination(_:)`).
+    nonisolated public func presentationPreventsAppTermination(_ prevents: Bool?) -> some View {
+        presentation { $0.preventsTermination = prevents }
+    }
 }
