@@ -51,6 +51,14 @@ public struct Form<Content: View>: _RemoveGlobalActorIsolation, View {
                                             .frame(maxWidth: .infinity, minHeight: 16, alignment: .leading)
                                             .fixedSize(horizontal: false, vertical: true)
                                             .padding(10)
+                                            .backgroundPreferenceValue(_PressedRowKey.self) { isPressed in
+                                                if isPressed {
+                                                    let top = index == 0 ? 5.0 : 0, bottom = index + 1 == rows.count ? 5.0 : 0
+                                                    UnevenRoundedRectangle(topLeadingRadius: top, bottomLeadingRadius: bottom,
+                                                                           bottomTrailingRadius: bottom, topTrailingRadius: top, style: .circular)
+                                                        .fill(Color.primary.opacity(0.035))
+                                                }
+                                            }
                                             .overlay(alignment: .bottom) {
                                                 if index + 1 < rows.count {
                                                     line.frame(height: 1).padding(.horizontal, 10).offset(y: 1)

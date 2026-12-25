@@ -336,11 +336,48 @@ public struct NavigationLink<Label: View, Destination: View>: _RemoveGlobalActor
             Button { _follow(navigator) } label: { label }
                 .buttonStyle(.plain)
                 .disabled(!isEnabled)
+        } else if form == .grouped {
+            // All of the row is the link, whatever the style of the buttons.
+            Button { _follow(navigator) } label: { label }
+                .buttonStyle(_FormLinkStyle())
+                .disabled(!isEnabled)
         } else {
             Button { _follow(navigator) } label: { label }
                 .disabled(!isEnabled)
         }
     }
+}
+
+/// A link in a row of a grouped form: its label, and an arrow at the end of the row.
+struct _FormLinkStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { Look(configuration: configuration) }
+
+    private struct Look: _RemoveGlobalActorIsolation, View {
+        let configuration: ButtonStyleConfiguration
+        @Environment(\.navigationLinkIndicatorVisibility) private var indicator
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            HStack(spacing: 8) {
+                configuration.label.frame(maxWidth: .infinity, alignment: .leading)
+                if indicator != .hidden {
+                    Image(systemName: "chevron.forward")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(HierarchicalShapeStyle.tertiary)
+                        .accessibilityHidden(true)
+                }
+            }
+            .opacity(isEnabled ? 1 : 0.5)
+            .contentShape(Rectangle())
+            .preference(key: _PressedRowKey.self, value: configuration.isPressed)
+        }
+    }
+}
+
+/// Whether what a row of a form holds asks for the look of a pressed row.
+struct _PressedRowKey: PreferenceKey {
+    static let defaultValue = false
+    static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
 extension EnvironmentValues {
