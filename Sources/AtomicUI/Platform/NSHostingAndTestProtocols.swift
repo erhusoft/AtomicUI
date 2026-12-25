@@ -1324,24 +1324,45 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var windowsToolbar: _WindowsToolbarController?
     /// Told of the size the content takes when it is offered none.
     var onIdealSize: ((NSSize) -> Void)?
+    /// How the window of a scene follows the size of what it shows.
+    var resizability: WindowResizability? {
+        didSet {
+            guard resizability != oldValue else { return }
+            windowsSizedEngine = nil
+            updateWindowsSizes()
+        }
+    }
     private weak var windowsSizedEngine: LayoutEngineBox?
     private var windowsIdealSize: NSSize?
+    private var appliedWindowBehaviors: WindowBehaviors?
     /// Where the last frame was drawn again.
     var paintedAreas: [RenderRect] { windowsRenderer.paintedAreas }
 
-    /// Tells `onIdealSize` when the hosted content's ideal size changes.
+    /// Tells `onIdealSize` when the hosted content's ideal size changes, and updates window min/max sizes if needed.
     private func updateWindowsSizes() {
-        guard onIdealSize != nil,
+        guard onIdealSize != nil || resizability != nil,
               let host = graphHost,
               let weakLayout = currentLayoutOutput,
               let computer: LayoutComputer = host.readWeakRootOutput(weakLayout),
               computer.engine !== windowsSizedEngine else { return }
         windowsSizedEngine = computer.engine
-        let measured = computer.engine.size(.unspecified)
-        let ideal = NSSize(width: measured.width.rounded(.up), height: measured.height.rounded(.up))
-        guard ideal != windowsIdealSize else { return }
-        windowsIdealSize = ideal
-        onIdealSize?(ideal)
+        if onIdealSize != nil {
+            let measured = computer.engine.size(.unspecified)
+            let ideal = NSSize(width: measured.width.rounded(.up), height: measured.height.rounded(.up))
+            if ideal != windowsIdealSize {
+                windowsIdealSize = ideal
+                onIdealSize?(ideal)
+            }
+        }
+        if let resizability, resizability != .automatic, let window, window.contentView === self {
+            let least = computer.engine.size(.zero)
+            window.minSize = NSSize(width: least.width.rounded(.up), height: least.height.rounded(.up))
+            if resizability == .contentSize {
+                let most = computer.engine.size(.infinity)
+                window.maxSize = NSSize(width: most.width.isFinite ? most.width.rounded(.up) : .greatestFiniteMagnitude,
+                                        height: most.height.isFinite ? most.height.rounded(.up) : .greatestFiniteMagnitude)
+            }
+        }
     }
 
     /// What the views use of the system, which on the Mac comes from AppKit.
@@ -1676,6 +1697,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             let isSplit = (graphHost?.readRootPreference(_SplitViewWindowChromeKey.self) ?? nil) != nil
             if window.isTitlebarOverContent != isSplit { window.isTitlebarOverContent = isSplit }
             if let host = graphHost {
+                let behaviors = host.readRootPreference(WindowBehaviorsKey.self) ?? WindowBehaviors()
+                if behaviors != appliedWindowBehaviors {
+                    appliedWindowBehaviors = behaviors
+                    window.applyWindowBehaviors(canClose: behaviors.dismiss != .disabled,
+                                                canMinimize: behaviors.minimize != .disabled,
+                                                canZoom: behaviors.fullScreen != .disabled,
+                                                canResize: behaviors.resize != .disabled)
+                }
                 let toolbar = windowsToolbar ?? _WindowsToolbarController()
                 windowsToolbar = toolbar
                 toolbar.update(window, from: host)

@@ -172,7 +172,7 @@ private struct SuggestionRows: _RemoveGlobalActorIsolation, View {
 private struct _PanelUnderField<Panel: View>: _RemoveGlobalActorIsolation, ViewModifier {
     let isPresented: Bool
     let panel: () -> Panel
-    #if os(macOS)
+    #if os(macOS) || os(Windows)
     @Environment(\._systemPopoverHost) private var host
     @Environment(\.colorScheme) private var colorScheme
     @State private var window = _FieldPanel()
@@ -277,5 +277,49 @@ final class _FieldPanel: @unchecked Sendable {
         return window
     }
 
+}
+#elseif os(Windows)
+import AtomicKit
+
+/// A non-activating popup panel under a text field on Windows. Never steals keyboard focus from the field.
+final class _FieldPanel: @unchecked Sendable {
+    var revision = 0
+    @MainActor private var window: AtomicKit.NSWindow?
+    @MainActor private(set) var hosting: NSHostingView<AnyView>?
+
+    @MainActor var isShown: Bool { window?.isVisible == true }
+
+    @MainActor func show(_ content: AnyView, under frame: LayoutRect, of view: AtomicKit.NSView, isDark: Bool) {
+        guard let parent = view.window else { return close() }
+        let hosting = hosting ?? NSHostingView(unsized: content)
+        hosting.rootView = content
+        self.hosting = hosting
+        let size = hosting._fittingSize(.unspecified)
+        guard size.height > 0 else { return close() }
+        let panel = window ?? AtomicKit.NSWindow(nonActivatingPanelRect: NSRect(x: 0, y: 0, width: max(1, size.width), height: max(1, size.height)))
+        if panel.contentView !== hosting { panel.contentView = hosting }
+        panel.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
+        self.window = panel
+
+        let parentScreen = parent.screenFrame
+        let field = NSRect(x: parentScreen.minX + view.frame.origin.x + frame.minX,
+                           y: parentScreen.minY + view.frame.origin.y + frame.minY,
+                           width: frame.width, height: frame.height)
+        let work = parent.screenMetrics.visible
+        let width = min(max(field.width, size.width), work.width).rounded(.up)
+        let height = min(size.height, work.height / 2).rounded(.up)
+        let gap = 4.0
+        let below = field.maxY + gap
+        let y = (below + height <= work.maxY) ? below : max(work.minY, field.minY - gap - height)
+        let x = min(max(field.minX, work.minX), max(work.minX, work.maxX - width))
+        panel.setFrame(NSRect(x: x.rounded(), y: y.rounded(), width: width, height: height), display: true)
+        hosting.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        panel.orderFrontNonActivating(ownedBy: parent)
+    }
+
+    @MainActor func close() {
+        guard let window, window.isVisible else { return }
+        window.orderOut(nil)
+    }
 }
 #endif

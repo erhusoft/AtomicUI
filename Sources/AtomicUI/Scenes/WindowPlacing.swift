@@ -178,4 +178,45 @@ final class _WindowDelegate: NSObject, AppKit.NSWindowDelegate {
 
     override func forwardingTarget(for selector: Selector!) -> Any? { next }
 }
+#elseif os(Windows)
+import AtomicKit
+
+/// Places windows with what a scene says of them, in top-left screen coordinates of Windows.
+@MainActor enum _WindowPlacing {
+    typealias Placement = @MainActor (WindowLayoutRoot, WindowPlacementContext) -> WindowPlacement
+
+    static func frame(of window: AtomicKit.NSWindow, for placement: Placement) -> NSRect {
+        let metrics = window.screenMetrics
+        let area = metrics.bounds, free = metrics.visible
+        var context = WindowPlacementContext()
+        context.defaultDisplay.bounds = AtomicGraphics.CGRect(x: 0, y: 0, width: area.width, height: area.height).platformValue
+        context.defaultDisplay.visibleRect = AtomicGraphics.CGRect(
+            x: free.minX - area.minX, y: free.minY - area.minY, width: free.width, height: free.height
+        ).platformValue
+        var root = WindowLayoutRoot()
+        if let content = window.contentView as? any _FittingView {
+            root.measure = { proposal in
+                let size = content._fittingSize(proposal)
+                return AtomicGraphics.CGSize(width: size.width, height: size.height)
+            }
+        }
+        let made = placement(root, context)
+        let current = window.screenFrame
+        var size = current.size
+        if let width = made.width, width.isFinite { size.width = width }
+        if let height = made.height, height.isFinite { size.height = height }
+        var origin = current.origin
+        if let unit = made.unit {
+            origin = NSPoint(x: free.minX + (free.width - size.width) * unit.x,
+                             y: free.minY + (free.height - size.height) * unit.y)
+        }
+        if let x = made.x { origin.x = area.minX + x }
+        if let y = made.y { origin.y = area.minY + y }
+        return NSRect(origin: origin, size: size)
+    }
+
+    static func place(_ window: AtomicKit.NSWindow, as placement: Placement) {
+        window.setFrame(frame(of: window, for: placement), display: false)
+    }
+}
 #endif

@@ -65,6 +65,8 @@ typealias _SceneEnvironment = (inout EnvironmentValues) -> Void
         configure.forEach { $0(made) }
         #if os(macOS)
         _ScenePhases.shared.follow(made.ensureNativeAppKitWindow(), showing: source)
+        #elseif os(Windows)
+        _ScenePhases.shared.follow(made, showing: source)
         #endif
         return (made, source)
     }
@@ -344,6 +346,8 @@ extension Scene {
             if let placement = entry.placement { _WindowPlacing.place(native, as: placement) }
             if let ideal = entry.idealPlacement { _WindowPlacing.zoom(native, to: ideal) }
         }
+        #elseif os(Windows)
+        if let placement = entry.placement { _WindowPlacing.place(window, as: placement) }
         #endif
         window.makeKeyAndOrderFront(nil)
         windows.append(Open(entry: index, value: value, box: box, window: window, source: made.source))
@@ -364,6 +368,21 @@ extension Scene {
         } else if let last = windows.last?.window.nativeAppKitWindow {
             // Each window a little below the last one, as AppKit's are.
             native.setFrameTopLeftPoint(last.cascadeTopLeft(from: NSPoint(x: last.frame.minX, y: last.frame.maxY)))
+        }
+        #elseif os(Windows)
+        let area = window.screenMetrics.visible, size = window.frame.size
+        let isFirst = windows.last?.window.isVisible != true
+        if let position = position ?? (isFirst ? .center : nil) {
+            let x = area.minX + (area.width - size.width) * position.x
+            let y = area.minY + (area.height - size.height) * position.y
+            window.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: false)
+        } else if let last = windows.last?.window {
+            let prev = last.screenFrame
+            let x = min(prev.minX + 26, max(area.minX, area.maxX - size.width))
+            let y = min(prev.minY + 26, max(area.minY, area.maxY - size.height))
+            window.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: false)
+        } else {
+            window.center()
         }
         #else
         window.center()
@@ -386,6 +405,13 @@ extension Scene {
         windows.remove(at: index)
         window.contentView = nil
     }
+    #elseif os(Windows)
+    /// Lets go of a window that was closed and of what it shows, whose views go away.
+    func letGo(of window: AtomicKit.NSWindow) {
+        guard let index = windows.firstIndex(where: { $0.window === window }) else { return }
+        windows.remove(at: index)
+        window.contentView = nil
+    }
     #endif
 
     private func forgetClosed() {
@@ -395,6 +421,10 @@ extension Scene {
         windows.removeAll { open in
             guard let native = open.window.nativeAppKitWindow else { return true }
             return !native.isVisible && !native.isMiniaturized
+        }
+        #elseif os(Windows)
+        windows.removeAll { open in
+            !open.window.isVisible && !open.window.isMiniaturized
         }
         #endif
     }

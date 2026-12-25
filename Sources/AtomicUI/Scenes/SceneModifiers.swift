@@ -99,31 +99,52 @@ extension Scene {
     /// macOS has no overlays of the system over a window (`SwiftUI.Scene.persistentSystemOverlays(_:)`).
     public func persistentSystemOverlays(_ preferredVisibility: Visibility) -> some Scene { self }
 
-    #if os(macOS)
+    #if os(macOS) || os(Windows)
     /// How much above the others the windows are (`SwiftUI.Scene.windowLevel(_:)`).
     public func windowLevel(_ level: WindowLevel) -> some Scene {
+        #if os(macOS)
         entry { $0.configure.append(native { $0.level = level.native }) }
+        #else
+        entry {
+            $0.configure.append { window in
+                let z = level == .floating || level == .modalPanel ? 1 : level == .desktop ? -1 : 0
+                window.setTopLevel(z)
+            }
+        }
+        #endif
     }
 
     /// Whether the windows can be made smaller or larger than their content
     /// (`SwiftUI.Scene.windowResizability(_:)`).
     public func windowResizability(_ resizability: WindowResizability) -> some Scene {
+        #if os(macOS)
         entry { $0.configure.append(native { _WindowResizing.apply(resizability, to: $0) }) }
+        #else
+        entry { $0.configure.append { _WindowResizing.apply(resizability, to: $0) } }
+        #endif
     }
 
     /// Whether the windows move when their background is dragged (`SwiftUI.Scene.windowBackgroundDragBehavior(_:)`).
     public func windowBackgroundDragBehavior(_ behavior: WindowInteractionBehavior) -> some Scene {
+        #if os(macOS)
         entry { $0.configure.append(native { $0.isMovableByWindowBackground = behavior == .enabled }) }
+        #else
+        entry { $0.configure.append { $0.isMovableByWindowBackground = behavior == .enabled } }
+        #endif
     }
 
     /// What the windows are for the window manager (`SwiftUI.Scene.windowManagerRole(_:)`).
     public func windowManagerRole(_ role: WindowManagerRole) -> some Scene {
+        #if os(macOS)
         entry {
             $0.configure.append(native { window in
                 if role == .principal { window.collectionBehavior.insert(.fullScreenPrimary) }
                 if role == .associated { window.collectionBehavior.insert(.fullScreenAuxiliary) }
             })
         }
+        #else
+        self
+        #endif
     }
     #endif
 }
@@ -314,6 +335,46 @@ extension NSHostingView: _FittingView {
         let size = calculateFittingSize(proposal: proposal)
         // A side without a limit is as large as a window can be.
         return AppKit.NSSize(width: size.width.isFinite ? size.width : .greatestFiniteMagnitude,
+                      height: size.height.isFinite ? size.height : .greatestFiniteMagnitude)
+    }
+}
+#elseif os(Windows)
+/// Keeps a window within the sizes its content can take.
+@MainActor enum _WindowResizing {
+    static func apply(_ resizability: WindowResizability, to window: AtomicKit.NSWindow) {
+        guard let content = window.contentView as? any _FittingView else { return }
+        content.resizability = resizability
+        guard resizability != .automatic else { return }
+        let smallest = content._fittingSize(width: 0, height: 0)
+        window.minSize = smallest
+        if resizability == .contentSize {
+            let largest = content._fittingSize(width: .infinity, height: .infinity)
+            window.maxSize = largest
+        }
+        let current = window.frame.size
+        let fitted = NSSize(width: min(max(current.width, smallest.width), window.maxSize.width),
+                            height: min(max(current.height, smallest.height), window.maxSize.height))
+        if fitted != current { window.setContentSize(fitted) }
+    }
+}
+
+/// A hosted view that knows the size it takes for a proposal.
+@MainActor protocol _FittingView: AtomicKit.NSView {
+    func _fittingSize(_ proposal: ProposedLayoutSize) -> NSSize
+    /// Keeps the window within the sizes of the content when these change.
+    var resizability: WindowResizability? { get set }
+}
+
+extension _FittingView {
+    func _fittingSize(width: Double, height: Double) -> NSSize {
+        _fittingSize(ProposedLayoutSize(width: width, height: height))
+    }
+}
+
+extension NSHostingView: _FittingView {
+    func _fittingSize(_ proposal: ProposedLayoutSize) -> NSSize {
+        let size = calculateFittingSize(proposal: proposal)
+        return NSSize(width: size.width.isFinite ? size.width : .greatestFiniteMagnitude,
                       height: size.height.isFinite ? size.height : .greatestFiniteMagnitude)
     }
 }

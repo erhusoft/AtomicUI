@@ -39,7 +39,7 @@ import AtomicKit
         self.registry = registry
         isRunning = true
         compareChanges()
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         if registry === _SceneRegistry.shared {
             _ScenePhases.shared.tellApp = { [weak self] in
                 self?.readScenes()

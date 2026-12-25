@@ -23,11 +23,16 @@ import AppKit
     /// Makes the app hear its phase at once, before its windows hear theirs.
     @ObservationIgnored var tellApp: (@MainActor () -> Void)?
 
+    #if os(macOS) || os(Windows)
     #if os(macOS)
+    typealias _PhaseWindow = AppKit.NSWindow
+    #else
+    typealias _PhaseWindow = AtomicKit.NSWindow
+    #endif
     @ObservationIgnored private var followed: [_FollowedWindow] = []
 
     /// Keeps the phase of what a window shows for as long as there is a window.
-    func follow(_ window: AppKit.NSWindow, showing source: _SceneSource) {
+    func follow(_ window: _PhaseWindow, showing source: _SceneSource) {
         followed.append(_FollowedWindow(window, source: source))
         updateSoon()
     }
@@ -90,6 +95,55 @@ import AppKit
     }
 
     @objc private func changed() {
+        if window?.isVisible == true { isClosing = false }
+        _ScenePhases.shared.updateSoon()
+    }
+
+    var phase: ScenePhase? {
+        guard let window else { return nil }
+        return window.isMiniaturized ? .inactive : window.isVisible ? .active : .background
+    }
+
+    func tellViews() {
+        guard !isClosing, let source, let phase, source.phase != phase else { return }
+        source.phase = phase
+    }
+}
+#elseif os(Windows)
+@MainActor private final class _FollowedWindow {
+    private(set) weak var window: AtomicKit.NSWindow?
+    private weak var source: _SceneSource?
+    private var isClosing = false
+    private var observers: [any NSObjectProtocol] = []
+
+    init(_ window: AtomicKit.NSWindow, source: _SceneSource) {
+        self.window = window
+        self.source = source
+        let center = NotificationCenter.default
+        observers.append(center.addObserver(forName: AtomicKit.NSWindow.willCloseNotification, object: window, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.closes() }
+        })
+        for name in [AtomicKit.NSWindow.didMiniaturizeNotification, AtomicKit.NSWindow.didDeminiaturizeNotification, AtomicKit.NSWindow.didChangeVisibilityNotification] {
+            observers.append(center.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in
+                MainActor.assumeIsolated { self?.changed() }
+            })
+        }
+    }
+
+    isolated deinit {
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    private func closes() {
+        isClosing = true
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                if let window = self?.window, !window.isVisible { _SceneRegistry.shared.letGo(of: window) }
+            }
+        }
+    }
+
+    private func changed() {
         if window?.isVisible == true { isClosing = false }
         _ScenePhases.shared.updateSoon()
     }

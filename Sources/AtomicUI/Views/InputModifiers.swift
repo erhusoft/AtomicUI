@@ -149,7 +149,7 @@ nonisolated extension View {
     nonisolated public func onModifierKeysChanged(
         mask: EventModifiers = .all, initial: Bool = true, _ action: @escaping (_ old: EventModifiers, _ new: EventModifiers) -> Void
     ) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         modifier(ModifierKeysModifier(mask: mask, initial: initial, action: action))
         #else
         self
@@ -190,6 +190,52 @@ private struct ModifierKeysModifier: _RemoveGlobalActorIsolation, ViewModifier {
             }
     }
 }
+#elseif os(Windows)
+import AtomicKit
+
+private struct ModifierKeysModifier: _RemoveGlobalActorIsolation, ViewModifier {
+    let mask: EventModifiers
+    let initial: Bool
+    let action: (EventModifiers, EventModifiers) -> Void
+    @State private var watcher = Watcher()
+
+    final class Watcher: @unchecked Sendable {
+        var observer: (any NSObjectProtocol)?
+        var last: EventModifiers = []
+        var action: ((EventModifiers, EventModifiers) -> Void)?
+        deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
+    }
+
+    func body(content: Content) -> some View {
+        let watcher = watcher, mask = mask, initial = initial, action = action
+        return content
+            .onAppear {
+                MainActor.assumeIsolated {
+                    watcher.action = action
+                    watcher.last = EventModifiers(WindowsKeyboard.modifiers).intersection(mask)
+                    if initial { action(watcher.last, watcher.last) }
+                    watcher.observer = NotificationCenter.default.addObserver(
+                        forName: NSApplication.didUpdateNotification, object: nil, queue: nil
+                    ) { [weak watcher] _ in
+                        MainActor.assumeIsolated {
+                            guard let watcher else { return }
+                            let now = EventModifiers(WindowsKeyboard.modifiers).intersection(mask), before = watcher.last
+                            watcher.last = now
+                            if now != before { watcher.action?(before, now) }
+                        }
+                    }
+                }
+            }
+            .onDisappear {
+                if let observer = watcher.observer { NotificationCenter.default.removeObserver(observer) }
+                watcher.observer = nil
+                watcher.action = nil
+            }
+    }
+}
+#endif
+
+#if os(macOS)
 
 extension EventModifiers {
     init(_ flags: NSEvent.ModifierFlags) {
