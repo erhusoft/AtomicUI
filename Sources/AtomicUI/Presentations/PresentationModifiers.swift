@@ -342,7 +342,7 @@ private struct AttachedPopover<Panel: View>: _RemoveGlobalActorIsolation, ViewMo
 
     @ViewBuilder func body(content: Content) -> some View {
         let isDark = colorScheme == .dark
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         if !drawn {
             // The system popover: attached with its arrow, past the window's edges, closed by a press anywhere else.
             content.modifier(_SystemPopover(isPresented: isPresented, panel: panel, anchor: anchor, edge: edge, isDark: isDark))
