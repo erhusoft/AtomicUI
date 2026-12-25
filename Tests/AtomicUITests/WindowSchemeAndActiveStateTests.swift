@@ -67,6 +67,18 @@ private func texts(_ hosting: NSHostingView<some View>) -> [String] {
         #expect(window.appearance?.name == .darkAqua)
     }
 
+    @Test func aWindowThatStopsBeingTheKeyOneIsDrawnAgain() {
+        let (window, hosting) = window(Toggle("Wi-Fi", isOn: .constant(true)))
+        defer { window.close() }
+        // As if it had been the key window until now.
+        hosting.graphHost?.data.environment.value.controlActiveState = .key
+        hosting.layout()
+        hosting.needsDisplay = false
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        #expect(hosting.graphHost?.data.environment.value.controlActiveState != .key)
+        #expect(hosting.needsDisplay)
+    }
+
     @Test func theViewsKnowWhetherTheirWindowIsTheKeyOne() throws {
         #expect(NSHostingView<Probe>.controlActiveState(isKeyWindow: true, isAppActive: false) == .key)
         #expect(NSHostingView<Probe>.controlActiveState(isKeyWindow: false, isAppActive: true) == .active)

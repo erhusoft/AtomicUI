@@ -692,7 +692,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     @objc private func cancelPendingLongPress(_ notification: Notification) {
-        if updateControlActiveState() { needsLayout = true }
+        // The controls lose their color, with or without a gesture to cancel.
+        if updateControlActiveState() { needsLayout = true; needsDisplay = true }
         let cancelledGesture = graphHost?.cancelGestureInteractions() == true
         if graphHost?.cancelLongPress() == true || cancelledGesture {
             renderPass()
