@@ -416,6 +416,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                         }
                     }
                     .defaultScrollAnchor(.topLeading, for: .alignment)
+                    .transformEnvironment(\._scrollSettings) { $0.wheelLine = 24 }
                     ._observeScrollViewport { next in
                         if scrolls, across != next.contentOffset.x { across = next.contentOffset.x }
                         if shouldUpdateVirtualViewport(from: viewport, to: next) {

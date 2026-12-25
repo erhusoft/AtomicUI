@@ -71,6 +71,7 @@ public struct List<SelectionValue: Hashable, Content: View>: _RemoveGlobalActorI
                 }
             }
         }
+        .transformEnvironment(\._scrollSettings) { $0.wheelLine = metrics.rowHeight }
         .padding(isBordered ? 1 : 0)
         .background(backgroundVisibility == .hidden ? .clear : background)
         .overlay {
