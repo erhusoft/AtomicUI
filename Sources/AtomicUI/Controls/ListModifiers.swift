@@ -115,7 +115,7 @@ nonisolated extension View {
 
     /// Shows or hides the labels of the controls within (`SwiftUI.View.labelsVisibility(_:)`).
     nonisolated public func labelsVisibility(_ visibility: Visibility) -> some View {
-        environment(\.labelsHidden, visibility == .hidden)
+        environment(\.labelsVisibility, visibility)
     }
 }
 
@@ -125,11 +125,5 @@ extension EnvironmentValues {
     var _isRadioGroupHorizontal: Bool {
         get { self[RadioGroupKey.self] }
         set { self[RadioGroupKey.self] = newValue }
-    }
-
-    /// Whether the labels of the controls are shown (`SwiftUI.EnvironmentValues.labelsVisibility`).
-    public var labelsVisibility: Visibility {
-        get { labelsHidden ? .hidden : .automatic }
-        set { labelsHidden = newValue == .hidden }
     }
 }

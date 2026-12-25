@@ -4,11 +4,25 @@ private struct LabelsHiddenKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct LabelsVisibilityKey: EnvironmentKey {
+    static let defaultValue = Visibility.automatic
+}
+
 extension EnvironmentValues {
-    /// Whether the controls within hide their labels (`.labelsHidden()`).
+    /// Whether the controls within hide their labels. Nothing inside of `labelsHidden()` shows them again, while of
+    /// several `labelsVisibility(_:)` the innermost one counts.
     public var labelsHidden: Bool {
-        get { self[LabelsHiddenKey.self] }
-        set { self[LabelsHiddenKey.self] = newValue }
+        get { self[LabelsHiddenKey.self] || labelsVisibility == .hidden }
+        set {
+            self[LabelsHiddenKey.self] = newValue
+            labelsVisibility = newValue ? .hidden : .automatic
+        }
+    }
+
+    /// Whether the labels of the controls are shown (`SwiftUI.EnvironmentValues.labelsVisibility`).
+    public var labelsVisibility: Visibility {
+        get { self[LabelsVisibilityKey.self] }
+        set { self[LabelsVisibilityKey.self] = newValue }
     }
 }
 
