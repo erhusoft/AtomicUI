@@ -265,9 +265,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         // Lay text out with the fonts it is drawn with.
         host.data.environment.value.textMeasurer = AppKitTextMeasurer()
         host.data.environment.value.colorScheme = systemColorScheme
+        host.data.environment.value.colorSchemeContrast = Self.systemContrast
         host.data.environment.value._systemAccent = Color(nsColor: .controlAccentColor)
         NotificationCenter.default.addObserver(
             self, selector: #selector(systemColorsChanged), name: NSColor.systemColorsDidChangeNotification, object: nil)
+        NSWorkspace.shared.notificationCenter.addObserver(
+            self, selector: #selector(systemContrastChanged), name: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil)
         host.data.environment.value.imageProvider = AppKitImages()
         host.data.environment.value._scrollIndicatorThickness = 8
         host.data.environment.value._scrollerGutter = Self.scrollerGutter
@@ -900,6 +903,18 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let accent = Color(nsColor: .controlAccentColor)
         guard let host = graphHost, host.data.environment.value._systemAccent != accent else { return }
         host.data.environment.value._systemAccent = accent
+        needsLayout = true
+        needsDisplay = true
+    }
+
+    private static var systemContrast: ColorSchemeContrast {
+        NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? .increased : .standard
+    }
+
+    /// The options of the screen were changed in the accessibility settings.
+    @objc private func systemContrastChanged(_ notification: Notification) {
+        guard let host = graphHost, host.data.environment.value.colorSchemeContrast != Self.systemContrast else { return }
+        host.data.environment.value.colorSchemeContrast = Self.systemContrast
         needsLayout = true
         needsDisplay = true
     }
