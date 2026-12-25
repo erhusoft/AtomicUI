@@ -16,11 +16,25 @@ public struct ControlGroupStyleConfiguration {
         }
     }
 
+    /// A type-erased label view for the control group (`SwiftUI.ControlGroupStyleConfiguration.Label`).
+    public struct Label: _RemoveGlobalActorIsolation, View {
+        public typealias Body = AnyView
+        nonisolated public let body: AnyView
+
+        public init<V: View>(_ view: V) {
+            self.body = AnyView(view)
+        }
+    }
+
     /// The content of the control group.
     public let content: Content
 
-    public init(content: Content) {
+    /// The label of the control group: nothing if it was made without one.
+    public let label: Label
+
+    public init(content: Content, label: Label = Label(EmptyView())) {
         self.content = content
+        self.label = label
     }
 }
 

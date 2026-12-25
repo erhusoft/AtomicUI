@@ -713,7 +713,8 @@ public struct ControlGroup<Content: View>: _RemoveGlobalActorIsolation, View {
             })
         }
         if !(style is AutomaticControlGroupStyle), styleInUse != type(of: style) {
-            var configuration = ControlGroupStyleConfiguration(content: .init(content))
+            let labeled = content as? any _LabeledGroupContent
+            var configuration = ControlGroupStyleConfiguration(content: .init(content), label: .init(labeled?.name ?? AnyView(EmptyView())))
             configuration.styleInUse = type(of: style)
             func open<S: ControlGroupStyle>(_ style: S) -> AnyView { AnyView(style.makeBody(configuration: configuration)) }
             return _openExistential(style, do: open)

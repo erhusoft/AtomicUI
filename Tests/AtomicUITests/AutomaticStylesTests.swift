@@ -20,6 +20,25 @@ struct AutomaticStylesTests {
         #expect(view != nil)
     }
 
+    private struct TitledControlGroupStyle: ControlGroupStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            VStack(spacing: 0) {
+                configuration.label
+                ControlGroup(configuration)
+            }
+        }
+    }
+
+    @Test
+    func controlGroupStyleShowsTheLabel() {
+        func height(_ view: some View) -> Double {
+            NSHostingView(rootView: view.controlGroupStyle(TitledControlGroupStyle())).fittingSize.height
+        }
+        let named = height(ControlGroup { Text("One") } label: { Color.clear.frame(width: 10, height: 40) })
+        let unnamed = height(ControlGroup { Text("One") })
+        #expect(named == unnamed + 40)
+    }
+
     @Test
     func testAutomaticDisclosureGroupStyle() {
         let style = AutomaticDisclosureGroupStyle()
