@@ -3,10 +3,8 @@ import AppKit
 @_spi(Host) import AtomicCore
 
 private enum _SystemPopoverMetrics {
-    /// The width SwiftUI gives a popover whose content does not size itself.
-    static let defaultWidth = 300.0
-    static let minimumWidth = 180.0
-    static let minimumHeight = 80.0
+    /// What SwiftUI gives a popover where its content asks for nothing and takes all there is, as a list does.
+    static let openLength = 250.0
 }
 
 @MainActor final class _SystemPopoverHost {
@@ -183,10 +181,17 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
                 hosting.controlActivationWindow = presentingWindow
                 hosting.appearance = AppKit.NSAppearance(named: modifier.isDark ? .darkAqua : .aqua)
                 self.hosting = hosting
-                fit(hosting)
                 let controller = AppKit.NSViewController()
                 controller.view = hosting
                 popover.contentViewController = controller
+                fit(hosting)
+                hosting.onIdealSize = { [weak self, weak hosting] _ in
+                    // It is called while the views are laid out.
+                    DispatchQueue.main.async {
+                        guard let self, self.shown, let hosting, hosting === self.hosting else { return }
+                        self.fit(hosting)
+                    }
+                }
             }
             guard !shown else { return }
             popover.show(relativeTo: modifier.positioningRect(in: anchor.bounds), of: anchor,
@@ -246,16 +251,17 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
         self.clickMonitor = nil
     }
 
+    /// Gives the popover the size that what it shows takes on its own.
     private func fit(_ hosting: NSHostingView<AnyView>) {
-        var size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
-        // A scroll view measures next to nothing without a size proposed to it, as its content is what sizes it.
-        if size.width < 120 || size.height < 60 {
-            size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: _SystemPopoverMetrics.defaultWidth, height: nil))
+        let ideal = hosting.calculateFittingSize(proposal: .unspecified, isWhole: true)
+        let most = hosting.calculateFittingSize(proposal: .infinity)
+        func length(_ ideal: Double, _ most: Double) -> Double {
+            ideal == 0 && !most.isFinite ? _SystemPopoverMetrics.openLength : ideal
         }
-        let height = max(_SystemPopoverMetrics.minimumHeight, ceil(size.height))
-        let width = max(_SystemPopoverMetrics.minimumWidth, ceil(size.width))
-        hosting.frame = AppKit.NSRect(x: 0, y: 0, width: width, height: height)
-        popover.contentSize = AppKit.NSSize(width: width, height: height)
+        let size = AppKit.NSSize(width: length(ideal.width, most.width), height: length(ideal.height, most.height))
+        // Once it is shown the popover places it, beside the room for the arrow and within the screen.
+        if hosting.superview == nil { hosting.setFrameSize(size) }
+        if popover.contentSize != size { popover.contentSize = size }
     }
 
     func popoverDidClose(_ notification: Notification) {

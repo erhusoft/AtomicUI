@@ -146,6 +146,91 @@ import Testing
         #expect(try titleY(in: reopened) == initialTitleY)
     }
 
+    /// The system leaves room for the arrow around what is shown, which stays there while the popover is open.
+    @Test func whatIsShownStaysBesideTheArrowWhenSomethingChanges() throws {
+        let (window, anchor) = makeWindow()
+        defer { window.close() }
+        let binding = Binding.constant(true)
+        anchor.isPresented = binding
+        let coordinator = anchor.coordinator
+        coordinator.attach(to: anchor)
+        coordinator.popover.animates = false
+        func show(_ text: String, height: Double) throws -> NSRect {
+            coordinator.update(_SystemPopover(isPresented: binding, panel: { Text(text).frame(width: 260, height: height) },
+                                              anchor: .rect(.bounds), edge: nil, isDark: false))
+            #expect(coordinator.popover.contentSize == NSSize(width: 260, height: height))
+            let hosting = try #require(coordinator.hosting)
+            hosting.window?.layoutIfNeeded()
+            return hosting.frame
+        }
+
+        let first = try show("One", height: 120)
+        #expect(first.minX > 0 && first.minY > 0 && first.size == NSSize(width: 260, height: 120))
+        #expect(try show("Another", height: 120) == first)
+        #expect(try show("Another", height: 160) == NSRect(origin: first.origin, size: NSSize(width: 260, height: 160)))
+        coordinator.popover.close()
+    }
+
+    /// It has the size that what it shows takes on its own, however small, as in SwiftUI.
+    @Test func thePopoverIsAsLargeAsWhatItShows() throws {
+        func size<Panel: View>(_ panel: Panel) throws -> NSSize {
+            let (window, anchor) = makeWindow()
+            defer { window.close() }
+            let binding = Binding.constant(true)
+            anchor.isPresented = binding
+            let coordinator = anchor.coordinator
+            coordinator.attach(to: anchor)
+            coordinator.popover.animates = false
+            coordinator.update(_SystemPopover(isPresented: binding, panel: { panel }, anchor: .rect(.bounds), edge: nil, isDark: false))
+            defer { coordinator.popover.close() }
+            #expect(try #require(coordinator.hosting).frame.size == coordinator.popover.contentSize)
+            return coordinator.popover.contentSize
+        }
+
+        #expect(try size(Color.red) == NSSize(width: 10, height: 10))
+        #expect(try size(Color.red.frame(width: 40, height: 30)) == NSSize(width: 40, height: 30))
+        #expect(try size(ScrollView { Color.red.frame(width: 90, height: 200) }) == NSSize(width: 90, height: 200))
+        let text = try size(Text("Graph Options").padding(16))
+        #expect(text.height == 48 && text.width < 180)
+        // Where it asks for nothing and has no limit, there is room for it all the same.
+        let list = List { ForEach(0..<4) { Text("Row \($0)") } }
+        #expect(try size(list) == NSSize(width: 250, height: 250))
+        #expect(try size(list.frame(width: 80)) == NSSize(width: 80, height: 250))
+        #expect(try size(list.frame(minHeight: 100)) == NSSize(width: 250, height: 100))
+    }
+
+    @Observable final class PanelState {
+        var height = 100.0
+    }
+
+    private struct Growing: View {
+        let state: PanelState
+        var body: some View { Color.red.frame(width: 200, height: state.height) }
+    }
+
+    /// It follows what it shows when that changes on its own, and not because of the view that presents it.
+    @Test func thePopoverGrowsWithWhatItShows() async throws {
+        let (window, anchor) = makeWindow()
+        defer { window.close() }
+        let binding = Binding.constant(true)
+        anchor.isPresented = binding
+        let coordinator = anchor.coordinator
+        coordinator.attach(to: anchor)
+        coordinator.popover.animates = false
+        let state = PanelState()
+        coordinator.update(_SystemPopover(isPresented: binding, panel: { Growing(state: state) }, anchor: .rect(.bounds), edge: nil,
+                                          isDark: false))
+        defer { coordinator.popover.close() }
+        let hosting = try #require(coordinator.hosting)
+        hosting.layout()
+        #expect(coordinator.popover.contentSize == NSSize(width: 200, height: 100))
+        let origin = hosting.frame.origin
+        state.height = 160
+        for _ in 0..<80 where coordinator.popover.contentSize.height != 160 { try await Task.sleep(for: .milliseconds(25)) }
+        #expect(coordinator.popover.contentSize == NSSize(width: 200, height: 160))
+        #expect(hosting.frame == NSRect(origin: origin, size: NSSize(width: 200, height: 160)))
+    }
+
     @Observable final class ToolbarState {
         var showsOptions = false
     }
