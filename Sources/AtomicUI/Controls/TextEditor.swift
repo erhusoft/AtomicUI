@@ -10,6 +10,8 @@ public struct TextEditor: _RemoveGlobalActorIsolation, View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.font) private var font
     @Environment(\._scrollerGutter) private var gutter
+    @Environment(\.isScrollEnabled) private var isScrollEnabled
+    @Environment(\.verticalScrollBounceBehavior) private var bounceBehavior
 
     private var selection: Binding<TextSelection?>?
     private var attributed: Binding<AttributedString>?
@@ -79,7 +81,8 @@ public struct TextEditor: _RemoveGlobalActorIsolation, View {
                 select(new, in: text.wrappedValue)
             },
             onScroll: { revision.wrappedValue += 1 },
-            attributed: attributed?.wrappedValue)
+            attributed: attributed?.wrappedValue,
+            isScrollDisabled: !isScrollEnabled, bounces: bounceBehavior != .basedOnSize)
             // The font of an AppKit text view that was given none.
             .font(font ?? .custom("Helvetica", size: 12))
             .padding(.horizontal, 5)

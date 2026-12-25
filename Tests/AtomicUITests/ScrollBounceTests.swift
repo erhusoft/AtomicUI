@@ -134,5 +134,52 @@ import Testing
         pad.send(0, -_ScrollSettings.wheelLine, .lines)
         #expect(try before - place() == 24)
     }
+
+    // MARK: - Text editors
+
+    private func editor(_ lines: Int) -> some View {
+        TextEditor(text: .constant((0..<lines).map { "row \($0)" }.joined(separator: "\n")))
+    }
+
+    /// Where the first line of an editor is.
+    private func top<V: View>(_ pad: Pad<V>) -> Double? { pad.screen.texts.first { $0.string == "row 0" }?.y }
+
+    @Test(arguments: [3, 60]) func aTextEditorGoesPastItsEndsToo(lines: Int) throws {
+        let pad = Pad(editor(lines))
+        let start = try #require(top(pad))
+        pad.drag(10, 20)
+        #expect(top(pad) == start + 10)
+        pad.pass(1)
+        pad.send(0, 0, .ended)
+        pad.pass(0.05)
+        #expect(top(pad) == start + 5)
+        pad.pass(0.4)
+        #expect(top(pad) == start)
+        #expect(pad.screen.hosting.graphHost?.isMoving == false)
+    }
+
+    @Test func aTextEditorIsBroughtBackBeforeItScrolls() throws {
+        let pad = Pad(editor(60))
+        let start = try #require(top(pad))
+        pad.drag(10, 8)
+        #expect(top(pad) == start + 4)
+        pad.drag(-10, 8)
+        #expect(top(pad) == start)
+        pad.drag(-1, 5)
+        #expect(top(pad) == start - 5)
+    }
+
+    @Test func aTextEditorHearsWhetherItBouncesOrScrolls() throws {
+        let sized = Pad(editor(60).scrollBounceBehavior(.basedOnSize))
+        let start = try #require(top(sized))
+        sized.drag(10, 20)
+        #expect(top(sized) == start)
+        sized.drag(-1, 5)
+        #expect(top(sized) == start - 5)
+        let off = Pad(editor(60).scrollDisabled(true))
+        off.drag(10, 20)
+        off.drag(-1, 5)
+        #expect(top(off) == start)
+    }
 }
 #endif
