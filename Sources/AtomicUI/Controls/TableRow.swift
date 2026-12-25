@@ -227,6 +227,12 @@ extension ForEach: TableRowContent where Content: TableRowContent {
         self.init(_data: data, id: \.id, content: content)
     }
 
+    /// The rows for a range that does not change.
+    public init<R>(_ data: Range<Int>, @TableRowBuilder<R> content: @escaping (Int) -> Content)
+    where R == Content.TableRowValue, Data == Range<Int>, ID == Int {
+        self.init(_data: data, id: \.self, content: content)
+    }
+
     /// The element of each row, when the rows are of the elements themselves.
     public init(_ data: Data) where Data.Element: Identifiable, ID == Data.Element.ID, Content == TableRow<Data.Element> {
         self.init(_data: data, id: \.id) { TableRow($0) }
