@@ -128,8 +128,8 @@ extension EnvironmentValues {
 }
 
 nonisolated extension View {
-    /// Sets how the scroll views within bounce. The ones of this framework stop at their ends, as with
-    /// `.basedOnSize` content that fits; the value is there for the views that read it
+    /// Sets whether the content of the scroll views within goes past its ends when the trackpad pulls it. On a Mac it
+    /// always does but with `.basedOnSize`, where it never does whatever its size, as in SwiftUI of macOS 15.8 [O]
     /// (`SwiftUI.View.scrollBounceBehavior(_:axes:)`).
     nonisolated public func scrollBounceBehavior(_ behavior: ScrollBounceBehavior, axes: Axis.Set = [.vertical]) -> some View {
         transformEnvironment(\.self) {

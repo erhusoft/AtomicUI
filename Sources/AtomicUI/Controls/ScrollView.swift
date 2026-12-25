@@ -28,11 +28,16 @@ public struct ScrollView<Content: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.self) private var environment
     @Environment(\.verticalScrollIndicatorVisibility) private var verticalIndicator
     @Environment(\.horizontalScrollIndicatorVisibility) private var horizontalIndicator
+    @Environment(\.verticalScrollBounceBehavior) private var verticalBounce
+    @Environment(\.horizontalScrollBounceBehavior) private var horizontalBounce
 
     public var body: some View {
         var indicatorAxes: Axis.Set = []
         if verticalIndicator.isShown { indicatorAxes.insert(.vertical) }
         if horizontalIndicator.isShown { indicatorAxes.insert(.horizontal) }
+        var bounceAxes: Axis.Set = []
+        if verticalBounce != .basedOnSize { bounceAxes.insert(.vertical) }
+        if horizontalBounce != .basedOnSize { bounceAxes.insert(.horizontal) }
         let hasBar = (axes == .vertical ? verticalIndicator : horizontalIndicator) != .never
         let settle: _ScrollTargetResolver? = targetBehavior.map { behavior in
             { proposed, movement, geometry, targets in
@@ -52,7 +57,7 @@ public struct ScrollView<Content: View>: _RemoveGlobalActorIsolation, View {
         return _ScrolledContent(content: content).environment(\._scrollPositionRequest, nil).environment(\._scrollGeometryObservers, [])
             .environment(\._scrollSettings, _ScrollSettings())
             ._scrollable(axes, showsIndicators: showsIndicators, position: $offset, isDisabled: !isScrollEnabled,
-                         indicatorAxes: indicatorAxes, hasBar: hasBar, settle: settle)
+                         indicatorAxes: indicatorAxes, hasBar: hasBar, bounceAxes: bounceAxes, settle: settle)
     }
 }
 

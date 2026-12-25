@@ -1078,18 +1078,19 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     open override func scrollWheel(with event: NSEvent) {
         let location = convert(event.locationInWindow, from: nil)
         // A wheel counts in lines, a trackpad in points.
-        let step = event.hasPreciseScrollingDeltas ? 1.0 : 16.0
+        let step = event.hasPreciseScrollingDeltas ? 1.0 : _ScrollSettings.wheelLine
         let phase = event.momentumPhase.isEmpty ? event.phase : event.momentumPhase
         let scrollPhase: _ScrollWheelPhase
         if phase.contains(.ended) || phase.contains(.cancelled) {
-            scrollPhase = .ended
+            scrollPhase = event.momentumPhase.isEmpty ? .ended : .momentumEnded
         } else {
-            scrollPhase = phase.isEmpty ? .discrete : .active
+            scrollPhase = phase.isEmpty ? (event.hasPreciseScrollingDeltas ? .discrete : .lines) : event.momentumPhase.isEmpty ? .active : .momentum
         }
         if presentedItems.isEmpty { renderPass() }
         if graphHost?.send(
             scrollAt: LayoutPoint(x: location.x, y: location.y),
-            deltaX: event.scrollingDeltaX * step, deltaY: event.scrollingDeltaY * step, phase: scrollPhase) == true {
+            deltaX: event.scrollingDeltaX * step, deltaY: event.scrollingDeltaY * step, phase: scrollPhase,
+            time: animationClock()) == true {
             renderPass()
             needsDisplay = true
         } else {
