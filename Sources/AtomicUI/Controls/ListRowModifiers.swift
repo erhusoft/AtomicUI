@@ -51,6 +51,24 @@ nonisolated extension View {
 
 private func erased(_ view: any View) -> AnyView { AnyView(view) }
 
+/// The badge at the end of the row of a list, which has nothing around it when it is of decreased prominence.
+struct _RowBadge: _RemoveGlobalActorIsolation, View {
+    let badge: Text
+    @Environment(\.badgeProminence) private var prominence
+
+    var body: some View {
+        if prominence == .decreased {
+            badge.foregroundStyle(HierarchicalShapeStyle.secondary)
+        } else {
+            badge.font(.system(size: 11, weight: .medium))
+                .foregroundStyle(HierarchicalShapeStyle.secondary)
+                .padding(.horizontal, 6)
+                .frame(minWidth: 20, minHeight: 18)
+                .background(Capsule().fill(Color.primary.opacity(0.06)))
+        }
+    }
+}
+
 /// Asks the list that holds a row to show `label` at the row's trailing end (`.badge`). Outside a list it changes
 /// nothing.
 public struct _BadgeModifier: _RemoveGlobalActorIsolation, ViewModifier {

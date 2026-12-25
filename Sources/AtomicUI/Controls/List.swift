@@ -981,13 +981,8 @@ public struct _ListRows<Content: View>: _RemoveGlobalActorIsolation, View {
                         }
                         if let badge = decoration.badge {
                             Spacer(minLength: 0)
-                            badge.font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(HierarchicalShapeStyle.secondary)
-                                .padding(.horizontal, 6)
-                                .frame(minWidth: 20, minHeight: 18)
-                                .background(Capsule().fill(Color.primary.opacity(0.06)))
-                                // It is the value of the text it goes with.
-                                .accessibilityHidden(true)
+                            // It is the value of the text it goes with.
+                            _RowBadge(badge: badge).accessibilityHidden(true)
                         }
                     }
                     .padding(insets)
