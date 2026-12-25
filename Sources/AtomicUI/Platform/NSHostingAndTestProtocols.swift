@@ -1721,12 +1721,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     line.draw(in: cgContext, at: CGPoint(x: itemRect.origin.x, y: itemRect.origin.y))
                 case .image, .symbol:
                     cgContext.fill(itemRect)
-                case .linearGradient, .radialGradient, .conicGradient:
+                case .linearGradient, .radialGradient, .conicGradient, .shaderPaint:
                     cgContext.fill(itemRect)
                 case .encodedImage, .control, .picture:
                     // This legacy renderer has no image decoder or native control executor.
                     break
-                case .hitRegion, .lifecycle, .beginClip, .beginGroup, .beginMask, .beginBlend, .beginShadow, .beginBlur, .beginColorMatrix, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .beginTransform, .endEffect, .overlay, .platformView:
+                case .hitRegion, .lifecycle, .beginClip, .beginGroup, .beginMask, .beginBlend, .beginShadow, .beginBlur, .beginColorMatrix, .beginFilter, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .beginTransform, .endEffect, .overlay, .platformView:
                     break
                 case .layer(let opacity, _):
                     cgContext.setAlpha(opacity)
