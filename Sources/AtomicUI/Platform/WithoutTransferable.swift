@@ -5,6 +5,9 @@ import AtomicKit
 @_spi(Host) import AtomicRender
 @_spi(Host) import AtomicCore
 import Foundation
+#if os(Windows)
+import Observation
+#endif
 
 // MARK: - Dragging
 
@@ -46,16 +49,18 @@ nonisolated extension View {
 
 // MARK: - Files
 
-/// There is no panel to choose files yet: whoever asks for one is told that it cannot be done.
-private struct _NoFilePanel: _RemoveGlobalActorIsolation, ViewModifier {
+/// Presents the native Windows open/save dialog via `AtomicKit.NSOpenPanel` / `NSSavePanel`.
+private struct _WindowsFilePanel: _RemoveGlobalActorIsolation, ViewModifier {
     @Binding var isPresented: Bool
-    let fail: (any Error) -> Void
+    let present: @MainActor () -> Void
 
     func body(content: Content) -> some View {
-        content.onChange(of: isPresented, initial: true) { _, presented in
+        let present = present
+        return content.onChange(of: isPresented, initial: true) { _, presented in
             guard presented else { return }
-            isPresented = false
-            fail(CocoaError(.featureUnsupported))
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { present() }
+            }
         }
     }
 }
@@ -65,25 +70,142 @@ nonisolated extension View {
         isPresented: Binding<Bool>, allowedContentTypes: [UTType],
         onCompletion: @escaping (_ result: Result<URL, any Error>) -> Void
     ) -> some View {
-        modifier(_NoFilePanel(isPresented: isPresented) { onCompletion(.failure($0)) })
+        nonisolated(unsafe) let presented = isPresented
+        nonisolated(unsafe) let complete = onCompletion
+        return modifier(_WindowsFilePanel(isPresented: isPresented) {
+            let panel = AtomicKit.NSOpenPanel()
+            panel.allowsMultipleSelection = false
+            panel.canChooseFiles = true
+            panel.canChooseDirectories = false
+            panel.allowedContentTypeIdentifiers = allowedContentTypes.map(\.identifier)
+            panel.beginModalOrSheetForKeyWindow { response in
+                presented.wrappedValue = false
+                if response == .OK, let url = panel.url { complete(.success(url)) }
+            }
+        })
     }
 
     public func fileImporter(
         isPresented: Binding<Bool>, allowedContentTypes: [UTType], allowsMultipleSelection: Bool,
         onCompletion: @escaping (_ result: Result<[URL], any Error>) -> Void
     ) -> some View {
-        modifier(_NoFilePanel(isPresented: isPresented) { onCompletion(.failure($0)) })
+        nonisolated(unsafe) let presented = isPresented
+        nonisolated(unsafe) let complete = onCompletion
+        return modifier(_WindowsFilePanel(isPresented: isPresented) {
+            let panel = AtomicKit.NSOpenPanel()
+            panel.allowsMultipleSelection = allowsMultipleSelection
+            panel.canChooseFiles = true
+            panel.canChooseDirectories = false
+            panel.allowedContentTypeIdentifiers = allowedContentTypes.map(\.identifier)
+            panel.beginModalOrSheetForKeyWindow { response in
+                presented.wrappedValue = false
+                if response == .OK, !panel.urls.isEmpty { complete(.success(panel.urls)) }
+            }
+        })
     }
 
     public func fileExporter<D: FileDocument>(
         isPresented: Binding<Bool>, document: D?, contentType: UTType, defaultFilename: String? = nil,
         onCompletion: @escaping (_ result: Result<URL, any Error>) -> Void
     ) -> some View {
-        modifier(_NoFilePanel(isPresented: isPresented) { onCompletion(.failure($0)) })
+        nonisolated(unsafe) let presented = isPresented
+        nonisolated(unsafe) let complete = onCompletion
+        nonisolated(unsafe) let doc = document
+        return modifier(_WindowsFilePanel(isPresented: isPresented) {
+            guard let document = doc else {
+                presented.wrappedValue = false
+                return
+            }
+            let panel = AtomicKit.NSSavePanel()
+            if let defaultFilename { panel.nameFieldStringValue = defaultFilename }
+            panel.allowedContentTypeIdentifiers = [contentType.identifier]
+            panel.beginModalOrSheetForKeyWindow { response in
+                presented.wrappedValue = false
+                guard response == .OK, let url = panel.url else { return }
+                do {
+                    let config = FileDocumentWriteConfiguration(contentType: contentType)
+                    let wrapper = try document.fileWrapper(configuration: config)
+                    try (wrapper.regularFileContents ?? Data()).write(to: url, options: .atomic)
+                    complete(.success(url))
+                } catch {
+                    complete(.failure(error))
+                }
+            }
+        })
     }
 
     /// Nothing tells the app yet to open a URL.
     public func onOpenURL(perform action: @escaping (URL) -> Void) -> some View { self }
+}
+
+// MARK: - PasteButton
+
+@MainActor @Observable private final class _WindowsPasteboardWatch {
+    static let shared = _WindowsPasteboardWatch()
+    private(set) var changes = NSPasteboard.general.changeCount
+    @ObservationIgnored private var observer: (any NSObjectProtocol)?
+
+    private init() {
+        observer = NotificationCenter.default.addObserver(
+            forName: NSApplication.didUpdateNotification, object: nil, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                let count = NSPasteboard.general.changeCount
+                if count != self.changes { self.changes = count }
+            }
+        }
+    }
+}
+
+/// A button that reads the system clipboard (`SwiftUI.PasteButton`).
+public struct PasteButton: _RemoveGlobalActorIsolation, View {
+    private let hasContent: @MainActor () -> Bool
+    private let perform: @MainActor () -> Void
+
+    public init(supportedContentTypes: [String], payloadAction: @escaping ([Any]) -> Void) {
+        nonisolated(unsafe) let action = payloadAction
+        hasContent = {
+            guard let text = NSPasteboard.general.string(forType: .string) else { return false }
+            return !text.isEmpty
+        }
+        perform = {
+            if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty {
+                action([text])
+            }
+        }
+    }
+
+    public init<T>(payloadType: T.Type, onPaste: @escaping ([T]) -> Void) {
+        nonisolated(unsafe) let paste = onPaste
+        hasContent = {
+            guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return false }
+            if T.self == String.self || T.self == Data.self { return true }
+            if T.self == URL.self { return URL(string: text) != nil }
+            return false
+        }
+        perform = {
+            guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
+            if let value = text as? T {
+                paste([value])
+            } else if let data = text.data(using: .utf8) as? T {
+                paste([data])
+            } else if let url = URL(string: text) as? T {
+                paste([url])
+            }
+        }
+    }
+
+    public var body: some View {
+        let _ = MainActor.assumeIsolated { _WindowsPasteboardWatch.shared.changes }
+        let enabled = MainActor.assumeIsolated { hasContent() }
+        Button {
+            MainActor.assumeIsolated { perform() }
+        } label: {
+            AtomicUI.Label("Paste", systemImage: "doc.on.clipboard")
+        }
+        .disabled(!enabled)
+    }
 }
 
 /// A button to share something, which cannot be used while there is no menu to do it (`SwiftUI.ShareLink`).

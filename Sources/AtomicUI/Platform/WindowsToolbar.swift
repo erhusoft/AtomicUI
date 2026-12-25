@@ -12,6 +12,7 @@ import AtomicGraph
     private weak var window: AtomicKit.NSWindow?
     private var entries: [_ToolbarEntry] = []
     private var hosts: [NSHostingView<AnyView>] = []
+    private var accessoryHosts: [(id: String, host: NSHostingView<AnyView>)] = []
     private var arrangement: _ToolbarArrangement?
     private var ids: [String?] = []
     private var isCompactSearch = false
@@ -31,7 +32,9 @@ import AtomicGraph
             window.titleVisibility = settings.hidesTitle ? .hidden : .visible
             appliedHidesTitle = settings.hidesTitle
         }
-        var entries = settings.isHidden ? [] : (graph.readRootPreference(ToolbarItemsKey.self) ?? []).filter {
+        let allEntries = settings.isHidden ? [] : (graph.readRootPreference(ToolbarItemsKey.self) ?? [])
+        updateAccessoryBars(allEntries, in: window)
+        var entries = allEntries.filter {
             if case .accessoryBar = $0.placement.role { false } else { true }
         }
         let split = settings.isHidden ? nil : graph.readRootPreference(_SplitToolbarKey.self).flatMap { $0 }
@@ -93,6 +96,37 @@ import AtomicGraph
         window.title = title.isEmpty ? titleOfScene : title
         appliedTitle = title
         window.toolbarItemsDidChange()
+    }
+
+    private func updateAccessoryBars(_ all: [_ToolbarEntry], in window: AtomicKit.NSWindow) {
+        let bars: [(id: String, view: AnyView)] = all.compactMap { entry in
+            guard case let .accessoryBar(id) = entry.placement.role else { return nil }
+            return (id, entry.view)
+        }
+        guard !bars.isEmpty else {
+            if !accessoryHosts.isEmpty {
+                accessoryHosts = []
+                window.toolbarAccessoryViews = []
+            }
+            return
+        }
+        if accessoryHosts.map(\.id) == bars.map(\.id) {
+            var changed = false
+            for (pair, bar) in zip(accessoryHosts, bars) {
+                if !haveSameContent(pair.host.rootView, bar.view) {
+                    pair.host.rootView = bar.view
+                    changed = fit(pair.host) || changed
+                }
+            }
+            if changed { window.toolbarItemsDidChange() }
+            return
+        }
+        accessoryHosts = bars.map { bar in
+            let host = makeHost(bar.view)
+            fit(host)
+            return (bar.id, host)
+        }
+        window.toolbarAccessoryViews = accessoryHosts.map(\.host)
     }
 
     private func sidebarToggle(_ split: _SplitToolbar) -> _ToolbarEntry {

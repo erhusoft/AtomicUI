@@ -78,7 +78,7 @@ public struct PopUpButtonPickerStyle: PickerStyle {
     public init() {}
 }
 
-#if !os(macOS)
+#if !os(macOS) && !os(Windows)
 // MARK: - PasteButton
 /// A button that pastes items from the clipboard (`SwiftUI.PasteButton`).
 public struct PasteButton: _RemoveGlobalActorIsolation, View {

@@ -1,8 +1,9 @@
+@_spi(Host) import AtomicCore
 #if os(macOS)
 import AppKit
 import CoreText
 import Foundation
-@_spi(Host) import AtomicCore
+#endif
 
 extension CGPoint {
     /// Where a projection takes the point (`CGPoint.applying(_:)` of SwiftUI).
@@ -13,6 +14,8 @@ extension CGPoint {
         return CGPoint(x: (m.m11 * x + m.m21 * y + m.m31) / w, y: (m.m12 * x + m.m22 * y + m.m32) / w)
     }
 }
+
+#if os(macOS)
 
 extension NSColor {
     /// The color of AppKit that looks as `color` in the light and in the dark (`NSColor.init(_:)` of SwiftUI).
