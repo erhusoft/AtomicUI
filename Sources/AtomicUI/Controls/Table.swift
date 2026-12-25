@@ -45,6 +45,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
     @State private var isFocused = false
     @State private var rowsHeight = 0.0
     @State private var cursor = RowSelectionCursor()
+    @State private var identity = UUID()
     @State private var viewport = ScrollGeometry()
     @State private var order: SortColumn?
     /// The rows with others inside that are open, for those that keep it themselves.
@@ -306,6 +307,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
             return specs.lazy.compactMap { typeSelectText(of: $0.cell(value)) }.first
         }
         let cursor = $cursor
+        let canDrag = listed.contains { !$0.row.dragged.isEmpty }
         let alternates = listSettings.alternatesBackgrounds
             ?? (style as? BorderedTableStyle)?.alternatesRowBackgrounds
             ?? (style as? InsetTableStyle)?.alternatesRowBackgrounds ?? true
@@ -357,6 +359,12 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                                 let id = entry.row.id
                                 let chosen = selection?.isSelected(id) ?? false
                                 let stripe = index % 2 == 1 && alternates ? stripeColor : Color.clear
+                                let drag = canDrag ? _DragRow(id: [AnyHashable(identity), entry.id]) {
+                                    // All the selected rows go when it is one of them.
+                                    (chosen ? listed.filter(isChosen) : [entry]).map { entry in
+                                        .init(id: [AnyHashable(identity), entry.id], items: entry.row.dragged.flatMap { $0() }) { [] }
+                                    }
+                                } : nil
                                 let content = HStack(spacing: TableColumnWidths.spacing - 12) {
                                     ForEach(Array(specs.enumerated()), id: \.offset) { column, spec in
                                         if column == 0 && isOutline {
@@ -364,9 +372,9 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                                                 _TableDisclosure(isExpanded: entry.row.children == nil ? nil : expansion(of: entry.row))
                                                 spec.cell(value)
                                             }
-                                            .padding(.leading, Double(entry.depth) * 16), spec, columnWidths.columns[column])
+                                            .padding(.leading, Double(entry.depth) * 16), spec, columnWidths.columns[column], drag: drag)
                                         } else {
-                                            cell(spec.cell(value), spec, columnWidths.columns[column])
+                                            cell(spec.cell(value), spec, columnWidths.columns[column], drag: column == 0 ? drag : nil)
                                         }
                                     }
                                 }
@@ -392,6 +400,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                                         listSettings.primaryAction?(targets(of: id, in: ids, selection))
                                     }
                                 }
+                                .modifier(_DraggedRow(row: drag))
                                 if let menu = listSettings.menu {
                                     entry.row.decorated(AnyView(content.contextMenu { menu(targets(of: id, in: ids, selection)) }))
                                 } else if entry.row.isPlain {
@@ -439,10 +448,15 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
         return Set(ids.filter(selection.isSelected))
     }
 
-    private func cell<V: View>(_ view: V, _ spec: Spec, _ width: Double) -> some View {
+    /// `drag` is the row it begins, whose drag shows only this cell.
+    private func cell<V: View>(_ view: V, _ spec: Spec, _ width: Double, drag: _DragRow? = nil) -> some View {
         // A cell has one line unless it says other itself, whatever the table was told.
         view.lineLimit(1)
             .frame(width: width, alignment: Alignment(horizontal: spec.alignment.horizontal, vertical: .center))
+            // As high as the row, which has this room around the cells.
+            .padding(.vertical, drag == nil ? 0 : 4)
+            .modifier(_RowPicture(row: drag, height: 24))
+            .padding(.vertical, drag == nil ? 0 : -4)
             .padding(.horizontal, 6)
     }
 

@@ -216,8 +216,8 @@ struct DragAndDropTests {
     @MainActor private final class Drags {
         var items: [NSDraggingItem] = [], carrier: _DragCarrier?
         func hear<V: View>(_ view: Mounted<V>) {
-            view.hosting.startDrag = { [weak self] item, _, carrier in
-                self?.items.append(item)
+            view.hosting.startDrag = { [weak self] items, _, carrier in
+                self?.items += items
                 self?.carrier = carrier
             }
         }
@@ -270,6 +270,82 @@ struct DragAndDropTests {
         drags.hear(list)
         list.drag([(40, 22), (40, 40)])
         #expect(drags.items.count == 1)
+    }
+
+    private struct Words: View {
+        @State var chosen: Set<Int> = [1, 2]
+        @State var moved = "nothing"
+        var count = 4
+        var body: some View {
+            VStack(spacing: 0) {
+                List(selection: $chosen) {
+                    ForEach(0..<count) { i in Text("row \(i)").draggable("r\(i)").moveDisabled(i == 2) }
+                        .onMove { moved = "\(Array($0)) to \($1)" }
+                }
+                Text("chosen \(chosen.sorted().map(String.init).joined(separator: ","))")
+                Text("moved \(moved)")
+            }
+        }
+    }
+
+    @Test func theSelectedRowsAreDraggedTogether() {
+        let view = Mounted(Words()), drags = Drags()
+        drags.hear(view)
+        view.drag([(150, 45), (150, 48)], releasing: false)
+        #expect(drags.items.isEmpty)
+        view.drag([(150, 45), (150, 49)])
+        #expect(drags.items.map(\.draggingFrame.minY) == [34, 58])
+        #expect(drags.items.allSatisfy { $0.draggingFrame.minX == 16 && $0.draggingFrame.height == 24 })
+        #expect(drags.carrier?.payload.items.compactMap { $0 as? String } == ["r1", "r2"])
+        #expect(view.text("chosen") == "chosen 1,2")
+    }
+
+    @Test func aRowThatIsNotSelectedIsDraggedAlone() {
+        let view = Mounted(Words()), drags = Drags()
+        drags.hear(view)
+        view.drag([(150, 20), (155, 20)])
+        #expect(drags.items.count == 1)
+        #expect(drags.carrier?.payload.items.compactMap { $0 as? String } == ["r0"])
+        #expect(view.text("chosen") == "chosen 1,2")
+    }
+
+    @Test func aSelectedRowThatIsNotOnTheScreenIsDraggedToo() {
+        let view = Mounted(Words(chosen: [1, 180], count: 200)), drags = Drags()
+        drags.hear(view)
+        view.drag([(150, 45), (150, 50)])
+        #expect(drags.carrier?.payload.items.compactMap { $0 as? String } == ["r1", "r180"])
+        #expect(drags.items.last?.imageComponents?.isEmpty != false)
+    }
+
+    @Test func aRowThatCanBeDraggedIsStillChosenByAClick() {
+        let view = Mounted(Words())
+        view.drag([(30, 22)])
+        #expect(view.text("chosen") == "chosen 0")
+        view.drag([(150, 94)])
+        #expect(view.text("chosen") == "chosen 3")
+    }
+
+    @Test func rowsOfATableAreDragged() {
+        struct Item: Identifiable { let id: Int }
+        struct Items: View {
+            @State var chosen: Set<Int> = [0, 1]
+            var body: some View {
+                Table(of: Item.self, selection: $chosen) {
+                    TableColumn("a") { Text("row \($0.id)") }
+                    TableColumn("b") { Text("b \($0.id)") }
+                } rows: {
+                    ForEach(0..<3) { i in TableRow(Item(id: i)).draggable("t\(i)") }
+                }
+                .overlay(alignment: .bottom) { Text("chosen \(chosen.sorted().map(String.init).joined(separator: ","))") }
+            }
+        }
+        let view = Mounted(Items()), drags = Drags()
+        drags.hear(view)
+        view.drag([(30, 45), (30, 50)])
+        #expect(drags.carrier?.payload.items.compactMap { $0 as? String } == ["t0", "t1"])
+        #expect(drags.items.count == 2)
+        view.drag([(30, 93)])
+        #expect(view.text("chosen") == "chosen 2")
     }
 
     @Test func aDraggableValueDropsOnADestinationForItsType() {

@@ -1223,41 +1223,46 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var pressEvent: NSEvent?
     private var dragCarrier: _DragCarrier?
     /// Begins a drag of the system, in a window on the screen: elsewhere the drag stays in the view.
-    var startDrag: ((NSDraggingItem, NSEvent, _DragCarrier) -> Void)?
+    var startDrag: (([NSDraggingItem], NSEvent, _DragCarrier) -> Void)?
 
     /// Hands a drag that begins here to the system, with a picture of what is dragged.
     private func carry(_ drag: _DragSession) -> Bool {
         guard let pressEvent, startDrag != nil || window?.isVisible == true else { return false }
-        let carrier = _DragCarrier(drag.payload)
-        let item = NSDraggingItem(pasteboardWriter: carrier.pasteboardItem())
+        let carrier = _DragCarrier(drag.payload, isOfRows: drag.isOfRows)
+        let items = drag.parts.map { draggingItem($0, isRow: drag.isOfRows) }
+        dragCarrier = carrier
+        carrier.onEnd = { [weak self] in self?.dragCarrier = nil }
+        if let startDrag { startDrag(items, pressEvent, carrier) } else { beginDraggingSession(with: items, event: pressEvent, source: carrier) }
+        return true
+    }
+
+    private func draggingItem(_ part: _DragPart, isRow: Bool) -> NSDraggingItem {
+        let item = NSDraggingItem(pasteboardWriter: _DragCarrier.pasteboardItem(for: part.payload))
         let scale = window?.backingScaleFactor ?? 1
-        item.draggingFrame = NSRect(x: (drag.frame.minX * scale).rounded() / scale, y: (drag.frame.minY * scale).rounded() / scale,
-                                    width: drag.frame.width, height: drag.frame.height)
-        let picture = drag.preview.map { preview in
+        item.draggingFrame = NSRect(x: (part.frame.minX * scale).rounded() / scale, y: (part.frame.minY * scale).rounded() / scale,
+                                    width: part.frame.width, height: part.frame.height)
+        let picture = part.preview.map { preview in
             _DragPreviewPicture.image(of: preview.view, in: preview.environment, appearance: effectiveAppearance,
-                                      offering: drag.bounds.size, scale: scale)
-        } ?? AtomicGraphics.MacBitmapRenderer.image(size: .init(width: drag.bounds.width, height: drag.bounds.height), scale: Double(scale), opaque: false) { context in
+                                      offering: part.bounds.size, scale: scale)
+        } ?? (part.items.isEmpty ? nil : AtomicGraphics.MacBitmapRenderer.image(size: .init(width: part.bounds.width, height: part.bounds.height), scale: Double(scale), opaque: false) { context in
             let outer = NSGraphicsContext.current
             NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
             // On the pixels it is drawn on in the window.
-            context.translateBy(x: -(drag.bounds.minX * scale).rounded() / scale, y: -(drag.bounds.minY * scale).rounded() / scale)
-            render(DisplayList(items: drag.items))
+            context.translateBy(x: -(part.bounds.minX * scale).rounded() / scale, y: -(part.bounds.minY * scale).rounded() / scale)
+            render(DisplayList(items: part.items))
             NSGraphicsContext.current = outer
-        }
+        })
         item.imageComponentsProvider = {
             guard let picture else { return [] }
             let size = NSSize(width: CGFloat(picture.width) / scale, height: CGFloat(picture.height) / scale)
             let component = NSDraggingImageComponent(key: .icon)
             component.contents = NSImage(cgImage: picture, size: size)
-            // In the middle of the view, whatever its size.
-            component.frame = NSRect(x: (drag.frame.width - size.width) / 2, y: (drag.frame.height - size.height) / 2,
+            // In the middle of the view, whatever its size, or at the corner of a row.
+            component.frame = NSRect(x: isRow ? 0 : (part.frame.width - size.width) / 2, y: isRow ? 0 : (part.frame.height - size.height) / 2,
                                      width: size.width, height: size.height)
             return [component]
         }
-        dragCarrier = carrier
-        carrier.onEnd = { [weak self] in self?.dragCarrier = nil }
-        if let startDrag { startDrag(item, pressEvent, carrier) } else { beginDraggingSession(with: [item], event: pressEvent, source: carrier) }
-        return true
+        return item
     }
 
     /// The types of what other apps drag that a view here takes.

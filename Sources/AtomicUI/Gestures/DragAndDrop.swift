@@ -80,7 +80,7 @@ private final class LoadResults<T>: @unchecked Sendable {
 nonisolated extension View {
     /// Lets this view be dragged, carrying `payload` (`SwiftUI.View.draggable(_:)`).
     nonisolated public func draggable<T: Transferable>(_ payload: @autoclosure @escaping () -> T) -> some View {
-        _onDragSource { _DragPayload(items: [payload()]) }
+        modifier(_DraggableModifier(preview: nil) { [payload()] })
     }
 
     /// Lets this view be dragged, carrying `payload`, while `preview` follows the pointer in its place
@@ -88,7 +88,7 @@ nonisolated extension View {
     nonisolated public func draggable<V: View, T: Transferable>(
         _ payload: @autoclosure @escaping () -> T, @ViewBuilder preview: () -> V
     ) -> some View {
-        _onDragSource(preview: AnyView(preview())) { _DragPayload(items: [payload()]) }
+        modifier(_DraggableModifier(preview: AnyView(preview())) { [payload()] })
     }
 
     /// Lets this view be dragged, carrying what `data` provides (`SwiftUI.View.onDrag(_:)`).
@@ -113,13 +113,30 @@ nonisolated extension View {
     }
 }
 
-private struct _ItemProviderModifier: _RemoveGlobalActorIsolation, ViewModifier {
-    let action: (() -> NSItemProvider?)?
-    @Environment(\._formLayout) private var layout
+struct _DraggableModifier: _RemoveGlobalActorIsolation, ViewModifier, _RowDragging {
+    let preview: AnyView?
+    let payload: () -> [Any]
+    @Environment(\._rowDragParts) private var parts
+
+    var _dragged: [Any] { payload() }
 
     func body(content: Content) -> some View {
+        content.environment(\._rowDragParts, max(0, parts - 1))
+            ._onDragSource(preview: preview, isInRow: parts > 0) { _DragPayload(items: payload()) }
+    }
+}
+
+private struct _ItemProviderModifier: _RemoveGlobalActorIsolation, ViewModifier, _RowDragging {
+    let action: (() -> NSItemProvider?)?
+    @Environment(\._formLayout) private var layout
+    @Environment(\._rowDragParts) private var parts
+
+    var _dragged: [Any] { action?().map { [$0] } ?? [] }
+
+    func body(content: Content) -> some View {
+        let content = content.environment(\._rowDragParts, max(0, parts - 1))
         if let action, layout == .listRow {
-            content._onDragSource { _DragPayload(items: action().map { [$0] } ?? []) }
+            content._onDragSource(isInRow: parts > 0) { _DragPayload(items: action().map { [$0] } ?? []) }
         } else {
             content
         }

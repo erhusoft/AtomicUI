@@ -38,6 +38,7 @@ public struct List<SelectionValue: Hashable, Content: View>: _RemoveGlobalActorI
         self.selection = selection.map { _ListSelection(several: $0) }
     }
 
+    @State private var ends = ListEnds()
     @Environment(\._isInMenu) private var isInMenu
 
     @ViewBuilder public var body: some View {
@@ -55,7 +56,7 @@ public struct List<SelectionValue: Hashable, Content: View>: _RemoveGlobalActorI
         let isBordered = style is BorderedListStyle
         return ScrollViewReader { proxy in
             ScrollView(.vertical) {
-                _ListRows(content: content, selection: selection, scroll: proxy, viewport: viewport) { end = $0 }
+                _ListRows(content: content, selection: selection, scroll: proxy, viewport: viewport, ends: ends) { end = $0 }
             }
             .background(alignment: .top) {
                 if alternates, end.height > 0 {
@@ -65,6 +66,7 @@ public struct List<SelectionValue: Hashable, Content: View>: _RemoveGlobalActorI
                         .padding(.top, end.height)
                 }
             }
+            .background { ListDropRoom(ends: ends, top: metrics.top) }
             ._observeScrollViewport { next in
                 if shouldUpdateVirtualViewport(from: viewport, to: next) {
                     viewport = next
@@ -504,6 +506,8 @@ private struct ListRow: Identifiable {
     var outline: ListRowOutline?
     /// Whether the row is a link.
     var isLink = false
+    /// Whether a modifier of its view lets it be dragged.
+    var isDraggable = false
     /// How many sections begin before it, besides one that begins the list.
     var sectionsBefore = 0
     /// Its place among the rows that are marked every other one. The odd ones are.
@@ -537,6 +541,32 @@ private final class ListMoveGroup {
 private struct ListRowMove {
     let group: ListMoveGroup
     let source: AnyHashable
+
+    /// Which rows of its collection are dragged to change their order, or `nil` when it is something to insert.
+    private func moved(_ payload: _DragPayload, in list: UUID) -> IndexSet? {
+        guard group.perform != nil else { return nil }
+        let sources = payload.items.compactMap { item -> Int? in
+            guard let drag = item as? ListDrag, drag.list == list, drag.group == group.token else { return nil }
+            return group.indices[drag.source]
+        }
+        return sources.isEmpty ? nil : IndexSet(sources)
+    }
+
+    /// Whether something can be done with `payload` beside this row of `list`.
+    func takes(_ payload: _DragPayload, in list: UUID) -> Bool {
+        moved(payload, in: list) != nil || group.insert != nil && !payload.items.allSatisfy { $0 is ListDrag }
+    }
+
+    /// Takes what is dropped before or after the row, and returns whether it did.
+    func take(_ payload: _DragPayload, at edge: Edge, in list: UUID) -> Bool {
+        guard let row = group.indices[source] else { return false }
+        let offset = row + (edge == .bottom ? 1 : 0)
+        guard let sources = moved(payload, in: list) else { return group.insert?.perform(offset, payload) ?? false }
+        // Right after a row that moves alone, or between those that move, is where they begin.
+        let run = sources.rangeView.first { $0.contains(offset - 1) && ($0.contains(offset) || $0.count == 1) }
+        group.perform?(sources, run?.lowerBound ?? offset)
+        return true
+    }
 }
 
 private struct ListRowSource {
@@ -659,7 +689,7 @@ private func listRows(of content: Any, expanded: Set<AnyHashable>, opensGroups: 
     }
 
     func add(_ makeView: @escaping () -> any View, tag: AnyHashable?, as kind: ListRow.Kind, move: ListRowMove? = nil,
-             outline: ListRowOutline? = nil, type: Any.Type? = nil) {
+             outline: ListRowOutline? = nil, type: Any.Type? = nil, isDraggable: Bool = false) {
         let isLink = kind == .row && type.map(isRowLink) ?? false
         if isLink { hasLinks = true }
         // A link that shows a view has no value to tell its row by.
@@ -669,7 +699,8 @@ private func listRows(of content: Any, expanded: Set<AnyHashable>, opensGroups: 
         seen[key] = occurrence + 1
         let place = level > 0 && kind == .row ? ListRowOutline(id: AnyHashable(rows.count), level: level, isOpen: nil) : nil
         rows.append(ListRow(id: ListRow.ID(kind: kind, tag: tag, occurrence: occurrence), makeView: makeView, move: move,
-                            outline: outline ?? place, isLink: isLink, sectionsBefore: sectionsBefore))
+                            outline: outline ?? place, isLink: isLink,
+                            isDraggable: isDraggable, sectionsBefore: sectionsBefore))
         sectionsBefore = 0
     }
 
@@ -684,9 +715,12 @@ private func listRows(of content: Any, expanded: Set<AnyHashable>, opensGroups: 
         if let collection = value as? any _ListForEach, kind == .row, let sources = collection.listRowSources {
             let moveGroup = ListMoveGroup(token: group, sources: sources, of: collection)
             group += 1
+            // The modifiers written around the collection are on every row.
+            let isDraggable = modify == nil ? rowDragParts(of: collection.rowType) > 0
+                : sources.first.map { rowDragParts(of: type(of: made($0.makeView)())) > 0 } ?? false
             for source in sources {
                 let move = moveGroup.map { ListRowMove(group: $0, source: source.key) }
-                add(made(source.makeView), tag: source.tag ?? inheritedTag, as: kind, move: move, type: collection.rowType)
+                add(made(source.makeView), tag: source.tag ?? inheritedTag, as: kind, move: move, type: collection.rowType, isDraggable: isDraggable)
             }
         } else if let tree = value as? any _ListOutline, kind == .row {
             usesRowStyling = true
@@ -695,7 +729,8 @@ private func listRows(of content: Any, expanded: Set<AnyHashable>, opensGroups: 
                 for node in nodes {
                     let isOpen = expanded.contains(node.id)
                     add(made(node.view), tag: listTag(of: node.view()) ?? node.id, as: .row,
-                        outline: ListRowOutline(id: node.id, level: level, isOpen: node.children == nil ? nil : isOpen))
+                        outline: ListRowOutline(id: node.id, level: level, isOpen: node.children == nil ? nil : isOpen),
+                        isDraggable: rowDragParts(of: type(of: node.view())) > 0)
                     if isOpen, let children = node.children { list(children(), level: level + 1) }
                 }
             }
@@ -708,7 +743,8 @@ private func listRows(of content: Any, expanded: Set<AnyHashable>, opensGroups: 
             let isOpen = parts.isExpanded?.wrappedValue ?? expanded.contains(id)
             let label = parts.label as? any View ?? EmptyView()
             add(made { label }, tag: (value as? any View).flatMap { listTag(of: $0) } ?? listTag(of: label) ?? inheritedTag, as: kind,
-                outline: ListRowOutline(id: id, level: level, isOpen: isOpen, isExpanded: parts.isExpanded))
+                outline: ListRowOutline(id: id, level: level, isOpen: isOpen, isExpanded: parts.isExpanded),
+                isDraggable: rowDragParts(of: type(of: label)) > 0)
             guard isOpen else { return }
             level += 1
             visit(parts.content, path: path + ["group"], modify: modify)
@@ -754,7 +790,8 @@ private func listRows(of content: Any, expanded: Set<AnyHashable>, opensGroups: 
             let row = made { view }
             let shown = modify == nil ? view : row()
             if !_ListRowDecoration(of: shown).isEmpty { usesRowStyling = true }
-            add(row, tag: kind == .row ? listTag(of: view) ?? inheritedTag : nil, as: kind, type: type(of: view))
+            add(row, tag: kind == .row ? listTag(of: view) ?? inheritedTag : nil, as: kind, type: type(of: view),
+                isDraggable: rowDragParts(of: type(of: shown)) > 0)
         }
     }
 
@@ -792,6 +829,8 @@ public struct _ListRows<Content: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.defaultMinListHeaderHeight) private var minHeaderHeight
     let scroll: ScrollViewProxy
     let viewport: ScrollGeometry
+    /// Told which rows are the first and the last.
+    let ends: ListEnds
     /// Told where the rows end, when the list goes on marking every other one below them.
     var onEnd: (_ListRowsEnd) -> Void = { _ in }
     @State private var cursor = RowSelectionCursor()
@@ -819,7 +858,12 @@ public struct _ListRows<Content: View>: _RemoveGlobalActorIsolation, View {
         let selectable = selection == nil || settings.isSelectionDisabled ? []
             : listed.rows.filter { $0.id.kind == .row && $0.id.tag != nil && (!followsLinks || $0.isLink) }
         let all = selectable.compactMap(\.id.tag)
-        let isLight = selection == nil && !listed.hasLinks && !listed.usesRowStyling && !alternates && settings.menu == nil
+        ends.list = listIdentity
+        ends.first = rows.first { $0.id.kind == .row }?.move
+        ends.last = rows.last { $0.id.kind == .row }?.move
+        // Any of the selected rows takes the others with it.
+        let canDrag = rows.contains { $0.isDraggable || $0.move?.group.perform != nil }
+        let isLight = !canDrag && selection == nil && !listed.hasLinks && !listed.usesRowStyling && !alternates && settings.menu == nil
             && settings.primaryAction == nil
         return VirtualRows(rows: rows, viewport: viewport, topInset: metrics.top,
                            id: { $0.id }, scrollID: { $0.id.tag }) { row, index in
@@ -836,7 +880,8 @@ public struct _ListRows<Content: View>: _RemoveGlobalActorIsolation, View {
                     }
                     ._accessibilityRow()
             } else {
-                styledRow(row, view: AnyView(value), decoration: decoration, selection: selection, all: all, index: index, rows: rows)
+                styledRow(row, view: AnyView(value), parts: rowDragParts(of: type(of: value)), decoration: decoration, selection: selection,
+                          all: all, index: index, rows: rows, canDrag: canDrag)
                     .padding(.top, Double(row.sectionsBefore) * metrics.sectionGap)
             }
         }
@@ -958,10 +1003,23 @@ public struct _ListRows<Content: View>: _RemoveGlobalActorIsolation, View {
             .padding(.bottom, isFirst && !isSidebar ? metrics.top : 0)
     }
 
-    @ViewBuilder private func styledRow(_ row: ListRow, view: AnyView, decoration: _ListRowDecoration, selection: _ListSelection?,
-                                        all: [AnyHashable], index: Int, rows: [ListRow]) -> some View {
+    /// The rows that are dragged from `row`: all the selected ones when it is one of them. Those that carry nothing stay.
+    private func companions(of row: ListRow, isChosen: Bool, in rows: [ListRow], _ selection: _ListSelection?) -> [_DragRow.Companion] {
+        (isChosen ? rows.filter { $0.id.kind == .row && self.isChosen($0, selection) } : [row]).map { row in
+            var items: [Any] = []
+            if let move = row.move, move.group.perform != nil, !_ListRowDecoration(of: row.makeView()).isMoveDisabled {
+                items = [ListDrag(list: listIdentity, group: move.group.token, source: move.source)]
+            }
+            return .init(id: ListRowPlace(list: listIdentity, row: row.id), items: items) { dragged(with: row.makeView()) }
+        }
+    }
+
+    @ViewBuilder private func styledRow(_ row: ListRow, view: AnyView, parts: Int, decoration: _ListRowDecoration,
+                                        selection: _ListSelection?, all: [AnyHashable], index: Int, rows: [ListRow],
+                                        canDrag: Bool) -> some View {
         if row.id.kind != .row {
-            heading(row, view, index: index, rows: rows)
+            // Nothing written on them drags them.
+            heading(row, AnyView(view.environment(\._rowDragParts, parts)), index: index, rows: rows)
                 ._accessibilityRow()
         } else {
             let metrics = metrics
@@ -972,12 +1030,16 @@ public struct _ListRows<Content: View>: _RemoveGlobalActorIsolation, View {
             let link = row.isLink ? row.id.tag.map { _RowLinkPlace(links: links, tag: $0, isSelectable: selection != nil) } : nil
             let followsOnChoice = self.selection == nil && navigator?.isColumn == true
             let fill = metrics.selectionInset
+            let drag = canDrag ? _DragRow(id: ListRowPlace(list: listIdentity, row: row.id)) {
+                companions(of: row, isChosen: chosen, in: rows, selection)
+            } : nil
             HStack(spacing: 0) {
                 HStack(spacing: 0) {
                     if let outline = row.outline { disclosure(outline) }
                     HStack(spacing: 6) {
                         view.transformEnvironment(\.self) {
                             $0._rowLinks = link
+                            $0._rowDragParts = parts
                             if let tint = decoration.tint { $0._listLabel?.tint = tint }
                         }
                         if let badge = decoration.badge {
@@ -987,6 +1049,7 @@ public struct _ListRows<Content: View>: _RemoveGlobalActorIsolation, View {
                         }
                     }
                     .padding(insets)
+                    .modifier(_RowPicture(row: drag, height: minRowHeight))
                     .padding(.leading, metrics.leading - fill)
                 }
                 ._rowHeight(minimum: minRowHeight)
@@ -999,15 +1062,6 @@ public struct _ListRows<Content: View>: _RemoveGlobalActorIsolation, View {
                     }
                 }
                 .modifier(_RowMenu(menu: settings.menu, items: { row.id.tag.map { targets(of: $0, in: all, selection) } ?? [] }))
-
-                if let move = row.move, move.group.perform != nil, !decoration.isMoveDisabled {
-                    Image(systemName: "line.3.horizontal")
-                        .foregroundStyle(.secondary)
-                        .frame(width: 26, height: 24)
-                        .accessibilityLabel("Reorder row")
-                        ._onDragSource { _DragPayload(items: [ListDrag(list: listIdentity, group: move.group.token, source: move.source)]) }
-                        ._pointerCursor(.openHand)
-                }
             }
             .padding(.trailing, metrics.trailing - fill)
             .modifier(_SelectedRow(isSelected: chosen, isFocused: isFocused))
@@ -1025,6 +1079,7 @@ public struct _ListRows<Content: View>: _RemoveGlobalActorIsolation, View {
                           isDefault: metrics.hasSeparators && !alternates && index + 1 < rows.count && !chosen && !next)
             }
             .padding(.horizontal, fill)
+            .modifier(_DraggedRow(row: drag))
             .background(decoration.background ?? AnyView(EmptyView()))
             .swipeable(decoration, delete: deletion(of: row, decoration))
             .overlay {
@@ -1164,10 +1219,59 @@ private struct _RowMenu: _RemoveGlobalActorIsolation, ViewModifier {
     }
 }
 
+/// Tells a row apart from those of other lists.
+private struct ListRowPlace: Hashable {
+    let list: UUID
+    let row: ListRow.ID
+}
+
+/// What is seen of a row that is dragged: its content, from margin to margin, without what marks it.
+struct _RowPicture: _RemoveGlobalActorIsolation, ViewModifier {
+    let row: _DragRow?
+    let height: Double
+
+    func body(content: Content) -> some View {
+        if let row { content._rowHeight(minimum: height)._dragRow(row, isPicture: true) } else { content }
+    }
+}
+
+/// A row that can be dragged by any place of it.
+struct _DraggedRow: _RemoveGlobalActorIsolation, ViewModifier {
+    let row: _DragRow?
+
+    func body(content: Content) -> some View {
+        if let row { content.contentShape(Rectangle())._dragRow(row) } else { content }
+    }
+}
+
 private struct ListDrag {
     let list: UUID
     let group: Int
     let source: AnyHashable
+}
+
+/// The first and the last rows of a list, for what is dropped where there are none.
+final class ListEnds: @unchecked Sendable {
+    fileprivate var list = UUID()
+    fileprivate var first: ListRowMove?
+    fileprivate var last: ListRowMove?
+}
+
+/// The room of a list before and after its rows, where what is dropped goes to its start or to its end.
+private struct ListDropRoom: _RemoveGlobalActorIsolation, View {
+    let ends: ListEnds
+    let top: Double
+
+    var body: some View {
+        let ends = ends, top = top
+        Color.clear._onDropTarget(_DropTarget(
+            types: [],
+            accepts: { payload in [ends.first, ends.last].contains { $0?.takes(payload, in: ends.list) == true } },
+            targeted: { _ in }, moved: { _ in },
+            perform: { payload, point in
+                (point.y < top ? ends.first : ends.last)?.take(payload, at: point.y < top ? .top : .bottom, in: ends.list) ?? false
+            }))
+    }
 }
 
 private struct ListDropZones: _RemoveGlobalActorIsolation, View {
@@ -1180,19 +1284,6 @@ private struct ListDropZones: _RemoveGlobalActorIsolation, View {
             zone(.top)
             zone(.bottom)
         }
-    }
-
-    private func destination(_ payload: _DragPayload, edge: Edge) -> (source: Int, offset: Int)? {
-        guard let drag = payload.items.first as? ListDrag, drag.list == list, drag.group == move.group.token,
-              let source = move.group.indices[drag.source], let target = move.group.indices[move.source] else { return nil }
-        let offset = target + (edge == .bottom ? 1 : 0)
-        guard offset != source, offset != source + 1 else { return nil }
-        return (source, offset)
-    }
-
-    /// Whether it comes from outside this list and there is something to take it.
-    private func inserts(_ payload: _DragPayload) -> Bool {
-        move.group.insert != nil && !(payload.items.first is ListDrag)
     }
 
     private func zone(_ edge: Edge) -> some View {
@@ -1208,20 +1299,13 @@ private struct ListDropZones: _RemoveGlobalActorIsolation, View {
             }
             ._onDropTarget(_DropTarget(
                 types: move.group.insert?.types ?? [],
-                accepts: { destination($0, edge: edge) != nil || inserts($0) },
+                accepts: { move.takes($0, in: list) },
                 targeted: { active in
                     if active { marker = edge }
                     else if marker == edge { marker = nil }
                 },
                 moved: { _ in },
-                perform: { payload, _ in
-                    if inserts(payload), let insert = move.group.insert, let target = move.group.indices[move.source] {
-                        return insert.perform(target + (edge == .bottom ? 1 : 0), payload)
-                    }
-                    guard let result = destination(payload, edge: edge) else { return false }
-                    move.group.perform?(IndexSet(integer: result.source), result.offset)
-                    return true
-                }))
+                perform: { payload, _ in move.take(payload, at: edge, in: list) }))
     }
 }
 

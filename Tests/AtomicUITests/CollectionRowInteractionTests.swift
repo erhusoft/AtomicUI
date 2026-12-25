@@ -90,36 +90,36 @@ import Testing
         }
     }
 
-    @Test func aGripMovesTheRowAndAnOutsideReleaseCancels() throws {
+    @Test func aRowIsMovedByAnyPlaceOfItAndAnOutsideReleaseCancels() throws {
         let screen = Screen(MovingList(), width: 260, height: 220)
         let host = try #require(screen.hosting.graphHost)
 
-        func grips() -> [LayoutPoint] {
-            screen.hosting.presentedItems.compactMap { item in
-                guard case .symbol("line.3.horizontal", _, _, _, _, _, _)? = item.content else { return nil }
-                return LayoutPoint(x: item.frame.x + item.size.width / 2, y: item.frame.y + item.size.height / 2)
-            }.sorted { $0.y < $1.y }
+        func middle(of row: Int) throws -> Double {
+            let text = try #require(screen.hosting.presentedItems.first { item in
+                guard case let .text(string, _, _, _, _, _, _, _, _)? = item.content else { return false }
+                return string == "Row \(row)"
+            })
+            return text.frame.y + text.size.height / 2
         }
-
-        func drag(_ start: LayoutPoint, to end: LayoutPoint, time: Double) {
+        func drag(_ row: Int, to end: LayoutPoint, time: Double) throws {
+            let start = LayoutPoint(x: 200, y: try middle(of: row))
             host.send(.down(start, time: time))
+            host.send(.move(LayoutPoint(x: start.x, y: start.y + 5), time: time + 0.05))
             host.send(.move(end, time: time + 0.1))
             screen.settle()
             host.send(.up(end, time: time + 0.2))
             screen.settle()
         }
 
-        let start = grips()
-        try #require(start.count == 4)
-        drag(start[0], to: LayoutPoint(x: start[2].x - 20, y: start[2].y + 6), time: 0)
+        try drag(1, to: LayoutPoint(x: 100, y: middle(of: 3) + 6), time: 0)
         #expect(screen.strings.contains("Order: 2,3,1,4"))
-
-        let moved = grips()
-        try #require(moved.count == 4)
-        drag(moved[3], to: LayoutPoint(x: moved[0].x - 20, y: moved[0].y - 6), time: 1)
+        try drag(4, to: LayoutPoint(x: 100, y: middle(of: 2) - 6), time: 1)
         #expect(screen.strings.contains("Order: 4,2,3,1"))
-        drag(try #require(grips().first), to: LayoutPoint(x: -15, y: 5), time: 2)
-        #expect(screen.strings.contains("Order: 4,2,3,1"))
+        // The room below the rows is their end.
+        try drag(4, to: LayoutPoint(x: 100, y: 210), time: 2)
+        #expect(screen.strings.contains("Order: 2,3,1,4"))
+        try drag(2, to: LayoutPoint(x: -15, y: 5), time: 3)
+        #expect(screen.strings.contains("Order: 2,3,1,4"))
     }
 
     private struct Record: Identifiable {

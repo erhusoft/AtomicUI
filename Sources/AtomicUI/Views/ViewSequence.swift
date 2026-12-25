@@ -20,6 +20,7 @@ extension ForEach: _ViewSequence where Content: View {
 private protocol _ModifiedView {
     static var _hasExplicitListTag: Bool { get }
     static var _contentType: Any.Type { get }
+    static var _modifierType: Any.Type { get }
     var _modifier: Any { get }
     var _content: Any { get }
 }
@@ -31,6 +32,7 @@ extension ModifiedContent: _ModifiedView {
     }
 
     fileprivate static var _contentType: Any.Type { Content.self }
+    fileprivate static var _modifierType: Any.Type { Modifier.self }
     fileprivate var _modifier: Any { modifier }
     fileprivate var _content: Any { content }
 }
@@ -38,6 +40,11 @@ extension ModifiedContent: _ModifiedView {
 /// The modifier around a view and what it is around, when it has one.
 func modifiedParts(of view: Any) -> (modifier: Any, content: Any)? {
     (view as? any _ModifiedView).map { ($0._modifier, $0._content) }
+}
+
+/// The types of the modifier around a view and of what it is around, when the type of the view has one.
+func modifiedTypes(of type: Any.Type) -> (modifier: Any.Type, content: Any.Type)? {
+    (type as? any _ModifiedView.Type).map { ($0._modifierType, $0._contentType) }
 }
 
 private protocol _TagProviding {
@@ -79,7 +86,7 @@ func isRowLink(_ type: Any.Type) -> Bool {
     }
 }
 
-private func bodyType<V: View>(of _: V.Type) -> Any.Type? { V.Body.self }
+func bodyType<V: View>(of _: V.Type) -> Any.Type? { V.Body.self }
 
 /// The link that `view` is, whatever modifiers it has.
 func rowLink(of view: Any) -> (any _RowLink)? {

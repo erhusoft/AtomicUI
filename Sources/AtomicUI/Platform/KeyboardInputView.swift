@@ -125,12 +125,19 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenu
         return dropped ? .dropped(payload, location) : .moved(payload, location)
     }
 
+    /// What is done with a drag here: a copy, unless the one who drags allows only something else.
+    private func operation(for sender: NSDraggingInfo) -> NSDragOperation {
+        guard sendDrag(dragEvent(sender, dropped: false)) else { return [] }
+        let allowed = sender.draggingSourceOperationMask
+        return !allowed.contains(.copy) && allowed.contains(.move) ? .move : .copy
+    }
+
     open override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
-        sendDrag(dragEvent(sender, dropped: false)) ? .copy : []
+        operation(for: sender)
     }
 
     open override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
-        sendDrag(dragEvent(sender, dropped: false)) ? .copy : []
+        operation(for: sender)
     }
 
     open override func draggingExited(_ sender: NSDraggingInfo?) {

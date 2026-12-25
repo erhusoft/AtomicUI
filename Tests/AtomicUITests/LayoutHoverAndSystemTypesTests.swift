@@ -110,7 +110,7 @@ struct LayoutHoverAndSystemTypesTests {
     func testItemProviderTableRowModifier() {
         struct Item: Identifiable { let id: Int }
         let row = TableRow(Item(id: 1)).itemProvider { nil }
-        #expect(row._tableRows().first?.decorations.count == 1)
+        #expect(row._tableRows().first?.dragged.count == 1)
     }
 
     @Test("KeyEquivalent and standard keys")

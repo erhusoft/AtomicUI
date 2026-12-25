@@ -5,36 +5,53 @@ import UniformTypeIdentifiers
 @_spi(Host) import AtomicCore
 
 /// Takes what is dragged from a view to other views and apps, as the source of a drag of the system.
-final class _DragCarrier: NSObject, NSDraggingSource, NSPasteboardItemDataProvider {
+final class _DragCarrier: NSObject, NSDraggingSource {
     /// Says that the drag comes from the app, for the views that take what other apps could not read.
     static let type = NSPasteboard.PasteboardType("com.atomicui.drag")
 
     let payload: _DragPayload
+    /// Whether it takes rows of a list, which move inside the app and are copied outside.
+    let isOfRows: Bool
     var onEnd: () -> Void = {}
-    private let provider: NSItemProvider?
 
-    init(_ payload: _DragPayload) {
+    init(_ payload: _DragPayload, isOfRows: Bool) {
         self.payload = payload
-        provider = itemProviders(of: payload).first
+        self.isOfRows = isOfRows
     }
 
-    /// What goes on the pasteboard of the drag. Its data is made when someone asks for it.
-    func pasteboardItem() -> NSPasteboardItem {
-        let item = NSPasteboardItem()
-        let types = provider?.registeredTypeIdentifiers ?? []
-        if !types.isEmpty { item.setDataProvider(self, forTypes: types.map { .init($0) }) }
-        item.setData(Data(), forType: Self.type)
+    /// What goes on the pasteboard of the drag for something that is dragged. Its data is made when someone asks for it.
+    static func pasteboardItem(for payload: _DragPayload) -> NSPasteboardItem {
+        let item = NSPasteboardItem(), data = _DraggedData(payload)
+        if !data.types.isEmpty { item.setDataProvider(data, forTypes: data.types) }
+        item.setData(Data(), forType: type)
         return item
     }
 
-    func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
-        guard let provider, let data = _Pasteboards.data(of: type.rawValue, from: provider) else { return }
-        item.setData(data, forType: type)
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        !isOfRows ? .every : context == .withinApplication ? .move : .copy
     }
 
-    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation { .every }
-
     func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) { onEnd() }
+}
+
+/// Hands out what is dragged in each of its types.
+private final class _DraggedData: NSObject, NSPasteboardItemDataProvider {
+    private var providers: [NSPasteboard.PasteboardType: NSItemProvider] = [:]
+    private(set) var types: [NSPasteboard.PasteboardType] = []
+
+    init(_ payload: _DragPayload) {
+        for provider in itemProviders(of: payload) {
+            for type in provider.registeredTypeIdentifiers.map({ NSPasteboard.PasteboardType($0) }) where providers[type] == nil {
+                providers[type] = provider
+                types.append(type)
+            }
+        }
+    }
+
+    func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
+        guard let provider = providers[type], let data = _Pasteboards.data(of: type.rawValue, from: provider) else { return }
+        item.setData(data, forType: type)
+    }
 }
 
 /// Draws the view given as the preview of a drag.

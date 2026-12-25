@@ -13,6 +13,8 @@ public struct _TableRowSpec<Value> {
     var isSelectionDisabled = false
     /// What the modifiers of the row do to it, from the innermost one.
     var decorations: [(AnyView) -> AnyView] = []
+    /// What the row carries when it is dragged.
+    var dragged: [() -> [Any]] = []
 
     var isPlain: Bool { decorations.isEmpty }
     var isSelectable: Bool { header == nil && !isSelectionDisabled }
@@ -366,8 +368,13 @@ public struct ItemProviderTableRowModifier: _RemoveGlobalActorIsolation, _TableR
     public init(provider: @escaping () -> NSItemProvider?) { self.provider = provider }
     public func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int) {
         let provider = provider
-        row.decorations.append { AnyView($0.onDrag { provider() ?? NSItemProvider() }) }
+        row.dragged.append { provider().map { [$0] } ?? [] }
     }
+}
+
+private struct _DraggableTableRowModifier: _RemoveGlobalActorIsolation, _TableRowContentModifier {
+    let payload: () -> [Any]
+    func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int) { row.dragged.append(payload) }
 }
 
 public struct OnInsertTableRowModifier: _RemoveGlobalActorIsolation, _TableRowContentModifier {
@@ -421,7 +428,7 @@ nonisolated extension TableRowContent {
 
     /// Lets the row be dragged with `payload` (`SwiftUI.TableRowContent.draggable(_:)`).
     public func draggable<T: Transferable>(_ payload: @autoclosure @escaping () -> T) -> some TableRowContent<TableRowValue> {
-        decorated { view, _ in AnyView(view.draggable(payload())) }
+        ModifiedContent(content: self, modifier: _DraggableTableRowModifier { [payload()] })
     }
 
     /// Takes what is dropped on the row (`SwiftUI.TableRowContent.dropDestination(for:action:)`).

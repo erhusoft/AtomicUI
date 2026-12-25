@@ -1,3 +1,4 @@
+import Synchronization
 @_spi(Host) import AtomicCore
 
 /// Asks the list that holds a row to draw `background` behind it (`.listRowBackground(_:)`). Outside a list it changes
@@ -192,4 +193,43 @@ struct _SwipeRow<Content: View>: _RemoveGlobalActorIsolation, View {
                 .frame(maxHeight: .infinity)
         }
     }
+}
+
+/// A modifier with which the row of a list that it is on is dragged whole.
+protocol _RowDragging {
+    var _dragged: [Any] { get }
+}
+
+extension EnvironmentValues {
+    /// How many of the modifiers that come next inside drag the whole row of the list they are in.
+    @Entry var _rowDragParts = 0
+}
+
+private protocol _Branches { static var _branches: [Any.Type] { get } }
+extension _ConditionalContent: _Branches { fileprivate static var _branches: [Any.Type] { [TrueContent.self, FalseContent.self] } }
+extension Optional: _Branches { fileprivate static var _branches: [Any.Type] { [Wrapped.self] } }
+
+/// How many modifiers of a view of this type, and not of the views it holds, drag the row that it is.
+func rowDragParts(of type: Any.Type) -> Int {
+    let id = ObjectIdentifier(type)
+    if let known = knownDragParts.withLock({ $0[id] }) { return known }
+    func count(_ type: Any.Type, depth: Int) -> Int {
+        guard depth < 64 else { return 0 }
+        if let branches = type as? any _Branches.Type { return branches._branches.map { count($0, depth: depth + 1) }.max() ?? 0 }
+        if let parts = modifiedTypes(of: type) {
+            return (parts.modifier is any _RowDragging.Type ? 1 : 0) + count(parts.content, depth: depth + 1)
+        }
+        if let view = type as? any View.Type, let body = bodyType(of: view), body != Never.self { return count(body, depth: depth + 1) }
+        return 0
+    }
+    let found = count(type, depth: 0)
+    knownDragParts.withLock { $0[id] = found }
+    return found
+}
+
+private let knownDragParts = Mutex<[ObjectIdentifier: Int]>([:])
+
+/// What the modifiers of a row give to be dragged, for one that is not on the screen.
+func dragged(with view: Any) -> [Any] {
+    modifiers(of: view).flatMap { ($0 as? any _RowDragging)?._dragged ?? [] }
 }
