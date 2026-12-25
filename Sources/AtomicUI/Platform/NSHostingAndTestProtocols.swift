@@ -1330,6 +1330,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         _setHeldModifiers { EventModifiers(WindowsKeyboard.modifiers) }
         host.data.environment.value.textMeasurer = WindowsTextMeasurer()
         host.data.environment.value.imageProvider = WindowsImageProvider()
+        host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: self)
         host.data.environment.value.colorScheme = WindowsKeyboard.isDark ? .dark : .light
         host.data.environment.value._scrollIndicatorThickness = 8
         host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, anchor, choose in
@@ -1492,6 +1493,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         renderPass()
         needsDisplay = true
         return true
+    }
+
+    /// Puts the keyboard in the first field of the views, as a window does when it is shown: what the Mac does.
+    func focusFirstField() {
+        guard graphHost?.hasFocusedView == false else { return }
+        deliver(.focusNext)
     }
 
     private func copy() {

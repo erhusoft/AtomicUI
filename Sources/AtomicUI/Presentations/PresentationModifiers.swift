@@ -71,7 +71,7 @@ private struct _Sheet<Content: View>: _RemoveGlobalActorIsolation, View {
     let isPresented: Binding<Bool>
     let onDismiss: (() -> Void)?
     let content: () -> Content
-    #if os(macOS)
+    #if os(macOS) || os(Windows)
     @Environment(\._systemPopoverHost) private var host
     /// What was chosen when it was presented.
     @State private var isWindow = Choice()
@@ -88,7 +88,7 @@ private struct _Sheet<Content: View>: _RemoveGlobalActorIsolation, View {
     #endif
 
     var body: some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         if usesWindow {
             _SystemSheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
         } else {

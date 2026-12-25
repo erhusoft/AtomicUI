@@ -24,6 +24,8 @@ extension App {
         #if os(macOS)
         _isInApp = true
         _installApplicationDelegate(of: app)
+        #elseif os(Windows)
+        _isInApp = true
         #endif
         let runner = _AppRunner(app)
         runner.launch()
