@@ -12,7 +12,7 @@ struct InteractionPhasesTests {
         #expect(ScenePhase.inactive < ScenePhase.active)
 
         var env = EnvironmentValues()
-        #expect(env.scenePhase == .active)
+        #expect(env.scenePhase == .background)
         env.scenePhase = .background
         #expect(env.scenePhase == .background)
     }

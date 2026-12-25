@@ -7,7 +7,7 @@ import AtomicKit
 /// The app is kept in a view that is never seen, so that its `@State`, `@StateObject`, `@AppStorage` and `@Environment`
 /// have a storage, and what its body reads is followed.
 @MainActor final class _AppRunner<A: App> {
-    private var hosting: NSHostingView<_AppContent<A>>?
+    private var hosting: NSHostingView<ModifiedContent<_AppContent<A>, _AppPhase>>?
     private var read: [_SceneEntry] = []
     private var following: [Any] = []
     private var isRunning = false
@@ -17,9 +17,14 @@ import AtomicKit
     init(_ app: A) {
         let hosting = NSHostingView(unsized: _AppContent(app: app) { [weak self] entries, changes in
             self?.take(entries, changes)
-        })
+        }.modifier(_AppPhase()))
         self.hosting = hosting
-        _ = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: 1, height: 1))
+        readScenes()
+    }
+
+    /// Reads the body of the app, when something it reads changed.
+    private func readScenes() {
+        _ = hosting?.calculateFittingSize(proposal: ProposedLayoutSize(width: 1, height: 1))
     }
 
     /// The scenes as they are now.
@@ -31,6 +36,14 @@ import AtomicKit
         self.registry = registry
         isRunning = true
         compareChanges()
+        #if os(macOS)
+        if registry === _SceneRegistry.shared {
+            _ScenePhases.shared.tellApp = { [weak self] in
+                self?.readScenes()
+                self?.compareChanges()
+            }
+        }
+        #endif
         let windows = registry.launch(read)
         #if os(macOS)
         if registry === _SceneRegistry.shared { _MainMenu.shared.scenes = read }

@@ -80,7 +80,7 @@ public enum ScrollTransitionPhase: Hashable, Sendable {
 
 extension EnvironmentValues {
     private struct ScenePhaseKey: EnvironmentKey {
-        static let defaultValue: ScenePhase = .active
+        static let defaultValue: ScenePhase = .background
     }
 
     private struct SidebarRowSizeKey: EnvironmentKey {
@@ -92,7 +92,7 @@ extension EnvironmentValues {
         }
     }
 
-    /// The current operational state of the scene.
+    /// The phase of the scene a view is in, or of the app when an app reads it. It is `.background` outside of a scene.
     public var scenePhase: ScenePhase {
         get { self[ScenePhaseKey.self] }
         set { self[ScenePhaseKey.self] = newValue }

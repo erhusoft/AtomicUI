@@ -63,6 +63,9 @@ typealias _SceneEnvironment = (inout EnvironmentValues) -> Void
         let source = _SceneSource(content: content(value), environment: changesToEnvironment)
         let made = window(AnyView(_SceneRoot(source: source)))
         configure.forEach { $0(made) }
+        #if os(macOS)
+        _ScenePhases.shared.follow(made.ensureNativeAppKitWindow(), showing: source)
+        #endif
         return (made, source)
     }
 
@@ -80,6 +83,8 @@ typealias _SceneEnvironment = (inout EnvironmentValues) -> Void
 @Observable final class _SceneSource: @unchecked Sendable {
     var content: AnyView
     @ObservationIgnored var environment: _SceneEnvironment
+    /// The phase of the window.
+    var phase = ScenePhase.background
 
     init(content: AnyView, environment: @escaping _SceneEnvironment) {
         self.content = content
@@ -93,6 +98,7 @@ struct _SceneRoot: _RemoveGlobalActorIsolation, View {
     var body: some View {
         let content = source.content
         _SceneContent(content: content, environment: source.environment)
+            .modifier(_WindowPhase(source: source))
     }
 }
 
@@ -373,8 +379,19 @@ extension Scene {
         forgetClosed()
     }
 
+    #if os(macOS)
+    /// Lets go of a window that was closed and of what it shows, whose views go away.
+    func letGo(of window: AppKit.NSWindow) {
+        guard let index = windows.firstIndex(where: { $0.window.nativeAppKitWindow === window }) else { return }
+        windows.remove(at: index)
+        window.contentView = nil
+    }
+    #endif
+
     private func forgetClosed() {
         #if os(macOS)
+        // The windows of a hidden app are not on the screen, but they are not closed.
+        guard NSApp?.isHidden != true else { return }
         windows.removeAll { open in
             guard let native = open.window.nativeAppKitWindow else { return true }
             return !native.isVisible && !native.isMiniaturized

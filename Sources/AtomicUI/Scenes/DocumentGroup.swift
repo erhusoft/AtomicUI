@@ -291,6 +291,7 @@ extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
         let made = WindowGroup<AnyView>.makeNativeWindow(title: nil, showing: _SceneRoot(source: source))
         entry.configure.forEach { $0(made) }
         let native = made.ensureNativeAppKitWindow()
+        _ScenePhases.shared.follow(native, showing: source)
         self.source = source
         window = made
         if let placement = entry.placement { _WindowPlacing.place(native, as: placement) } else { native.center() }
