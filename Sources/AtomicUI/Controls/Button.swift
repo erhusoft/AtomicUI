@@ -17,6 +17,7 @@ public struct Button<Label: View>: _RemoveGlobalActorIsolation, View, _ButtonAct
     @Environment(\.buttonStyle) private var style
     @Environment(\.primitiveButtonStyle) private var primitiveStyle
     @Environment(\._isInMenu) private var isInMenu
+    @Environment(\.buttonRepeatBehavior) private var repeatBehavior
     @State private var isPressed = false
 
     public init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
@@ -84,7 +85,8 @@ public struct Button<Label: View>: _RemoveGlobalActorIsolation, View, _ButtonAct
         )
         // It is pressed on what the style draws, and those of the system anywhere in their frame.
         return AnyView(Self.styled(style, config)
-            ._onPress(isCancel: role == .cancel, isOnContent: !(style is any _FramedLook), pressing: { isPressed = $0 }, perform: action))
+            ._onPress(isCancel: role == .cancel, isOnContent: !(style is any _FramedLook), repeats: repeatBehavior == .enabled,
+                      pressing: { isPressed = $0 }, perform: action))
     }
 
     private static func styled<S: PrimitiveButtonStyle>(_ style: S, _ configuration: PrimitiveButtonStyleConfiguration) -> AnyView {

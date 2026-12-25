@@ -200,7 +200,7 @@ extension EnvironmentValues {
 }
 
 nonisolated extension View {
-    /// Sets the style for text editors within this view hierarchy.
+    /// Sets the style for text editors within this view hierarchy. On a Mac they all look the same, as in SwiftUI.
     public func textEditorStyle<S: TextEditorStyle>(_ style: S) -> some View {
         environment(\.textEditorStyle, style)
     }
