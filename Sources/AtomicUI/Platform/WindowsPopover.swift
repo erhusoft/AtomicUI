@@ -89,6 +89,7 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
     private var closing = false
     private var shown = false
     private var isPresented: Binding<Bool>?
+    private var waitObserver: (any NSObjectProtocol)?
 
     func update<Panel: View>(_ modifier: _SystemPopover<Panel>, frame: LayoutRect, in source: NSView) {
         nonisolated(unsafe) let presented = modifier.isPresented
@@ -96,10 +97,19 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
         popover.behavior = .transient
         popover.delegate = self
         guard presented.wrappedValue else {
+            stopWaiting()
             if shown, !closing { closeFromBinding() }
             return
         }
-        guard source.window != nil else { return }
+        guard source.window != nil else {
+            // The view may not be in its window yet (e.g. a toolbar item); retry when the app updates.
+            waitForWindow(of: source) { [weak self, weak source] in
+                guard let self, let source else { return }
+                self.update(modifier, frame: frame, in: source)
+            }
+            return
+        }
+        stopWaiting()
         let content = AnyView(_PresentedPanel(content: modifier.panel)
             .environment(\._isSceneRoot, false)
             .environment(\._usesWindowToolbar, false)
@@ -111,6 +121,10 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
         } else {
             // Start a new presentation with fresh view state, including its initial scroll position.
             let hosting = NSHostingView(unsized: content)
+            hosting.onIdealSize = { [weak self, weak hosting] _ in
+                guard let self, let hosting, self.shown else { return }
+                self.fit(hosting)
+            }
             self.hosting = hosting
             popover.contentView = hosting
             fit(hosting)
@@ -122,7 +136,26 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
         if shown, !wasShown { hosting?.focusFirstField() }
     }
 
+    private func waitForWindow(of source: NSView, then action: @escaping @MainActor () -> Void) {
+        guard waitObserver == nil else { return }
+        waitObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didUpdateNotification, object: nil, queue: nil
+        ) { [weak self, weak source] _ in
+            MainActor.assumeIsolated {
+                guard source?.window != nil else { return }
+                self?.stopWaiting()
+                action()
+            }
+        }
+    }
+
+    private func stopWaiting() {
+        if let waitObserver { NotificationCenter.default.removeObserver(waitObserver) }
+        waitObserver = nil
+    }
+
     func detach() {
+        stopWaiting()
         closeFromBinding()
     }
 
@@ -146,6 +179,7 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
     }
 
     func popoverDidClose(_ notification: Notification) {
+        stopWaiting()
         shown = false
         guard !closing, let isPresented else { return }
         if isPresented.wrappedValue { isPresented.wrappedValue = false }

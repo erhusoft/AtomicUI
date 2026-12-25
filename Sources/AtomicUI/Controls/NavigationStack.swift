@@ -107,8 +107,8 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
             }
         }
         let top = entries.last?.id
-        #if os(macOS)
-        // On the Mac the title is the one of the window.
+        #if os(macOS) || os(Windows)
+        // On the Mac and Windows the title is the one of the window.
         let title = isInSheet ? titles[top ?? AnyHashable(RootPage())] ?? "" : ""
         #else
         let title = titles[top ?? AnyHashable(RootPage())] ?? ""

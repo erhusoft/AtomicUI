@@ -1322,8 +1322,27 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private let windowsFramePacer = WindowsFramePacer()
     /// The title and the toolbar items of the window, when this view is its content.
     private var windowsToolbar: _WindowsToolbarController?
+    /// Told of the size the content takes when it is offered none.
+    var onIdealSize: ((NSSize) -> Void)?
+    private weak var windowsSizedEngine: LayoutEngineBox?
+    private var windowsIdealSize: NSSize?
     /// Where the last frame was drawn again.
     var paintedAreas: [RenderRect] { windowsRenderer.paintedAreas }
+
+    /// Tells `onIdealSize` when the hosted content's ideal size changes.
+    private func updateWindowsSizes() {
+        guard onIdealSize != nil,
+              let host = graphHost,
+              let weakLayout = currentLayoutOutput,
+              let computer: LayoutComputer = host.readWeakRootOutput(weakLayout),
+              computer.engine !== windowsSizedEngine else { return }
+        windowsSizedEngine = computer.engine
+        let measured = computer.engine.size(.unspecified)
+        let ideal = NSSize(width: measured.width.rounded(.up), height: measured.height.rounded(.up))
+        guard ideal != windowsIdealSize else { return }
+        windowsIdealSize = ideal
+        onIdealSize?(ideal)
+    }
 
     /// What the views use of the system, which on the Mac comes from AppKit.
     private func setupForWindows(_ host: GraphHost) {
@@ -1652,6 +1671,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         renderPassFresh = !animator.isAnimating && graphHost?.isMoving != true
         #elseif os(Windows)
         scheduleLongPress()
+        updateWindowsSizes()
         if let window, window.contentView === self {
             let isSplit = (graphHost?.readRootPreference(_SplitViewWindowChromeKey.self) ?? nil) != nil
             if window.isTitlebarOverContent != isSplit { window.isTitlebarOverContent = isSplit }

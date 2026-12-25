@@ -54,7 +54,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
 
     /// Whether windows have the toolbar of the system.
     private static var _usesToolbars: Bool {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         true
         #else
         false

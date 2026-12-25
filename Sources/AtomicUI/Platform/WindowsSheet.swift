@@ -135,6 +135,12 @@ struct _SystemSheet<Content: View>: _RemoveGlobalActorIsolation, View {
         queues[ObjectIdentifier(window)] = queue
         return queue
     }
+
+    static func removeIfEmpty(_ window: NSWindow) {
+        let key = ObjectIdentifier(window)
+        guard let queue = queues[key], queue.current == nil, queue.waiting.isEmpty else { return }
+        queues[key] = nil
+    }
 }
 
 private final class _SheetPresentation: @unchecked Sendable {
@@ -213,6 +219,7 @@ private final class _SheetPresentation: @unchecked Sendable {
 
     @MainActor private func open(over parent: NSWindow) {
         let hosting = NSHostingView(unsized: root)
+        hosting.onIdealSize = { [weak self] size in self?.resize(to: size) }
         let size = hosting.calculateFittingSize(proposal: .unspecified, isWhole: true)
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .docModalWindow],
                               backing: .buffered, defer: false)
@@ -256,6 +263,8 @@ private final class _SheetPresentation: @unchecked Sendable {
             let next = queue.waiting.removeFirst()
             queue.current = next
             next.openWhenVisible()
+        } else {
+            _SheetQueue.removeIfEmpty(parent)
         }
         guard let window else { return }
         // The sheets over this one go with it.

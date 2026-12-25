@@ -148,12 +148,18 @@ extension EventModifiers {
         var item: WindowsMenuItem
         switch entry {
         case let .action(title, action, shortcut, details):
-            item = WindowsMenuItem(title: title, action: action)
+            item = WindowsMenuItem(title: title) {
+                Update.begin()
+                action()
+                Update.end()
+            }
+            item.subtitle = details.subtitle ?? ""
             item.keys = shortcut?.shown ?? ""
             item.mark = details.mark == .on ? .on : details.mark == .mixed ? .mixed : .none
         case let .disabled(title, shortcut, details):
             item = WindowsMenuItem(title: title)
             item.isEnabled = false
+            item.subtitle = details.subtitle ?? ""
             item.keys = shortcut?.shown ?? ""
             item.mark = details.mark == .on ? .on : details.mark == .mixed ? .mixed : .none
         case .separator:
@@ -162,8 +168,9 @@ extension EventModifiers {
         case let .header(title):
             item = WindowsMenuItem(title: title)
             item.kind = .header
-        case let .submenu(title, entries, _):
+        case let .submenu(title, entries, details):
             item = WindowsMenuItem(title: title)
+            item.subtitle = details.subtitle ?? ""
             item.submenu = windowsMenuItems(for: entries)
         }
         items.append(item)
