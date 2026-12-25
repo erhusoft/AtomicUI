@@ -202,10 +202,8 @@ public struct Link<Label: View>: _RemoveGlobalActorIsolation, View {
         let openURL = openURL
         let destination = destination
         return Button(action: {
-            if let url = openURL(destination).urlForSystem(opening: destination) {
-                // Button actions run on the main thread.
-                MainActor.assumeIsolated { _SystemURLOpener.open(url) }
-            }
+            // Button actions run on the main thread.
+            MainActor.assumeIsolated { openURL(destination) }
         }) {
             label
         }
@@ -229,8 +227,26 @@ public extension Link where Label == Text {
 
 /// Opens URLs in their default app. Tests replace it.
 public enum _SystemURLOpener {
-    @MainActor @preconcurrency public static var open: (URL) -> Void = { url in
+    @MainActor @preconcurrency public static var open: (URL) -> Bool = { url in
         AtomicKit.NSWorkspace.shared.open(url)
+    }
+}
+
+extension OpenURLAction {
+    /// Opens a URL: with what the app gave the environment, or else with the system
+    /// (`SwiftUI.OpenURLAction.callAsFunction(_:)`).
+    @MainActor @preconcurrency public func callAsFunction(_ url: URL) {
+        callAsFunction(url) { _ in }
+    }
+
+    /// The same, telling whether the URL was taken (`SwiftUI.OpenURLAction.callAsFunction(_:completion:)`).
+    @MainActor @preconcurrency public func callAsFunction(_ url: URL, completion: @escaping (_ accepted: Bool) -> Void) {
+        let result = result(of: url)
+        if let url = result.urlForSystem(opening: url) {
+            completion(_SystemURLOpener.open(url))
+        } else {
+            completion(result == .handled)
+        }
     }
 }
 

@@ -137,7 +137,7 @@ public struct HelpLink: _RemoveGlobalActorIsolation, View {
             switch target {
             case let .action(action): action()
             case let .destination(url):
-                if let url = openURL(url).urlForSystem(opening: url) { MainActor.assumeIsolated { _SystemURLOpener.open(url) } }
+                MainActor.assumeIsolated { openURL(url) }
             #if os(macOS)
             case let .anchor(anchor, book):
                 MainActor.assumeIsolated { AppKit.NSHelpManager.shared.openHelpAnchor(anchor, inBook: book) }
