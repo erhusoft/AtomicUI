@@ -1,7 +1,7 @@
 import Foundation
 @_spi(Host) import AtomicCore
 import AtomicKit
-#if os(macOS)
+#if os(macOS) || os(Windows)
 import AtomicRender
 #endif
 
@@ -48,6 +48,7 @@ public struct ColorPicker<Label: View>: _RemoveGlobalActorIsolation, View {
         self.supportsOpacity = supportsOpacity
     }
 
+    #if canImport(CoreGraphics)
     /// A color that a program keeps as the system's (`SwiftUI.ColorPicker.init(selection:supportsOpacity:label:)`).
     public init(selection: Binding<CoreGraphics.CGColor>, supportsOpacity: Bool = true, @ViewBuilder label: () -> Label) {
         self.init(selection: Binding(get: { Color(cgColor: selection.wrappedValue) },
@@ -65,6 +66,7 @@ public struct ColorPicker<Label: View>: _RemoveGlobalActorIsolation, View {
     where Label == Text {
         self.init(selection: selection, supportsOpacity: supportsOpacity) { Text(title) }
     }
+    #endif
 
     @Environment(\._formLayout) private var form
     @Environment(\.colorScheme) private var colorScheme
@@ -719,7 +721,7 @@ public struct ControlGroup<Content: View>: _RemoveGlobalActorIsolation, View {
             func open<S: ControlGroupStyle>(_ style: S) -> AnyView { AnyView(style.makeBody(configuration: configuration)) }
             return _openExistential(style, do: open)
         }
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         // In a toolbar each one is a button by itself.
         if isInToolbar { return AnyView(HStack(spacing: 8) { (content as? any _LabeledGroupContent)?.controls ?? AnyView(content) }) }
         let size = controlSize
@@ -753,7 +755,7 @@ public struct ControlGroup<Content: View>: _RemoveGlobalActorIsolation, View {
     }
 }
 
-#if os(macOS)
+#if os(macOS) || os(Windows)
 extension RenderControl {
     /// The bezel of a control made of several pieces.
     static func plainBezel(size: RenderControl.Size, isPressed: Bool = false) -> RenderControl {

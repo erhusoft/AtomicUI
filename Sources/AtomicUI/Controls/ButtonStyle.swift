@@ -93,7 +93,7 @@ public struct BorderedButtonStyle: _SystemButtonStyle {
     public init() {}
 
     public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _PushButton(configuration: configuration, isProminent: false)
         #else
         _PaddedButtonLabel { configuration._labelShowingRole }
@@ -119,7 +119,7 @@ public struct BorderlessButtonStyle: _SystemButtonStyle {
     public init() {}
 
     public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         // On the Mac its label is secondary text, whatever the role.
         _BorderlessButton(configuration: configuration)
         #else
@@ -152,7 +152,7 @@ public struct BorderedProminentButtonStyle: _SystemButtonStyle {
     public init() {}
 
     public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _PushButton(configuration: configuration, isProminent: true)
         #else
         _PaddedButtonLabel { configuration.label.foregroundColor(Color.white) }
@@ -168,7 +168,7 @@ public struct BorderedProminentButtonStyle: _SystemButtonStyle {
     }
 }
 
-#if os(macOS)
+#if os(macOS) || os(Windows)
 private struct InControlGroupKey: EnvironmentKey {
     static let defaultValue = false
 }

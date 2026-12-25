@@ -1,5 +1,5 @@
 @_spi(Host) import AtomicCore
-#if os(macOS)
+#if os(macOS) || os(Windows)
 import AtomicRender
 #endif
 
@@ -53,7 +53,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: _RemoveGlobalAct
             }
             return AnyView(sidebar(rows, pages, choose))
         }
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         return AnyView(_TabPaneLayout(count: pages.count) {
             // Every page stays, so that it keeps its state.
             ZStack {
@@ -150,7 +150,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: _RemoveGlobalAct
     }
 }
 
-#if os(macOS)
+#if os(macOS) || os(Windows)
 /// The page of the tabs of the Mac and the strip of titles over the top edge of their pane.
 private struct _TabPaneLayout: Layout {
     let count: Int

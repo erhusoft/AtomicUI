@@ -1,5 +1,5 @@
 @_spi(Host) import AtomicCore
-#if os(macOS)
+#if os(macOS) || os(Windows)
 import AtomicRender
 #endif
 
@@ -95,7 +95,7 @@ public struct Slider<Label: View, ValueLabel: View>: _RemoveGlobalActorIsolation
             let pointed = bounds.lowerBound + fraction * (bounds.upperBound - bounds.lowerBound)
             value.wrappedValue = Self.fitted(pointed, to: bounds, step: step)
         }
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         let metrics = controlSize.sliderMetrics
         var track = _SliderTrack(fraction: fraction, native: RenderControl(.slider, size: controlSize.renderSize,
                                                                            tickMarks: tickMarks),
@@ -165,7 +165,7 @@ extension Slider where Label == EmptyView, ValueLabel == EmptyView {
     }
 }
 
-#if os(macOS)
+#if os(macOS) || os(Windows)
 extension ControlSize {
     /// The height of a slider and the width of its knob, as on the Mac.
     var sliderMetrics: (height: Double, thumb: Double) {

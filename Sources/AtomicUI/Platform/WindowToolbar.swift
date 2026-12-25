@@ -1,5 +1,8 @@
+// Where the items go and the button of the sidebar are the same on Windows; the controller below is the one of AppKit.
+#if os(macOS) || os(Windows)
 #if os(macOS)
 import class AppKit.NSView
+#endif
 import Foundation
 import struct AtomicGraphics.CGSize
 import AtomicKit
@@ -85,7 +88,7 @@ struct _ToolbarArrangement: Equatable {
 }
 
 /// The button that shows and hides the sidebar of a split view.
-private struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
+struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
     let split: _SplitToolbar
 
     var body: some View {
@@ -94,7 +97,9 @@ private struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
         }
     }
 }
+#endif
 
+#if os(macOS)
 /// Shows the toolbar items of a window's root view in the window's native toolbar.
 ///
 /// Each item is hosted by an `NSHostingView` of its own. While the arrangement stays the same, the items keep their

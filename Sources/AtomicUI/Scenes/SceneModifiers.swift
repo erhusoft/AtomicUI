@@ -1,4 +1,7 @@
 import Foundation
+#if os(Windows)
+import Observation
+#endif
 @_spi(Host) import AtomicCore
 import AtomicKit
 #if os(macOS)

@@ -189,6 +189,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             #if os(macOS)
             renderPassFresh = false
             needsLayout = true
+            #elseif os(Windows)
+            renderPassFresh = false
+            needsDisplay = true
             #endif
         }
     }
@@ -289,6 +292,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 self?.presentEntries(entries)
             }
         }
+        #elseif os(Windows)
+        setupForWindows(host)
         #endif
 
         host.onInstantiateOutputs = { [weak self] h in
@@ -470,7 +475,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var animator = DisplayListAnimator()
     private var animationTimer: Foundation.Timer?
 
-    #if os(macOS)
+    #if os(macOS) || os(Windows)
     private var longPressTimer: Foundation.Timer?
     private var scheduledLongPressDeadline: Double?
 
@@ -546,8 +551,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             let timer = Foundation.Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {
                     guard let self else { return }
+                    #if os(Windows)
+                    self.showNextFrame()
+                    #else
                     self.advanceAnimations()
                     self.needsDisplay = true
+                    #endif
                 }
             }
             // Keep moving while menus are open or the window is being resized.
@@ -1307,11 +1316,60 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
     }
     #elseif os(Windows)
+    private let windowsRenderer = WindowsRenderer {
+        if case .bitmap(let bitmap) = $0 { (bitmap.native as? NSImage)?.drawing } else { nil }
+    }
+    private let windowsFramePacer = WindowsFramePacer()
+    /// The title and the toolbar items of the window, when this view is its content.
+    private var windowsToolbar: _WindowsToolbarController?
+    /// Where the last frame was drawn again.
+    var paintedAreas: [RenderRect] { windowsRenderer.paintedAreas }
+
+    /// What the views use of the system, which on the Mac comes from AppKit.
+    private func setupForWindows(_ host: GraphHost) {
+        _setHeldModifiers { EventModifiers(WindowsKeyboard.modifiers) }
+        host.data.environment.value.textMeasurer = WindowsTextMeasurer()
+        host.data.environment.value.imageProvider = WindowsImageProvider()
+        host.data.environment.value.colorScheme = WindowsKeyboard.isDark ? .dark : .light
+        host.data.environment.value._scrollIndicatorThickness = 8
+        host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, anchor, choose in
+            nonisolated(unsafe) let open = { self?.openMenu(titles, selected: selected, anchor: anchor, choose: choose) }
+            RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+        }
+        host.data.environment.value._actionMenuPresenter = { [weak self] entries in
+            nonisolated(unsafe) let open = { self?.openMenu(entries) }
+            RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+        }
+    }
+
     open override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil {
+            _ = updateWindowAppearance()
             layout()
         }
+    }
+
+    open override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        if updateWindowAppearance() {
+            renderPass()
+            needsDisplay = true
+        }
+    }
+
+    /// Gives the window the look its views ask for, and them the one it has. Returns whether they have to be drawn again.
+    /// The views that are not the content, such as the items of the toolbar, only take the look of the window.
+    private func updateWindowAppearance() -> Bool {
+        guard let window, let host = graphHost else { return false }
+        if window.contentView === self {
+            let wanted = (host.readRootPreference(PreferredColorSchemeKey.self) ?? nil).flatMap { NSAppearance(named: $0 == .dark ? .darkAqua : .aqua) }
+            if window.appearance != wanted { window.appearance = wanted }
+        }
+        let scheme: ColorScheme = window.isDark ? .dark : .light
+        guard host.data.environment.value.colorScheme != scheme else { return false }
+        host.data.environment.value.colorScheme = scheme
+        return true
     }
 
     open override func layout() {
@@ -1338,12 +1396,149 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         handlePointerEvent(event)
     }
 
+    open override func mouseMoved(with event: NSEvent) { hover(at: event) }
+    open override func mouseExited(with event: NSEvent) { hover(at: nil) }
+
+    /// Tells the views where the pointer is, or with `nil` that it has left.
+    private func hover(at event: NSEvent?) {
+        let point = event.map { LayoutPoint(x: $0.locationInWindow.x, y: $0.locationInWindow.y) }
+        if presentedItems.isEmpty { renderPass() }
+        if graphHost?.send(hoverAt: point) == true {
+            renderPass()
+            needsDisplay = true
+        }
+        switch point.flatMap({ graphHost?.cursor(at: $0) }) ?? .arrow {
+        case .iBeam, .verticalIBeam: NSCursor.iBeam.set()
+        case .pointingHand: NSCursor.pointingHand.set()
+        case .resizeLeftRight, .resizeLeft, .resizeRight: NSCursor.resizeLeftRight.set()
+        case .resizeUpDown, .resizeUp, .resizeDown: NSCursor.resizeUpDown.set()
+        case .openHand: NSCursor.openHand.set()
+        case .closedHand: NSCursor.closedHand.set()
+        default: NSCursor.arrow.set()
+        }
+    }
+
+    open override func rightMouseDown(with event: NSEvent) {
+        renderPass()
+        guard let click = graphHost?.secondaryClick(at: LayoutPoint(x: event.locationInWindow.x, y: event.locationInWindow.y)) else { return }
+        let point = event.locationInWindow
+        switch click {
+        case .menu(let entries): openMenu(entries, at: point)
+        case .textInput:
+            renderPass()
+            needsDisplay = true
+            var editing: [_MenuEntry] = []
+            if graphHost?.selectedText() != nil {
+                if canEditText { editing.append(.action(title: "Cut", action: { [weak self] in self?.cut() })) }
+                editing.append(.action(title: "Copy", action: { [weak self] in self?.copy() }))
+            }
+            if canEditText, NSPasteboard.general.string(forType: .string) != nil {
+                editing.append(.action(title: "Paste", action: { [weak self] in self?.paste() }))
+            }
+            editing.append(.action(title: "Select All", action: { [weak self] in self?.deliver(.selectAll) }))
+            openMenu(editing, at: point)
+        }
+    }
+
+    open override func scrollWheel(with event: NSEvent) {
+        if presentedItems.isEmpty { renderPass() }
+        // A notch of the wheel is three lines.
+        let step = 3 * _ScrollSettings.wheelLine
+        guard graphHost?.send(scrollAt: LayoutPoint(x: event.locationInWindow.x, y: event.locationInWindow.y), deltaX: event.deltaX * step,
+                              deltaY: event.deltaY * step, phase: .lines, time: animationClock()) == true else { return }
+        renderPass()
+        needsDisplay = true
+    }
+
+    // MARK: Menus
+
+    private func openMenu(_ entries: [_MenuEntry], at point: NSPoint? = nil) {
+        guard let window else { return }
+        let point = point.map { NSPoint(x: frame.origin.x + $0.x, y: frame.origin.y + $0.y) } ?? pressedPlace
+        WindowsMenu.popUp(windowsMenuItems(for: entries), at: point, in: window)
+        renderPass()
+        needsDisplay = true
+    }
+
+    private func openMenu(_ titles: [String], selected: Int?, anchor: _OptionMenuAnchor, choose: @escaping (Int) -> Void) {
+        guard let window else { return }
+        let items = titles.enumerated().map { index, title in
+            var item = WindowsMenuItem(title: title) { choose(index) }
+            if index == selected { item.mark = .on }
+            return item
+        }
+        let control = presentedItems.first {
+            if case let .hitRegion(region)? = $0.content { return region.id == anchor.region && region.kind == .press }
+            return false
+        }
+        // The option chosen opens over the title of the control.
+        let place = control.map { NSPoint(x: frame.origin.x + $0.frame.x - 16, y: frame.origin.y + $0.frame.y + ($0.size.height - (anchor.fontSize * 1.7).rounded()) / 2) }
+        WindowsMenu.popUp(items, at: place ?? pressedPlace, over: selected ?? 0, minimumWidth: (control?.size.width ?? 0) + 16, fontSize: anchor.fontSize, in: window)
+        renderPass()
+        needsDisplay = true
+    }
+
+    /// Where the last press was, in the window.
+    private var pressedPlace: NSPoint { NSPoint(x: frame.origin.x + lastPress.x, y: frame.origin.y + lastPress.y) }
+    private var lastPress = LayoutPoint.zero
+
+    // MARK: Keyboard
+
+    private var canEditText: Bool { graphHost?.canEditFocusedText ?? false }
+
+    @discardableResult private func deliver(_ input: TextInputEvent) -> Bool {
+        renderPass()
+        guard graphHost?.send(input) == true else { return false }
+        renderPass()
+        needsDisplay = true
+        return true
+    }
+
+    private func copy() {
+        guard let selected = graphHost?.selectedText() else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(selected, forType: .string)
+    }
+    private func cut() {
+        guard canEditText, graphHost?.selectedText() != nil else { return }
+        copy()
+        deliver(.deleteBackward)
+    }
+    private func paste() {
+        if canEditText, let string = NSPasteboard.general.string(forType: .string) { deliver(.paste(string)) }
+    }
+
     open override func keyDown(with event: NSEvent) {
-        super.keyDown(with: event)
+        renderPass()
+        defer { needsDisplay = true }
+        guard let host = graphHost else { return }
+        if let input = event.input(event.isARepeat ? .repeat : .down) {
+            let held = input.modifiers
+            if held == .command || held == [.command, .shift], host.hasKeyboardFocus {
+                switch input.key {
+                case "z": deliver(held == .command ? .undo : .redo); return
+                case "y" where held == .command: deliver(.redo); return
+                case "a" where held == .command: deliver(.selectAll); return
+                case "c" where held == .command: copy(); return
+                case "x" where held == .command: cut(); return
+                case "v" where held == .command: paste(); return
+                default: break
+                }
+            }
+            // The views around the one with the keyboard hear the key first.
+            let isSpecial = !held.intersection([.command, .option, .control]).isEmpty || ["\r", "\u{1B}"].contains(input.key)
+            if host.send(key: input) || isSpecial && host.perform(_KeyShortcut(input.key, modifiers: held)) {
+                renderPass()
+                return
+            }
+        }
+        if let edit = event.edit { deliver(edit) }
     }
 
     open override func keyUp(with event: NSEvent) {
-        super.keyUp(with: event)
+        guard let input = event.input(.up), graphHost?.send(key: input) == true else { return }
+        renderPass()
+        needsDisplay = true
     }
     #endif
 
@@ -1359,6 +1554,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let previous = PointerModifiers.current
         PointerModifiers.current = modifiers(of: event)
         defer { PointerModifiers.current = previous }
+        #elseif os(Windows)
+        let previous = PointerModifiers.current
+        PointerModifiers.current = event.heldModifiers
+        defer { PointerModifiers.current = previous }
+        if event.type == .leftMouseDown { lastPress = point }
         #endif
         let pointerEvent: PointerEvent
         switch event.type {
@@ -1416,6 +1616,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             let hovered = host.reconcileHover()
             #if os(macOS)
             let pressed = host.advanceLongPress(at: animationClock())
+            #elseif os(Windows)
+            let pressed = host.advanceLongPress(at: animationClock())
             #else
             let pressed = false
             #endif
@@ -1426,6 +1628,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
         #if os(macOS)
         // The scheme a view asks of the window changes what all the views draw.
+        if updateWindowAppearance() { renderer.render(at: Time(seconds: 0)) { _ in } }
+        #elseif os(Windows)
         if updateWindowAppearance() { renderer.render(at: Time(seconds: 0)) { _ in } }
         #endif
         advanceAnimations()
@@ -1438,6 +1642,18 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         updateHelpTags()
         updateDropTypes()
         updateSizes()
+        renderPassFresh = !animator.isAnimating && graphHost?.isMoving != true
+        #elseif os(Windows)
+        scheduleLongPress()
+        if let window, window.contentView === self {
+            let isSplit = (graphHost?.readRootPreference(_SplitViewWindowChromeKey.self) ?? nil) != nil
+            if window.isTitlebarOverContent != isSplit { window.isTitlebarOverContent = isSplit }
+            if let host = graphHost {
+                let toolbar = windowsToolbar ?? _WindowsToolbarController()
+                windowsToolbar = toolbar
+                toolbar.update(window, from: host)
+            }
+        }
         renderPassFresh = !animator.isAnimating && graphHost?.isMoving != true
         #endif
         // What asked for another redraw along the way, such as rows to be made, is in this one.
@@ -1758,78 +1974,36 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
     }
     #elseif os(Windows)
+    /// Moves what is animated, and asks for the window to be drawn only when something in it looks different: an animation
+    /// scrolled out of sight changes nothing.
+    private func showNextFrame() {
+        // AtomicKit slows the clock down while the frames change nothing on screen.
+        guard windowsFramePacer.shouldMakeFrame() else { return }
+        renderPass()
+        renderPassFresh = true
+        let isUnchanged = (try? windowsDisplayList()).map { windowsRenderer.isShowing($0, width: frame.size.width, height: frame.size.height, scale: 1) } ?? false
+        windowsFramePacer.frameMade(changedScreen: !isUnchanged)
+        if isUnchanged { return }
+        needsDisplay = true
+    }
+
+    private func windowsDisplayList() throws -> RenderDisplayList {
+        try DisplayList(items: presentedItems).renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
+    }
+
+    /// Draws the views in the window: only what changed since the last frame, which the renderer keeps.
     private func drawForWindows(_ dirtyRect: NSRect) {
-        // Legacy Direct2D / DirectWrite path. The AtomicRender Windows executor is pending.
-        let targetBackend = window?.renderTarget
-        let cgContext = CGContext(bounds: CGRect(x: dirtyRect.origin.x, y: dirtyRect.origin.y, width: dirtyRect.size.width, height: dirtyRect.size.height), renderTarget: targetBackend)
-        
-        guard let host = graphHost,
-              let weakDisplayList = currentDisplayListOutput,
-              let displayList: DisplayList = host.readWeakRootOutput(weakDisplayList) else {
-            cgContext.flush()
-            return
+        guard let window, let target = (window.renderTarget as? D2DNativeRenderTarget)?.native else { return }
+        do {
+            let list = try windowsDisplayList()
+            _ = try windowsRenderer.render(list, in: target, at: RenderPoint(x: frame.origin.x, y: frame.origin.y),
+                                           width: frame.size.width, height: frame.size.height, scale: 1)
+            // Scrolling, typing or anything else that changed what is seen brings the animations back to the full rate.
+            if !windowsRenderer.paintedAreas.isEmpty { windowsFramePacer.reset() }
+            renderingError = nil
+        } catch {
+            renderingError = String(describing: error)
         }
-        
-        for item in displayList.items {
-            let itemRect = CGRect(x: item.frame.x, y: item.frame.y, width: item.size.width, height: item.size.height)
-            if let content = item.content {
-                switch content {
-                case .fillRect(let r, let g, let b, let a):
-                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    cgContext.fill(itemRect)
-                case .strokeRect(let r, let g, let b, let a, let width):
-                    cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    cgContext.setLineWidth(width)
-                    cgContext.stroke(itemRect)
-                case .roundedRect(let cornerRadius, let r, let g, let b, let a):
-                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    cgContext.fillRoundedRect(in: itemRect, cornerRadius: cornerRadius)
-                case .strokeRoundedRect(let cornerRadius, let r, let g, let b, let a, let width):
-                    cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    cgContext.setLineWidth(width)
-                    let radius = max(0, min(cornerRadius, min(itemRect.size.width, itemRect.size.height) / 2))
-                    cgContext.strokePath(CGPath(roundedRect: itemRect, cornerWidth: radius, cornerHeight: radius))
-                case .strokeEllipse(let r, let g, let b, let a, let width):
-                    cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    cgContext.setLineWidth(width)
-                    cgContext.strokeEllipse(in: itemRect)
-                case .ellipse(let r, let g, let b, let a):
-                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    cgContext.fillEllipse(in: itemRect)
-                case .capsule(let r, let g, let b, let a):
-                    let radius = min(itemRect.size.width, itemRect.size.height) / 2
-                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    cgContext.fillRoundedRect(in: itemRect, cornerRadius: radius)
-                case .path(_, let r, let g, let b, let a, let isStroke, let lineWidth, _):
-                    if isStroke {
-                        cgContext.setStrokeColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                        cgContext.setLineWidth(lineWidth)
-                        cgContext.stroke(itemRect)
-                    } else {
-                        cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                        cgContext.fill(itemRect)
-                    }
-                case .text(let string, let fontName, let fontSize, _, _, let r, let g, let b, let a):
-                    cgContext.setFillColor(CGColor(red: r, green: g, blue: b, alpha: a))
-                    let line = CTLine(text: string, font: CTFont(name: fontName, size: fontSize))
-                    line.draw(in: cgContext, at: CGPoint(x: itemRect.origin.x, y: itemRect.origin.y))
-                case .image, .symbol:
-                    cgContext.fill(itemRect)
-                case .linearGradient, .radialGradient, .conicGradient, .shaderPaint:
-                    cgContext.fill(itemRect)
-                case .encodedImage, .control, .picture:
-                    // This legacy renderer has no image decoder or native control executor.
-                    break
-                case .hitRegion, .lifecycle, .beginClip, .beginGroup, .beginMask, .beginBlend, .beginShadow, .beginBlur, .beginColorMatrix, .beginFilter, .beginOpacity, .beginAnimation, .beginTransition, .beginScale, .beginTransform, .endEffect, .overlay, .platformView:
-                    break
-                case .layer(let opacity, _):
-                    cgContext.setAlpha(opacity)
-                }
-            } else {
-                cgContext.fill(itemRect)
-            }
-        }
-        cgContext.flush()
     }
     #endif
 

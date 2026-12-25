@@ -76,7 +76,7 @@ public struct MenuPickerStyle: PickerStyle {
     public init() {}
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _MenuPicker(configuration: configuration)
         #else
         HStack(spacing: 8) {
@@ -96,7 +96,7 @@ public struct SegmentedPickerStyle: PickerStyle {
     public init() {}
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _SegmentedPicker(configuration: configuration)
         #else
         VStack(alignment: .leading, spacing: 4) {
@@ -131,7 +131,7 @@ public struct InlinePickerStyle: PickerStyle {
     public init() {}
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _RadioGroup(configuration: configuration)
         #else
         HStack(spacing: 8) {
@@ -211,7 +211,7 @@ struct _RadioGroup: _RemoveGlobalActorIsolation, View {
     }
 }
 
-#if os(macOS)
+#if os(macOS) || os(Windows)
 /// A picker with its choices side by side in one control.
 private struct _SegmentedPicker: _RemoveGlobalActorIsolation, View {
     let configuration: PickerStyleConfiguration

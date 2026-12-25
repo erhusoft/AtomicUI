@@ -1,3 +1,4 @@
+#if canImport(Darwin)
 import AtomicCore
 import CoreGraphics
 import CoreTransferable
@@ -1129,3 +1130,4 @@ extension TableColumn where RowValue : NSObject, Sort == SortDescriptor<RowValue
         self.init("\(titleResource)" as LocalizedStringKey, value: value, comparator: comparator)
     }
 }
+#endif

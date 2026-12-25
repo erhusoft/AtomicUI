@@ -1,6 +1,6 @@
 import Foundation
 @_spi(Host) import AtomicCore
-#if os(macOS)
+#if os(macOS) || os(Windows)
 import AtomicRender
 #endif
 
@@ -103,7 +103,7 @@ public struct Stepper<Label: View>: _RemoveGlobalActorIsolation, View {
         _LabeledControl(label._bodyLabel().padding(.bottom, field == nil ? 0 : 1)) {
             HStack(spacing: field == nil ? 2 : 3) {
                 if let field { field }
-                #if os(macOS)
+                #if os(macOS) || os(Windows)
                 _InteractiveStepper(step: { $0 > 0 ? increment() : decrement() }, onEditingChanged: onEditingChanged)
                     .controlSize(form == .grouped && controlSize != .mini ? .small : controlSize)
                     ._controlBaseline(form == .grouped ? 13 : _ControlBaseline.stepper[controlSize])
@@ -203,7 +203,7 @@ extension Stepper where Label == Text {
     }
 }
 
-#if os(macOS)
+#if os(macOS) || os(Windows)
 struct _InteractiveStepper: _RemoveGlobalActorIsolation, View {
     @Environment(\.controlSize) private var controlSize
     @Environment(\.colorScheme) private var scheme

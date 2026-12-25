@@ -404,7 +404,11 @@ private struct SplitLayout: Layout {
         let thickness = dividers.map { measure($0, 1, across).length }
         let room = (isRow ? bounds.width : bounds.height) - thickness.reduce(0, +)
         let least = panels.map { measure($0, 0, across).length }, most = panels.map { measure($0, .infinity, across).length }
+        #if os(Windows)
+        let first = panels.indices.map { lengths[$0].map { Double($0) } ?? max(least[$0], Self.start) }
+        #else
         let first = panels.indices.map { lengths[$0].map(Double.init) ?? max(least[$0], Self.start) }
+        #endif
         let highest = panels.map(\.priority).max() ?? 0
         let isFirst = panels.map { $0.priority == highest }
         // The panels of a lower priority keep the length they start with, while the others have their least one.

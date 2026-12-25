@@ -124,6 +124,7 @@ private struct _TimerSchedule: TimelineSchedule {
 }
 
 /// The progress of a `Progress`, followed while it is on screen.
+#if canImport(Darwin)
 private struct _ObservedProgress: _RemoveGlobalActorIsolation, View {
     let progress: Progress
     @State private var fraction: Double?
@@ -145,6 +146,22 @@ private struct _ObservedProgress: _RemoveGlobalActorIsolation, View {
         .onDisappear { observation = nil }
     }
 }
+#else
+private struct _ObservedProgress: _RemoveGlobalActorIsolation, View {
+    let progress: Progress
+
+    // Without key-value observing it is looked at again and again.
+    var body: some View {
+        TimelineView(.periodic(from: Date(), by: 0.1)) { _ in
+            ProgressView(value: progress.isIndeterminate ? nil : progress.fractionCompleted, total: 1.0) {
+                Text(progress.localizedDescription ?? "")
+            } currentValueLabel: {
+                Text(progress.localizedAdditionalDescription ?? "")
+            }
+        }
+    }
+}
+#endif
 
 extension ProgressView where CurrentValueLabel == EmptyView {
     public init<V: BinaryFloatingPoint>(value: V?, total: V = 1.0, @ViewBuilder label: () -> Label) {

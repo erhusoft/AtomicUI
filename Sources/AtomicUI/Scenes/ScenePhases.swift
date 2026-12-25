@@ -1,4 +1,7 @@
 import Foundation
+#if os(Windows)
+import Observation
+#endif
 import AtomicCore
 import AtomicKit
 #if os(macOS)

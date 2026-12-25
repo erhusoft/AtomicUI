@@ -13,13 +13,27 @@ public struct UTType: Equatable, Hashable, Sendable {
     public static let plainText = UTType("public.plain-text")
     public static let utf8PlainText = UTType("public.utf8-plain-text")
     public static let data = UTType("public.data")
+    public static let item = UTType("public.item")
+    public static let folder = UTType("public.folder")
+    public static let text = UTType("public.text")
+    public static let image = UTType("public.image")
+    public static let png = UTType("public.png")
+    public static let jpeg = UTType("public.jpeg")
+    public static let pdf = UTType("com.adobe.pdf")
+    public static let json = UTType("public.json")
+    public static let url = UTType("public.url")
+    public static let fileURL = UTType("public.file-url")
 }
 #endif
 
 #if !canImport(Darwin)
 public final class FileWrapper: @unchecked Sendable {
-    public init() {}
-    public init(regularFileWithContents contents: Data) {}
+    /// What the file has.
+    public let regularFileContents: Data?
+    public var preferredFilename: String?
+
+    public init() { regularFileContents = nil }
+    public init(regularFileWithContents contents: Data) { regularFileContents = contents }
 }
 #endif
 import AtomicCore

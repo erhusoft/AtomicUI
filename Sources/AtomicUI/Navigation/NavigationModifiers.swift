@@ -85,6 +85,7 @@ nonisolated extension View {
         preference(key: NavigationDocumentKey.self, value: url)
     }
 
+    #if canImport(CoreTransferable) && canImport(UniformTypeIdentifiers)
     /// The same for a document that is not a file, which a window has no icon for
     /// (`SwiftUI.View.navigationDocument(_:)`).
     @_disfavoredOverload
@@ -94,6 +95,7 @@ nonisolated extension View {
     nonisolated public func navigationDocument<D: Transferable, I1, I2>(
         _ document: D, preview: SharePreview<I1, I2>
     ) -> some View { self }
+    #endif
 
     /// When the toolbar shows while the window fills the screen
     /// (`SwiftUI.View.windowToolbarFullScreenVisibility(_:)`).

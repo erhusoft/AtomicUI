@@ -71,7 +71,7 @@ public struct LinearProgressViewStyle: _RemoveGlobalActorIsolation, ProgressView
     public init(tint: Color) { self.tint = tint }
 
     public func makeBody(configuration: ProgressViewStyleConfiguration) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _MacLinearProgress(configuration: configuration, ownTint: tint)
         #else
         VStack(alignment: .leading, spacing: 4) {
@@ -107,7 +107,7 @@ private func capsule(x: Double, y: Double = 0, width: Double, height: Double) ->
     return path
 }
 
-#if os(macOS)
+#if os(macOS) || os(Windows)
 /// The system accent color in sRGB, matching what AppKit draws for active progress indicators.
 private func systemAccentColor() -> Color {
     let srgb = NSColor.systemControlAccentColor
@@ -137,7 +137,7 @@ private struct _ProgressColors: Sendable {
             ray = Color(red: 168 / 255, green: 168 / 255, blue: 168 / 255)
         }
         if active {
-            #if os(macOS)
+            #if os(macOS) || os(Windows)
             fill = tint ?? systemAccentColor()
             #else
             fill = tint ?? .accentColor
@@ -232,7 +232,7 @@ public struct CircularProgressViewStyle: _RemoveGlobalActorIsolation, ProgressVi
     public init(tint: Color) { self.tint = tint }
 
     public func makeBody(configuration: ProgressViewStyleConfiguration) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _MacCircularProgress(configuration: configuration, ownTint: tint)
         #else
         VStack(spacing: 6) {

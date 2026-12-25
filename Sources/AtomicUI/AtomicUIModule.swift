@@ -6,7 +6,8 @@
 
 #if !os(macOS)
 #if os(Windows)
-import AtomicKit
+// And here it has AtomicKit.
+@_exported import AtomicKit
 #endif
 public typealias CGPoint = AtomicCore.CGPoint
 public typealias CGFloat = AtomicCore.CGFloat

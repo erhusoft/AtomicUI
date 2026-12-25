@@ -1,5 +1,5 @@
 @_spi(Host) import AtomicCore
-#if os(macOS)
+#if os(macOS) || os(Windows)
 import AtomicRender
 #endif
 
@@ -49,7 +49,7 @@ public struct DefaultToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _DefaultToggle(configuration: configuration)
         #else
         SwitchToggleStyle().makeBody(configuration: configuration)
@@ -62,7 +62,7 @@ public struct SwitchToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _NativeSwitch(configuration: configuration)
         #else
         let isOn = configuration.$isOn
@@ -92,7 +92,7 @@ public struct CheckboxToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _NativeCheckbox(configuration: configuration)
         #else
         let isOn = configuration.$isOn
@@ -125,7 +125,7 @@ public struct CheckboxToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     }
 }
 
-#if os(macOS)
+#if os(macOS) || os(Windows)
 /// A checkbox as the Mac draws it: the native box, then the label in the system font of the control's size. The box
 /// and the label both toggle.
 private struct _NativeCheckbox: _RemoveGlobalActorIsolation, View {
@@ -252,7 +252,7 @@ public struct ButtonToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         _NativeToggleButton(configuration: configuration)
         #else
         let isOn = configuration.$isOn
