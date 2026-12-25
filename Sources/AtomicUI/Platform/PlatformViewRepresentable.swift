@@ -1,4 +1,7 @@
 import Foundation
+#if os(macOS)
+import AppKit
+#endif
 @_spi(Host) import AtomicCore
 
 /// Layout options for platform view representables.
@@ -14,6 +17,21 @@ public struct _PlatformViewRepresentableLayoutOptions: OptionSet, Sendable {
     public static let isOpaque = _PlatformViewRepresentableLayoutOptions(rawValue: 1 << 2)
 }
 
+#if os(macOS)
+/// Without an animation what is changed is changed when this returns, and so is it told [O: small program].
+@MainActor private func _animate(with transaction: Transaction, changes: () -> Void, completion: (() -> Void)?) {
+    guard transaction.animation != nil, !transaction.disablesAnimations else {
+        changes()
+        completion?()
+        return
+    }
+    AppKit.NSAnimationContext.runAnimationGroup({ context in
+        context.allowsImplicitAnimation = true
+        changes()
+    }, completionHandler: completion)
+}
+#endif
+
 // MARK: - NSViewRepresentable
 
 /// Context passed to NSViewRepresentable lifecycle methods.
@@ -28,6 +46,16 @@ public struct NSViewRepresentableContext<Representable: NSViewRepresentable>: @u
         self.transaction = transaction
     }
 }
+
+#if os(macOS)
+public extension NSViewRepresentableContext {
+    /// Makes changes to the view that go with the animation of the update, or at once when it has none
+    /// (`SwiftUI.NSViewRepresentableContext.animate(changes:completion:)`).
+    @MainActor @preconcurrency func animate(changes: () -> Void, completion: (() -> Void)? = nil) {
+        _animate(with: transaction, changes: changes, completion: completion)
+    }
+}
+#endif
 
 public extension NSViewRepresentableContext where Representable.Coordinator == Void {
     init(environment: EnvironmentValues = EnvironmentValues(), transaction: Transaction = Transaction()) {
@@ -89,6 +117,16 @@ public struct NSViewControllerRepresentableContext<Representable: NSViewControll
         self.transaction = transaction
     }
 }
+
+#if os(macOS)
+public extension NSViewControllerRepresentableContext {
+    /// Makes changes to the view that go with the animation of the update, or at once when it has none
+    /// (`SwiftUI.NSViewControllerRepresentableContext.animate(changes:completion:)`).
+    @MainActor @preconcurrency func animate(changes: () -> Void, completion: (() -> Void)? = nil) {
+        _animate(with: transaction, changes: changes, completion: completion)
+    }
+}
+#endif
 
 public extension NSViewControllerRepresentableContext where Representable.Coordinator == Void {
     init(environment: EnvironmentValues = EnvironmentValues(), transaction: Transaction = Transaction()) {

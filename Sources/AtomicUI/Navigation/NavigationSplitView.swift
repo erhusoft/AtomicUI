@@ -22,6 +22,27 @@ public struct NavigationSplitViewVisibility: Equatable, Hashable, Sendable {
     public static let detailOnly = NavigationSplitViewVisibility(kind: .detailOnly)
 }
 
+/// Kept in the form SwiftUI uses, so that what one wrote the other reads [O: small program].
+extension NavigationSplitViewVisibility: Codable {
+    private enum CodingKeys: CodingKey { case kind, isAutomatic }
+
+    public func encode(to encoder: any Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(kind == .detailOnly ? 0 : kind == .all ? 2 : 1, forKey: .kind)
+        try values.encode(kind == .automatic, forKey: .isAutomatic)
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        let number = try values.decode(Int.self, forKey: .kind)
+        guard (0...2).contains(number) else {
+            throw DecodingError.dataCorruptedError(forKey: .kind, in: values, debugDescription: "Unknown visibility \(number)")
+        }
+        let isAutomatic = try values.decode(Bool.self, forKey: .isAutomatic)
+        self.init(kind: isAutomatic ? .automatic : [.detailOnly, .doubleColumn, .all][number])
+    }
+}
+
 /// Environment flag set by `WindowGroup` on its root content so only a top-level
 /// `NavigationSplitView` claims the window's split titlebar chrome.
 private struct SceneRootSplitKey: EnvironmentKey {
