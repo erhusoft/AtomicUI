@@ -22,7 +22,6 @@ public struct _HeadingModifier: _RemoveGlobalActorIsolation, ViewModifier {
 }
 
 extension Section: View where Parent: View, Content: View, Footer: View {
-    public typealias Body = TupleView<(ModifiedContent<Parent, _HeadingModifier>, Content, Footer)>
 
     public init(
         @ViewBuilder content: () -> Content,
@@ -35,8 +34,9 @@ extension Section: View where Parent: View, Content: View, Footer: View {
     }
 
     /// Its pieces are arranged by the container around it, one after another.
-    public var body: TupleView<(ModifiedContent<Parent, _HeadingModifier>, Content, Footer)> {
-        ViewBuilder.buildBlock(header.modifier(_HeadingModifier()), content, footer)
+    public var body: some View {
+        ViewBuilder.buildBlock(header.modifier(_HeadingModifier()).modifier(_SectionPartModifier.header), content,
+                               footer.modifier(_SectionPartModifier.footer)).modifier(_SectionModifier())
     }
 }
 

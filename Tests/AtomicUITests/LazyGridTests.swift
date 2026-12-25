@@ -151,5 +151,72 @@ private struct Horizontal: View {
         #expect(second.y == first.y + 38)
         #expect(third.y == first.y && third.x > first.x + 20)
     }
+
+    /// Measured in SwiftUI: AtomicUI/Probes, `lazy-grids`.
+    @Test func aModifierAroundSeveralCellsGoesToEach() throws {
+        let item = GridItem(.fixed(60), alignment: .leading)
+        let at = places(Screen(LazyVGrid(columns: [item, item]) { ForEach(0..<3) { Text("c\($0)") }.padding(4) }, width: 200, height: 200))
+        #expect(try #require(at["c1"]).y == (try #require(at["c0"]).y))
+        #expect(try #require(at["c1"]).x == (try #require(at["c0"]).x) + 68)
+        #expect(try #require(at["c2"]).x == (try #require(at["c0"]).x))
+    }
+
+    @Test func aSectionBeginsALineAndItsHeaderTakesAllOfIt() throws {
+        let item = GridItem(.fixed(60), alignment: .leading)
+        let at = places(Screen(LazyVGrid(columns: [item, item], alignment: .leading) {
+            Text("before")
+            Section { ForEach(0..<3) { Text("c\($0)") } } header: { Text("header") } footer: { Text("footer") }
+        }, width: 200, height: 300))
+        let y = try ["before", "header", "c0", "c2", "footer"].map { try #require(at[$0]).y }
+        #expect(y == y.sorted() && Set(y).count == 5)
+        #expect(at["header"]?.x == 0 && at["footer"]?.x == 0)
+        #expect(at["c1"]?.y == at["c0"]?.y)
+    }
+
+    private struct Sections: View {
+        let pinned: PinnedScrollableViews
+        let isGrid: Bool
+        let position: Double
+        var body: some View {
+            ScrollView {
+                if isGrid { LazyVGrid(columns: [GridItem(.fixed(60))], spacing: 0, pinnedViews: pinned) { sections } }
+                else { LazyVStack(spacing: 0, pinnedViews: pinned) { sections } }
+            }
+            .scrollPosition(.constant(ScrollPosition(y: position)))
+        }
+        var sections: some View {
+            ForEach(0..<3) { s in
+                Section { ForEach(0..<4) { Text("\(s).\($0)").frame(height: 40) } } header: { Text("h\(s)").frame(height: 20) } footer: { Text("f\(s)").frame(height: 20) }
+            }
+        }
+    }
+
+    @Test(arguments: [true, false]) func pinnedViewsStayWhileTheirSectionGoesBy(isGrid: Bool) throws {
+        func at(_ position: Double, _ pinned: PinnedScrollableViews) throws -> [String: CGPoint] {
+            let screen = Screen(Sections(pinned: pinned, isGrid: isGrid, position: position), width: 100, height: 100)
+            screen.settle()
+            return places(screen)
+        }
+        let top = try #require(try at(0, .sectionHeaders)["h0"]).y
+        #expect(try at(50, .sectionHeaders)["h0"]?.y == top)
+        // Its content ends 10 points from the top: it goes with it.
+        #expect(try at(170, .sectionHeaders)["h0"]?.y == top - 10)
+        #expect(try at(230, .sectionHeaders)["h1"]?.y == top)
+        #expect(try at(0, .sectionFooters)["f0"]?.y == top + 80)
+        #expect(try at(50, [])["h0"]?.y != top)
+    }
+
+    /// Measured in SwiftUI: inside a scroll view too, where only some of the rows are made.
+    @Test(arguments: [true, false]) func aModifierAroundLazyRowsGoesToEach(isGrid: Bool) throws {
+        let rows = ForEach(0..<40) { Text("r\($0)").frame(height: 20) }.padding(.vertical, 3)
+        let screen = Screen(ScrollView {
+            if isGrid { LazyVGrid(columns: [GridItem(.fixed(60))], spacing: 2) { rows } } else { LazyVStack(spacing: 2) { rows } }
+        }.scrollPosition(.constant(ScrollPosition(y: 280))), width: 100, height: 100)
+        screen.settle()
+        let at = places(screen)
+        // Each one takes 26 points and there are 2 between them.
+        #expect(try #require(at["r11"]).y - (try #require(at["r10"]).y) == 28)
+        #expect(at["r0"] == nil)
+    }
 }
 #endif
