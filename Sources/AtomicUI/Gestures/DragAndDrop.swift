@@ -83,12 +83,12 @@ nonisolated extension View {
         _onDragSource { _DragPayload(items: [payload()]) }
     }
 
-    /// Lets this view be dragged, carrying `payload`. The preview is not drawn yet
+    /// Lets this view be dragged, carrying `payload`, while `preview` follows the pointer in its place
     /// (`SwiftUI.View.draggable(_:preview:)`).
     nonisolated public func draggable<V: View, T: Transferable>(
         _ payload: @autoclosure @escaping () -> T, @ViewBuilder preview: () -> V
     ) -> some View {
-        _onDragSource { _DragPayload(items: [payload()]) }
+        _onDragSource(preview: AnyView(preview())) { _DragPayload(items: [payload()]) }
     }
 
     /// Lets this view be dragged, carrying what `data` provides (`SwiftUI.View.onDrag(_:)`).
@@ -96,26 +96,36 @@ nonisolated extension View {
         _onDragSource { _DragPayload(items: [data()]) }
     }
 
-    /// Lets this view be dragged, carrying what `data` provides. The preview is not drawn yet
+    /// Lets this view be dragged, carrying what `data` provides, while `preview` follows the pointer in its place
     /// (`SwiftUI.View.onDrag(_:preview:)`).
     nonisolated public func onDrag<V: View>(
         _ data: @escaping () -> NSItemProvider, @ViewBuilder preview: () -> V
     ) -> some View {
-        onDrag(data)
+        _onDragSource(preview: AnyView(preview())) { _DragPayload(items: [data()]) }
     }
 }
 
 nonisolated extension View {
-    /// Lets this view be dragged, carrying what `action` provides, when it provides something
-    /// (`SwiftUI.View.itemProvider(_:)`).
-    @ViewBuilder nonisolated public func itemProvider(_ action: (() -> NSItemProvider?)?) -> some View {
-        if let action {
-            _onDragSource { _DragPayload(items: action().map { [$0] } ?? []) }
+    /// Lets this view be dragged, carrying what `action` provides, when it provides something and the view is in a list, as
+    /// in SwiftUI (`SwiftUI.View.itemProvider(_:)`).
+    nonisolated public func itemProvider(_ action: (() -> NSItemProvider?)?) -> some View {
+        modifier(_ItemProviderModifier(action: action))
+    }
+}
+
+private struct _ItemProviderModifier: _RemoveGlobalActorIsolation, ViewModifier {
+    let action: (() -> NSItemProvider?)?
+    @Environment(\._formLayout) private var layout
+
+    func body(content: Content) -> some View {
+        if let action, layout == .listRow {
+            content._onDragSource { _DragPayload(items: action().map { [$0] } ?? []) }
         } else {
-            self
+            content
         }
     }
 }
+
 
 // MARK: - Drop destinations
 

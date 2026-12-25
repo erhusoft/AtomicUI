@@ -110,7 +110,10 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenu
     private var dragFromOutside: (sequence: Int, payload: _DragPayload)?
 
     private func dragEvent(_ sender: NSDraggingInfo, dropped: Bool) -> _DragEvent {
-        if dragFromOutside?.sequence != sender.draggingSequenceNumber {
+        if let source = sender.draggingSource as? _DragCarrier {
+            // It never left the app: what it carries arrives as it is.
+            dragFromOutside = (sender.draggingSequenceNumber, source.payload)
+        } else if dragFromOutside?.sequence != sender.draggingSequenceNumber {
             dragFromOutside = (
                 sender.draggingSequenceNumber,
                 dragPayload(from: AtomicKit.NSPasteboard.fromNative(sender.draggingPasteboard))

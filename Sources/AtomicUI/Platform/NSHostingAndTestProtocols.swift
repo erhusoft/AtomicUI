@@ -46,6 +46,7 @@ public enum __App: Sendable, Equatable, Hashable {
 // MARK: - NSHosting Family (Classes)
 
 #if os(macOS)
+import enum AtomicGraphics.MacBitmapRenderer
 import AppKit
 import class AtomicKit.NSCursor
 import class AtomicKit.NSTrackingArea
@@ -276,6 +277,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         host.data.environment.value._scrollerGutter = Self.scrollerGutter
         NotificationCenter.default.addObserver(
             self, selector: #selector(scrollerStyleChanged), name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
+        host.beginDrag = { [weak self] drag in MainActor.assumeIsolated { self?.carry(drag) ?? false } }
         host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: self)
         host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, choose in
             MainActor.assumeIsolated {
@@ -1192,12 +1194,55 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         return taken
     }
 
+    /// The press the pointer is in, from which a drag begins.
+    private var pressEvent: NSEvent?
+    private var dragCarrier: _DragCarrier?
+    /// Begins a drag of the system, in a window on the screen: elsewhere the drag stays in the view.
+    var startDrag: ((NSDraggingItem, NSEvent, _DragCarrier) -> Void)?
+
+    /// Hands a drag that begins here to the system, with a picture of what is dragged.
+    private func carry(_ drag: _DragSession) -> Bool {
+        guard let pressEvent, startDrag != nil || window?.isVisible == true else { return false }
+        let carrier = _DragCarrier(drag.payload)
+        let item = NSDraggingItem(pasteboardWriter: carrier.pasteboardItem())
+        let scale = window?.backingScaleFactor ?? 1
+        item.draggingFrame = NSRect(x: (drag.frame.minX * scale).rounded() / scale, y: (drag.frame.minY * scale).rounded() / scale,
+                                    width: drag.frame.width, height: drag.frame.height)
+        let picture = drag.preview.map { preview in
+            _DragPreviewPicture.image(of: preview.view, in: preview.environment, appearance: effectiveAppearance,
+                                      offering: drag.bounds.size, scale: scale)
+        } ?? AtomicGraphics.MacBitmapRenderer.image(size: .init(width: drag.bounds.width, height: drag.bounds.height), scale: Double(scale), opaque: false) { context in
+            let outer = NSGraphicsContext.current
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+            // On the pixels it is drawn on in the window.
+            context.translateBy(x: -(drag.bounds.minX * scale).rounded() / scale, y: -(drag.bounds.minY * scale).rounded() / scale)
+            render(DisplayList(items: drag.items))
+            NSGraphicsContext.current = outer
+        }
+        item.imageComponentsProvider = {
+            guard let picture else { return [] }
+            let size = NSSize(width: CGFloat(picture.width) / scale, height: CGFloat(picture.height) / scale)
+            let component = NSDraggingImageComponent(key: .icon)
+            component.contents = NSImage(cgImage: picture, size: size)
+            // In the middle of the view, whatever its size.
+            component.frame = NSRect(x: (drag.frame.width - size.width) / 2, y: (drag.frame.height - size.height) / 2,
+                                     width: size.width, height: size.height)
+            return [component]
+        }
+        dragCarrier = carrier
+        carrier.onEnd = { [weak self] in self?.dragCarrier = nil }
+        if let startDrag { startDrag(item, pressEvent, carrier) } else { beginDraggingSession(with: [item], event: pressEvent, source: carrier) }
+        return true
+    }
+
     /// The types of what other apps drag that a view here takes.
     private var dropTypes: [String] = []
 
     /// Tells AppKit which types the views here take from other apps, when they changed.
     private func updateDropTypes() {
         let types = graphHost?.acceptedDropTypes() ?? []
+            // What is dragged inside the app may be for its views alone.
+            + (graphHost?.hasDropTargets == true ? [_DragCarrier.type.rawValue] : [])
         guard types != dropTypes else { return }
         dropTypes = types
         unregisterDraggedTypes()
@@ -1288,6 +1333,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let pointerEvent: PointerEvent
         switch event.type {
         case .leftMouseDown:
+            #if os(macOS)
+            pressEvent = event
+            #endif
             pointerEvent = .down(point, time: event.timestamp)
         case .mouseMoved, .leftMouseDragged:
             pointerEvent = .move(point, time: event.timestamp)

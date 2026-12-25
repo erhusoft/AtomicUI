@@ -142,7 +142,12 @@ private final class DropLog {
 private struct Followed: View {
     let log: DropLog
     var refuses = false
+    var isButton = false
     @State var place = "away"
+
+    @ViewBuilder private var source: some View {
+        if isButton { Button("card") { log.events.append("pressed") } } else { red }
+    }
 
     struct Delegate: DropDelegate {
         let log: DropLog
@@ -167,8 +172,7 @@ private struct Followed: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button("card") { log.events.append("pressed") }
-                .frame(width: 100, height: 40)
+            source.frame(width: 100, height: 40)
                 .onDrag { NSItemProvider(object: "card" as NSString) }
             blue.frame(width: 100, height: 40)
                 .onDrop(of: [.plainText], delegate: Delegate(log: log, refuses: refuses, place: $place))
@@ -199,13 +203,73 @@ struct DragAndDropTests {
         #expect(view.text("place") == "place away")
     }
 
-    @Test func aButtonThatCanBeDraggedIsStillPressed() {
+    @Test func aButtonThatCouldBeDraggedIsOnlyPressed() {
         let log = DropLog()
-        let view = Mounted(Followed(log: log))
+        let view = Mounted(Followed(log: log, isButton: true))
         view.click(50, 20)
         #expect(log.events == ["pressed"])
         view.drag([(50, 20), (50, 50), (50, 60)])
-        #expect(log.events == ["pressed", "entered", "dropped", "exited"])
+        #expect(log.events == ["pressed"])
+    }
+
+    /// Drags of the system, as the views begin them.
+    @MainActor private final class Drags {
+        var items: [NSDraggingItem] = [], carrier: _DragCarrier?
+        func hear<V: View>(_ view: Mounted<V>) {
+            view.hosting.startDrag = { [weak self] item, _, carrier in
+                self?.items.append(item)
+                self?.carrier = carrier
+            }
+        }
+        var picture: (frame: NSRect, color: NSColor?)? {
+            guard let part = items.last?.imageComponents?.first, let image = part.contents as? NSImage,
+                  let pixels = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return nil }
+            return (part.frame, NSBitmapImageRep(cgImage: pixels).colorAt(x: pixels.width / 2, y: pixels.height / 2))
+        }
+    }
+
+    @Test func theViewFollowsThePointer() throws {
+        let view = Mounted(red.frame(width: 100, height: 40).draggable("card").opacity(0.5).padding(20)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)), drags = Drags()
+        drags.hear(view)
+        view.drag([(30, 30), (31, 30)])
+        #expect(drags.items.first?.draggingFrame == NSRect(x: 20, y: 20, width: 100, height: 40))
+        let picture = try #require(drags.picture), color = try #require(picture.color)
+        #expect(picture.frame == NSRect(x: 0, y: 0, width: 100, height: 40))
+        #expect(color.redComponent > 0.9 && color.blueComponent < 0.2 && color.alphaComponent == 1)
+    }
+
+    @Test func aPreviewFollowsThePointerFromTheMiddleOfTheView() throws {
+        let view = Mounted(red.frame(width: 100, height: 40).draggable("card") { blue.frame(width: 60, height: 20) }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)), drags = Drags()
+        drags.hear(view)
+        view.drag([(5, 5), (6, 5)])
+        let picture = try #require(drags.picture), color = try #require(picture.color)
+        #expect(picture.frame == NSRect(x: 20, y: 10, width: 60, height: 20))
+        #expect(color.blueComponent > 0.9 && color.redComponent < 0.2)
+    }
+
+    @Test func otherAppsReadWhatIsDragged() throws {
+        let view = Mounted(Cards()), drags = Drags()
+        drags.hear(view)
+        view.drag([(10, 10), (10, 30)])
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        #expect(pasteboard.writeObjects([try #require(drags.items.first?.item as? NSPasteboardItem)]))
+        #expect(pasteboard.data(forType: .init("public.utf8-plain-text")).map { String(decoding: $0, as: UTF8.self) } == "card")
+        #expect(drags.carrier?.payload.items.first as? String == "card")
+    }
+
+    @Test func aProviderIsDraggedOnlyFromAList() {
+        let alone = Mounted(red.frame(width: 100, height: 40).itemProvider { NSItemProvider(object: "p" as NSString) }), drags = Drags()
+        drags.hear(alone)
+        alone.drag([(150, 100), (150, 120)])
+        #expect(drags.items.isEmpty)
+        let list = Mounted(List { red.frame(width: 100, height: 16).itemProvider { NSItemProvider(object: "p" as NSString) } })
+        drags.hear(list)
+        list.drag([(40, 22), (40, 40)])
+        #expect(drags.items.count == 1)
     }
 
     @Test func aDraggableValueDropsOnADestinationForItsType() {

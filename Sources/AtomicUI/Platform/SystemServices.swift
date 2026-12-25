@@ -35,6 +35,17 @@ enum _Pasteboards {
         }
     }
 
+    /// What `provider` has as `type`, waiting for it a little.
+    static func data(of type: String, from provider: NSItemProvider) -> Data? {
+        final class Loaded: @unchecked Sendable { var data: Data? }
+        let loaded = Loaded(), done = DispatchSemaphore(value: 0)
+        _ = provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
+            loaded.data = data
+            done.signal()
+        }
+        return done.wait(timeout: .now() + 2) == .success ? loaded.data : nil
+    }
+
     /// Puts what `providers` carry on `pasteboard` and waits for it, as those who ask for it need it at once.
     static func write(_ providers: [NSItemProvider], to pasteboard: AppKit.NSPasteboard) -> Bool {
         final class Loaded: @unchecked Sendable {
