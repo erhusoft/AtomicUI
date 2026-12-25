@@ -477,8 +477,45 @@ extension EnvironmentValues {
     public var accessibilityPlayAnimatedImages: Bool { !accessibilityReduceMotion }
     public var accessibilityQuickActionsEnabled: Bool { false }
     public var accessibilityLargeContentViewerEnabled: Bool { false }
+    #elseif os(Windows)
+    /// The undo manager of the window of the view (`SwiftUI.EnvironmentValues.undoManager`).
+    public var undoManager: UndoManager? {
+        let host = _systemPopoverHost
+        return MainActor.assumeIsolated { _WindowsUndoManagers.shared.manager(for: host?.view?.window ?? AtomicKit.NSApplication.shared.keyWindow) }
+    }
+
+    /// The preferences of the user for the whole system (`SwiftUI.EnvironmentValues`).
+    public var accessibilityReduceMotion: Bool { MainActor.assumeIsolated { WindowsKeyboard.reduceMotion } }
+    public var accessibilityReduceTransparency: Bool { MainActor.assumeIsolated { WindowsKeyboard.reduceTransparency } }
+    public var accessibilityDifferentiateWithoutColor: Bool { MainActor.assumeIsolated { WindowsKeyboard.highContrast } }
+    public var accessibilityInvertColors: Bool { false }
+    public var accessibilityVoiceOverEnabled: Bool { MainActor.assumeIsolated { WindowsKeyboard.screenReader } }
+    public var accessibilitySwitchControlEnabled: Bool { false }
+    public var accessibilityEnabled: Bool { accessibilityVoiceOverEnabled || accessibilitySwitchControlEnabled }
+    public var accessibilityDimFlashingLights: Bool { false }
+    public var accessibilityPlayAnimatedImages: Bool { !accessibilityReduceMotion }
+    public var accessibilityQuickActionsEnabled: Bool { false }
+    public var accessibilityLargeContentViewerEnabled: Bool { false }
     #endif
 }
+
+#if os(Windows)
+import AtomicKit
+
+@MainActor private final class _WindowsUndoManagers {
+    static let shared = _WindowsUndoManagers()
+    private var managers: [ObjectIdentifier: UndoManager] = [:]
+
+    func manager(for window: AtomicKit.NSWindow?) -> UndoManager? {
+        guard let window else { return nil }
+        let key = ObjectIdentifier(window)
+        if let existing = managers[key] { return existing }
+        let made = UndoManager()
+        managers[key] = made
+        return made
+    }
+}
+#endif
 
 nonisolated extension View {
     /// Whether the system may correct what is typed within (`SwiftUI.View.autocorrectionDisabled(_:)`).

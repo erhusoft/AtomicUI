@@ -260,6 +260,97 @@ private struct _InsertionWatcher: _RemoveGlobalActorIsolation, View {
 }
 #endif
 
+#if os(Windows)
+@MainActor private final class _WindowsMenuBarExtraController {
+    static var activeControllers: [_WindowsMenuBarExtraController] = []
+
+    private var statusItem: AtomicKit.NSStatusItem?
+    private var content: AnyView
+    private var title: String
+    private var isWindowStyle: Bool
+    private var popupWindow: AtomicKit.NSWindow?
+
+    init<Content: View, Label: View>(_ scene: MenuBarExtra<Content, Label>, environment: @escaping _SceneEnvironment) {
+        self.title = Self.title(of: scene.label)
+        var values = EnvironmentValues()
+        environment(&values)
+        self.isWindowStyle = values._menuBarExtraStyle is WindowMenuBarExtraStyle
+        self.content = AnyView(_SceneContent(content: scene.content, environment: environment))
+        if scene.isInserted?.wrappedValue ?? true { installItem() }
+    }
+
+    func follow<Content: View, Label: View>(_ scene: MenuBarExtra<Content, Label>, environment: @escaping _SceneEnvironment) {
+        self.title = Self.title(of: scene.label)
+        var values = EnvironmentValues()
+        environment(&values)
+        self.isWindowStyle = values._menuBarExtraStyle is WindowMenuBarExtraStyle
+        self.content = AnyView(_SceneContent(content: scene.content, environment: environment))
+        let inserted = scene.isInserted?.wrappedValue ?? true
+        if inserted {
+            if statusItem == nil { installItem() } else { statusItem?.title = title }
+        } else {
+            removeItem()
+        }
+    }
+
+    private static func title<Label: View>(of label: Label) -> String {
+        if let text = label as? Text { return text.plainString }
+        if let pair = label as? AtomicUI.Label<Text, Image> { return pair.title.plainString }
+        return "App"
+    }
+
+    private func installItem() {
+        guard statusItem == nil else { return }
+        let item = AtomicKit.NSStatusBar.system.statusItem(withLength: AtomicKit.NSStatusItem.variableLength)
+        item.title = title
+        item.onAction = { [weak self] in self?.open() }
+        statusItem = item
+    }
+
+    private func removeItem() {
+        popupWindow?.close()
+        popupWindow = nil
+        guard let item = statusItem else { return }
+        AtomicKit.NSStatusBar.system.removeStatusItem(item)
+        statusItem = nil
+    }
+
+    private func open() {
+        guard let statusItem else { return }
+        let anchor = statusItem.windowsAnchorPoint
+        if isWindowStyle {
+            if let popupWindow, popupWindow.isVisible {
+                popupWindow.orderOut(nil)
+                return
+            }
+            let hosting = NSHostingView(unsized: content)
+            let size = hosting.calculateFittingSize(proposal: .unspecified, isWhole: true)
+            let w = max(120, size.width), h = max(60, size.height)
+            let win = popupWindow ?? AtomicKit.NSWindow(
+                contentRect: NSRect(x: anchor.x - w, y: max(0, anchor.y - h - 8), width: w, height: h),
+                styleMask: [.titled, .docModalWindow],
+                backing: .buffered,
+                defer: false
+            )
+            win.isReleasedWhenClosed = false
+            win.contentView = hosting
+            win.setFrame(NSRect(x: max(0, anchor.x - w), y: max(0, anchor.y - h - 8), width: w, height: h), display: true)
+            popupWindow = win
+            win.makeKeyAndOrderFront(nil)
+            return
+        }
+        let source = _MenuSource()
+        let probe = NSHostingView(unsized: _MenuLines { content }._menuSource(source))
+        _ = probe.calculateFittingSize(proposal: ProposedLayoutSize(width: 200, height: 200))
+        let items = windowsMenuItems(for: source.entries())
+        guard !items.isEmpty, let hostWindow = AtomicKit.NSApplication.shared.keyWindow ?? AtomicKit.NSApplication.shared.windows.first else { return }
+        let local = NSPoint(x: anchor.x - hostWindow.screenFrame.minX, y: anchor.y - hostWindow.screenFrame.minY)
+        WindowsMenu.popUp(items, at: local, in: hostWindow)
+        _ = probe
+    }
+}
+#endif
+
 #if os(macOS) || os(Windows)
 extension MenuBarExtra: _SceneInternal, _SceneEntryProviding {
     func _entries() -> [_SceneEntry] {
@@ -267,11 +358,17 @@ extension MenuBarExtra: _SceneInternal, _SceneEntryProviding {
             #if os(macOS)
             let controller = _MenuBarExtraController(self, environment: entry.changesToEnvironment)
             _MenuBarExtraController.activeControllers.append(controller)
+            #elseif os(Windows)
+            let controller = _WindowsMenuBarExtraController(self, environment: entry.changesToEnvironment)
+            _WindowsMenuBarExtraController.activeControllers.append(controller)
             #endif
             return []
         }, follow: { entry, index in
             #if os(macOS)
             let controllers = _MenuBarExtraController.activeControllers
+            if controllers.indices.contains(index) { controllers[index].follow(self, environment: entry.changesToEnvironment) }
+            #elseif os(Windows)
+            let controllers = _WindowsMenuBarExtraController.activeControllers
             if controllers.indices.contains(index) { controllers[index].follow(self, environment: entry.changesToEnvironment) }
             #endif
         })]

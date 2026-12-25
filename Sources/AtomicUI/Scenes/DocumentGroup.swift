@@ -181,6 +181,11 @@ extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
             _DocumentController.add(kind, entry)
             return []
         }, follow: { entry, index in _DocumentController.follow(kind, entry, at: index) })]
+        #elseif os(Windows)
+        [_SceneEntry(kind: .document, title: "", run: { entry in
+            _WindowsDocumentController.shared.add(kind, entry)
+            return []
+        }, follow: { entry, index in _WindowsDocumentController.shared.follow(kind, entry, at: index) })]
         #else
         []
         #endif
@@ -353,6 +358,8 @@ extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
         if let handler { return handler() }
         #if os(macOS)
         AppKit.NSDocumentController.shared.newDocument(nil)
+        #elseif os(Windows)
+        _WindowsDocumentController.shared.newDocument()
         #endif
     }
 
@@ -361,6 +368,8 @@ extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
         if let handler { return handler() }
         #if os(macOS)
         show(D.self, _OpenValue(newDocument()))
+        #elseif os(Windows)
+        _WindowsDocumentController.shared.openNew(type: D.self, open: _OpenValue(newDocument()))
         #endif
     }
 
@@ -369,6 +378,8 @@ extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
         if let handler { return handler() }
         #if os(macOS)
         show(D.self, _OpenReference(newDocument()))
+        #elseif os(Windows)
+        _WindowsDocumentController.shared.openNew(type: D.self, open: _OpenReference(newDocument()))
         #endif
     }
 
@@ -379,6 +390,8 @@ extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
         guard let index = _DocumentController.index(for: contentType.identifier, toMake: true),
               let open = _DocumentController.kinds[index].kind.make?() else { return }
         show(_DocumentController.kinds[index].kind.documentType, open)
+        #elseif os(Windows)
+        _WindowsDocumentController.shared.newDocument(contentType: contentType)
         #endif
     }
 
@@ -407,9 +420,132 @@ extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
         if let handler { return handler(url) }
         #if os(macOS)
         _ = try await AppKit.NSDocumentController.shared.openDocument(withContentsOf: url, display: true)
+        #elseif os(Windows)
+        try _WindowsDocumentController.shared.openDocument(at: url)
         #endif
     }
 }
+
+#if os(Windows)
+@MainActor final class _WindowsDocumentController {
+    static let shared = _WindowsDocumentController()
+    private(set) var kinds: [(kind: _DocumentKind, entry: _SceneEntry)] = []
+    private var openDocs: [_WindowsHostedDocument] = []
+    private var scheduledStart = false
+
+    func add(_ kind: _DocumentKind, _ entry: _SceneEntry) {
+        kinds.append((kind, entry))
+        guard !scheduledStart else { return }
+        scheduledStart = true
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                guard self.openDocs.isEmpty,
+                      !AtomicKit.NSApplication.shared.windows.contains(where: \.isVisible) else { return }
+                self.newDocument()
+            }
+        }
+    }
+
+    func follow(_ kind: _DocumentKind, _ entry: _SceneEntry, at index: Int) {
+        guard kinds.indices.contains(index) else { return }
+        kinds[index] = (kind, entry)
+        for doc in openDocs where doc.index == index { doc.show() }
+    }
+
+    func newDocument(contentType: UTType? = nil) {
+        let index: Int? = if let contentType {
+            kinds.firstIndex { $0.kind.make != nil && ($0.kind.readable + $0.kind.writable).contains(contentType) }
+        } else {
+            kinds.firstIndex { $0.kind.make != nil }
+        }
+        guard let index, let open = kinds[index].kind.make?() else { return }
+        present(index: index, open: open, url: nil)
+    }
+
+    func openNew(type: Any.Type, open: any _OpenDocument) {
+        guard let index = kinds.firstIndex(where: { $0.kind.documentType == type }) else { return }
+        present(index: index, open: open, url: nil)
+    }
+
+    func openDocument(at url: URL) throws {
+        if let existing = openDocs.first(where: { $0.url == url }) {
+            existing.window?.makeKeyAndOrderFront(nil)
+            return
+        }
+        let data = try Data(contentsOf: url)
+        let wrapper = FileWrapper(regularFileWithContents: data)
+        for (index, item) in kinds.enumerated() {
+            let type = item.kind.readable.first ?? item.kind.writable.first ?? UTType.data
+            let config = FileDocumentReadConfiguration(contentType: type, file: wrapper)
+            if let open = try? item.kind.read(config) {
+                present(index: index, open: open, url: url)
+                return
+            }
+        }
+        throw CocoaError(.fileReadUnknown)
+    }
+
+    private func present(index: Int, open: any _OpenDocument, url: URL?) {
+        let doc = _WindowsHostedDocument(index: index, open: open, url: url)
+        openDocs.append(doc)
+        doc.openWindow()
+    }
+
+    func forget(_ doc: _WindowsHostedDocument) {
+        openDocs.removeAll { $0 === doc }
+    }
+}
+
+@MainActor final class _WindowsHostedDocument {
+    let index: Int
+    let open: any _OpenDocument
+    var url: URL?
+    var window: AtomicKit.NSWindow?
+    private var source: _SceneSource?
+    private var closeObserver: (any NSObjectProtocol)?
+
+    init(index: Int, open: any _OpenDocument, url: URL?) {
+        self.index = index
+        self.open = open
+        self.url = url
+    }
+
+    func openWindow() {
+        let entry = _WindowsDocumentController.shared.kinds[index].entry
+        let source = _SceneSource(content: view(), environment: entry.changesToEnvironment)
+        self.source = source
+        let title = url?.lastPathComponent ?? "Untitled"
+        let win = WindowGroup<AnyView>.makeNativeWindow(title: Text(verbatim: title), showing: AnyView(_SceneRoot(source: source)))
+        win.isReleasedWhenClosed = false
+        entry.configure.forEach { $0(win) }
+        _ScenePhases.shared.follow(win, showing: source)
+        if let placement = entry.placement { _WindowPlacing.place(win, as: placement) } else { win.center() }
+        closeObserver = NotificationCenter.default.addObserver(forName: AtomicKit.NSWindow.willCloseNotification, object: win, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if let obs = self.closeObserver { NotificationCenter.default.removeObserver(obs) }
+                self.closeObserver = nil
+                self.window = nil
+                _WindowsDocumentController.shared.forget(self)
+            }
+        }
+        self.window = win
+        win.makeKeyAndOrderFront(nil)
+    }
+
+    func show() {
+        guard let source else { return }
+        let entry = _WindowsDocumentController.shared.kinds[index].entry
+        source.environment = entry.changesToEnvironment
+        source.content = view()
+    }
+
+    private func view() -> AnyView {
+        let kind = _WindowsDocumentController.shared.kinds[index].kind
+        return kind.view(open, url)
+    }
+}
+#endif
 
 private struct NewDocumentKey: EnvironmentKey { static var defaultValue: NewDocumentAction { NewDocumentAction() } }
 private struct OpenDocumentKey: EnvironmentKey { static var defaultValue: OpenDocumentAction { OpenDocumentAction() } }
