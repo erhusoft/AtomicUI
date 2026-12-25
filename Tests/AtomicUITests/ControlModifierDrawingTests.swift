@@ -1,12 +1,13 @@
 #if os(macOS)
 import AppKit
 import Testing
+import AtomicRender
 @_spi(Host) import AtomicCore
 @_spi(Host) @testable import AtomicUI
 
 private struct AnnotatedMenuStyle: MenuStyle {
     func makeBody(configuration: MenuStyleConfiguration) -> some View {
-        HStack { Text("Styled"); configuration.label }
+        HStack { Text("Styled"); Menu(configuration) }
     }
 }
 
@@ -48,15 +49,80 @@ private struct PositionedPopover: View {
         #expect(!plain.hosting.presentedItems.contains { if case .control? = $0.content { true } else { false } })
     }
 
-    @Test func menuStyleDrawsItsLabelAndStillOpensTheMenu() throws {
+    /// In SwiftUI too the menu is where the style puts `Menu(configuration)`, and what is around it is not part of it.
+    @Test func aMenuStyleDrawsAroundTheMenuItIsGiven() throws {
         let screen = Screen(Menu("File") { Button("Save") {} }.menuStyle(AnnotatedMenuStyle()))
         var opened: [[String]] = []
         screen.hosting.optionMenuPresenter = { titles, _, _ in opened.append(titles) }
         screen.settle()
         #expect(screen.strings.contains("Styled"))
         #expect(!screen.strings.contains("Save"))
+        #expect(screen.hosting.presentedItems.filter { if case .control? = $0.content { true } else { false } }.count == 1)
+        try screen.click("Styled")
+        #expect(opened.isEmpty)
         try screen.click("File")
         #expect(opened == [["Save"]])
+    }
+
+    private struct Boxed: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View { HStack { Text("Boxed"); configuration.label } }
+    }
+
+    /// Measured in SwiftUI: the button of a menu is drawn as the style of the buttons around says.
+    @Test func theButtonOfAMenuFollowsTheButtonStyle() throws {
+        func controls(_ view: some View) -> [RenderControl] {
+            Screen(view).hosting.presentedItems.compactMap { if case let .control(control)? = $0.content { control } else { nil } }
+        }
+        func arrows(_ view: some View) -> Int {
+            Screen(view).hosting.presentedItems.filter { if case .path? = $0.content { $0.size.width < 9 } else { false } }.count
+        }
+        let menu = Menu("File") { Button("Save") {} }
+        #expect(controls(menu).map(\.showsIndicator) == [true])
+        #expect(controls(menu.menuIndicator(.hidden)).map(\.showsIndicator) == [false])
+        #expect(controls(menu.menuStyle(.button).buttonStyle(.bordered)).count == 1)
+        #expect(controls(menu.menuStyle(.button).buttonStyle(.borderless)).isEmpty)
+        #expect(arrows(menu.menuStyle(.button).buttonStyle(.borderless)) == 1)
+        #expect(controls(menu.buttonStyle(.plain)).isEmpty)
+        #expect(arrows(menu.buttonStyle(.plain)) == 0)
+
+        let own = Screen(menu.buttonStyle(Boxed()))
+        var opened: [[String]] = []
+        own.hosting.optionMenuPresenter = { titles, _, _ in opened.append(titles) }
+        own.settle()
+        #expect(own.strings.contains("Boxed"))
+        try own.click("File")
+        #expect(opened == [["Save"]])
+    }
+
+    /// Measured in SwiftUI: without its arrow a picker is 16 points narrower.
+    @Test func aPickerHidesItsArrowAsAMenuDoes() throws {
+        func bezel(_ visibility: Visibility) throws -> (arrow: Bool, width: Double) {
+            let picker = Picker("Choice", selection: .constant(1)) { Text("First").tag(1) }.labelsHidden().fixedSize()
+            for item in Screen(picker.menuIndicator(visibility)).hosting.presentedItems {
+                if case let .control(control)? = item.content { return (control.showsIndicator, Double(item.size.width)) }
+            }
+            throw CancellationError()
+        }
+        let shown = try bezel(.visible), hidden = try bezel(.hidden)
+        #expect(shown.arrow && !hidden.arrow)
+        #expect(shown.width - hidden.width == 16)
+    }
+
+    @Test func aBorderlessButtonStyleHugsTheMenuAndTheMenuStyleFills() throws {
+        func arrow(_ view: some View) throws -> Double {
+            Double(try #require(Screen(view.frame(width: 200)).hosting.presentedItems.first {
+                if case .path? = $0.content { $0.size.width < 9 } else { false }
+            }).frame.x)
+        }
+        let menu = Menu("File") { Button("Save") {} }
+        #expect(try arrow(menu.menuStyle(.borderlessButton)) > arrow(menu.buttonStyle(.borderless)) + 40)
+    }
+
+    @Test func aStyledMenuKeepsItsPrimaryAction() throws {
+        var saved = 0
+        let screen = Screen(Menu("File") { Button("Copy") {} } primaryAction: { saved += 1 }.menuStyle(AnnotatedMenuStyle()))
+        try screen.click("File")
+        #expect(saved == 1)
     }
 
     @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])

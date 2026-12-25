@@ -1,4 +1,4 @@
-import AtomicCore
+@_spi(Host) import AtomicCore
 
 // MARK: - ListStyle Protocol & Implementations
 
@@ -116,6 +116,8 @@ public struct MenuStyleConfiguration: @unchecked Sendable {
     public typealias Content = AnyView
     /// The style that is drawing it.
     var styleInUse: Any.Type?
+    /// What a click on the button does, when the menu opens from its arrow only.
+    var primaryAction: (() -> Void)?
     public let label: AnyView
     public let content: AnyView
 
@@ -132,28 +134,31 @@ public struct MenuStyleConfiguration: @unchecked Sendable {
     @ViewBuilder func makeBody(configuration: MenuStyleConfiguration) -> Self.Body
 }
 
-public struct DefaultMenuStyle: _RemoveGlobalActorIsolation, MenuStyle {
+/// A style of the system, whose button the menu draws by itself.
+protocol _SystemMenuStyle: MenuStyle {}
+
+public struct DefaultMenuStyle: _RemoveGlobalActorIsolation, _SystemMenuStyle {
     public init() {}
     public func makeBody(configuration: MenuStyleConfiguration) -> AnyView {
         AnyView(configuration.label)
     }
 }
 
-public struct ButtonMenuStyle: _RemoveGlobalActorIsolation, MenuStyle {
+public struct ButtonMenuStyle: _RemoveGlobalActorIsolation, _SystemMenuStyle {
     public init() {}
     public func makeBody(configuration: MenuStyleConfiguration) -> AnyView {
         AnyView(configuration.label)
     }
 }
 
-public struct BorderedButtonMenuStyle: _RemoveGlobalActorIsolation, MenuStyle {
+public struct BorderedButtonMenuStyle: _RemoveGlobalActorIsolation, _SystemMenuStyle {
     public init() {}
     public func makeBody(configuration: MenuStyleConfiguration) -> AnyView {
         AnyView(configuration.label)
     }
 }
 
-public struct BorderlessButtonMenuStyle: _RemoveGlobalActorIsolation, MenuStyle {
+public struct BorderlessButtonMenuStyle: _RemoveGlobalActorIsolation, _SystemMenuStyle {
     public init() {}
     public func makeBody(configuration: MenuStyleConfiguration) -> AnyView {
         AnyView(configuration.label)
@@ -195,6 +200,7 @@ nonisolated extension View {
     /// Shows or hides the arrow of the menus in this view.
     public func menuIndicator(_ visibility: Visibility) -> some View {
         environment(\.menuIndicatorVisibility, visibility)
+            .environment(\._hidesMenuIndicator, visibility == .hidden)
     }
 }
 
