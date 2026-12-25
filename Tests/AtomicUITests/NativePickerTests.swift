@@ -159,6 +159,30 @@ import AtomicRender
         #expect(menus == [["Lista", "Iconos"]])
     }
 
+    @Test func theMenuIsAsBroadAsItsControlAndOpensOverIt() throws {
+        // In a scroll view, and scrolled: the menu goes where the control is seen.
+        var anchor: _OptionMenuAnchor?
+        let screen = Screen(ScrollView {
+            VStack(spacing: 0) {
+                Color.clear.frame(height: 50)
+                Picker("Vista", selection: .constant(1)) {
+                    Text("Lista").tag(0)
+                    Text("Iconos").tag(1)
+                }.labelsHidden().frame(width: 200)
+                Color.clear.frame(height: 900)
+            }
+        }.defaultScrollAnchor(UnitPoint(x: 0, y: 0.05)))
+        screen.hosting.graphHost?.data.environment.value._optionMenuPresenter = { _, _, from, _ in anchor = from }
+        screen.settle()
+        let (_, bezel) = try control(.popupButton, in: screen)
+        screen.click(x: bezel.midX, y: bezel.midY)
+        let from = try #require(anchor)
+        let placement = try #require(screen.hosting.optionMenuPlacement(for: from))
+        #expect(placement.minimumWidth == 207)
+        #expect(placement.origin == NSPoint(x: bezel.minX - 16, y: bezel.minY - 2))
+        #expect(from.fontSize == 13)
+    }
+
     @Test func theTintReachesTheSegmentedControl() throws {
         let screen = Screen(Picker("Vista", selection: .constant(1)) {
             Text("Lista").tag(0)

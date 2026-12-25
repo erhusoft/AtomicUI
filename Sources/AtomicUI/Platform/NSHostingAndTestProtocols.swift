@@ -279,9 +279,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             self, selector: #selector(scrollerStyleChanged), name: NSScroller.preferredScrollerStyleDidChangeNotification, object: nil)
         host.beginDrag = { [weak self] drag in MainActor.assumeIsolated { self?.carry(drag) ?? false } }
         host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: self)
-        host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, choose in
+        host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, anchor, choose in
             MainActor.assumeIsolated {
-                self?.presentMenu(titles, selected: selected, choose: choose)
+                self?.presentMenu(titles, selected: selected, anchor: anchor, choose: choose)
             }
         }
         host.data.environment.value._actionMenuPresenter = { [weak self] entries in
@@ -452,9 +452,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     /// Shows the menus of pickers. Tests replace it.
-    var optionMenuPresenter: _OptionMenuPresenter? {
+    var optionMenuPresenter: ((_ titles: [String], _ selected: Int?, _ choose: @escaping (Int) -> Void) -> Void)? {
         didSet {
-            graphHost?.data.environment.value._optionMenuPresenter = optionMenuPresenter
+            graphHost?.data.environment.value._optionMenuPresenter = optionMenuPresenter.map { present in
+                { titles, selected, _, choose in present(titles, selected, choose) }
+            }
         }
     }
     #endif
@@ -1101,10 +1103,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
     }
 
-    fileprivate func presentMenu(_ titles: [String], selected: Int?, choose: @escaping (Int) -> Void) {
+    fileprivate func presentMenu(
+        _ titles: [String], selected: Int?, anchor: _OptionMenuAnchor, choose: @escaping (Int) -> Void
+    ) {
         // A menu runs its own event loop, so it opens after the event that asked for it has been handled.
         // It runs on the main thread, where it was made.
-        nonisolated(unsafe) let open = { self.openMenu(titles, selected: selected, choose: choose) }
+        nonisolated(unsafe) let open = { self.openMenu(titles, selected: selected, anchor: anchor, choose: choose) }
         RunLoop.main.perform { MainActor.assumeIsolated { open() } }
     }
 
@@ -1141,7 +1145,24 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         needsDisplay = true
     }
 
-    private func openMenu(_ titles: [String], selected: Int?, choose: @escaping (Int) -> Void) {
+    /// Where the menu of a pop-up button opens and how broad it is at least: as AppKit does, as broad as the button, with
+    /// the option chosen over its title [O: `NSPopUpButton` in each control size].
+    func optionMenuPlacement(for anchor: _OptionMenuAnchor) -> (origin: NSPoint, minimumWidth: CGFloat)? {
+        let control = presentedItems.first {
+            if case let .hitRegion(region)? = $0.content { return region.id == anchor.region && region.kind == .press }
+            return false
+        }
+        guard let control else { return nil }
+        let extra: (width: Double, top: Double) = switch anchor.controlSize {
+        case .mini: (5, -2)
+        case .small: (8, -2)
+        case .regular: (7, -2)
+        case .large, .extraLarge: (10, 2)
+        }
+        return (NSPoint(x: control.frame.x - 16, y: control.frame.y + extra.top), control.size.width + extra.width)
+    }
+
+    private func openMenu(_ titles: [String], selected: Int?, anchor: _OptionMenuAnchor, choose: @escaping (Int) -> Void) {
         let target = MenuChoice(choose: choose)
         let menu = NSMenu()
         for (index, title) in titles.enumerated() {
@@ -1151,8 +1172,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             item.state = index == selected ? .on : .off
             menu.addItem(item)
         }
-        let location = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) } ?? .zero
-        _ = menu.popUp(positioning: selected.flatMap { menu.item(at: $0) }, at: location, in: self)
+        menu.font = .menuFont(ofSize: anchor.fontSize)
+        let placement = optionMenuPlacement(for: anchor)
+        if let placement { menu.minimumWidth = placement.minimumWidth }
+        let location = placement?.origin ?? window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) } ?? .zero
+        _ = menu.popUp(positioning: menu.item(at: selected ?? 0), at: location, in: self)
         needsLayout = true
         needsDisplay = true
     }
