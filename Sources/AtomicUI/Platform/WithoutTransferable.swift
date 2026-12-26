@@ -208,15 +208,45 @@ public struct PasteButton: _RemoveGlobalActorIsolation, View {
     }
 }
 
-/// A button to share something, which cannot be used while there is no menu to do it (`SwiftUI.ShareLink`).
+/// A button that offers to copy or open what it shares (`SwiftUI.ShareLink`). Windows has no sheet of sharing in
+/// AtomicUI yet: the menu that opens offers to copy what is shared to the clipboard, and to open an address.
 public struct ShareLink<Item: Transferable, Label: View>: _RemoveGlobalActorIsolation, View {
+    let shared: _SharedText
     let label: Label
 
     public init(item: Item, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) {
+        nonisolated(unsafe) let item = item
+        shared = MainActor.assumeIsolated {
+            _Sharing.shared(of: item, subject: subject?.displayString, message: message?.displayString)
+        }
         self.label = label()
     }
 
-    public var body: some View { Button {} label: { label }.disabled(true) }
+    public var body: some View {
+        let shared = shared
+        Button {
+            MainActor.assumeIsolated { _Sharing.present(shared) }
+        } label: {
+            label
+        }
+    }
+}
+
+extension ShareLink where Label == DefaultShareLinkLabel {
+    @_disfavoredOverload
+    public init(item: Item, subject: Text? = nil, message: Text? = nil) {
+        self.init(item: item, subject: subject, message: message, label: { DefaultShareLinkLabel() })
+    }
+
+    @_disfavoredOverload
+    public init(_ titleKey: LocalizedStringKey, item: Item, subject: Text? = nil, message: Text? = nil) {
+        self.init(item: item, subject: subject, message: message, label: { DefaultShareLinkLabel(titleKey) })
+    }
+
+    @_disfavoredOverload
+    public init<S: StringProtocol>(_ title: S, item: Item, subject: Text? = nil, message: Text? = nil) {
+        self.init(item: item, subject: subject, message: message, label: { DefaultShareLinkLabel(Text(verbatim: String(title))) })
+    }
 }
 
 extension ShareLink where Label == AtomicUI.Label<Text, Image> {
@@ -225,7 +255,9 @@ extension ShareLink where Label == AtomicUI.Label<Text, Image> {
     }
 
     public init(_ titleKey: LocalizedStringKey, item: Item, subject: Text? = nil, message: Text? = nil) {
-        label = AtomicUI.Label(titleKey, systemImage: "square.and.arrow.up")
+        self.init(item: item, subject: subject, message: message) {
+            AtomicUI.Label(titleKey, systemImage: "square.and.arrow.up")
+        }
     }
 }
 
