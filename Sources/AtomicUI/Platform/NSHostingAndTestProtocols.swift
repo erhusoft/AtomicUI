@@ -1563,13 +1563,18 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
     }
 
+    private var setsWindowAppearance = false
+
     /// Gives the window the look its views ask for, and them the one it has. Returns whether they have to be drawn again.
     /// The views that are not the content, such as the items of the toolbar, only take the look of the window.
     private func updateWindowAppearance() -> Bool {
         guard let window, let host = graphHost else { return false }
         if window.contentView === self {
             let wanted = (host.readRootPreference(PreferredColorSchemeKey.self) ?? nil).flatMap { NSAppearance(named: $0 == .dark ? .darkAqua : .aqua) }
-            if window.appearance != wanted { window.appearance = wanted }
+            if wanted != nil || setsWindowAppearance {
+                setsWindowAppearance = wanted != nil
+                if window.appearance != wanted { window.appearance = wanted }
+            }
         }
         let scheme: ColorScheme = window.isDark ? .dark : .light
         guard host.data.environment.value.colorScheme != scheme else { return false }

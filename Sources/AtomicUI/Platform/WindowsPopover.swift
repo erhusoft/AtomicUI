@@ -118,6 +118,7 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
             .environment(\._isSceneRoot, false)
             .environment(\._usesWindowToolbar, false)
             .environment(\._isPresented, true)
+            .environment(\.colorScheme, modifier.isDark ? .dark : .light)
             .environment(\.dismiss, DismissAction { presented.wrappedValue = false }))
         popover.appearance = NSAppearance(named: modifier.isDark ? .darkAqua : .aqua)
         if shown, let hosting {
