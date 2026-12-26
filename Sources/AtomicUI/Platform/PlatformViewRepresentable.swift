@@ -91,6 +91,12 @@ nonisolated public extension NSViewRepresentable {
             nonisolated(unsafe) let (view, environment) = (self, given)
             return MainActor.assumeIsolated { _HostedViewRepresentable(view, environment: environment) }
         })
+        #elseif os(Windows)
+        return AnyView(_PlatformViewPrimitive(self) { given in
+            // The hierarchy is made on the main thread.
+            nonisolated(unsafe) let (view, environment) = (self, given)
+            return MainActor.assumeIsolated { _HostedViewRepresentable(view, environment: environment) }
+        })
         #else
         return AnyView(EmptyView())
         #endif
@@ -157,6 +163,12 @@ nonisolated public extension NSViewControllerRepresentable {
 
     var body: AnyView {
         #if os(macOS)
+        return AnyView(_PlatformViewPrimitive(self) { given in
+            // The hierarchy is made on the main thread.
+            nonisolated(unsafe) let (view, environment) = (self, given)
+            return MainActor.assumeIsolated { _HostedViewControllerRepresentable(view, environment: environment) }
+        })
+        #elseif os(Windows)
         return AnyView(_PlatformViewPrimitive(self) { given in
             // The hierarchy is made on the main thread.
             nonisolated(unsafe) let (view, environment) = (self, given)

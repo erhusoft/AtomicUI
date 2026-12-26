@@ -1316,10 +1316,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
     }
     #elseif os(Windows)
-    private let windowsRenderer = WindowsRenderer {
-        if case .bitmap(let bitmap) = $0 { (bitmap.native as? NSImage)?.drawing } else { nil }
-    }
+    private let windowsRenderer = WindowsRenderer(imageResolver: WindowsHostingRenderers.imageResolver)
     private let windowsFramePacer = WindowsFramePacer()
+    /// The views of AtomicKit that the views host, with what is drawn over them.
+    private let platformViews = _WindowsPlatformViewStack()
+    /// What draws what is behind the views of the platform, when there are any.
+    private var windowsBackRenderer: WindowsRenderer?
+    /// What draws what is in front of each view of the platform.
+    private var windowsFrontRenderers: [WindowsRenderer] = []
     /// The title and the toolbar items of the window, when this view is its content.
     private var windowsToolbar: _WindowsToolbarController?
     /// Told of the size the content takes when it is offered none.
@@ -1423,22 +1427,50 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     open override func mouseDown(with event: NSEvent) {
+        if forwardToPlatformView(event) { return }
         super.mouseDown(with: event)
         handlePointerEvent(event)
     }
 
     open override func mouseUp(with event: NSEvent) {
+        if forwardToPlatformView(event) { return }
         super.mouseUp(with: event)
         handlePointerEvent(event)
     }
 
     open override func mouseDragged(with event: NSEvent) {
+        if forwardToPlatformView(event) { return }
         super.mouseDragged(with: event)
         handlePointerEvent(event)
     }
 
-    open override func mouseMoved(with event: NSEvent) { hover(at: event) }
+    open override func mouseMoved(with event: NSEvent) {
+        if forwardToPlatformView(event) { return }
+        hover(at: event)
+    }
     open override func mouseExited(with event: NSEvent) { hover(at: nil) }
+
+    /// Gives the event to the hosted view that the views point at, and says whether it took it.
+    private func forwardToPlatformView(_ event: NSEvent) -> Bool {
+        guard !platformViews.isEmpty else { return false }
+        let place = LayoutPoint(x: event.locationInWindow.x, y: event.locationInWindow.y)
+        guard let found = graphHost?.platformView(at: place) as? _WindowsHostedHandle,
+              let view = found.platformView, let frame = platformViews.frameOf(view) else { return false }
+        let local = NSPoint(x: event.locationInWindow.x - frame.origin.x, y: event.locationInWindow.y - frame.origin.y)
+        let localEvent = NSEvent(type: event.type, location: local, modifierFlags: event.modifierFlags,
+                                 timestamp: event.timestamp, windowNumber: event.windowNumber,
+                                 characters: event.characters, keyCode: event.keyCode,
+                                 deltaX: event.deltaX, deltaY: event.deltaY)
+        switch event.type {
+        case .leftMouseDown: view.mouseDown(with: localEvent)
+        case .leftMouseUp: view.mouseUp(with: localEvent)
+        case .leftMouseDragged: view.mouseDragged(with: localEvent)
+        case .mouseMoved: view.mouseMoved(with: localEvent)
+        default: return false
+        }
+        needsDisplay = true
+        return true
+    }
 
     /// Tells the views where the pointer is, or with `nil` that it has left.
     private func hover(at event: NSEvent?) {
@@ -1447,6 +1479,21 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         if graphHost?.send(hoverAt: point) == true {
             renderPass()
             needsDisplay = true
+        }
+        // A hosted view under the pointer says its own cursor, and draws its own hover.
+        if let point, !platformViews.isEmpty, let found = graphHost?.platformView(at: point) as? _WindowsHostedHandle,
+           let view = found.platformView, let frame = platformViews.frameOf(view) {
+            let local = LayoutPoint(x: point.x - frame.origin.x, y: point.y - frame.origin.y)
+            switch view.cursorStyle(at: NSPoint(x: local.x, y: local.y)) {
+            case .arrow: NSCursor.arrow.set()
+            case .iBeam: NSCursor.iBeam.set()
+            case .pointingHand: NSCursor.pointingHand.set()
+            case .resizeLeftRight: NSCursor.resizeLeftRight.set()
+            case .resizeUpDown: NSCursor.resizeUpDown.set()
+            case .openHand: NSCursor.openHand.set()
+            case .closedHand: NSCursor.closedHand.set()
+            }
+            return
         }
         switch point.flatMap({ graphHost?.cursor(at: $0) }) ?? .arrow {
         case .iBeam, .verticalIBeam: NSCursor.iBeam.set()
@@ -2054,15 +2101,47 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         try DisplayList(items: presentedItems).renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
     }
 
-    /// Draws the views in the window: only what changed since the last frame, which the renderer keeps.
+    /// Draws the views in the window: only what changed since the last frame, which the renderer keeps. When the views
+    /// host views of AtomicKit, what is behind them is drawn apart, the views are drawn over it, and their fronts after.
     private func drawForWindows(_ dirtyRect: NSRect) {
         guard let window, let target = (window.renderTarget as? D2DNativeRenderTarget)?.native else { return }
         do {
-            let list = try windowsDisplayList()
-            _ = try windowsRenderer.render(list, in: target, at: RenderPoint(x: frame.origin.x, y: frame.origin.y),
-                                           width: frame.size.width, height: frame.size.height, scale: 1)
+            let back = platformViews.prepare(presentedItems)
+            let hosted = !platformViews.isEmpty
+            let list = try DisplayList(items: hosted ? back : presentedItems)
+                .renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
+            let renderer: WindowsRenderer
+            if hosted {
+                if let kept = windowsBackRenderer { renderer = kept } else {
+                    let made = WindowsRenderer(imageResolver: WindowsHostingRenderers.imageResolver)
+                    windowsBackRenderer = made
+                    renderer = made
+                }
+            } else {
+                renderer = windowsRenderer
+            }
+            _ = try renderer.render(list, in: target, at: RenderPoint(x: frame.origin.x, y: frame.origin.y),
+                                    width: frame.size.width, height: frame.size.height, scale: 1)
+            if hosted, let backend = window.renderTarget {
+                // Each hosted view is drawn over what is behind it, and what is drawn in front of it, over it: the card
+                // of a later example is behind the hosted view that follows it.
+                while windowsFrontRenderers.count > platformViews.count { windowsFrontRenderers.removeLast() }
+                for index in 0..<platformViews.count {
+                    platformViews.drawView(at: index, in: backend, at: frame.origin)
+                    let front = platformViews.front(at: index)
+                    if !front.items.isEmpty {
+                        if index >= windowsFrontRenderers.count {
+                            windowsFrontRenderers.append(WindowsRenderer(imageResolver: WindowsHostingRenderers.imageResolver))
+                        }
+                        let frontList = try front.renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
+                        _ = try windowsFrontRenderers[index].render(frontList, in: target,
+                                                                    at: RenderPoint(x: frame.origin.x, y: frame.origin.y),
+                                                                    width: frame.size.width, height: frame.size.height, scale: 1)
+                    }
+                }
+            }
             // Scrolling, typing or anything else that changed what is seen brings the animations back to the full rate.
-            if !windowsRenderer.paintedAreas.isEmpty { windowsFramePacer.reset() }
+            if !renderer.paintedAreas.isEmpty { windowsFramePacer.reset() }
             renderingError = nil
         } catch {
             renderingError = String(describing: error)
