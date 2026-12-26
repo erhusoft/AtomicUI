@@ -374,6 +374,12 @@ public struct NSApplicationDelegateAdaptor<DelegateType: AnyObject>: DynamicProp
         self.wrappedValue = makeDelegate()
     }
 }
+
+#if os(Windows)
+extension NSApplicationDelegateAdaptor: _ApplicationDelegateProviding {
+    var _applicationDelegate: AnyObject { wrappedValue }
+}
+#endif
 #endif
 
 /// Options controlling bridging behavior for NSHostingScene (`SwiftUI.NSHostingSceneBridgingOptions`).

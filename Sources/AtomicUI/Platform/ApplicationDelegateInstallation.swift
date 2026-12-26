@@ -5,6 +5,12 @@ import Foundation
 protocol _ApplicationDelegateProviding {
     var _applicationDelegate: NSObject { get }
 }
+#elseif os(Windows)
+
+/// A property that holds the delegate its app asks for.
+protocol _ApplicationDelegateProviding {
+    var _applicationDelegate: AnyObject { get }
+}
 #endif
 
 #if os(macOS)
@@ -64,5 +70,43 @@ import protocol AtomicKit.NSApplicationDelegate
     }
 
     override nonisolated func forwardingTarget(for selector: Selector!) -> Any? { next }
+}
+#endif
+
+#if os(Windows)
+import AtomicKit
+
+/// `NSApplication` keeps its delegate weakly; the app lives as long as the process, and so does its delegate.
+@MainActor private var installedDelegate: AnyObject?
+
+/// Makes the delegate an app declares with `@NSApplicationDelegateAdaptor` the one of the running application, when it
+/// adopts `AtomicKit.NSApplicationDelegate`.
+@MainActor func _installApplicationDelegate<A: App>(of app: A) {
+    let providers = Mirror(reflecting: app).children.lazy.compactMap { $0.value as? any _ApplicationDelegateProviding }
+    let delegate = providers.first?._applicationDelegate
+    installedDelegate = delegate
+    // The app has one of ours, which hands over to that of the app all that it does not do.
+    let own = _AppDelegate(next: delegate as? any NSApplicationDelegate)
+    ownDelegate = own
+    NSApplication.shared.delegate = own
+}
+
+@MainActor private var ownDelegate: _AppDelegate?
+
+/// What an app does with its windows when nobody says otherwise.
+@MainActor final class _AppDelegate: NSApplicationDelegate {
+    nonisolated(unsafe) let next: (any NSApplicationDelegate)?
+    var registry = _SceneRegistry.shared
+
+    init(next: (any NSApplicationDelegate)?) { self.next = next }
+
+    func applicationDidFinishLaunching(_ notification: Any) {
+        next?.applicationDidFinishLaunching(notification)
+    }
+
+    /// An app whose scenes are not one window alone goes on without windows, as on the Mac.
+    func applicationShouldTerminateAfterLastWindowClosed() -> Bool {
+        next?.applicationShouldTerminateAfterLastWindowClosed() ?? registry.endsWithItsWindow
+    }
 }
 #endif

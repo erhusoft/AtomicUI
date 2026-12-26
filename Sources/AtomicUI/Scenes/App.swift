@@ -26,6 +26,7 @@ extension App {
         _installApplicationDelegate(of: app)
         #elseif os(Windows)
         _isInApp = true
+        _installApplicationDelegate(of: app)
         #endif
         let runner = _AppRunner(app)
         runner.launch()
