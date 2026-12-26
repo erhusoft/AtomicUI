@@ -61,7 +61,11 @@ import AtomicRender
 /// Keeps the images of AtomicKit with theirs, so that a view made again shows the same ones, and an image can be
 /// handed back (`LoadedNSImages` on the Mac).
 @MainActor enum WindowsNSImages {
-    private nonisolated(unsafe) static var known: [ObjectIdentifier: (image: AtomicKit.NSImage, data: _ImageData)] = [:]
+    private struct Entry {
+        weak var image: AtomicKit.NSImage?
+        let data: _ImageData
+    }
+    private nonisolated(unsafe) static var known: [ObjectIdentifier: Entry] = [:]
 
     static func image(for image: AtomicKit.NSImage) -> _ImageData {
         let key = ObjectIdentifier(image)
@@ -69,9 +73,12 @@ import AtomicRender
            found.data.width == image.size.width, found.data.height == image.size.height {
             return found.data
         }
+        if known.count >= 64 {
+            known = known.filter { $0.value.image != nil }
+        }
         let data = _ImageData(RenderBitmap(native: image), width: image.size.width, height: image.size.height,
                               isTemplate: image.isTemplate)
-        known[key] = (image, data)
+        known[key] = Entry(image: image, data: data)
         return data
     }
 
@@ -79,11 +86,11 @@ import AtomicRender
     /// the pictures of Windows cannot be taken back to pixels.
     static func image(for data: _ImageData) -> AtomicKit.NSImage? {
         let found = known.first { $0.value.data === data }?.value
-        guard let found, !found.image.pixels.isEmpty else { return nil }
-        let image = AtomicKit.NSImage(pixels: found.image.pixels, pixelsWide: found.image.pixelsWide,
-                                      pixelsHigh: found.image.pixelsHigh, size: found.image.size)
+        guard let found, let original = found.image, !original.pixels.isEmpty else { return nil }
+        let image = AtomicKit.NSImage(pixels: original.pixels, pixelsWide: original.pixelsWide,
+                                      pixelsHigh: original.pixelsHigh, size: original.size)
         image.isTemplate = found.data.isTemplate
-        image.accessibilityDescription = found.image.accessibilityDescription
+        image.accessibilityDescription = original.accessibilityDescription
         return image
     }
 }

@@ -249,6 +249,20 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         fatalError("init(frame:) has not been implemented. Use init(rootView:)")
     }
 
+    isolated deinit {
+        animationTimer?.invalidate()
+        animationTimer = nil
+        longPressTimer?.invalidate()
+        longPressTimer = nil
+        #if os(macOS)
+        NotificationCenter.default.removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+        #elseif os(Windows)
+        hideHelp()
+        unregisterWindowsDropTarget()
+        #endif
+    }
+
     #if os(macOS)
     open override func makeBackingLayer() -> CALayer {
         let layer = super.makeBackingLayer()
@@ -548,9 +562,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
         if animator.isAnimating || host.isMoving {
             guard animationTimer == nil else { return }
-            let timer = Foundation.Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] _ in
+            let timer = Foundation.Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
+                guard let self else {
+                    timer.invalidate()
+                    return
+                }
                 MainActor.assumeIsolated {
-                    guard let self else { return }
                     #if os(Windows)
                     self.showNextFrame()
                     #else
@@ -1330,6 +1347,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var helpPanel: NSWindow?
     /// The help that waits to be shown.
     private var helpPending: DispatchWorkItem?
+    var windowsRegisteredDropHwnd: UInt?
     /// The elements of the views as they were served to UI Automation the last time.
     var windowsAccessibilityNodes: [_AccessibilityNode] = []
     /// What the view says of its size to the window it is the content of (`SwiftUI.NSHostingView.sizingOptions`).
@@ -1461,10 +1479,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         if let tag {
             if helpPending != nil { return }
             hideHelp()
-            nonisolated(unsafe) let (view, text, point) = (self, tag.text, point)
-            let work = DispatchWorkItem {
+            nonisolated(unsafe) let (text, point) = (tag.text, point)
+            let work = DispatchWorkItem { [weak self] in
                 MainActor.assumeIsolated {
-                    guard let window = view.window else { return }
+                    guard let view = self, let window = view.window else { return }
                     let hosting = NSHostingView<AnyView>(unsized: AnyView(Text(verbatim: text)
                         .font(.system(size: 12))
                         .foregroundColor(.black)
@@ -1496,6 +1514,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             _ = updateWindowAppearance()
             registerWindowsDropTarget()
             layout()
+        } else {
+            hideHelp()
+            unregisterWindowsDropTarget()
         }
     }
 

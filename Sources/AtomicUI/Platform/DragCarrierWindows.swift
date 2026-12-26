@@ -59,26 +59,36 @@ extension NSHostingView {
 
     /// Registers the window as a drop target of OLE, with what its views decide.
     func registerWindowsDropTarget() {
-        guard let window, window.contentView === self, let hwnd = window.hwnd else { return }
+        guard let window, window.contentView === self, let hwnd = window.hwnd else {
+            unregisterWindowsDropTarget()
+            return
+        }
         let key = UInt(bitPattern: hwnd)
-        nonisolated(unsafe) let view = self
+        if let previous = windowsRegisteredDropHwnd, previous != key {
+            WindowsDnDRouter.shared.unregister(hwnd: previous)
+        }
+        windowsRegisteredDropHwnd = key
         WindowsDnDRouter.shared.register(hwnd: key, handler: .init(
-            enter: { x, y, payloadId, text in
-                view.windowsDragOver(.entered, at: NSPoint(x: CGFloat(x), y: CGFloat(y)), payloadId: payloadId, text: text) ? 1 : 0
+            enter: { [weak self] x, y, payloadId, text in
+                self?.windowsDragOver(.entered, at: NSPoint(x: CGFloat(x), y: CGFloat(y)), payloadId: payloadId, text: text) == true ? 1 : 0
             },
-            over: { x, y, payloadId, text in
-                view.windowsDragOver(.over, at: NSPoint(x: CGFloat(x), y: CGFloat(y)), payloadId: payloadId, text: text) ? 1 : 0
+            over: { [weak self] x, y, payloadId, text in
+                self?.windowsDragOver(.over, at: NSPoint(x: CGFloat(x), y: CGFloat(y)), payloadId: payloadId, text: text) == true ? 1 : 0
             },
-            leave: { view.windowsDragLeft() },
-            drop: { x, y, payloadId, text in
-                view.windowsDropped(at: NSPoint(x: CGFloat(x), y: CGFloat(y)), payloadId: payloadId, text: text)
+            leave: { [weak self] in self?.windowsDragLeft() },
+            drop: { [weak self] x, y, payloadId, text in
+                self?.windowsDropped(at: NSPoint(x: CGFloat(x), y: CGFloat(y)), payloadId: payloadId, text: text)
             }))
     }
 
     /// Takes the registration of the drop target away.
     func unregisterWindowsDropTarget() {
-        guard let window, window.contentView === self, let hwnd = window.hwnd else { return }
-        WindowsDnDRouter.shared.unregister(hwnd: UInt(bitPattern: hwnd))
+        if let previous = windowsRegisteredDropHwnd {
+            windowsRegisteredDropHwnd = nil
+            WindowsDnDRouter.shared.unregister(hwnd: previous)
+        } else if let window, window.contentView === self, let hwnd = window.hwnd {
+            WindowsDnDRouter.shared.unregister(hwnd: UInt(bitPattern: hwnd))
+        }
     }
 
     /// A drag entered or moves over the window: returns whether a target takes it.
