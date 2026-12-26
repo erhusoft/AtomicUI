@@ -2134,7 +2134,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         needsDisplay = true
     }
 
-    private func windowsDisplayList() throws -> RenderDisplayList {
+    /// What the renderer draws, for the renderers offscreen, such as `ImageRenderer`.
+    func windowsDisplayList() throws -> RenderDisplayList {
         try DisplayList(items: presentedItems).renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
     }
 
