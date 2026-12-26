@@ -50,6 +50,8 @@ import AtomicKit
         let windows = registry.launch(read)
         #if os(macOS)
         if registry === _SceneRegistry.shared { _MainMenu.shared.scenes = read }
+        #elseif os(Windows)
+        if registry === _SceneRegistry.shared { _WindowsCommandRegistry.shared.scenes = read }
         #endif
         return windows
     }
@@ -77,6 +79,8 @@ import AtomicKit
             _MainMenu.shared.scenes = read
             _MainMenu.shared.update()
         }
+        #elseif os(Windows)
+        if registry === _SceneRegistry.shared { _WindowsCommandRegistry.shared.scenes = read }
         #endif
         compareChanges()
     }

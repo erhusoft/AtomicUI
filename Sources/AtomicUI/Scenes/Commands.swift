@@ -363,6 +363,8 @@ extension _CommandsScene: _SceneInternal {
     @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
         #if os(macOS)
         if let content { _MainMenu.shared.add { content()._resolveCommands(into: &$0) } }
+        #elseif os(Windows)
+        if let content { _WindowsCommandRegistry.shared.add { content()._resolveCommands(into: &$0) } }
         #endif
         return base._makeAndPresentNativeWindows()
     }

@@ -1578,6 +1578,13 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 renderPass()
                 return
             }
+            #if os(Windows)
+            // The commands of the app take the keys that the views leave, as the menus of the bar do on the Mac.
+            if _WindowsCommandRegistry.shared.perform(_KeyShortcut(input.key, modifiers: held)) {
+                renderPass()
+                return
+            }
+            #endif
         }
         if let edit = event.edit { deliver(edit) }
     }
