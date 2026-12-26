@@ -6,9 +6,33 @@ import AtomicKit
 
 // ── El árbol de accesibilidad de un hosting view, servido a UI Automation ───
 extension NSHostingView {
+    /// Schedules an update of the UI Automation tree when `presentedItems` actually changed.
+    /// The first push runs immediately so UIA clients see the tree right away; subsequent rapid updates
+    /// (e.g. 60 Hz animations or scrolling) are debounced to 100 ms, matching macOS `HostingAccessibility`.
+    func pushWindowsAccessibilityTree() {
+        guard let window, window.contentView === self, window.hwnd != nil else { return }
+        if let last = windowsLastUiaItems, Self.sameBuffer(last, presentedItems) { return }
+        if windowsLastUiaItems == nil {
+            windowsLastUiaItems = presentedItems
+            commitWindowsAccessibilityTree()
+            return
+        }
+        windowsLastUiaItems = presentedItems
+        guard windowsUiaPending == nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.windowsUiaPending = nil
+                self.commitWindowsAccessibilityTree()
+            }
+        }
+        windowsUiaPending = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: work)
+    }
+
     /// Puts the tree of UI Automation up to date: the nodes of the display list, flattened with the ids their place
     /// gives them, and the rects in the coordinates of the client of the window.
-    func pushWindowsAccessibilityTree() {
+    private func commitWindowsAccessibilityTree() {
         guard let window, window.contentView === self, let hwnd = window.hwnd else { return }
         let tree = _AccessibilityTree(presentedItems)
         guard !tree.nodes.isEmpty else { return }

@@ -255,6 +255,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         animationTimer = nil
         longPressTimer?.invalidate()
         longPressTimer = nil
+        windowsUiaPending?.cancel()
+        windowsUiaPending = nil
         hideHelp()
         unregisterWindowsDropTarget()
     }
@@ -526,7 +528,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     /// Whether two item arrays share the exact same contiguous storage buffer.
-    private static func sameBuffer(_ a: [DisplayListItem], _ b: [DisplayListItem]) -> Bool {
+    static func sameBuffer(_ a: [DisplayListItem], _ b: [DisplayListItem]) -> Bool {
         guard a.count == b.count else { return false }
         if a.isEmpty { return true }
         return a.withUnsafeBufferPointer { ab in
@@ -1373,6 +1375,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// The help that waits to be shown.
     private var helpPending: DispatchWorkItem?
     var windowsRegisteredDropHwnd: UInt?
+    var windowsLastUiaItems: [DisplayListItem]?
+    var windowsUiaPending: DispatchWorkItem?
     /// The elements of the views as they were served to UI Automation the last time.
     var windowsAccessibilityNodes: [_AccessibilityNode] = []
     /// What the view says of its size to the window it is the content of (`SwiftUI.NSHostingView.sizingOptions`).
