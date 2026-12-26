@@ -2183,6 +2183,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             content.contentsScale = scale
             content.shown = nil
         }
+        let range = graphHost?.data.environment.value.allowedDynamicRange
+        let wantsEDR = range == .high || range == .constrainedHigh
+        if content.wantsExtendedDynamicRangeContent != wantsEDR {
+            content.wantsExtendedDynamicRangeContent = wantsEDR
+        }
         guard let list = renderList(of: backItems) else {
             content.shown = nil
             return true

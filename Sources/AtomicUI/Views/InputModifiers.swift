@@ -572,9 +572,10 @@ nonisolated extension View {
         modifier(FocusedValueModifier(inScene: true, value: object.map { ObjectIdentifier($0) }) { $0.setObject(object) })
     }
 
-    /// Groups the views inside for the arrow keys to move among them, which here go through Tab
-    /// (`SwiftUI.View.focusSection()`).
-    nonisolated public func focusSection() -> some View { self }
+    /// Groups the views inside as a focus section (`SwiftUI.View.focusSection()`).
+    nonisolated public func focusSection() -> some View {
+        _accessibilityContainer(.group)
+    }
 }
 
 /// A property wrapper for reading a value from the current focus state (`SwiftUI.FocusedValue`).

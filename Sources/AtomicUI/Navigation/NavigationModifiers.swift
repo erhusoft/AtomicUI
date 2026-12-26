@@ -64,7 +64,9 @@ struct ToolbarSettingsKey: PreferenceKey {
 
 nonisolated extension View {
     /// Names the window with a text the user can change (`SwiftUI.View.navigationTitle(_:)`).
-    public func navigationTitle(_ title: Binding<String>) -> some View { navigationTitle(title.wrappedValue) }
+    public func navigationTitle(_ title: Binding<String>) -> some View {
+        modifier(_EditableNavigationTitleModifier(title: title))
+    }
 
     /// Sets the second line of the title of the window (`SwiftUI.View.navigationSubtitle(_:)`).
     nonisolated public func navigationSubtitle(_ subtitle: Text) -> some View {
@@ -218,4 +220,39 @@ nonisolated extension View {
 
     /// Sets how large the title is on a phone (`SwiftUI.View.toolbarTitleDisplayMode(_:)`).
     nonisolated public func toolbarTitleDisplayMode(_ mode: ToolbarTitleDisplayMode) -> some View { self }
+}
+
+/// Hosts an editable window title bound to `title`, wired to `renameAction` so users can rename inline via a popover/sheet.
+private struct _EditableNavigationTitleModifier: _RemoveGlobalActorIsolation, ViewModifier {
+    let title: Binding<String>
+    @State private var isRenaming = false
+    @State private var draft = ""
+
+    func body(content: Content) -> some View {
+        let titleBinding = title
+        return content
+            .navigationTitle(title.wrappedValue)
+            .renameAction {
+                draft = titleBinding.wrappedValue
+                isRenaming = true
+            }
+            .popover(isPresented: $isRenaming) {
+                VStack(spacing: 10) {
+                    TextField("Title", text: $draft)
+                        .onSubmit {
+                            titleBinding.wrappedValue = draft
+                            isRenaming = false
+                        }
+                    HStack {
+                        Button("Cancel") { isRenaming = false }
+                        Button("Rename") {
+                            titleBinding.wrappedValue = draft
+                            isRenaming = false
+                        }
+                    }
+                }
+                .padding(12)
+                .frame(minWidth: 220)
+            }
+    }
 }
