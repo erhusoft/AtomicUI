@@ -1455,6 +1455,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: view)
                     host.data.environment.value.colorScheme = WindowsKeyboard.isDark ? .dark : .light
                     host.data.environment.value._scrollIndicatorThickness = 8
+                    host.data.environment.value._scrollerGutter = 15
                     host.data.environment.value._optionMenuPresenter = { [weak view] titles, selected, anchor, choose in
                         nonisolated(unsafe) let open = { view?.openMenu(titles, selected: selected, anchor: anchor, choose: choose) }
                         RunLoop.main.perform { MainActor.assumeIsolated { open() } }
@@ -1472,6 +1473,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: self)
             host.data.environment.value.colorScheme = WindowsKeyboard.isDark ? .dark : .light
             host.data.environment.value._scrollIndicatorThickness = 8
+            host.data.environment.value._scrollerGutter = 15
             host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, anchor, choose in
                 nonisolated(unsafe) let open = { self?.openMenu(titles, selected: selected, anchor: anchor, choose: choose) }
                 RunLoop.main.perform { MainActor.assumeIsolated { open() } }
@@ -1600,6 +1602,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         if forwardToPlatformView(event) { return }
         super.mouseDragged(with: event)
         handlePointerEvent(event)
+        hover(at: event)
     }
 
     open override func mouseMoved(with event: NSEvent) {
@@ -1621,7 +1624,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let localEvent = NSEvent(type: event.type, location: local, modifierFlags: event.modifierFlags,
                                  timestamp: event.timestamp, windowNumber: event.windowNumber,
                                  characters: event.characters, keyCode: event.keyCode,
-                                 deltaX: event.deltaX, deltaY: event.deltaY)
+                                 deltaX: event.deltaX, deltaY: event.deltaY, clickCount: event.clickCount)
         switch event.type {
         case .leftMouseDown: view.mouseDown(with: localEvent)
         case .leftMouseUp: view.mouseUp(with: localEvent)
@@ -1653,6 +1656,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             case .resizeUpDown: NSCursor.resizeUpDown.set()
             case .openHand: NSCursor.openHand.set()
             case .closedHand: NSCursor.closedHand.set()
+            case .crosshair: NSCursor.crosshair.set()
             }
             return
         }
@@ -1669,6 +1673,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         case .resizeUpDown, .resizeUp, .resizeDown: NSCursor.resizeUpDown.set()
         case .openHand: NSCursor.openHand.set()
         case .closedHand: NSCursor.closedHand.set()
+        case .crosshair: NSCursor.crosshair.set()
         default: NSCursor.arrow.set()
         }
     }
@@ -1848,6 +1853,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             renderPass()
             needsDisplay = true
         }
+        #if os(macOS) || os(Windows)
+        scheduleLongPress()
+        #endif
     }
 
     /// Performs the synchronous graph rendering and layout update pass.
