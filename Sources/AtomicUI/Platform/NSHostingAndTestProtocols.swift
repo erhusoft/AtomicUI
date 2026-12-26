@@ -1448,7 +1448,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
         if Graph.isUpdating {
             nonisolated(unsafe) let (host, view) = (host, self)
-            RunLoop.main.perform {
+            DispatchQueue.main.async {
                 MainActor.assumeIsolated {
                     host.data.environment.value.textMeasurer = WindowsTextMeasurer()
                     host.data.environment.value.imageProvider = WindowsImageProvider()
@@ -1458,12 +1458,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     host.data.environment.value._scrollerGutter = 15
                     host.data.environment.value._optionMenuPresenter = { [weak view] titles, selected, anchor, choose in
                         nonisolated(unsafe) let open = { view?.openMenu(titles, selected: selected, anchor: anchor, choose: choose) }
-                        RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+                        DispatchQueue.main.async { MainActor.assumeIsolated { open() } }
                     }
                     host.data.environment.value._actionMenuPresenter = { [weak view] entries in
                         nonisolated(unsafe) let open = { view?.openMenu(entries) }
-                        RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+                        DispatchQueue.main.async { MainActor.assumeIsolated { open() } }
                     }
+                    view.renderPassFresh = false
+                    view.windowsSizedEngine = nil
+                    view.renderPass()
                     view.needsDisplay = true
                 }
             }
@@ -1476,11 +1479,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             host.data.environment.value._scrollerGutter = 15
             host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, anchor, choose in
                 nonisolated(unsafe) let open = { self?.openMenu(titles, selected: selected, anchor: anchor, choose: choose) }
-                RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+                DispatchQueue.main.async { MainActor.assumeIsolated { open() } }
             }
             host.data.environment.value._actionMenuPresenter = { [weak self] entries in
                 nonisolated(unsafe) let open = { self?.openMenu(entries) }
-                RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+                DispatchQueue.main.async { MainActor.assumeIsolated { open() } }
             }
         }
     }
@@ -2345,8 +2348,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             } else {
                 renderer = windowsRenderer
             }
-            _ = try renderer.render(list, in: target, at: RenderPoint(x: frame.origin.x, y: frame.origin.y),
-                                    width: frame.size.width, height: frame.size.height, scale: 1)
+            let rendered = try renderer.render(list, in: target, at: RenderPoint(x: frame.origin.x, y: frame.origin.y),
+                                               width: frame.size.width, height: frame.size.height, scale: 1)
+            if !rendered { needsDisplay = true }
             if hosted, let backend = window.renderTarget {
                 // Each hosted view is drawn over what is behind it, and what is drawn in front of it, over it: the card
                 // of a later example is behind the hosted view that follows it.
