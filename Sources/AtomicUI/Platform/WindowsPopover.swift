@@ -89,7 +89,11 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
     private var closing = false
     private var shown = false
     private var isPresented: Binding<Bool>?
-    private var waitObserver: (any NSObjectProtocol)?
+    nonisolated(unsafe) private var waitObserver: (any NSObjectProtocol)?
+
+    deinit {
+        if let waitObserver { NotificationCenter.default.removeObserver(waitObserver) }
+    }
 
     func update<Panel: View>(_ modifier: _SystemPopover<Panel>, frame: LayoutRect, in source: NSView) {
         nonisolated(unsafe) let presented = modifier.isPresented

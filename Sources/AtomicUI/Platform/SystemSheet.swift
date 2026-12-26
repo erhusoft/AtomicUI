@@ -132,9 +132,13 @@ private final class _SheetPresentation: @unchecked Sendable {
     }
     @MainActor private weak var parent: AppKit.NSWindow?
     @MainActor private var isClosed = false
-    @MainActor private var observer: (any NSObjectProtocol)?
+    nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
 
     nonisolated init() {}
+
+    deinit {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+    }
 
     @MainActor func show(_ content: AnyView, over view: AppKit.NSView) {
         guard !isClosed else { return }
@@ -208,7 +212,7 @@ private final class _SheetPresentation: @unchecked Sendable {
         self.hosting = hosting
         self.window = window
         hosting.onIdealSize = { [weak self] in self?.resize(to: $0) }
-        parent.beginSheet(window) { [self] _ in ended() }
+        parent.beginSheet(window) { [weak self] _ in self?.ended() }
         if window.firstResponder === window { window.makeFirstResponder(hosting) }
         hosting.focusFirstField()
     }
