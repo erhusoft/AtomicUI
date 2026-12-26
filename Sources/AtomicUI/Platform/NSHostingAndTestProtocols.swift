@@ -2089,6 +2089,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             window.titlebarAppearsTransparent = settings.hidesBackground || background != nil || appliedSplitWindowChrome
             updateTitlebarBackground(background, in: window)
             window.titleVisibility = settings.hidesTitle ? .hidden : .visible
+            if settings.role == .editor || settings.role == .browser, window.toolbarStyle == .automatic {
+                window.toolbarStyle = settings.role == .editor ? .unifiedCompact : .unified
+            }
             _WindowDelegate.of(window, ifNeeded: settings.fullScreen != .automatic)?.hidesToolbarInFullScreen
                 = settings.fullScreen == .onHover
             appliedToolbarSettings = settings

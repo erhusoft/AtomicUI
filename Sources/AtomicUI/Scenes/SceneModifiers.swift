@@ -92,9 +92,20 @@ extension Scene {
         onChange(of: value, initial: initial) { _, _ in action() }
     }
 
-    /// The windows keep no state between launches, so there is none to restore
+    /// Controls whether the system restores windows of this scene across launches
     /// (`SwiftUI.Scene.restorationBehavior(_:)`).
-    public func restorationBehavior(_ behavior: SceneRestorationBehavior) -> some Scene { self }
+    public func restorationBehavior(_ behavior: SceneRestorationBehavior) -> some Scene {
+        #if os(macOS)
+        entry {
+            $0.configure.append(native { window in
+                window.isRestorable = behavior != .disabled
+                if behavior == .disabled { window.setFrameAutosaveName("") }
+            })
+        }
+        #else
+        self
+        #endif
+    }
 
     /// macOS has no overlays of the system over a window (`SwiftUI.Scene.persistentSystemOverlays(_:)`).
     public func persistentSystemOverlays(_ preferredVisibility: Visibility) -> some Scene { self }

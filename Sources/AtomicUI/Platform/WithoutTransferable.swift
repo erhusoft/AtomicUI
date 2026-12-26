@@ -183,6 +183,43 @@ nonisolated extension View {
         })
     }
 
+    public func fileExporter<D: ReferenceFileDocument>(
+        isPresented: Binding<Bool>, document: D?, contentType: UTType, defaultFilename: String? = nil,
+        onCompletion: @escaping (_ result: Result<URL, any Error>) -> Void,
+        onCancellation: @escaping () -> Void = {}
+    ) -> some View {
+        nonisolated(unsafe) let presented = isPresented
+        nonisolated(unsafe) let complete = onCompletion
+        nonisolated(unsafe) let cancel = onCancellation
+        nonisolated(unsafe) let doc = document
+        return modifier(_WindowsFilePanel(isPresented: isPresented) {
+            guard let document = doc else {
+                presented.wrappedValue = false
+                cancel()
+                return
+            }
+            let panel = AtomicKit.NSSavePanel()
+            if let defaultFilename { panel.nameFieldStringValue = defaultFilename }
+            panel.allowedContentTypeIdentifiers = [contentType.identifier]
+            panel.beginModalOrSheetForKeyWindow { response in
+                presented.wrappedValue = false
+                guard response == .OK, let url = panel.url else {
+                    cancel()
+                    return
+                }
+                do {
+                    let snapshot = try document.snapshot(contentType: contentType)
+                    let config = FileDocumentWriteConfiguration(contentType: contentType)
+                    let wrapper = try document.fileWrapper(snapshot: snapshot, configuration: config)
+                    try (wrapper.regularFileContents ?? Data()).write(to: url, options: .atomic)
+                    complete(.success(url))
+                } catch {
+                    complete(.failure(error))
+                }
+            }
+        })
+    }
+
     /// Presents a system save panel to move `file` to a user-chosen destination (`SwiftUI.View.fileMover`).
     public func fileMover(
         isPresented: Binding<Bool>,

@@ -39,6 +39,7 @@ struct ToolbarSettings: Equatable {
     /// Where what the user changes of the toolbar is kept, when it can be changed.
     var customizationID: String?
     var fullScreen = WindowToolbarFullScreenVisibility.automatic
+    var role = ToolbarRole.automatic
 }
 
 struct ToolbarSettingsKey: PreferenceKey {
@@ -57,6 +58,7 @@ struct ToolbarSettingsKey: PreferenceKey {
         }
         value.customizationID = value.customizationID ?? next.customizationID
         if value.fullScreen == .automatic { value.fullScreen = next.fullScreen }
+        if value.role == .automatic { value.role = next.role }
     }
 }
 
@@ -209,8 +211,10 @@ nonisolated extension View {
         }
     }
 
-    /// Sets what the toolbar is for; a window of a Mac shows all of them alike (`SwiftUI.View.toolbarRole(_:)`).
-    nonisolated public func toolbarRole(_ role: ToolbarRole) -> some View { self }
+    /// Sets what the toolbar is for (`SwiftUI.View.toolbarRole(_:)`).
+    nonisolated public func toolbarRole(_ role: ToolbarRole) -> some View {
+        toolbarSettings { $0.role = role }
+    }
 
     /// Sets how large the title is on a phone (`SwiftUI.View.toolbarTitleDisplayMode(_:)`).
     nonisolated public func toolbarTitleDisplayMode(_ mode: ToolbarTitleDisplayMode) -> some View { self }

@@ -56,10 +56,17 @@ private func erased(_ view: any View) -> AnyView { AnyView(view) }
 struct _RowBadge: _RemoveGlobalActorIsolation, View {
     let badge: Text
     @Environment(\.badgeProminence) private var prominence
+    @Environment(\.prominence) private var viewProminence
 
     var body: some View {
         if prominence == .decreased {
             badge.foregroundStyle(HierarchicalShapeStyle.secondary)
+        } else if prominence == .increased || viewProminence == .increased {
+            badge.font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Color.white)
+                .padding(.horizontal, 6)
+                .frame(minWidth: 20, minHeight: 18)
+                .background(Capsule().fill(Color.accentColor))
         } else {
             badge.font(.system(size: 11, weight: .medium))
                 .foregroundStyle(HierarchicalShapeStyle.secondary)
