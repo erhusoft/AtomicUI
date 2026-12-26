@@ -251,9 +251,12 @@ extension Color {
 }
 
 extension Image {
-    /// The image of AtomicKit, at its size (`SwiftUI.Image.init(nsImage:)`).
+    /// The image of AtomicKit, at its size (`SwiftUI.Image.init(nsImage:)`). One that is a template is drawn in the
+    /// foreground color, and its description is said to the assistive technologies.
     public init(nsImage: AtomicKit.NSImage) {
-        self.init(_loaded: _ImageData(RenderBitmap(native: nsImage), width: nsImage.size.width, height: nsImage.size.height))
+        nonisolated(unsafe) let nsImage = nsImage
+        self.init(_loaded: MainActor.assumeIsolated { WindowsNSImages.image(for: nsImage) })
+        label = nsImage.accessibilityDescription.map { Text(verbatim: $0) }
     }
 }
 #endif

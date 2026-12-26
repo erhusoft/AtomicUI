@@ -52,3 +52,57 @@ extension AppKit.NSImage {
     }
 }
 #endif
+
+#if os(Windows)
+import AtomicKit
+import AtomicRender
+@_spi(Host) import AtomicCore
+
+/// Keeps the images of AtomicKit with theirs, so that a view made again shows the same ones, and an image can be
+/// handed back (`LoadedNSImages` on the Mac).
+@MainActor enum WindowsNSImages {
+    private nonisolated(unsafe) static var known: [ObjectIdentifier: (image: AtomicKit.NSImage, data: _ImageData)] = [:]
+
+    static func image(for image: AtomicKit.NSImage) -> _ImageData {
+        let key = ObjectIdentifier(image)
+        if let found = known[key], found.image === image,
+           found.data.width == image.size.width, found.data.height == image.size.height {
+            return found.data
+        }
+        let data = _ImageData(RenderBitmap(native: image), width: image.size.width, height: image.size.height,
+                              isTemplate: image.isTemplate)
+        known[key] = (image, data)
+        return data
+    }
+
+    /// The image of AtomicKit that made `data`, when there is one. One that comes from elsewhere cannot be made, for
+    /// the pictures of Windows cannot be taken back to pixels.
+    static func image(for data: _ImageData) -> AtomicKit.NSImage? {
+        let found = known.first { $0.value.data === data }?.value
+        guard let found, !found.image.pixels.isEmpty else { return nil }
+        let image = AtomicKit.NSImage(pixels: found.image.pixels, pixelsWide: found.image.pixelsWide,
+                                      pixelsHigh: found.image.pixelsHigh, size: found.image.size)
+        image.isTemplate = found.data.isTemplate
+        image.accessibilityDescription = found.image.accessibilityDescription
+        return image
+    }
+}
+
+extension AtomicKit.NSImage {
+    /// The image of the views, for what AtomicKit shows (`AppKit.NSImage(_ data:)` on the Mac). One that came from an
+    /// image of AtomicKit, or one whose data holds an image of AtomicKit, comes back with its pixels.
+    public convenience init?(_ data: _ImageData) {
+        let found: AtomicKit.NSImage?
+        if let bitmap = data.bitmap, let image = bitmap.native as? AtomicKit.NSImage, !image.pixels.isEmpty {
+            found = image
+        } else {
+            nonisolated(unsafe) let data = data
+            found = MainActor.assumeIsolated { WindowsNSImages.image(for: data) }
+        }
+        guard let found, !found.pixels.isEmpty else { return nil }
+        self.init(pixels: found.pixels, pixelsWide: found.pixelsWide, pixelsHigh: found.pixelsHigh, size: found.size)
+        isTemplate = data.isTemplate
+        accessibilityDescription = found.accessibilityDescription
+    }
+}
+#endif

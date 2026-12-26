@@ -71,7 +71,8 @@ struct WindowsImageProvider: PlatformImageProvider {
             return LayoutSize(width: Double(size?.width ?? 0), height: Double(size?.height ?? 0))
         case .system(let name):
             return symbol(named: name, pointSize: pointSize, weight: weight ?? 400, imageScale: .medium, scale: 1)?.size ?? .zero
-        case .loaded: return .zero
+        case .loaded(let data):
+            return LayoutSize(width: data.width, height: data.height)
         }
     }
 
@@ -81,6 +82,8 @@ struct WindowsImageProvider: PlatformImageProvider {
     }
 
     func symbol(named name: String, pointSize: Double, weight: Double, imageScale: Image.Scale, scale: Double) -> SymbolMetrics? {
+        // The icons of Windows have one weight of their own: the metrics say of the scale, not of the weight, and
+        // what draws them already takes the weight for the few that draw lines instead of an icon.
         guard let found = WindowsSymbols.metrics(named: name, pointSize: pointSize, scale: imageScale.drawn) else { return nil }
         let size = LayoutSize(width: found.width, height: found.height)
         return SymbolMetrics(size: size, baseline: found.baseline, ink: LayoutRect(x: 0, y: 0, width: size.width, height: size.height),
