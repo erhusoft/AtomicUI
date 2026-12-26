@@ -1330,6 +1330,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var helpPanel: NSWindow?
     /// The help that waits to be shown.
     private var helpPending: DispatchWorkItem?
+    /// The elements of the views as they were served to UI Automation the last time.
+    var windowsAccessibilityNodes: [_AccessibilityNode] = []
     /// What the view says of its size to the window it is the content of (`SwiftUI.NSHostingView.sizingOptions`).
     public var sizingOptions: NSHostingSizingOptions = .standardBounds {
         didSet { if sizingOptions != oldValue { needsDisplay = true } }
@@ -1393,6 +1395,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         _setHeldModifiers { EventModifiers(WindowsKeyboard.modifiers) }
         // The graph is shared by every hosting view: what it says of the system goes in when no evaluation is running,
         // and when this view is made while another one evaluates, when it is over.
+        // El motor pide el drag de OLE cuando una vista lo comienza, y el OLE de otros llega por el drop target.
+        host.beginDrag = { [weak self] session in
+            MainActor.assumeIsolated { self?.carryWindowsDrag(session) ?? false }
+        }
         if Graph.isUpdating {
             nonisolated(unsafe) let (host, view) = (host, self)
             RunLoop.main.perform {
@@ -1488,6 +1494,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         super.viewDidMoveToWindow()
         if window != nil {
             _ = updateWindowAppearance()
+            registerWindowsDropTarget()
             layout()
         }
     }
@@ -1790,7 +1797,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     /// Performs the synchronous graph rendering and layout update pass.
-    private func renderPass() {
+    func renderPass() {
         graphHost?.setViewportSize(LayoutSize(width: frame.size.width, height: frame.size.height))
         #if os(macOS)
         graphHost?.setRootOrigin(originInWindow)
@@ -1854,6 +1861,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         scheduleLongPress()
         updateWindowsSizes()
         updateWindowsHelpTags()
+        pushWindowsAccessibilityTree()
         if let window, window.contentView === self {
             let isSplit = (graphHost?.readRootPreference(_SplitViewWindowChromeKey.self) ?? nil) != nil
             if window.isTitlebarOverContent != isSplit { window.isTitlebarOverContent = isSplit }

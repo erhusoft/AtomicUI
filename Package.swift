@@ -1,6 +1,13 @@
 // swift-tools-version: 6.0
 import PackageDescription
 
+// El COM de OLE Drag & Drop y UIA de AtomicKit solo está en Windows.
+#if os(Windows)
+let windowsExtras: [Target.Dependency] = [.product(name: "CAtomicKitWin", package: "AtomicKit")]
+#else
+let windowsExtras: [Target.Dependency] = []
+#endif
+
 let package = Package(
     name: "AtomicUI",
     platforms: [.macOS(.v15)],
@@ -23,7 +30,7 @@ let package = Package(
                 .product(name: "AtomicRender", package: "AtomicRender"),
                 .product(name: "AtomicKit", package: "AtomicKit"),
                 .product(name: "AtomicGraphics", package: "AtomicGraphics"),
-            ]
+            ] + windowsExtras
         ),
         .testTarget(
             name: "AtomicUITests",
