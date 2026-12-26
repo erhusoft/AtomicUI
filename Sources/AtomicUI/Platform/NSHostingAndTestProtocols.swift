@@ -1324,6 +1324,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var windowsBackRenderer: WindowsRenderer?
     /// What draws what is in front of each view of the platform.
     private var windowsFrontRenderers: [WindowsRenderer] = []
+    /// The help texts of the views, with where they are.
+    private var windowsHelpTags: [(rect: NSRect, text: String)] = []
+    /// The window that shows the help under the pointer, when it has been still long enough.
+    private var helpPanel: NSWindow?
+    /// The help that waits to be shown.
+    private var helpPending: DispatchWorkItem?
     /// What the view says of its size to the window it is the content of (`SwiftUI.NSHostingView.sizingOptions`).
     public var sizingOptions: NSHostingSizingOptions = .standardBounds {
         didSet { if sizingOptions != oldValue { needsDisplay = true } }
@@ -1424,6 +1430,60 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
     }
 
+    /// Puts the tooltips of the views up to date, as the Mac does with its tooltips of AppKit.
+    private func updateWindowsHelpTags() {
+        let tags = (graphHost?.helpTags() ?? []).map {
+            (rect: NSRect(x: $0.rect.origin.x, y: $0.rect.origin.y, width: $0.rect.width, height: $0.rect.height),
+             text: $0.text)
+        }
+        guard !tags.elementsEqual(windowsHelpTags, by: { $0.rect == $1.rect && $0.text == $1.text }) else { return }
+        hideHelp()
+        windowsHelpTags = tags
+    }
+
+    /// Takes the help that waits, and the one that shows.
+    private func hideHelp() {
+        helpPending?.cancel()
+        helpPending = nil
+        helpPanel?.orderOut(nil)
+        helpPanel = nil
+    }
+
+    /// Shows the help of the point of the pointer, after a pause, while the pointer stays there.
+    private func help(at point: NSPoint) {
+        let tag = windowsHelpTags.first { $0.rect.contains(point) }
+        if let tag {
+            if helpPending != nil { return }
+            hideHelp()
+            nonisolated(unsafe) let (view, text, point) = (self, tag.text, point)
+            let work = DispatchWorkItem {
+                MainActor.assumeIsolated {
+                    guard let window = view.window else { return }
+                    let hosting = NSHostingView<AnyView>(unsized: AnyView(Text(verbatim: text)
+                        .font(.system(size: 12))
+                        .foregroundColor(.black)
+                        .padding(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
+                        .background(Color(white: 0.95))
+                        .cornerRadius(4)))
+                    let size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: 280, height: nil))
+                    let panel = NSWindow(nonActivatingPanelRect: NSRect(x: window.frame.origin.x + point.x + 14,
+                                                                          y: window.frame.origin.y + point.y + 14,
+                                                                          width: max(40, size.width),
+                                                                          height: max(20, size.height)))
+                    panel.contentView = hosting
+                    panel.setFrame(NSRect(x: window.frame.origin.x + point.x + 14, y: window.frame.origin.y + point.y + 14,
+                                          width: max(40, size.width), height: max(20, size.height)), display: true)
+                    panel.orderFrontNonActivating(ownedBy: window)
+                    view.helpPanel = panel
+                }
+            }
+            helpPending = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+        } else if helpPanel != nil || helpPending != nil {
+            hideHelp()
+        }
+    }
+
     open override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil {
@@ -1485,7 +1545,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         if forwardToPlatformView(event) { return }
         hover(at: event)
     }
-    open override func mouseExited(with event: NSEvent) { hover(at: nil) }
+    open override func mouseExited(with event: NSEvent) {
+        hideHelp()
+        hover(at: nil)
+    }
 
     /// Gives the event to the hosted view that the views point at, and says whether it took it.
     private func forwardToPlatformView(_ event: NSEvent) -> Bool {
@@ -1531,6 +1594,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             case .closedHand: NSCursor.closedHand.set()
             }
             return
+        }
+        if let point {
+            help(at: NSPoint(x: point.x, y: point.y))
+        } else {
+            hideHelp()
         }
         switch point.flatMap({ graphHost?.cursor(at: $0) }) ?? .arrow {
         case let .image(pointer): (pointer.cursor as? AtomicKit.NSCursor ?? .arrow).set()
@@ -1785,6 +1853,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         #elseif os(Windows)
         scheduleLongPress()
         updateWindowsSizes()
+        updateWindowsHelpTags()
         if let window, window.contentView === self {
             let isSplit = (graphHost?.readRootPreference(_SplitViewWindowChromeKey.self) ?? nil) != nil
             if window.isTitlebarOverContent != isSplit { window.isTitlebarOverContent = isSplit }
