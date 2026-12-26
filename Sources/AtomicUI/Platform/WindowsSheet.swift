@@ -48,6 +48,7 @@ extension EnvironmentValues {
         values._isSceneRoot = false
         values._usesWindowToolbar = false
         values._isInSheet = true
+        values._isPresented = true
         values.dismiss = dismiss
         return values
     }
@@ -232,7 +233,7 @@ private final class _SheetPresentation: @unchecked Sendable {
         window.contentView = hosting
         self.hosting = hosting
         self.window = window
-        parent.beginSheet(window) { [weak self] _ in self?.ended() }
+        parent.beginSheet(window) { [self] _ in ended() }
         hosting.focusFirstField()
     }
 

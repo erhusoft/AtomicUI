@@ -127,6 +127,7 @@ nonisolated extension View {
                         .environment(\._isSceneRoot, false)
                         .environment(\._usesWindowToolbar, false)
                         .environment(\._isInSheet, width == nil)
+                        .environment(\._isPresented, true)
                         .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
                 )
                 .onDisappear { onDismiss?() }

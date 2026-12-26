@@ -286,6 +286,7 @@ struct PresentationSettingsKey: PreferenceKey {
         value.cornerRadius = value.cornerRadius ?? next.cornerRadius
         value.detents = value.detents ?? next.detents
         value.sizing = value.sizing ?? next.sizing
+        value.preventsTermination = value.preventsTermination ?? next.preventsTermination
         value.confirm = value.confirm ?? next.confirm
     }
 }

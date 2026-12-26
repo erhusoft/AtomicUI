@@ -375,9 +375,18 @@ extension EnvironmentValues {
     /// (`SwiftUI.EnvironmentValues.documentConfiguration`).
     public var documentConfiguration: DocumentConfiguration? { _documentConfiguration }
 
-    /// Whether the view is in something that is shown, as every view of a window is
+    private struct IsPresentedKey: EnvironmentKey {
+        static let defaultValue = false
+    }
+
+    var _isPresented: Bool {
+        get { self[IsPresentedKey.self] }
+        set { self[IsPresentedKey.self] = newValue }
+    }
+
+    /// Whether the view is currently presented in a sheet, popover, or other modal presentation
     /// (`SwiftUI.EnvironmentValues.isPresented`).
-    public var isPresented: Bool { true }
+    public var isPresented: Bool { _isPresented }
 
     /// Whether the system asks who the user is before showing the view, which only some devices do
     /// (`SwiftUI.EnvironmentValues.isUserAuthenticationEnabled`).

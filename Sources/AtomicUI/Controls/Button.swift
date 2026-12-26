@@ -18,6 +18,7 @@ public struct Button<Label: View>: _RemoveGlobalActorIsolation, View, _ButtonAct
     @Environment(\.primitiveButtonStyle) private var primitiveStyle
     @Environment(\._isInMenu) private var isInMenu
     @Environment(\.buttonRepeatBehavior) private var repeatBehavior
+    @Environment(\.buttonSizing) private var buttonSizing
     @State private var isPressed = false
 
     public init(action: @escaping () -> Void, @ViewBuilder label: () -> Label) {
@@ -72,15 +73,18 @@ public struct Button<Label: View>: _RemoveGlobalActorIsolation, View, _ButtonAct
     public var body: some View {
         // A menu shows its items its own way, whatever the style.
         if isInMenu { return AnyView(label._menuItem(isSplit: _viewSplits(Label.self), action: action)) }
+        let sizedLabel: AnyView = buttonSizing == .flexible
+            ? AnyView(label.frame(maxWidth: .infinity))
+            : AnyView(label)
         // A primitive style draws the button and handles the interaction itself.
         if let primitiveStyle, styleInUse != type(of: primitiveStyle) {
-            var configuration = PrimitiveButtonStyleConfiguration(label: AnyView(label), role: role, trigger: action)
+            var configuration = PrimitiveButtonStyleConfiguration(label: sizedLabel, role: role, trigger: action)
             configuration.styleInUse = type(of: primitiveStyle)
             return AnyView(Self.styled(primitiveStyle, configuration))
         }
         let config = ButtonStyleConfiguration(
             isPressed: isPressed,
-            label: ButtonStyleConfiguration.Label(label),
+            label: ButtonStyleConfiguration.Label(sizedLabel),
             role: role
         )
         // It is pressed on what the style draws, and those of the system anywhere in their frame.

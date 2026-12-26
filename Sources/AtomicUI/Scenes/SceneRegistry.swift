@@ -731,7 +731,7 @@ extension EnvironmentValues {
 
     /// Whether the app can have several windows of a scene (`SwiftUI.EnvironmentValues.supportsMultipleWindows`).
     public var supportsMultipleWindows: Bool {
-        #if os(macOS)
+        #if os(macOS) || os(Windows)
         true
         #else
         false

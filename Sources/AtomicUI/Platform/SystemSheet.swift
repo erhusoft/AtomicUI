@@ -19,6 +19,7 @@ extension EnvironmentValues {
         values._isSceneRoot = false
         values._usesWindowToolbar = false
         values._isInSheet = true
+        values._isPresented = true
         values.dismiss = dismiss
         return values
     }
@@ -212,7 +213,7 @@ private final class _SheetPresentation: @unchecked Sendable {
         self.hosting = hosting
         self.window = window
         hosting.onIdealSize = { [weak self] in self?.resize(to: $0) }
-        parent.beginSheet(window) { [weak self] _ in self?.ended() }
+        parent.beginSheet(window) { [self] _ in ended() }
         if window.firstResponder === window { window.makeFirstResponder(hosting) }
         hosting.focusFirstField()
     }
