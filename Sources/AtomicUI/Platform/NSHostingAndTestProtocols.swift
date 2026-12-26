@@ -1518,20 +1518,30 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             let work = DispatchWorkItem { [weak self] in
                 MainActor.assumeIsolated {
                     guard let view = self, let window = view.window else { return }
+                    let isDark = window.isDark
+                    let tipBg = isDark ? Color(white: 0.17) : Color(white: 0.97)
+                    let tipFg = isDark ? Color(white: 0.92) : Color(white: 0.1)
+                    let tipBorder = isDark ? Color(white: 1, opacity: 0.18) : Color(white: 0, opacity: 0.14)
                     let hosting = NSHostingView<AnyView>(unsized: AnyView(Text(verbatim: text)
-                        .font(.system(size: 12))
-                        .foregroundColor(.black)
-                        .padding(EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8))
-                        .background(Color(white: 0.95))
+                        .font(.system(size: 11))
+                        .foregroundColor(tipFg)
+                        .padding(EdgeInsets(top: 3, leading: 7, bottom: 4, trailing: 7))
+                        .background(tipBg)
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(tipBorder, lineWidth: 1))
                         .cornerRadius(4)))
-                    let size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: 280, height: nil))
-                    let panel = NSWindow(nonActivatingPanelRect: NSRect(x: window.frame.origin.x + point.x + 14,
-                                                                          y: window.frame.origin.y + point.y + 14,
-                                                                          width: max(40, size.width),
-                                                                          height: max(20, size.height)))
+                    let ideal = hosting.calculateFittingSize(proposal: .unspecified)
+                    let size = ideal.width <= 280
+                        ? ideal
+                        : hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: 280, height: nil))
+                    let w = max(24.0, size.width.rounded(.up)), h = max(18.0, size.height.rounded(.up))
+                    let screen = window.screenFrame.origin
+                    let rect = NSRect(x: (screen.x + view.frame.origin.x + point.x + 12).rounded(),
+                                      y: (screen.y + view.frame.origin.y + point.y + 18).rounded(),
+                                      width: w, height: h)
+                    let panel = NSWindow(nonActivatingPanelRect: rect)
+                    panel.appearance = window.appearance
                     panel.contentView = hosting
-                    panel.setFrame(NSRect(x: window.frame.origin.x + point.x + 14, y: window.frame.origin.y + point.y + 14,
-                                          width: max(40, size.width), height: max(20, size.height)), display: true)
+                    panel.setFrame(rect, display: true)
                     panel.orderFrontNonActivating(ownedBy: window)
                     view.helpPanel = panel
                 }

@@ -369,6 +369,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
                         if offset == 0, resizedContent == nil { return }
                         resizedContent = min(contentMaximum, max(contentMinimum, contentDragStart + offset))
                     }
+                    .zIndex(1)
                 }
 
                 _LinkedColumn(shown: Self.hasMiddleColumn ? contentLinks.shown : sidebarLinks.shown, own: detail)
@@ -430,6 +431,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
                             if offset == 0, resizedSidebar == nil { return }
                             resizedSidebar = min(sidebarMaximum, max(sidebarMinimum, sidebarDragStart + offset))
                         }
+                        .zIndex(1)
                     }
 
                     detailRegion

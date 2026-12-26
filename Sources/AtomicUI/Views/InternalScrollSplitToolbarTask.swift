@@ -318,8 +318,6 @@ struct _ResizableSplitDivider: _RemoveGlobalActorIsolation, View {
                     resize(axis == .horizontal && direction == .rightToLeft ? -offset : offset)
                 })
                 ._pointerCursor(axis == .horizontal ? .resizeLeftRight : .resizeUpDown)
-                // The overlay is placed at the divider's origin.
-                .offset(x: axis == .horizontal ? -3.5 : 0, y: axis == .vertical ? -3.5 : 0)
         }
     }
 }

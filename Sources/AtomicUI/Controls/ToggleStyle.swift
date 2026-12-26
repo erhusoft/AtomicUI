@@ -201,26 +201,52 @@ private struct _NativeToggleButton: _RemoveGlobalActorIsolation, View {
     }
 }
 
-/// A switch as the Mac draws it: the label, then the native switch, which alone toggles.
+/// A switch as the Mac draws it: the label, then the switch, which slides and crossfades smoothly when toggled.
 private struct _NativeSwitch: _RemoveGlobalActorIsolation, View {
     let configuration: ToggleStyleConfiguration
     @Environment(\._formLayout) private var form
     @Environment(\.controlSize) private var givenSize
     @Environment(\._hasControlSize) private var hasControlSize
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.controlActiveState) private var activeState
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         let isOn = configuration.$isOn
+        let on = isOn.wrappedValue
         // In a grouped form it is mini when nothing says how large controls are, and it sits a point higher.
         let isDefault = form == .grouped && !hasControlSize
         let controlSize = isDefault ? .mini : givenSize
         let size = controlSize.switchSize
         let line = isDefault ? 11 : form == .grouped && controlSize == .large ? 13 : _ControlBaseline.switch[controlSize]
+        let inset = 1.0
+        let knob = max(8.0, size.height - inset * 2)
+        let isDark = colorScheme == .dark
+        let isActive = activeState != .inactive && isEnabled
         _LabeledControl(configuration.label._bodyLabel()) {
-            _NativeControlBezel(RenderControl(.switch, size: controlSize.renderSize, isOn: isOn.wrappedValue))
-                .frame(width: size.width, height: size.height)
-                ._controlBaseline(line)
-                ._onPress { isOn.wrappedValue.toggle() }
-                ._accessibilityToggle(.switch, isOn: isOn.wrappedValue)
+            _WithControlPalette { palette in
+                let offTrack = isDark ? Color(white: 1, opacity: 0.16) : Color(white: 0, opacity: 0.14)
+                let onTrack = isActive ? palette.accent : (isDark ? Color(white: 1, opacity: 0.24) : Color(white: 0, opacity: 0.22))
+                ZStack(alignment: on ? .trailing : .leading) {
+                    Capsule()
+                        .fill(on ? onTrack : offTrack)
+                        .frame(width: size.width, height: size.height)
+                    Capsule()
+                        .stroke(isDark ? Color(white: 1, opacity: 0.12) : Color(white: 0, opacity: 0.08), lineWidth: 0.5)
+                        .frame(width: size.width, height: size.height)
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: knob, height: knob)
+                        .shadow(color: Color.black.opacity(0.22), radius: 1.2, x: 0, y: 0.5)
+                        .padding(.horizontal, inset)
+                }
+                .opacity(isEnabled ? 1.0 : 0.45)
+                .animation(.easeInOut(duration: 0.18), value: on)
+            }
+            .frame(width: size.width, height: size.height)
+            ._controlBaseline(line)
+            ._onPress { isOn.wrappedValue.toggle() }
+            ._accessibilityToggle(.switch, isOn: on)
         }
     }
 }
