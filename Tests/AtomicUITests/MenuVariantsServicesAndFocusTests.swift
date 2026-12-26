@@ -314,10 +314,12 @@ private final class Log: @unchecked Sendable {
         var read: [String] = []
         let values = Values { read = $0 }
         _ = Screen(values)
-        #expect(read == ["-", "-", "-", "-", "-", "-", "true"])
+        #expect(read == ["-", "-", "-", "-", "-", "-", "false"])
         _ = Screen(Button {} label: { values }.keyboardShortcut("k").background(.thinMaterial)
             .contentTransition(.numericText()).writingToolsBehavior(.limited))
-        #expect(read == ["k", "thin", "numeric", "limited", "-", "-", "true"])
+        #expect(read == ["k", "thin", "numeric", "limited", "-", "-", "false"])
+        _ = Screen(values.environment(\._isPresented, true))
+        #expect(read[6] == "true")
         _ = Screen(values.background(.regularMaterial, in: Circle()).background(Color.red))
         #expect(read[1] == "regular")
         _ = Screen(values.environment(\._documentConfiguration, DocumentConfiguration(isEditable: true, fileURL: URL(fileURLWithPath: "/tmp/a.txt"))))

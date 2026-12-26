@@ -106,14 +106,17 @@ nonisolated extension View {
 
     public func fileExporter<D: FileDocument>(
         isPresented: Binding<Bool>, document: D?, contentType: UTType, defaultFilename: String? = nil,
-        onCompletion: @escaping (_ result: Result<URL, any Error>) -> Void
+        onCompletion: @escaping (_ result: Result<URL, any Error>) -> Void,
+        onCancellation: @escaping () -> Void = {}
     ) -> some View {
         nonisolated(unsafe) let presented = isPresented
         nonisolated(unsafe) let complete = onCompletion
+        nonisolated(unsafe) let cancel = onCancellation
         nonisolated(unsafe) let doc = document
         return modifier(_WindowsFilePanel(isPresented: isPresented) {
             guard let document = doc else {
                 presented.wrappedValue = false
+                cancel()
                 return
             }
             let panel = AtomicKit.NSSavePanel()
@@ -121,12 +124,58 @@ nonisolated extension View {
             panel.allowedContentTypeIdentifiers = [contentType.identifier]
             panel.beginModalOrSheetForKeyWindow { response in
                 presented.wrappedValue = false
-                guard response == .OK, let url = panel.url else { return }
+                guard response == .OK, let url = panel.url else {
+                    cancel()
+                    return
+                }
                 do {
                     let config = FileDocumentWriteConfiguration(contentType: contentType)
                     let wrapper = try document.fileWrapper(configuration: config)
                     try (wrapper.regularFileContents ?? Data()).write(to: url, options: .atomic)
                     complete(.success(url))
+                } catch {
+                    complete(.failure(error))
+                }
+            }
+        })
+    }
+
+    public func fileExporter<C: Collection>(
+        isPresented: Binding<Bool>, documents: C, contentType: UTType,
+        onCompletion: @escaping (_ result: Result<[URL], any Error>) -> Void,
+        onCancellation: @escaping () -> Void = {}
+    ) -> some View where C.Element: FileDocument {
+        nonisolated(unsafe) let presented = isPresented
+        nonisolated(unsafe) let complete = onCompletion
+        nonisolated(unsafe) let cancel = onCancellation
+        nonisolated(unsafe) let list = Array(documents)
+        return modifier(_WindowsFilePanel(isPresented: isPresented) {
+            guard !list.isEmpty else {
+                presented.wrappedValue = false
+                cancel()
+                return
+            }
+            let panel = AtomicKit.NSOpenPanel()
+            panel.canChooseFiles = false
+            panel.canChooseDirectories = true
+            panel.allowsMultipleSelection = false
+            panel.beginModalOrSheetForKeyWindow { response in
+                presented.wrappedValue = false
+                guard response == .OK, let folder = panel.url else {
+                    cancel()
+                    return
+                }
+                do {
+                    var written: [URL] = []
+                    for (index, doc) in list.enumerated() {
+                        let ext = contentType.identifier.split(separator: ".").last.map(String.init) ?? "dat"
+                        let url = folder.appendingPathComponent("Document \(index + 1).\(ext)")
+                        let config = FileDocumentWriteConfiguration(contentType: contentType)
+                        let wrapper = try doc.fileWrapper(configuration: config)
+                        try (wrapper.regularFileContents ?? Data()).write(to: url, options: .atomic)
+                        written.append(url)
+                    }
+                    complete(.success(written))
                 } catch {
                     complete(.failure(error))
                 }

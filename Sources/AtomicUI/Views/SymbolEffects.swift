@@ -219,4 +219,29 @@ extension ContentTransition {
     /// The replacement of the system for a symbol (`SwiftUI.ContentTransition.symbolEffect`).
     public static var symbolEffect: ContentTransition { ._symbolEffect(speed: 1) }
 }
+#else
+@_spi(Host) import AtomicCore
+
+private struct SymbolEffectsRemovedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var symbolEffectsRemoved: Bool {
+        get { self[SymbolEffectsRemovedKey.self] }
+        set { self[SymbolEffectsRemovedKey.self] = newValue }
+    }
+}
+
+nonisolated extension View {
+    /// Turns off the symbol effects of the views inside (`SwiftUI.View.symbolEffectsRemoved(_:)`).
+    nonisolated public func symbolEffectsRemoved(_ isEnabled: Bool = true) -> some View {
+        environment(\.symbolEffectsRemoved, isEnabled)
+    }
+}
+
+extension ContentTransition {
+    /// The replacement of the system for a symbol (`SwiftUI.ContentTransition.symbolEffect`).
+    public static var symbolEffect: ContentTransition { ._symbolEffect(speed: 1) }
+}
 #endif

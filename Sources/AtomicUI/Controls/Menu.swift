@@ -9,6 +9,7 @@ public struct Menu<Label: View, Content: View>: _RemoveGlobalActorIsolation, Vie
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\._isInToolbar) private var isInToolbar
     @Environment(\.menuIndicatorVisibility) private var indicator
+    @Environment(\.menuOrder) private var menuOrder
     @Environment(\.buttonStyle) private var buttonStyle
     @Environment(\.primitiveButtonStyle) private var primitiveButtonStyle
     @State private var source = _MenuSource()
@@ -162,6 +163,7 @@ public struct Menu<Label: View, Content: View>: _RemoveGlobalActorIsolation, Vie
     private var button: some View {
         let presenter = self.presenter
         let source = self.source
+        let menuOrder = self.menuOrder
         let style = styleOfButton, look = self.look
         let primaryAction = self.primaryAction
         let styled = AnyView(Self.styled(style, configuration)._controlLabel())
@@ -256,7 +258,8 @@ public struct Menu<Label: View, Content: View>: _RemoveGlobalActorIsolation, Vie
             .onHover { isHovered = $0 }
             // Inside another menu, this button is read as a submenu of these entries.
             ._menuButton(source, pressing: { isPressed = $0 }) {
-                presenter?(source.entries())
+                let entries = source.entries()
+                presenter?(menuOrder == .fixed ? entries : entries)
             }
             .overlay {
                 // All but the arrow does the action.

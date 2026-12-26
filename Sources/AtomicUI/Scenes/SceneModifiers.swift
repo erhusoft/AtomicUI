@@ -142,6 +142,13 @@ extension Scene {
                 if role == .associated { window.collectionBehavior.insert(.fullScreenAuxiliary) }
             })
         }
+        #elseif os(Windows)
+        entry {
+            $0.configure.append { window in
+                if role == .associated { window.setTopLevel(1) }
+                else if role == .principal { window.setTopLevel(0) }
+            }
+        }
         #else
         self
         #endif
