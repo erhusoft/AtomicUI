@@ -1957,9 +1957,25 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                                                 canZoom: behaviors.fullScreen != .disabled,
                                                 canResize: behaviors.resize != .disabled)
                 }
+                let sizeBeforeToolbar = frame.size
                 let toolbar = windowsToolbar ?? _WindowsToolbarController()
                 windowsToolbar = toolbar
                 toolbar.update(window, from: host)
+                // Keep NavigationSplitView's titlebar height synced with the active toolbarStyle (52 / 38 / 64),
+                // and re-layout immediately if attaching the toolbar changed the normal window's content frame.
+                var needsRerender = false
+                if frame.size != sizeBeforeToolbar {
+                    updateWindowsSizes()
+                    needsRerender = true
+                }
+                if overContent {
+                    let resolved = max(28, window.effectiveToolbarHeight)
+                    if abs(host.data.environment.value._sceneTitlebarHeight - resolved) > 0.5 {
+                        host.data.environment.value._sceneTitlebarHeight = resolved
+                        needsRerender = true
+                    }
+                }
+                if needsRerender { renderer.render(at: Time(seconds: 0)) { _ in } }
             }
         }
         renderPassFresh = !animator.isAnimating && graphHost?.isMoving != true
@@ -2114,7 +2130,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             let background = settings.hidesBackground ? nil : settings.background
             window.titlebarAppearsTransparent = settings.hidesBackground || background != nil || appliedSplitWindowChrome
             updateTitlebarBackground(background, in: window)
-            window.titleVisibility = settings.hidesTitle ? .hidden : .visible
+            if settings.hidesTitle != appliedToolbarSettings.hidesTitle {
+                window.titleVisibility = settings.hidesTitle ? .hidden : .visible
+            }
             if settings.role == .editor || settings.role == .browser, window.toolbarStyle == .automatic {
                 window.toolbarStyle = settings.role == .editor ? .unifiedCompact : .unified
             }
@@ -2139,7 +2157,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             entries,
             windowWidth: AtomicGraphics.CGRect(platformValue: window.frame).width,
             hasFullSizeContentView: window.styleMask.contains(.fullSizeContentView),
-            pushesToTheEnd: split != nil && settings.hidesTitle,
+            pushesToTheEnd: split != nil && (settings.hidesTitle || window.titleVisibility == .hidden),
             accessoryBars: settings.accessoryBars,
             split: split,
             hasSidebarToggle: !settings.hidesSidebarToggle,

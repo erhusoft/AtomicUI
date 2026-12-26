@@ -17,7 +17,8 @@ import AtomicGraph
     private var ids: [String?] = []
     private var isCompactSearch = false
     private var appliedTitle = "", titleOfScene = ""
-    private var appliedHidesTitle: Bool?
+    private var appliedSubtitle = ""
+    private var appliedHidesTitle = false
 
     init() {
         toolbar.delegate = self
@@ -50,7 +51,7 @@ import AtomicGraph
             return
         }
         let isCompactSearch = window.frame.size.width < 680
-        let newArrangement = _ToolbarArrangement(entries, pushesToTheEnd: split != nil && settings.hidesTitle, sidebar: split?.isSidebarShown)
+        let newArrangement = _ToolbarArrangement(entries, pushesToTheEnd: split != nil && (settings.hidesTitle || window.titleVisibility == .hidden), sidebar: split?.isSidebarShown)
         let newIDs = entries.map(\.id)
         if newArrangement == arrangement, newIDs == ids, hosts.count == entries.count, toolbar.isAttached(to: window) {
             var didChange = false
@@ -88,14 +89,23 @@ import AtomicGraph
         window.toolbarItemsDidChange()
     }
 
-    /// Gives the window the title its views ask for, or the one of its scene while they give none.
+    /// Gives the window the title and subtitle its views ask for, or the scene title while they give none.
     private func updateTitle(_ window: AtomicKit.NSWindow, from graph: GraphHost) {
         let title = graph.readRootPreference(NavigationTitleKey.self) ?? ""
-        guard title != appliedTitle else { return }
-        if appliedTitle.isEmpty { titleOfScene = window.title }
-        window.title = title.isEmpty ? titleOfScene : title
-        appliedTitle = title
-        window.toolbarItemsDidChange()
+        let subtitle = graph.readRootPreference(NavigationSubtitleKey.self) ?? ""
+        var changed = false
+        if title != appliedTitle {
+            if appliedTitle.isEmpty { titleOfScene = window.title }
+            window.title = title.isEmpty ? titleOfScene : title
+            appliedTitle = title
+            changed = true
+        }
+        if subtitle != appliedSubtitle {
+            window.subtitle = subtitle
+            appliedSubtitle = subtitle
+            changed = true
+        }
+        if changed { window.toolbarItemsDidChange() }
     }
 
     private func updateAccessoryBars(_ all: [_ToolbarEntry], in window: AtomicKit.NSWindow) {
