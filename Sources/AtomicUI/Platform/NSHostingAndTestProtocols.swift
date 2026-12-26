@@ -249,19 +249,25 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         fatalError("init(frame:) has not been implemented. Use init(rootView:)")
     }
 
+    #if os(Windows)
     isolated deinit {
         animationTimer?.invalidate()
         animationTimer = nil
         longPressTimer?.invalidate()
         longPressTimer = nil
-        #if os(macOS)
-        NotificationCenter.default.removeObserver(self)
-        NSWorkspace.shared.notificationCenter.removeObserver(self)
-        #elseif os(Windows)
         hideHelp()
         unregisterWindowsDropTarget()
-        #endif
     }
+    #else
+    deinit {
+        animationTimer?.invalidate()
+        animationTimer = nil
+        longPressTimer?.invalidate()
+        longPressTimer = nil
+        NotificationCenter.default.removeObserver(self)
+        NSWorkspace.shared.notificationCenter.removeObserver(self)
+    }
+    #endif
 
     #if os(macOS)
     open override func makeBackingLayer() -> CALayer {
@@ -487,10 +493,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     @_spi(Host) public private(set) var renderingError: String?
 
     private var animator = DisplayListAnimator()
-    private var animationTimer: Foundation.Timer?
+    nonisolated(unsafe) private var animationTimer: Foundation.Timer?
 
     #if os(macOS) || os(Windows)
-    private var longPressTimer: Foundation.Timer?
+    nonisolated(unsafe) private var longPressTimer: Foundation.Timer?
     private var scheduledLongPressDeadline: Double?
 
     private func scheduleLongPress() {
@@ -519,11 +525,23 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         animationTimer != nil
     }
 
+    /// Whether two item arrays share the exact same contiguous storage buffer.
+    private static func sameBuffer(_ a: [DisplayListItem], _ b: [DisplayListItem]) -> Bool {
+        guard a.count == b.count else { return false }
+        if a.isEmpty { return true }
+        return a.withUnsafeBufferPointer { ab in
+            b.withUnsafeBufferPointer { bb in ab.baseAddress == bb.baseAddress }
+        }
+    }
+
     /// Makes the items to draw from the drawing there is now, with the animation its changes were made with.
     private func present(_ displayList: DisplayList, of host: GraphHost) {
         animator.waits = host.isMoving
-        presentedItems = animator.items(
+        let next = animator.items(
             for: displayList.items, transaction: host.takeChangeTransaction(), at: animationClock())
+        if !Self.sameBuffer(presentedItems, next) {
+            presentedItems = next
+        }
     }
 
     /// Lets the host tell the views that leave with an animation once it is over, and the changes made in different
@@ -572,6 +590,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     self.showNextFrame()
                     #else
                     self.advanceAnimations()
+                    if !self.needsLayout { self.renderPassFresh = true }
                     self.needsDisplay = true
                     #endif
                 }
@@ -1293,9 +1312,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// The types of what other apps drag that a view here takes.
     private var dropTypes: [String] = []
+    private var lastDropTypesItems: [DisplayListItem]?
 
     /// Tells AppKit which types the views here take from other apps, when they changed.
     private func updateDropTypes() {
+        if let last = lastDropTypesItems, Self.sameBuffer(last, presentedItems) { return }
+        lastDropTypesItems = presentedItems
         let types = graphHost?.acceptedDropTypes() ?? []
             // What is dragged inside the app may be for its views alone.
             + (graphHost?.hasDropTargets == true ? [_DragCarrier.type.rawValue] : [])
@@ -1309,9 +1331,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private(set) var helpTags: [(rect: NSRect, text: String)] = []
     /// AppKit keeps the owners of tooltips without retaining them.
     private var helpOwners: [HelpTagOwner] = []
+    private var lastHelpTagsItems: [DisplayListItem]?
 
     /// Puts a tooltip over each view with a help text, when they changed.
     private func updateHelpTags() {
+        if let last = lastHelpTagsItems, Self.sameBuffer(last, presentedItems) { return }
+        lastHelpTagsItems = presentedItems
         let tags = (graphHost?.helpTags() ?? []).map {
             (rect: NSRect(x: $0.rect.origin.x, y: $0.rect.origin.y, width: $0.rect.width, height: $0.rect.height),
              text: $0.text)
@@ -1454,8 +1479,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
     }
 
+    private var lastWindowsHelpTagsItems: [DisplayListItem]?
+
     /// Puts the tooltips of the views up to date, as the Mac does with its tooltips of AppKit.
     private func updateWindowsHelpTags() {
+        if let last = lastWindowsHelpTagsItems, Self.sameBuffer(last, presentedItems) { return }
+        lastWindowsHelpTagsItems = presentedItems
         let tags = (graphHost?.helpTags() ?? []).map {
             (rect: NSRect(x: $0.rect.origin.x, y: $0.rect.origin.y, width: $0.rect.width, height: $0.rect.height),
              text: $0.text)
@@ -2192,10 +2221,19 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         if case .encoded(let data) = source { DecodedImages.image(for: data) } else { nil }
     }
 
+    private var cachedMacRenderList: (items: [DisplayListItem], scale: Double?, list: RenderDisplayList)?
+
     /// What draws `items`; `nil` when they cannot be drawn, which `renderingError` tells.
     private func renderList(of items: [DisplayListItem]) -> RenderDisplayList? {
-        do { return try DisplayList(items: items).renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale) }
-        catch {
+        let scale = graphHost?.data.environment.value.displayScale
+        if let cached = cachedMacRenderList, cached.scale == scale, Self.sameBuffer(cached.items, items) {
+            return cached.list
+        }
+        do {
+            let list = try DisplayList(items: items).renderDisplayList(pixelScale: scale)
+            cachedMacRenderList = (items, scale, list)
+            return list
+        } catch {
             renderingError = String(describing: error)
             return nil
         }
@@ -2233,9 +2271,18 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         needsDisplay = true
     }
 
+    private var cachedWindowsRenderList: (items: [DisplayListItem], scale: Double?, list: RenderDisplayList)?
+
     /// What the renderer draws, for the renderers offscreen, such as `ImageRenderer`.
-    func windowsDisplayList() throws -> RenderDisplayList {
-        try DisplayList(items: presentedItems).renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
+    func windowsDisplayList(of items: [DisplayListItem]? = nil) throws -> RenderDisplayList {
+        let source = items ?? presentedItems
+        let scale = graphHost?.data.environment.value.displayScale
+        if let cached = cachedWindowsRenderList, cached.scale == scale, Self.sameBuffer(cached.items, source) {
+            return cached.list
+        }
+        let list = try DisplayList(items: source).renderDisplayList(pixelScale: scale)
+        cachedWindowsRenderList = (source, scale, list)
+        return list
     }
 
     /// Draws the views in the window: only what changed since the last frame, which the renderer keeps. When the views
@@ -2245,8 +2292,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         do {
             let back = platformViews.prepare(presentedItems)
             let hosted = !platformViews.isEmpty
-            let list = try DisplayList(items: hosted ? back : presentedItems)
-                .renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
+            let list = try windowsDisplayList(of: hosted ? back : presentedItems)
             let renderer: WindowsRenderer
             if hosted {
                 if let kept = windowsBackRenderer { renderer = kept } else {
