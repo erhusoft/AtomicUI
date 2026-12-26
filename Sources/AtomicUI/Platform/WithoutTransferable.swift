@@ -134,8 +134,96 @@ nonisolated extension View {
         })
     }
 
-    /// Nothing tells the app yet to open a URL.
-    public func onOpenURL(perform action: @escaping (URL) -> Void) -> some View { self }
+    /// Presents a system save panel to move `file` to a user-chosen destination (`SwiftUI.View.fileMover`).
+    public func fileMover(
+        isPresented: Binding<Bool>,
+        file: URL?,
+        onCompletion: @escaping (Result<URL, any Error>) -> Void,
+        onCancellation: @escaping () -> Void = {}
+    ) -> some View {
+        nonisolated(unsafe) let presented = isPresented
+        nonisolated(unsafe) let source = file
+        nonisolated(unsafe) let complete = onCompletion
+        nonisolated(unsafe) let cancel = onCancellation
+        return modifier(_WindowsFilePanel(isPresented: isPresented) {
+            guard let source else {
+                presented.wrappedValue = false
+                cancel()
+                return
+            }
+            let panel = AtomicKit.NSSavePanel()
+            panel.nameFieldStringValue = source.lastPathComponent
+            panel.beginModalOrSheetForKeyWindow { response in
+                presented.wrappedValue = false
+                guard response == .OK, let destination = panel.url else {
+                    cancel()
+                    return
+                }
+                do {
+                    if FileManager.default.fileExists(atPath: destination.path) {
+                        try FileManager.default.removeItem(at: destination)
+                    }
+                    try FileManager.default.moveItem(at: source, to: destination)
+                    complete(.success(destination))
+                } catch {
+                    complete(.failure(error))
+                }
+            }
+        })
+    }
+
+    /// Registers a handler to receive URLs opened by the application on Windows (`SwiftUI.View.onOpenURL(perform:)`).
+    public func onOpenURL(perform action: @escaping (URL) -> Void) -> some View {
+        modifier(_WindowsOpenURLModifier(action: action))
+    }
+}
+
+@MainActor enum _WindowsOpenURLRegistry {
+    private static var handlers: [UUID: (URL) -> Void] = [:]
+    private static var pendingLaunchURLs: [URL] = {
+        CommandLine.arguments.dropFirst().compactMap { arg -> URL? in
+            guard arg.contains("://"), let url = URL(string: arg), url.scheme != nil else { return nil }
+            return url
+        }
+    }()
+
+    static func register(id: UUID, action: @escaping (URL) -> Void) {
+        handlers[id] = action
+        if !pendingLaunchURLs.isEmpty {
+            let urls = pendingLaunchURLs
+            pendingLaunchURLs = []
+            for url in urls { action(url) }
+        }
+    }
+
+    static func unregister(id: UUID) {
+        handlers[id] = nil
+    }
+
+    static func deliver(_ url: URL) {
+        if handlers.isEmpty {
+            pendingLaunchURLs.append(url)
+        } else {
+            for handler in handlers.values { handler(url) }
+        }
+    }
+}
+
+private struct _WindowsOpenURLModifier: _RemoveGlobalActorIsolation, ViewModifier {
+    let action: (URL) -> Void
+    @State private var token = UUID()
+
+    func body(content: Content) -> some View {
+        let id = token
+        nonisolated(unsafe) let handler = action
+        return content
+            .onAppear {
+                MainActor.assumeIsolated { _WindowsOpenURLRegistry.register(id: id, action: handler) }
+            }
+            .onDisappear {
+                MainActor.assumeIsolated { _WindowsOpenURLRegistry.unregister(id: id) }
+            }
+    }
 }
 
 // MARK: - PasteButton

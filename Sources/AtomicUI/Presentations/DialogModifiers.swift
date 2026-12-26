@@ -246,9 +246,11 @@ nonisolated extension View {
         dialogSuppressionToggle(Text(verbatim: "Don’t ask again"), isSuppressed: isSuppressed)
     }
 
-    /// Whether the app can quit while this view's dialogs are shown. They are drawn in their window here and never
-    /// stop it (`SwiftUI.View.dialogPreventsAppTermination(_:)`).
-    nonisolated public func dialogPreventsAppTermination(_ prevents: Bool?) -> some View { self }
+    /// Whether the app can quit while this view's dialogs are shown
+    /// (`SwiftUI.View.dialogPreventsAppTermination(_:)`).
+    nonisolated public func dialogPreventsAppTermination(_ prevents: Bool?) -> some View {
+        transformPreference(PresentationSettingsKey.self) { $0.preventsTermination = prevents }
+    }
 }
 
 // MARK: - What is presented

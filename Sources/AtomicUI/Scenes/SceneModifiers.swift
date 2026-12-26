@@ -237,17 +237,19 @@ extension Scene {
                 window.toolbar?.allowsDisplayModeCustomization = false
             })
         }
+        .views { $0._toolbarLabelStyle = fixed }
         #else
-        self
+        views { $0._toolbarLabelStyle = fixed }
         #endif
     }
 
     public func windowToolbarLabelStyle(_ toolbarLabelStyle: Binding<ToolbarLabelStyle>) -> some Scene {
-        #if os(macOS)
         let style = toolbarLabelStyle.wrappedValue
+        #if os(macOS)
         return entry { $0.configure.append(native { $0.toolbar?.displayMode = style.displayMode }) }
+            .views { $0._toolbarLabelStyle = style }
         #else
-        self
+        return views { $0._toolbarLabelStyle = style }
         #endif
     }
 
