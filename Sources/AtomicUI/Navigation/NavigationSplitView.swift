@@ -53,6 +53,10 @@ private struct SceneTitlebarHeightKey: EnvironmentKey {
     static let defaultValue: Double = 52
 }
 
+private struct UsesNativeSidebarBackdropKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
 extension EnvironmentValues {
     @_spi(Host) public var _isSceneRoot: Bool {
         get { self[SceneRootSplitKey.self] }
@@ -63,6 +67,11 @@ extension EnvironmentValues {
         get { self[SceneTitlebarHeightKey.self] }
         set { self[SceneTitlebarHeightKey.self] = newValue }
     }
+
+    @_spi(Host) public var _usesNativeSidebarBackdrop: Bool {
+        get { self[UsesNativeSidebarBackdropKey.self] }
+        set { self[UsesNativeSidebarBackdropKey.self] = newValue }
+    }
 }
 
 /// Describes the split-titlebar geometry requested by a scene-root `NavigationSplitView`.
@@ -70,6 +79,7 @@ struct _SplitViewWindowChrome: Equatable, Sendable {
     var sidebarWidth: Double
     var showsSidebar: Bool
     var titlebarHeight: Double
+    var usesTranslucentSidebar: Bool = true
 }
 
 /// Bubbled up to `NSHostingView` ONLY when a `NavigationSplitView` is at the scene root.
@@ -188,6 +198,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
     @Environment(\._isSceneRoot) private var isSceneRoot
     @Environment(\._windowReference) private var windowReference
     @Environment(\._sceneTitlebarHeight) private var sceneTitlebarHeight
+    @Environment(\._usesNativeSidebarBackdrop) private var usesNativeSidebarBackdrop
     @Environment(\.colorScheme) private var colorScheme
 
     private static var hasMiddleColumn: Bool { Content.self != EmptyView.self }
@@ -306,6 +317,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
         let contentWidth: CGFloat? = min(contentMaximum, max(contentMinimum, resizedContent ?? contentBounds?.ideal ?? CGFloat(Self.defaultContentWidth)))
         let titlebarH = max(28, sceneTitlebarHeight)
         let isProminentDetail = splitStyle is ProminentDetailNavigationSplitViewStyle
+        let sidebarFill: Color = (isSceneRoot && !isProminentDetail && usesNativeSidebarBackdrop) ? .clear : sidebarSurface
 
         let sidebarColumn = VStack(spacing: 0) {
             if let sidebarSearch { sidebarSearch.modifier(Searchable._InSidebar()) }
@@ -317,7 +329,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
             .onPreferenceChange(SplitColumnWidthPreference.self) { sidebarBounds = $0 }
             .frame(width: sidebarWidth)
             .frame(maxHeight: .infinity)
-            .background(sidebarSurface)
+            .background(sidebarFill)
             .overlay(alignment: .top) {
                 if isSceneRoot {
                     // The button of the sidebar and the title are in the toolbar of the window.
@@ -455,7 +467,8 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
                     ? _SplitViewWindowChrome(
                         sidebarWidth: showsSidebar ? sidebarWidth : 0,
                         showsSidebar: showsSidebar,
-                        titlebarHeight: titlebarH
+                        titlebarHeight: titlebarH,
+                        usesTranslucentSidebar: !isProminentDetail && showsSidebar
                     )
                     : nil
             )

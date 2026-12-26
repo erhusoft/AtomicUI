@@ -144,6 +144,11 @@ enum MainThreadLayer {
 ///
 /// The layer AppKit makes for a view records all that is drawn, to find out how far it goes, and draws it afterwards.
 /// How far the content of a window goes is known, so it is drawn at once.
+/// A behind-window visual effect view for the sidebar that never intercepts pointer events.
+private final class _PassiveVisualEffectView: AppKit.NSVisualEffectView {
+    override func hitTest(_ point: AppKit.NSPoint) -> AppKit.NSView? { nil }
+}
+
 private final class _WindowContentLayer: CALayer {
     var paint: ((CoreGraphics.CGContext) -> Void)?
     /// What it shows, or `nil` when all of it has to be drawn again.
@@ -647,6 +652,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     name: NSWindow.didResignKeyNotification, object: presenter)
             }
             updateControlActiveState()
+        } else {
+            sidebarBackdropView?.removeFromSuperview()
+            sidebarBackdropView = nil
         }
         updateDisplayScale()
         windowReference.window = window
@@ -762,6 +770,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         needsLayout = true
         needsDisplay = true
         #if os(macOS)
+        if let backdrop = sidebarBackdropView {
+            backdrop.frame = AppKit.NSRect(x: 0, y: 0, width: backdrop.frame.width, height: newSize.height)
+        }
         if windowLimits != nil, window?.contentView === self {
             DispatchQueue.main.async { [weak self] in self?.limitWindow() }
         }
@@ -1930,9 +1941,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         #if os(macOS)
         if focusMoved { takeKeyboard() }
         scheduleLongPress()
-        updateWindowSplitChrome()
+        let splitChromeChanged = updateWindowSplitChrome()
         updateWindowToolbar()
-        if updateWindowTitlebarHeight() { renderer.render(at: Time(seconds: 0)) { _ in } }
+        if splitChromeChanged || updateWindowTitlebarHeight() { renderer.render(at: Time(seconds: 0)) { _ in } }
         updateHelpTags()
         updateDropTypes()
         updateSizes()
@@ -1943,11 +1954,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         updateWindowsHelpTags()
         pushWindowsAccessibilityTree()
         if let window, window.contentView === self {
-            let isSplit = (graphHost?.readRootPreference(_SplitViewWindowChromeKey.self) ?? nil) != nil
+            let splitChrome = graphHost?.readRootPreference(_SplitViewWindowChromeKey.self).flatMap { $0 }
+            let isSplit = splitChrome != nil
             let hidesTitleBar = graphHost?.readRootPreference(_WindowTitleBarHiddenPreferenceKey.self) ?? false
             let overContent = isSplit || hidesTitleBar
             if window.isTitlebarOverContent != overContent { window.isTitlebarOverContent = overContent }
             if hidesTitleBar, window.titleVisibility != .hidden { window.titleVisibility = .hidden }
+            let backdropWidth = (splitChrome?.usesTranslucentSidebar == true) ? (splitChrome?.sidebarWidth ?? 0) : 0
+            window.setSidebarBackdropWidth(backdropWidth)
             if let host = graphHost {
                 let behaviors = host.readRootPreference(WindowBehaviorsKey.self) ?? WindowBehaviors()
                 if behaviors != appliedWindowBehaviors {
@@ -1962,10 +1976,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 windowsToolbar = toolbar
                 toolbar.update(window, from: host)
                 // Keep NavigationSplitView's titlebar height synced with the active toolbarStyle (52 / 38 / 64),
-                // and re-layout immediately if attaching the toolbar changed the normal window's content frame.
+                // and sync native Windows 11 Acrylic sidebar backdrop state.
                 var needsRerender = false
                 if frame.size != sizeBeforeToolbar {
                     updateWindowsSizes()
+                    needsRerender = true
+                }
+                if host.data.environment.value._usesNativeSidebarBackdrop != window.isSidebarBackdropActive {
+                    host.data.environment.value._usesNativeSidebarBackdrop = window.isSidebarBackdropActive
                     needsRerender = true
                 }
                 if overContent {
@@ -2035,6 +2053,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var appliedSplitWindowChrome = false
     private var appliedToolbarSettings = ToolbarSettings()
     private var titlebarBackground: NSView?
+    private var sidebarBackdropView: AppKit.NSVisualEffectView?
     private var appliedTitle: (title: String, subtitle: String, document: URL?) = ("", "", nil)
     /// The title the window has while no view gives it one.
     private var titleOfScene = ""
@@ -2080,8 +2099,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     override var services: _Services { graphHost?.readRootPreference(_ServicesKey.self) ?? _Services() }
 
-    private func updateWindowSplitChrome() {
-        guard sceneBridgingOptions.contains(.toolbars), let window, window.contentView === self else { return }
+    @discardableResult
+    private func updateWindowSplitChrome() -> Bool {
+        guard sceneBridgingOptions.contains(.toolbars), let window, window.contentView === self else { return false }
         let splitChrome = graphHost?.readRootPreference(_SplitViewWindowChromeKey.self).flatMap { $0 }
         let hidesTitleBar = graphHost?.readRootPreference(_WindowTitleBarHiddenPreferenceKey.self) ?? false
         if splitChrome != nil || hidesTitleBar {
@@ -2103,6 +2123,35 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             window.titlebarSeparatorStyle = .automatic
             appliedSplitWindowChrome = false
         }
+
+        // Translucent behind-window vibrancy behind the sidebar column (matches native SwiftUI NavigationSplitView).
+        // `zPosition = -2` places it strictly behind `_WindowContentLayer` (`zPosition = -1`) and child subviews (`0`).
+        let wantsBackdrop = splitChrome?.usesTranslucentSidebar == true && (splitChrome?.sidebarWidth ?? 0) > 0
+        if wantsBackdrop, let width = splitChrome?.sidebarWidth {
+            let effectView = sidebarBackdropView ?? {
+                let v = _PassiveVisualEffectView(frame: .zero)
+                v.material = .sidebar
+                v.blendingMode = .behindWindow
+                v.state = .followsWindowActiveState
+                v.wantsLayer = true
+                addSubview(v, positioned: .below, relativeTo: subviews.first)
+                v.layer?.zPosition = -2
+                sidebarBackdropView = v
+                return v
+            }()
+            if effectView.layer?.zPosition != -2 { effectView.layer?.zPosition = -2 }
+            let target = AppKit.NSRect(x: 0, y: 0, width: width, height: bounds.height)
+            if effectView.frame != target { effectView.frame = target }
+        } else if let existing = sidebarBackdropView {
+            existing.removeFromSuperview()
+            sidebarBackdropView = nil
+        }
+
+        if let host = graphHost, host.data.environment.value._usesNativeSidebarBackdrop != wantsBackdrop {
+            host.data.environment.value._usesNativeSidebarBackdrop = wantsBackdrop
+            return true
+        }
+        return false
     }
 
     /// Paints what is behind the title and the toolbar of the window.
