@@ -220,7 +220,7 @@ public struct ToolbarSpacer: ToolbarContent, CustomizableToolbarContent {
     nonisolated public func _entriesView() -> AnyView { AnyView(_ToolbarEntriesView(_entries() ?? [])) }
 }
 
-/// The menu of the title of a window (`SwiftUI.ToolbarTitleMenu`). The titles of the windows of a Mac have none.
+/// The menu of the title of a window (`SwiftUI.ToolbarTitleMenu`).
 public struct ToolbarTitleMenu<Content: View>: ToolbarContent, CustomizableToolbarContent {
     nonisolated(unsafe) let content: Content
 
@@ -228,14 +228,24 @@ public struct ToolbarTitleMenu<Content: View>: ToolbarContent, CustomizableToolb
     nonisolated public init(@ViewBuilder content: () -> Content) { self.content = content() }
 
     public var body: Never { fatalError() }
-    nonisolated public func _entries() -> [_ToolbarEntry]? { [] }
-    nonisolated public func _entriesView() -> AnyView { AnyView(EmptyView()) }
+    nonisolated public func _entries() -> [_ToolbarEntry]? {
+        guard Content.self != EmptyView.self else { return [] }
+        let items = content
+        let menu = Menu {
+            items
+        } label: {
+            Image(systemName: "chevron.down.circle")
+        }
+        return [_ToolbarEntry(placement: .navigation, view: AnyView(menu))]
+    }
+    nonisolated public func _entriesView() -> AnyView { AnyView(_ToolbarEntriesView(_entries() ?? [])) }
 }
 
 nonisolated extension View {
-    /// Gives the title of the window a menu, which it does not show on a Mac
-    /// (`SwiftUI.View.toolbarTitleMenu(content:)`).
-    nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { self }
+    /// Gives the title of the window a menu (`SwiftUI.View.toolbarTitleMenu(content:)`).
+    nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View {
+        toolbar { ToolbarTitleMenu(content: content) }
+    }
 }
 
 /// A scene or view component representing a macOS Touch Bar (`SwiftUI.TouchBar`).

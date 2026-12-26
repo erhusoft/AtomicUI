@@ -75,10 +75,13 @@ struct TableTextTimelineAndWindowTests {
 
         #expect(ToolbarSpacer(.fixed)._entries()?.map(\.spacer) == [.fixed])
 
+        let emptyTitleMenu = ToolbarTitleMenu()
+        #expect(emptyTitleMenu._entries()?.isEmpty == true)
+
         let titleMenu = ToolbarTitleMenu {
             Button("Action") {}
         }
-        #expect(titleMenu._entries()?.isEmpty == true)
+        #expect(titleMenu._entries()?.count == 1)
 
         let touchBar = TouchBar {
             Button("TouchBar Button") {}

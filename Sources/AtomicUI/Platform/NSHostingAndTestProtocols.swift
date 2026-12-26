@@ -1918,7 +1918,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         pushWindowsAccessibilityTree()
         if let window, window.contentView === self {
             let isSplit = (graphHost?.readRootPreference(_SplitViewWindowChromeKey.self) ?? nil) != nil
-            if window.isTitlebarOverContent != isSplit { window.isTitlebarOverContent = isSplit }
+            let hidesTitleBar = graphHost?.readRootPreference(_WindowTitleBarHiddenPreferenceKey.self) ?? false
+            let overContent = isSplit || hidesTitleBar
+            if window.isTitlebarOverContent != overContent { window.isTitlebarOverContent = overContent }
+            if hidesTitleBar, window.titleVisibility != .hidden { window.titleVisibility = .hidden }
             if let host = graphHost {
                 let behaviors = host.readRootPreference(WindowBehaviorsKey.self) ?? WindowBehaviors()
                 if behaviors != appliedWindowBehaviors {
@@ -2038,11 +2041,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private func updateWindowSplitChrome() {
         guard sceneBridgingOptions.contains(.toolbars), let window, window.contentView === self else { return }
         let splitChrome = graphHost?.readRootPreference(_SplitViewWindowChromeKey.self).flatMap { $0 }
-        if splitChrome != nil {
+        let hidesTitleBar = graphHost?.readRootPreference(_WindowTitleBarHiddenPreferenceKey.self) ?? false
+        if splitChrome != nil || hidesTitleBar {
             if !window.styleMask.contains(.fullSizeContentView) {
                 window.styleMask.insert(.fullSizeContentView)
             }
             window.titlebarAppearsTransparent = true
+            if hidesTitleBar {
+                window.titleVisibility = .hidden
+            }
             if !appliedSplitWindowChrome && window.toolbarStyle == .automatic {
                 window.toolbarStyle = .unified
             }
