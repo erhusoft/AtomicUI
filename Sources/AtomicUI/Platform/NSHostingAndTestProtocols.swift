@@ -1324,6 +1324,19 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var windowsBackRenderer: WindowsRenderer?
     /// What draws what is in front of each view of the platform.
     private var windowsFrontRenderers: [WindowsRenderer] = []
+    /// What the view says of its size to the window it is the content of (`SwiftUI.NSHostingView.sizingOptions`).
+    public var sizingOptions: NSHostingSizingOptions = .standardBounds {
+        didSet { if sizingOptions != oldValue { needsDisplay = true } }
+    }
+    /// What is done in the window with what the views ask of it, such as a title or the items of a toolbar
+    /// (`SwiftUI.NSHostingView.sceneBridgingOptions`). It has to be the content of the window.
+    public var sceneBridgingOptions: NSHostingSceneBridgingOptions = [] {
+        didSet { if sceneBridgingOptions != oldValue { needsDisplay = true } }
+    }
+    /// The safe areas the views are kept out of (`SwiftUI.NSHostingView.safeAreaRegions`).
+    public var safeAreaRegions: SafeAreaRegions = .all {
+        didSet { if safeAreaRegions != oldValue { needsDisplay = true } }
+    }
     /// The title and the toolbar items of the window, when this view is its content.
     private var windowsToolbar: _WindowsToolbarController?
     /// Told of the size the content takes when it is offered none.
@@ -1372,18 +1385,42 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// What the views use of the system, which on the Mac comes from AppKit.
     private func setupForWindows(_ host: GraphHost) {
         _setHeldModifiers { EventModifiers(WindowsKeyboard.modifiers) }
-        host.data.environment.value.textMeasurer = WindowsTextMeasurer()
-        host.data.environment.value.imageProvider = WindowsImageProvider()
-        host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: self)
-        host.data.environment.value.colorScheme = WindowsKeyboard.isDark ? .dark : .light
-        host.data.environment.value._scrollIndicatorThickness = 8
-        host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, anchor, choose in
-            nonisolated(unsafe) let open = { self?.openMenu(titles, selected: selected, anchor: anchor, choose: choose) }
-            RunLoop.main.perform { MainActor.assumeIsolated { open() } }
-        }
-        host.data.environment.value._actionMenuPresenter = { [weak self] entries in
-            nonisolated(unsafe) let open = { self?.openMenu(entries) }
-            RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+        // The graph is shared by every hosting view: what it says of the system goes in when no evaluation is running,
+        // and when this view is made while another one evaluates, when it is over.
+        if Graph.isUpdating {
+            nonisolated(unsafe) let (host, view) = (host, self)
+            RunLoop.main.perform {
+                MainActor.assumeIsolated {
+                    host.data.environment.value.textMeasurer = WindowsTextMeasurer()
+                    host.data.environment.value.imageProvider = WindowsImageProvider()
+                    host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: view)
+                    host.data.environment.value.colorScheme = WindowsKeyboard.isDark ? .dark : .light
+                    host.data.environment.value._scrollIndicatorThickness = 8
+                    host.data.environment.value._optionMenuPresenter = { [weak view] titles, selected, anchor, choose in
+                        nonisolated(unsafe) let open = { view?.openMenu(titles, selected: selected, anchor: anchor, choose: choose) }
+                        RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+                    }
+                    host.data.environment.value._actionMenuPresenter = { [weak view] entries in
+                        nonisolated(unsafe) let open = { view?.openMenu(entries) }
+                        RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+                    }
+                    view.needsDisplay = true
+                }
+            }
+        } else {
+            host.data.environment.value.textMeasurer = WindowsTextMeasurer()
+            host.data.environment.value.imageProvider = WindowsImageProvider()
+            host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: self)
+            host.data.environment.value.colorScheme = WindowsKeyboard.isDark ? .dark : .light
+            host.data.environment.value._scrollIndicatorThickness = 8
+            host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, anchor, choose in
+                nonisolated(unsafe) let open = { self?.openMenu(titles, selected: selected, anchor: anchor, choose: choose) }
+                RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+            }
+            host.data.environment.value._actionMenuPresenter = { [weak self] entries in
+                nonisolated(unsafe) let open = { self?.openMenu(entries) }
+                RunLoop.main.perform { MainActor.assumeIsolated { open() } }
+            }
         }
     }
 
@@ -2127,7 +2164,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 // of a later example is behind the hosted view that follows it.
                 while windowsFrontRenderers.count > platformViews.count { windowsFrontRenderers.removeLast() }
                 for index in 0..<platformViews.count {
-                    platformViews.drawView(at: index, in: backend, at: frame.origin)
+                    platformViews.drawView(at: index, in: backend, window: window, at: frame.origin)
                     let front = platformViews.front(at: index)
                     if !front.items.isEmpty {
                         if index >= windowsFrontRenderers.count {
@@ -2273,22 +2310,79 @@ open class NSHostingMenu<Content: View>: AppKit.NSMenu {
 #else
 /// A view controller that hosts a view hierarchy (`SwiftUI.NSHostingController`).
 @MainActor @preconcurrency
-open class NSHostingController<Content: View>: @unchecked Sendable {
-    public var rootView: Content
-    public private(set) lazy var view: NSHostingView<Content> = NSHostingView(rootView: rootView)
+open class NSHostingController<Content: View>: NSViewController {
+    private let hosting: NSHostingView<Content>
+    /// What the controller asks of the size of what holds it, when the sizing options say so.
+    public var preferredContentSize: CGSize = CGSize(width: 0, height: 0)
 
     public init(rootView: Content) {
-        self.rootView = rootView
+        hosting = NSHostingView(rootView: rootView)
+        super.init()
+    }
+
+    /// The root view of the hierarchy.
+    public var rootView: Content {
+        get { hosting.rootView }
+        set { hosting.rootView = newValue }
+    }
+
+    open override func loadView() { view = hosting }
+
+    /// What is said of the size of the view, and whether `preferredContentSize` follows it.
+    public var sizingOptions: NSHostingSizingOptions = .standardBounds {
+        didSet {
+            hosting.sizingOptions = sizingOptions.subtracting(.preferredContentSize)
+            guard sizingOptions.contains(.preferredContentSize) else { return hosting.onIdealSize = nil }
+            hosting.onIdealSize = { [weak self] size in self?.preferredContentSize = CGSize(width: size.width, height: size.height) }
+            let whole = hosting.calculateFittingSize(proposal: .unspecified, isWhole: true)
+            preferredContentSize = CGSize(width: whole.width, height: whole.height)
+        }
+    }
+
+    /// What is done in the window with what the views ask of it, such as a title or the items of a toolbar.
+    public var sceneBridgingOptions: NSHostingSceneBridgingOptions {
+        get { hosting.sceneBridgingOptions }
+        set { hosting.sceneBridgingOptions = newValue }
+    }
+
+    /// The safe areas the views are kept out of.
+    public var safeAreaRegions: SafeAreaRegions {
+        get { hosting.safeAreaRegions }
+        set { hosting.safeAreaRegions = newValue }
+    }
+
+    /// The size the hierarchy takes when it is offered `size`.
+    public func sizeThatFits(in size: LayoutSize) -> LayoutSize {
+        hosting.calculateFittingSize(proposal: ProposedLayoutSize(size))
     }
 }
 
-/// A menu whose items are a view hierarchy (`SwiftUI.NSHostingMenu`).
+/// A menu whose items are a view hierarchy (`SwiftUI.NSHostingMenu`). Its `items` are those of a popup of Windows, for
+/// `WindowsMenu.popUp`.
 @MainActor @preconcurrency
 open class NSHostingMenu<Content: View>: @unchecked Sendable {
-    public var rootView: Content
+    /// The views the items are made from.
+    public var rootView: Content {
+        didSet { hosting.rootView = hosted; fill() }
+    }
+
+    /// The items of the menu, as Windows draws them.
+    public private(set) var items: [WindowsMenuItem] = []
+
+    private let source = _MenuSource()
+    private var hosting: NSHostingView<AnyView>!
+    private var hosted: AnyView { AnyView(_MenuLines { rootView }._menuSource(source)) }
 
     public init(rootView: Content) {
         self.rootView = rootView
+        hosting = NSHostingView(unsized: hosted)
+        fill()
+    }
+
+    /// The items follow the state of the views each time they are asked for again.
+    public func fill() {
+        _ = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: 200, height: 200))
+        items = windowsMenuItems(for: source.entries())
     }
 }
 #endif

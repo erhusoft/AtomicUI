@@ -1,5 +1,6 @@
 #if os(Windows)
 import Foundation
+import AtomicGraph
 import AtomicGraphics
 import AtomicRender
 import AtomicKit
@@ -46,13 +47,21 @@ final class _HostedViewRepresentable<Representable: NSViewRepresentable>: Platfo
     var platformView: AtomicKit.NSView? { view }
 
     override func update(_ value: Any, environment: EnvironmentValues) {
-        // The hierarchy is brought up to date on the main thread.
+        // The representable is known at once; the view is brought up to date outside the evaluation of the shared
+        // graph: an `updateNSView` that writes an attribute with readers, such as the `rootView` of another hosting
+        // view hosted in turn, would cut the evaluation short.
         guard let given = value as? Representable else { return }
-        nonisolated(unsafe) let (value, environment) = (given, environment)
-        MainActor.assumeIsolated {
-            representable = value
-            context.environment = environment
-            value.updateNSView(made, context: context)
+        representable = given
+        context.environment = environment
+        nonisolated(unsafe) let (representable, context, made) = (given, context, made)
+        if Graph.isUpdating {
+            RunLoop.main.perform {
+                MainActor.assumeIsolated {
+                    representable.updateNSView(made, context: context)
+                }
+            }
+        } else {
+            representable.updateNSView(made, context: context)
         }
     }
 
@@ -94,12 +103,19 @@ final class _HostedViewControllerRepresentable<Representable: NSViewControllerRe
     var platformView: AtomicKit.NSView? { view }
 
     override func update(_ value: Any, environment: EnvironmentValues) {
+        // Outside the evaluation of the graph, as the hosted view does.
         guard let given = value as? Representable else { return }
-        nonisolated(unsafe) let (value, environment) = (given, environment)
-        MainActor.assumeIsolated {
-            representable = value
-            context.environment = environment
-            value.updateNSViewController(made, context: context)
+        representable = given
+        context.environment = environment
+        nonisolated(unsafe) let (representable, context, made) = (given, context, made)
+        if Graph.isUpdating {
+            RunLoop.main.perform {
+                MainActor.assumeIsolated {
+                    representable.updateNSViewController(made, context: context)
+                }
+            }
+        } else {
+            representable.updateNSViewController(made, context: context)
         }
     }
 
@@ -175,18 +191,23 @@ final class _HostedViewControllerRepresentable<Representable: NSViewControllerRe
     }
 
     /// Draws the view at `index` in the target of the window: its `draw` leaves commands in the coordinates of its
-    /// bounds, which are drawn at the place of its placement.
-    func drawView(at index: Int, in backend: any AtomicGraphics.D2DRenderTargetBackend, at origin: NSPoint) {
+    /// bounds, which are drawn at the place of its placement. A hosted view that draws by itself, such as another
+    /// hosting view, is told of the window and set at its place, and draws itself there.
+    func drawView(at index: Int, in backend: any AtomicGraphics.D2DRenderTargetBackend, window hostWindow: NSWindow?,
+                  at origin: NSPoint) {
         let placed = placed[index]
         // The view lays itself out for the size it is drawn with, and draws in the coordinates of its bounds.
         let ideal = placed.placement.size
         let size = NSSize(width: ideal.width, height: ideal.height)
-        if placed.view.frame.size != size { placed.view.frame = NSRect(origin: NSPoint(x: 0, y: 0), size: size) }
-        placed.view.layout()
-
         let frame = placed.placement.frame
         let client = AtomicGraphics.CGRect(x: origin.x + frame.origin.x, y: origin.y + frame.origin.y,
                                            width: frame.width, height: frame.height)
+        let clientFrame = NSRect(origin: NSPoint(x: client.origin.x, y: client.origin.y),
+                                 size: NSSize(width: size.width, height: size.height))
+        if placed.view.window !== hostWindow { placed.view.window = hostWindow }
+        if placed.view.frame != clientFrame { placed.view.frame = clientFrame }
+        placed.view.layout()
+
         let clip = placed.placement.clip.map { clip in
             AtomicGraphics.CGRect(x: origin.x + clip.origin.x, y: origin.y + clip.origin.y,
                                   width: clip.width, height: clip.height)
