@@ -1533,6 +1533,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             return
         }
         switch point.flatMap({ graphHost?.cursor(at: $0) }) ?? .arrow {
+        case let .image(pointer): (pointer.cursor as? AtomicKit.NSCursor ?? .arrow).set()
         case .iBeam, .verticalIBeam: NSCursor.iBeam.set()
         case .pointingHand: NSCursor.pointingHand.set()
         case .resizeLeftRight, .resizeLeft, .resizeRight: NSCursor.resizeLeftRight.set()
