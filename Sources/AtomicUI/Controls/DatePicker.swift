@@ -363,6 +363,7 @@ private struct _DatePickerField: _RemoveGlobalActorIsolation, View {
     let bounds: _DateBounds
     let showsStepper: Bool
     @State private var draft: String?
+    @State private var showsCalendar = false
 
     var body: some View {
         let formatter = DateFormatter()
@@ -371,8 +372,10 @@ private struct _DatePickerField: _RemoveGlobalActorIsolation, View {
         let input = Binding(
             get: { draft ?? formatter.string(from: selection.wrappedValue) },
             set: { draft = $0 })
-        return HStack(spacing: 4) {
-            TextField("Date", text: input).onSubmit {
+        let calendarShown = $showsCalendar
+        let draftBinding = $draft
+        let field = TextField("Date", text: input)
+            .onSubmit {
                 defer { draft = nil }
                 guard let draft, let parsed = formatter.date(from: draft) else { return }
                 let calendar = formatter.calendar ?? .current
@@ -384,6 +387,19 @@ private struct _DatePickerField: _RemoveGlobalActorIsolation, View {
                     selection.wrappedValue = bounds.clamped(updated)
                 }
             }
+            .simultaneousGesture(TapGesture().onEnded {
+                if components.contains(.date) { calendarShown.wrappedValue = true }
+            })
+            ._anchoredPopover(isPresented: calendarShown) {
+                _DatePickerCalendar(selection: Binding(
+                    get: { selection.wrappedValue },
+                    set: { selection.wrappedValue = $0; draftBinding.wrappedValue = nil }
+                ), bounds: bounds) {
+                    calendarShown.wrappedValue = false
+                }
+            }
+        return HStack(spacing: 4) {
+            field
             if showsStepper {
                 Button("−") { step(-1) }
                 Button("+") { step(1) }

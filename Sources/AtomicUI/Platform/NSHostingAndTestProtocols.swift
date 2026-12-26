@@ -1707,8 +1707,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     open override func scrollWheel(with event: NSEvent) {
         if presentedItems.isEmpty { renderPass() }
-        // A notch of the wheel is three lines.
-        let step = 3 * _ScrollSettings.wheelLine
+        // Match macOS line-scroll step (1 line per wheel notch, scaled by each scrollable's wheelLine).
+        let step = _ScrollSettings.wheelLine
         guard graphHost?.send(scrollAt: LayoutPoint(x: event.locationInWindow.x, y: event.locationInWindow.y), deltaX: event.deltaX * step,
                               deltaY: event.deltaY * step, phase: .lines, time: animationClock()) == true else { return }
         renderPass()
