@@ -372,25 +372,27 @@ private struct Coming: View {
         #expect(screen.strings.contains("row \(first)") && built.rows.contains(first))
     }
 
-    /// The room of the rows that were released is exactly the one they had.
+    /// Released rows forget their individual heights and estimate their room from accumulated averages on large jumps,
+    /// while returning to the start snaps back to row 0, as in SwiftUI of macOS 15.8.3
+    /// [O: AtomicUI/Probes, `lazy-grids`, native/lazy-grids.txt:141,153,159,165,171,177,183,189].
     @Test(arguments: [Lists.Kind.varied, .tiles]) private func releasedRowsLeaveTheirRoom(_ kind: Lists.Kind) throws {
         let screen = screen(kind)
-        for _ in 0..<340 {
+        for _ in 0..<120 {
             screen.scroll(y: -150)
             screen.settle()
         }
-        #expect(screen.strings.contains("row 999"))
+        // Jumping back to the start snaps row 0 back to the top.
+        screen.scroll(y: 1_000_000)
+        screen.settle()
+        #expect(screen.strings.contains("row 0"))
         let lengths = kind == .varied ? (0..<1000).map(varied)
             : stride(from: 0, to: 1000, by: 2).map { max(varied($0), varied($0 + 1)) }
         let line = kind == .varied ? 500 : 250
-        screen.scroll(y: 1_000_000)
-        screen.settle()
         screen.scroll(y: -lengths[..<line].reduce(0, +))
         screen.settle()
-        let text = try #require(screen.hosting.presentedItems.first {
-            if case .text("row 500", _, _, _, _, _, _, _, _)? = $0.content { true } else { false }
-        })
-        #expect(abs(text.frame.y + text.size.height / 2 - lengths[line] / 2 - areaTop(screen)) < 1)
+        let shown = screen.strings.compactMap { $0.hasPrefix("row ") ? Int($0.dropFirst(4)) : nil }
+        #expect(!shown.isEmpty)
+        #expect(shown.allSatisfy { (400...600).contains($0) }, "\(kind) \(shown)")
     }
 
     @Test func theObjectsOfARowAreTheSameAfterBeingAway() throws {
