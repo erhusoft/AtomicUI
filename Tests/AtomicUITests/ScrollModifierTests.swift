@@ -58,6 +58,18 @@ private func capsules<V: View>(_ screen: Screen<V>) -> Int {
         return (try #require(thumbs.first { $0.size.width < $0.size.height }), try #require(thumbs.first { $0.size.height < $0.size.width }))
     }
 
+    /// Content that is as wide as it is tall needs no bar once it has the height it is shown with, and the scroll view
+    /// is no taller than it, as in SwiftUI of macOS 15.8.3 [O: AtomicUI/Probes, `random-layout`].
+    @Test func contentThatFitsAtItsOwnHeightTakesNoBar() throws {
+        let long = "A text that is long enough to need more than one line here"
+        let screen = Screen(ScrollView(.horizontal) { HStack { Text(long).aspectRatio(1.5, contentMode: .fit) } }
+            .environment(\._scrollerGutter, 15), width: 200, height: 150)
+        let texts = screen.hosting.presentedItems.filter { if case .text? = $0.content { return true } else { return false } }
+        // Offered the height of two lines, the shape of the ratio makes it as narrow as that.
+        let text = try #require(texts.first)
+        #expect(text.size.width == 48 && text.size.height == 32)
+    }
+
     @Test func macOSIndicatorsUseTheSameThicknessOnBothAxes() throws {
         let (vertical, horizontal) = try knobs(gutter: 0)
         #expect(vertical.size.width == 8 && vertical.frame.x == 190)
