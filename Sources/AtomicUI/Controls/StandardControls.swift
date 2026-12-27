@@ -727,6 +727,8 @@ public struct ControlGroup<Content: View>: _RemoveGlobalActorIsolation, View {
         let size = controlSize
         return AnyView(
             Group(subviews: (content as? any _LabeledGroupContent)?.controls ?? AnyView(content)) { subviews in
+                // With nothing in it there is no bezel: it takes its place, with no height [O: AtomicUI/Probes, `empties`].
+                if subviews.isEmpty { Color.clear.frame(width: 0, height: 0) } else {
                 _SegmentsLayout {
                     _NativeControlBezel(.plainBezel(size: size.renderSize))
                         .frame(height: size.popupMetrics.height)
@@ -742,6 +744,7 @@ public struct ControlGroup<Content: View>: _RemoveGlobalActorIsolation, View {
                 .environment(\._inControlGroup, true)
                 .frame(height: size.popupMetrics.height)
                 .compositingGroup()
+                }
             }
             ._accessibilityContainer(.group)
         )

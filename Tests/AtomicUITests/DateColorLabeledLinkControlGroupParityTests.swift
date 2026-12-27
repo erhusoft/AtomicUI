@@ -39,6 +39,19 @@ import AtomicRender
         #expect(value.frame.x - (label.frame.x + label.size.width) < 16)
     }
 
+    /// With nothing in it, it has no bezel and no height, as in SwiftUI of macOS 15.8.3 [O: AtomicUI/Probes, `empties`].
+    @Test func anEmptyControlGroupHasNoHeight() throws {
+        let screen = Screen(VStack(spacing: 0) { Text("a"); ControlGroup { EmptyView() }; Text("b") }, width: 220, height: 200)
+        guard let output = screen.hosting.currentDisplayListOutput,
+              let list = screen.hosting.graphHost?.readWeakRootOutput(output) else { Issue.record("no drawing"); return }
+        let y = Dictionary(uniqueKeysWithValues: list.items.compactMap { item -> (String, Double)? in
+            guard case let .text(drawn, _, _, _, _, _, _, _, _)? = item.content else { return nil }
+            return (drawn, Double(item.frame.y) + Double(item.size.height))
+        })
+        let a = try #require(y["a"]), b = try #require(y["b"])
+        #expect(b - a < 20)
+    }
+
     @Test func controlGroupDrawsOneBezelAndButtonsStillFire() throws {
         final class Counter: @unchecked Sendable { var clicks = 0 }
         let counter = Counter()
