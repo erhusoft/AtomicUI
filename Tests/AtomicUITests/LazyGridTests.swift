@@ -173,6 +173,17 @@ private struct Horizontal: View {
         #expect(at["c1"]?.y == at["c0"]?.y)
     }
 
+    /// Each view of a header has a line of its own, with the spacing of the grid between them, as in SwiftUI of macOS
+    /// 15.8.3 [O: AtomicUI/Probes, `lazy-grids`].
+    @Test func eachViewOfAHeaderHasALineOfItsOwn() throws {
+        let item = GridItem(.fixed(60))
+        let at = places(Screen(LazyVGrid(columns: [item, item], spacing: 8) {
+            Section { ForEach(0..<2) { Text("c\($0)") } } header: { Text("h").frame(height: 10); Text("i").frame(height: 10) }
+        }, width: 200, height: 300))
+        let h = try #require(at["h"]), i = try #require(at["i"])
+        #expect(abs(i.y - h.y - 18) < 0.01)
+    }
+
     private struct Sections: View {
         let pinned: PinnedScrollableViews
         let isGrid: Bool

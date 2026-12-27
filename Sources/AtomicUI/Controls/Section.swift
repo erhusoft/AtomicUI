@@ -18,7 +18,7 @@ public struct Section<Parent, Content, Footer> {
 
 /// Reads the header of a section as a heading.
 public struct _HeadingModifier: _RemoveGlobalActorIsolation, ViewModifier {
-    public func body(content: Content) -> some View { content._accessibility(.heading) }
+    public func body(content: Content) -> some View { content._accessibilityOfEach(.heading) }
 }
 
 extension Section: View where Parent: View, Content: View, Footer: View {
