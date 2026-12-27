@@ -163,6 +163,19 @@ private extension Window {
         #expect(window.frames(of: "level 10").count == 1)
     }
 
+    /// A disabled slider lets the click through to what is behind, as in SwiftUI of macOS 15.8.3, where a disabled
+    /// button does not [O: AtomicUI/Probes, `hits`].
+    @MainActor
+    @Test func aDisabledSliderLetsTheClickThrough() throws {
+        let log = Log()
+        let window = Window(ZStack {
+            Color.gray.onTapGesture { log.taps.append("behind") }
+            Slider(value: .constant(0.5)).disabled(true)
+        })
+        window.click(NSRect(x: 150, y: 130, width: 0, height: 0))
+        #expect(log.taps == ["behind"])
+    }
+
     @MainActor
     @Test func onlyTheFocusedFieldShowsItsCursor() throws {
         let window = Window(Form())

@@ -116,11 +116,12 @@ private struct Rows: View {
         #expect(log.events.filter { $0.hasPrefix("fleeting") } == ["fleeting true", "fleeting false"])
     }
 
-    @Test func disabledViewsStillHearOfThePointer() throws {
+    /// As in SwiftUI of macOS 15.8.3, where the pointer goes on to what is behind [O: AtomicUI/Probes, `hits`].
+    @Test func disabledViewsDoNotHearOfThePointer() throws {
         let log = Log()
         let screen = Screen(Hovering(log: log), width: 240, height: 260)
         try move(screen, to: "off")
-        #expect(log.events.contains("off true"))
+        #expect(!log.events.contains { $0.hasPrefix("off") })
     }
 
     @Test func aSheetTakesThePointerFromWhatIsBehind() throws {
