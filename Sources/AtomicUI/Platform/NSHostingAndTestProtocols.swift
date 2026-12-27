@@ -343,8 +343,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             self.renderPassFresh = false
             self.needsLayout = true
             #elseif os(Windows)
+            self.renderPassFresh = false
             self.needsDisplay = true
-            self.renderPass()
             #endif
         }
 
@@ -619,6 +619,13 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             MainActor.assumeIsolated {
                 guard let self, self.redrawScheduled else { return }
                 self.redrawScheduled = false
+                #if os(Windows)
+                if self.window?.hwnd != nil {
+                    self.renderPassFresh = false
+                    self.needsDisplay = true
+                    return
+                }
+                #endif
                 self.renderPass()
                 self.needsDisplay = true
             }
