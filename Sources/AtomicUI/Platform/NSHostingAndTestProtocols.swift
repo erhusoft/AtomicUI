@@ -597,7 +597,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     self.showNextFrame()
                     #else
                     self.advanceAnimations()
-                    if !self.needsLayout { self.renderPassFresh = true }
+                    // The pass is not skipped: views that animate their own data (`Animatable`) draw each step, and
+                    // their last one, only when the graph is updated, even if nothing on screen moves.
                     self.needsDisplay = true
                     #endif
                 }
