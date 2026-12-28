@@ -329,6 +329,21 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     private func setupHost() {
         let host = GraphHost(sharedGraph: _HostedGraph.shared)
+        host.registerHostPreferences([
+            ObjectIdentifier(PreferredColorSchemeKey.self),
+            ObjectIdentifier(_ExternalEventsKey.self),
+            ObjectIdentifier(_SplitViewWindowChromeKey.self),
+            ObjectIdentifier(_WindowTitleBarHiddenPreferenceKey.self),
+            ObjectIdentifier(WindowBehaviorsKey.self),
+            ObjectIdentifier(ToolbarItemsKey.self),
+            ObjectIdentifier(ToolbarSettingsKey.self),
+            ObjectIdentifier(_SplitToolbarKey.self),
+            ObjectIdentifier(CommandActionsKey.self),
+            ObjectIdentifier(NavigationTitleKey.self),
+            ObjectIdentifier(NavigationSubtitleKey.self),
+            ObjectIdentifier(NavigationDocumentKey.self),
+            ObjectIdentifier(_ServicesKey.self),
+        ])
         self.graphHost = host
         connectPresentation(to: host)
         self.rendererHost = HeadlessViewRenderer(host: host)
@@ -583,10 +598,17 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     /// Makes the items to draw from the drawing there is now, with the animation its changes were made with.
-    private func present(_ displayList: DisplayList, of host: GraphHost) {
+    private func present(_ displayList: DisplayList, of host: GraphHost, resolveDeferred: Bool = true) {
         animator.waits = host.isMoving
+        var items = displayList.items
+        if resolveDeferred, host.hasDeferredPaths {
+            for index in items.indices where items[index].hasDeferredPath {
+                items[index].resolveDeferredPath()
+            }
+            host.hasPresentedDeferredPaths = true
+        }
         let next = animator.items(
-            for: displayList.items, transaction: host.takeChangeTransaction(), at: animationClock())
+            for: items, transaction: host.takeChangeTransaction(), at: animationClock())
         if !Self.sameBuffer(presentedItems, next) {
             presentedItems = next
         }
@@ -599,7 +621,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             MainActor.assumeIsolated {
                 guard let self, let host = self.graphHost, let output = self.currentDisplayListOutput,
                       let list: DisplayList = host.readWeakRootOutput(output) else { return }
-                self.present(list, of: host)
+                self.present(list, of: host, resolveDeferred: false)
             }
         }, isLeaving: { [weak self] view in
             MainActor.assumeIsolated { self?.animator.isLeaving(view) ?? false }
