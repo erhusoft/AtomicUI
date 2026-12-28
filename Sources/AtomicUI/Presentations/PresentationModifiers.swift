@@ -104,6 +104,51 @@ private struct _Sheet<Content: View>: _RemoveGlobalActorIsolation, View {
     }
 }
 
+/// Reads `isPresented` in its own body so attaching `.presentation` / `.alert` does not subscribe the caller's body
+/// to `isPresented` writes [O: AtomicUI/Probes, `restaurant`].
+private struct _OverlayPresentation<Content: View>: _RemoveGlobalActorIsolation, View {
+    let isPresented: Binding<Bool>
+    let width: CGFloat?
+    let dismissesOutside: Bool
+    let dismissesOnEscape: Bool
+    let onDismiss: (() -> Void)?
+    let content: () -> Content
+
+    var body: some View {
+        nonisolated(unsafe) let presented = isPresented
+        if isPresented.wrappedValue {
+            PresentationChrome(
+                width: width,
+                dismissesOutside: dismissesOutside,
+                dismissesOnEscape: dismissesOnEscape,
+                dismiss: { isPresented.wrappedValue = false },
+                content: content()
+                    .environment(\._isSceneRoot, false)
+                    .environment(\._usesWindowToolbar, false)
+                    .environment(\._isInSheet, width == nil)
+                    .environment(\._isPresented, true)
+                    .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
+            )
+            .onDisappear { onDismiss?() }
+            ._windowOverlay()
+        }
+    }
+}
+
+/// Reads `isPresented` in its own body so attaching `.sheet(isPresented:)` does not subscribe the caller's body
+/// to `isPresented` writes, matching SwiftUI macOS 15.8.3 [O: AtomicUI/Probes, `restaurant`].
+private struct _SheetPresentation<Content: View>: _RemoveGlobalActorIsolation, View {
+    let isPresented: Binding<Bool>
+    let onDismiss: (() -> Void)?
+    let content: () -> Content
+
+    var body: some View {
+        if isPresented.wrappedValue {
+            _Sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
+        }
+    }
+}
+
 nonisolated extension View {
     /// Shows `content` over the window while `isPresented` is true.
     fileprivate func presentation<Content: View>(
@@ -114,25 +159,15 @@ nonisolated extension View {
         onDismiss: (() -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
-        // The binding is only used on the main thread, where presentations are dismissed.
-        nonisolated(unsafe) let presented = isPresented
-        return overlay {
-            if isPresented.wrappedValue {
-                PresentationChrome(
-                    width: width,
-                    dismissesOutside: dismissesOutside,
-                    dismissesOnEscape: dismissesOnEscape,
-                    dismiss: { isPresented.wrappedValue = false },
-                    content: content()
-                        .environment(\._isSceneRoot, false)
-                        .environment(\._usesWindowToolbar, false)
-                        .environment(\._isInSheet, width == nil)
-                        .environment(\._isPresented, true)
-                        .environment(\.dismiss, DismissAction { presented.wrappedValue = false })
-                )
-                .onDisappear { onDismiss?() }
-                ._windowOverlay()
-            }
+        overlay {
+            _OverlayPresentation(
+                isPresented: isPresented,
+                width: width,
+                dismissesOutside: dismissesOutside,
+                dismissesOnEscape: dismissesOnEscape,
+                onDismiss: onDismiss,
+                content: content
+            )
         }
     }
 
@@ -143,9 +178,7 @@ nonisolated extension View {
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
         overlay {
-            if isPresented.wrappedValue {
-                _Sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
-            }
+            _SheetPresentation(isPresented: isPresented, onDismiss: onDismiss, content: content)
         }
     }
 
