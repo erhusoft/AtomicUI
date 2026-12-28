@@ -22,13 +22,24 @@ private typealias Application = AtomicKit.NSApplication
         #expect(registry.endsWithItsWindow)
     }
 
-    @Test func aWindowGroupKeepsTheAppOpen() {
+    @Test func windowGroupUsesThePlatformDefaultAndHonorsTheDelegate() {
         let registry = _SceneRegistry()
         registry.launch(WindowGroup { EmptyView() }.defaultLaunchBehavior(.suppressed)._sceneEntries())
+        #if os(Windows)
+        #expect(registry.endsWithItsWindow)
+        #else
         #expect(!registry.endsWithItsWindow)
+        #endif
         let delegate = ClosingDelegate()
         let bridge = _AppDelegate(next: delegate)
         bridge.registry = registry
         #expect(bridge.applicationShouldTerminateAfterLastWindowClosed(.shared))
+    }
+
+    @Test func aMenuBarExtraKeepsTheAppOpen() {
+        let registry = _SceneRegistry()
+        registry.launch([_SceneEntry(kind: .group, title: "Main"),
+                         _SceneEntry(kind: .menuBarExtra, title: "Status")])
+        #expect(!registry.endsWithItsWindow)
     }
 }

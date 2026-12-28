@@ -257,8 +257,15 @@ extension Scene {
         }
     }
 
-    /// Whether the first scene is a window of its own, as in an app that does only one thing.
-    var endsWithItsWindow: Bool { entries.first { $0.kind != .menuBarExtra }?.kind == .single }
+    /// Whether closing the last document window should end the app by default.
+    var endsWithItsWindow: Bool {
+        #if os(Windows)
+        // Without a menu bar extra, there is no persistent entry point after closing the windows.
+        return !entries.contains { $0.kind == .menuBarExtra }
+        #else
+        return entries.first { $0.kind != .menuBarExtra }?.kind == .single
+        #endif
+    }
 
     func openWindow(at index: Int) { open(index, value: nil) }
 
