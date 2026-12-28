@@ -373,7 +373,7 @@ extension _AppKitDelegate {
 public struct NSApplicationDelegateAdaptor<DelegateType: AnyObject>: DynamicProperty {
     public var wrappedValue: DelegateType
 
-    public init(_ delegateType: DelegateType.Type = DelegateType.self) where DelegateType: _AppKitDelegate {
+    @MainActor public init(_ delegateType: DelegateType.Type = DelegateType.self) where DelegateType: _AppKitDelegate {
         self.wrappedValue = delegateType.init()
     }
 
