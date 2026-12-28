@@ -329,7 +329,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     private func setupHost() {
         let host = GraphHost(sharedGraph: _HostedGraph.shared)
-        host.registerHostPreferences([
+        var hostPreferenceKeys: [ObjectIdentifier] = [
             ObjectIdentifier(PreferredColorSchemeKey.self),
             ObjectIdentifier(_ExternalEventsKey.self),
             ObjectIdentifier(_SplitViewWindowChromeKey.self),
@@ -338,12 +338,17 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             ObjectIdentifier(ToolbarItemsKey.self),
             ObjectIdentifier(ToolbarSettingsKey.self),
             ObjectIdentifier(_SplitToolbarKey.self),
-            ObjectIdentifier(CommandActionsKey.self),
             ObjectIdentifier(NavigationTitleKey.self),
             ObjectIdentifier(NavigationSubtitleKey.self),
             ObjectIdentifier(NavigationDocumentKey.self),
+        ]
+        #if os(macOS)
+        hostPreferenceKeys.append(contentsOf: [
+            ObjectIdentifier(CommandActionsKey.self),
             ObjectIdentifier(_ServicesKey.self),
         ])
+        #endif
+        host.registerHostPreferences(hostPreferenceKeys)
         self.graphHost = host
         connectPresentation(to: host)
         self.rendererHost = HeadlessViewRenderer(host: host)
