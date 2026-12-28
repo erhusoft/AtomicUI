@@ -113,11 +113,33 @@ private struct _OverlayPresentation<Content: View>: _RemoveGlobalActorIsolation,
     let dismissesOnEscape: Bool
     let onDismiss: (() -> Void)?
     let content: () -> Content
+    #if os(macOS) || os(Windows)
+    @Environment(\._systemPopoverHost) private var host
+    #endif
 
     var body: some View {
         nonisolated(unsafe) let presented = isPresented
         if isPresented.wrappedValue {
-            PresentationChrome(
+            #if os(macOS) || os(Windows)
+            if let width, !dismissesOutside, MainActor.assumeIsolated({ _presentsWindows(host) }) {
+                // A window-modal alert also blocks native controls and the window toolbar.
+                _SystemSheet(isPresented: isPresented, onDismiss: onDismiss) {
+                    content()
+                        .padding(16)
+                        .frame(width: width)
+                }
+            } else {
+                overlay(presented)
+            }
+            #else
+            overlay(presented)
+            #endif
+        }
+    }
+
+    private func overlay(_ presented: Binding<Bool>) -> some View {
+            nonisolated(unsafe) let presented = presented
+            return PresentationChrome(
                 width: width,
                 dismissesOutside: dismissesOutside,
                 dismissesOnEscape: dismissesOnEscape,
@@ -131,7 +153,6 @@ private struct _OverlayPresentation<Content: View>: _RemoveGlobalActorIsolation,
             )
             .onDisappear { onDismiss?() }
             ._windowOverlay()
-        }
     }
 }
 
