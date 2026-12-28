@@ -105,8 +105,8 @@ import AtomicKit
     }
 
     /// An app whose scenes are not one window alone goes on without windows, as on the Mac.
-    func applicationShouldTerminateAfterLastWindowClosed() -> Bool {
-        next?.applicationShouldTerminateAfterLastWindowClosed() ?? registry.endsWithItsWindow
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        sender.shouldTerminateAfterLastWindowClosed(delegate: next, fallback: registry.endsWithItsWindow)
     }
 }
 #endif
