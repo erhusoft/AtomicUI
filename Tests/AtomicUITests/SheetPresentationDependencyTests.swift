@@ -50,5 +50,46 @@ import Testing
         #expect(tally.sheetBodies == 1)
         #expect(tally.parentBodies == 1)
     }
+
+    private final class RedrawLog {
+        var order: [String] = []
+    }
+
+    private final class SharedValue: ObservableObject {
+        @Published var count = 0
+    }
+
+    private struct TrackedHost: View {
+        let name: String
+        @ObservedObject var model: SharedValue
+        let log: RedrawLog
+
+        var body: some View {
+            log.order.append("\(name)-\(model.count)")
+            return Text("\(name) \(model.count)")
+        }
+    }
+
+    @Test func hostingViewsRedrawInCreationOrder() async throws {
+        let log = RedrawLog()
+        let firstModel = SharedValue()
+        let secondModel = SharedValue()
+        let first = Stage(TrackedHost(name: "first", model: firstModel, log: log))
+        let second = Stage(TrackedHost(name: "second", model: secondModel, log: log))
+        defer {
+            first.close()
+            second.close()
+        }
+        log.order.removeAll()
+        // Dirty the later hosting view first, then the earlier one in the same turn, and let async redraws drain
+        // without forcing layout on either window manually.
+        secondModel.count = 1
+        firstModel.count = 1
+        for _ in 0..<50 where log.order.count < 2 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        // Matches SwiftUI macOS 15.8.3 [O: AtomicUI/Probes, `restaurant`, native/restaurant.txt:12].
+        #expect(log.order == ["first-1", "second-1"])
+    }
 }
 #endif

@@ -182,6 +182,47 @@ private final class _WindowContentLayer: CALayer {
     static let shared = Graph()
 }
 
+/// Coalesces asynchronous redraws across all `NSHostingView` instances and flushes them in creation order so a
+/// presenting window always updates before its attached sheets, independent of Combine subscriber iteration order
+/// [O: AtomicUI/Probes, `restaurant`].
+@MainActor private enum _PendingHostingRedraws {
+    private static var nextOrder: UInt64 = 0
+    private static var entries: [(order: UInt64, flush: @MainActor () -> Void)] = []
+    private static var scheduled = false
+
+    static func allocateOrder() -> UInt64 {
+        nextOrder &+= 1
+        return nextOrder
+    }
+
+    static func enqueue(order: UInt64, flush: @escaping @MainActor () -> Void) {
+        entries.append((order, flush))
+        guard !scheduled else { return }
+        scheduled = true
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                scheduled = false
+                let batch = entries.sorted { $0.order < $1.order }
+                entries.removeAll(keepingCapacity: true)
+                for entry in batch { entry.flush() }
+            }
+        }
+    }
+
+    /// Flushes any pending hosting views created before `order` so a presenting window updates before its sheet
+    /// begins a follow-up pass triggered by a shared model write [O: AtomicUI/Probes, `restaurant`].
+    static func flushEarlier(before order: UInt64) {
+        guard entries.contains(where: { $0.order < order }) else { return }
+        var earlier: [(order: UInt64, flush: @MainActor () -> Void)] = []
+        var later: [(order: UInt64, flush: @MainActor () -> Void)] = []
+        for entry in entries {
+            if entry.order < order { earlier.append(entry) } else { later.append(entry) }
+        }
+        entries = later
+        for entry in earlier.sorted(by: { $0.order < $1.order }) { entry.flush() }
+    }
+}
+
 /// An AppKit view that hosts a SwiftUI view hierarchy (`SwiftUI.NSHostingView`).
 @MainActor @preconcurrency
 open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable {
@@ -613,11 +654,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     private var redrawScheduled = false
+    private let redrawOrder = _PendingHostingRedraws.allocateOrder()
     private var isDrawing = false
 
     nonisolated private func scheduleRedraw() {
-        DispatchQueue.main.async { [weak self] in
-            MainActor.assumeIsolated {
+        MainActor.assumeIsolated {
+            guard !redrawScheduled else { return }
+            redrawScheduled = true
+            _PendingHostingRedraws.enqueue(order: redrawOrder) { [weak self] in
                 guard let self, self.redrawScheduled else { return }
                 self.redrawScheduled = false
                 #if os(Windows)
@@ -631,7 +675,6 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 self.needsDisplay = true
             }
         }
-        MainActor.assumeIsolated { redrawScheduled = true }
     }
 
     #if os(macOS)
@@ -1937,6 +1980,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             // A preference that changed while it was drawn may have changed a state: the toolbar is read after that.
             guard ran || moved || hovered || pressed || host.hasPendingViewportUpdate || host.hasPendingTransactions
             else { break }
+            _PendingHostingRedraws.flushEarlier(before: redrawOrder)
             renderer.render(at: Time(seconds: 0)) { _ in }
         }
         #if os(macOS)
