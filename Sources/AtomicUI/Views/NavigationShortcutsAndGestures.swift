@@ -6,6 +6,9 @@ import class AtomicKit.NSStatusItem
 import class AtomicKit.NSPopover
 import class AtomicKit.NSViewController
 import class AtomicKit.NSWindow
+#if os(Windows)
+import protocol AtomicKit.NSApplicationDelegate
+#endif
 
 // MARK: - KeyPress and KeyboardShortcut
 /// A key pressed, held or released while a view inside the one that hears it has the keyboard (`SwiftUI.KeyPress`).
@@ -356,8 +359,12 @@ extension NSApplicationDelegateAdaptor: _ApplicationDelegateProviding {
     var _applicationDelegate: NSObject { wrappedValue }
 }
 #else
-public protocol _AppKitDelegate: AnyObject {
+public protocol _AppKitDelegate: NSApplicationDelegate {
     init()
+}
+
+extension _AppKitDelegate {
+    public func applicationDidFinishLaunching(_ notification: Any) {}
 }
 
 // MARK: - NSApplicationDelegateAdaptor and Bridging Options

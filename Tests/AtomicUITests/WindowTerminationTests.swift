@@ -9,8 +9,8 @@ private final class ClosingDelegate: NSObject, AppKit.NSApplicationDelegate {
 #elseif os(Windows)
 import AtomicKit
 private typealias Application = AtomicKit.NSApplication
-@MainActor private final class ClosingDelegate: AtomicKit.NSApplicationDelegate {
-    func applicationDidFinishLaunching(_ notification: Any) {}
+@MainActor private final class ClosingDelegate: _AppKitDelegate {
+    init() {}
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: Application) -> Bool { true }
 }
 #endif
