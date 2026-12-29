@@ -237,6 +237,7 @@ private final class _WindowContentLayer: CALayer {
 @MainActor private enum _PendingHostingRedraws {
     private static var nextOrder: UInt64 = 0
     private static var entries: [(order: UInt64, flush: @MainActor () -> Void)] = []
+    private static var activeOrders: Set<UInt64> = []
     private static var scheduled = false
 
     static func allocateOrder() -> UInt64 {
@@ -244,8 +245,24 @@ private final class _WindowContentLayer: CALayer {
         return nextOrder
     }
 
+    static func isActive(_ order: UInt64) -> Bool {
+        activeOrders.contains(order)
+    }
+
+    static func begin(_ order: UInt64) {
+        activeOrders.insert(order)
+    }
+
+    static func end(_ order: UInt64) {
+        activeOrders.remove(order)
+    }
+
     static func enqueue(order: UInt64, flush: @escaping @MainActor () -> Void) {
         entries.append((order, flush))
+        scheduleDrainIfNeeded()
+    }
+
+    private static func scheduleDrainIfNeeded() {
         guard !scheduled else { return }
         scheduled = true
         DispatchQueue.main.async {
@@ -260,14 +277,21 @@ private final class _WindowContentLayer: CALayer {
 
     /// Flushes any pending hosting views created before `order` so a presenting window updates before its sheet
     /// begins a follow-up pass triggered by a shared model write [O: AtomicUI/Probes, `restaurant`].
+    /// Entries whose hosting view is already inside `renderPass()` are deferred to the next run-loop turn to
+    /// prevent unbounded recursive re-entrancy (e.g. a window toolbar hosting view flushing its owning window).
     static func flushEarlier(before order: UInt64) {
-        guard entries.contains(where: { $0.order < order }) else { return }
+        guard entries.contains(where: { $0.order < order && !activeOrders.contains($0.order) }) else { return }
         var earlier: [(order: UInt64, flush: @MainActor () -> Void)] = []
         var later: [(order: UInt64, flush: @MainActor () -> Void)] = []
         for entry in entries {
-            if entry.order < order { earlier.append(entry) } else { later.append(entry) }
+            if entry.order < order && !activeOrders.contains(entry.order) {
+                earlier.append(entry)
+            } else {
+                later.append(entry)
+            }
         }
         entries = later
+        if !entries.isEmpty { scheduleDrainIfNeeded() }
         for entry in earlier.sorted(by: { $0.order < $1.order }) { entry.flush() }
     }
 }
@@ -2081,6 +2105,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// Performs the synchronous graph rendering and layout update pass.
     func renderPass() {
+        guard !_PendingHostingRedraws.isActive(redrawOrder) else {
+            scheduleRedraw()
+            return
+        }
+        _PendingHostingRedraws.begin(redrawOrder)
+        defer { _PendingHostingRedraws.end(redrawOrder) }
         graphHost?.setViewportSize(LayoutSize(width: frame.size.width, height: frame.size.height))
         #if os(macOS)
         graphHost?.setRootOrigin(originInWindow)

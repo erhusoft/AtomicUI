@@ -91,5 +91,30 @@ import Testing
         // Matches SwiftUI macOS 15.8.3 [O: AtomicUI/Probes, `restaurant`, native/restaurant.txt:12].
         #expect(log.order == ["first-1", "second-1"])
     }
+
+    @Test func toolbarRenderPassDoesNotReenterOwningWindowRenderPass() {
+        struct ToolbarTriggerView: View {
+            @State private var tick = 0
+
+            var body: some View {
+                Text("Tick \(tick)")
+                    .frame(width: 240, height: 120)
+                    .toolbar {
+                        ToolbarItem(placement: .primaryAction) {
+                            Text("Action \(tick)")
+                                .onAppear {
+                                    if tick < 2 { tick += 1 }
+                                }
+                        }
+                    }
+            }
+        }
+
+        let stage = Stage(ToolbarTriggerView(), width: 240, height: 120, isShown: true)
+        defer { stage.window.close() }
+        stage.settle()
+        stage.hosting.display()
+        #expect(!stage.hosting.presentedItems.isEmpty)
+    }
 }
 #endif
