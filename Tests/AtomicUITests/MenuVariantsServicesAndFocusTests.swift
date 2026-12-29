@@ -169,6 +169,29 @@ private final class Log: @unchecked Sendable {
         #expect(stage.strings.contains("a no b yes"))
     }
 
+    private struct UnscopedDefaultFocus: View {
+        @Namespace var attachedScope
+        @Namespace var foreignScope
+        @State var a = ""
+        @State var b = ""
+        @FocusState var isInA: Bool
+        @FocusState var isInB: Bool
+
+        var body: some View {
+            VStack {
+                TextField("a", text: $a).focused($isInA).prefersDefaultFocus(in: foreignScope)
+                TextField("b", text: $b).focused($isInB).prefersDefaultFocus(in: attachedScope)
+                Text("a \(isInA ? "yes" : "no") b \(isInB ? "yes" : "no")")
+            }
+            .focusScope(attachedScope)
+        }
+    }
+
+    @Test func prefersDefaultFocusOnlyActivatesInsideMatchingFocusScope() {
+        let stage = Stage(UnscopedDefaultFocus())
+        #expect(stage.strings.contains("a no b yes"))
+    }
+
     // MARK: Typing in a list
 
     private struct Named: View {

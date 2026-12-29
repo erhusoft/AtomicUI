@@ -37,19 +37,32 @@ import Foundation
     }
 }
 
+private struct FocusScopeIDsKey: EnvironmentKey {
+    static let defaultValue: [Namespace.ID] = []
+}
+
+extension EnvironmentValues {
+    var _focusScopes: [Namespace.ID] {
+        get { self[FocusScopeIDsKey.self] }
+        set { self[FocusScopeIDsKey.self] = newValue }
+    }
+}
+
 private struct DefaultFocusModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let isPreferred: Bool
     let scope: Namespace.ID
     @State private var isFocused = false
     @State private var id = UUID()
+    @Environment(\._focusScopes) private var focusScopes
 
     func body(content: Content) -> some View {
         let (id, scope, focused) = (id, scope, $isFocused)
+        let active = isPreferred && focusScopes.contains(scope)
         let ask = _Unchecked(value: { focused.wrappedValue = true })
-        func follow(_ isPreferred: Bool) {
+        func follow(_ isActive: Bool) {
             MainActor.assumeIsolated {
                 _FocusScopes.shared.remove(id, in: scope)
-                if isPreferred { _FocusScopes.shared.add(id, in: scope, ask: ask.value) }
+                if isActive { _FocusScopes.shared.add(id, in: scope, ask: ask.value) }
             }
         }
         return content
@@ -57,8 +70,8 @@ private struct DefaultFocusModifier: _RemoveGlobalActorIsolation, ViewModifier {
                 focused.wrappedValue = hasFocus
                 MainActor.assumeIsolated { _FocusScopes.shared.set(hasFocus, for: id, in: scope) }
             })
-            .onAppear { follow(isPreferred) }
-            .onChange(of: isPreferred) { _, now in follow(now) }
+            .onAppear { follow(active) }
+            .onChange(of: active) { _, now in follow(now) }
             .onDisappear { follow(false) }
     }
 }
@@ -70,9 +83,11 @@ nonisolated extension View {
         modifier(DefaultFocusModifier(isPreferred: prefersDefaultFocus, scope: namespace))
     }
 
-    /// Makes this view the scope that a namespace names. The views that ask for the keyboard name it too, so there is
-    /// nothing else to know of it (`SwiftUI.View.focusScope(_:)`).
-    nonisolated public func focusScope(_ namespace: Namespace.ID) -> some View { self }
+    /// Makes this view the scope that a namespace names so descendant `prefersDefaultFocus(_:in:)` modifiers
+    /// participate in `namespace` (`SwiftUI.View.focusScope(_:)`).
+    nonisolated public func focusScope(_ namespace: Namespace.ID) -> some View {
+        transformEnvironment(\._focusScopes) { $0.append(namespace) }
+    }
 }
 
 /// Gives the keyboard back to the view of a scope that has it to start with (`SwiftUI.ResetFocusAction`).
