@@ -171,12 +171,10 @@ private final class _TransformedGroupSession {
     let containerLayer = _TransformContainerLayer()
     let clipLayer = _TransformClipLayer()
     let groupLayer = _WindowContentLayer()
-    var frontLayer: _WindowContentLayer?
     let group: RenderDisplayList
     let groupBounds: RenderRect
     let layerScale: CGFloat
     var backShown: RenderDisplayList?
-    var frontShown: RenderDisplayList?
 
     init(group: RenderDisplayList, groupBounds: RenderRect, layerScale: CGFloat) {
         self.group = group
@@ -193,8 +191,6 @@ private final class _TransformedGroupSession {
 
     func removeFromSuperlayer() {
         containerLayer.removeFromSuperlayer()
-        frontLayer?.removeFromSuperlayer()
-        frontLayer = nil
     }
 }
 
@@ -2498,7 +2494,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let isAligned = [area.minX, area.minY, area.width, area.height].allSatisfy { ($0 * scale).rounded() == $0 * scale }
         let bounds = RenderRect(x: area.minX, y: area.minY, width: area.width, height: area.height)
         if let shown = content.shown, isAligned, renderingError == nil,
-           let split = list.promotedTransform(matching: shown, activeGroup: transformSession?.group) {
+           let split = list.promotedTransform(matching: shown, activeGroup: transformSession?.group),
+           split.front.commands.isEmpty {
             let maxPixels = 2_200_000.0
             let pixelArea = split.groupBounds.width * split.groupBounds.height
             let desiredPixels = pixelArea * Double(scale * scale)
@@ -2576,53 +2573,6 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     content.setNeedsDisplay()
                     paint { try $0.render(split.back, in: $1) }
                     session.backShown = split.back
-                }
-
-                // Update optional front overlay layer.
-                if !split.front.commands.isEmpty {
-                    let frontLayer: _WindowContentLayer
-                    if let existingFront = session.frontLayer {
-                        frontLayer = existingFront
-                    } else {
-                        let createdFront = _WindowContentLayer()
-                        createdFront.zPosition = 1
-                        createdFront.frame = content.bounds
-                        createdFront.contentsScale = scale
-                        content.addSublayer(createdFront)
-                        session.frontLayer = createdFront
-                        frontLayer = createdFront
-                    }
-                    if let frontShown = session.frontShown {
-                        let frontChanges = NativeMacRenderer(imageResolver: Self.image).changes(in: split.front, from: frontShown, in: bounds, pixelScale: scale)
-                        if !frontChanges.isEmpty {
-                            totalPainted.append(contentsOf: frontChanges)
-                            if frontChanges != [bounds] {
-                                let isFlipped = frontLayer.contentsAreFlipped()
-                                for change in frontChanges {
-                                    let top = change.y - bounds.y
-                                    frontLayer.setNeedsDisplay(CoreGraphics.CGRect(
-                                        x: change.x - bounds.x, y: isFlipped ? top : bounds.height - top - change.height,
-                                        width: change.width, height: change.height))
-                                }
-                                paintLayer(frontLayer, origin: RenderPoint(x: area.minX, y: area.minY)) { renderer, target in
-                                    for change in frontChanges { try renderer.render(split.front, onlyIn: change, of: target) }
-                                }
-                            } else {
-                                frontLayer.setNeedsDisplay()
-                                paintLayer(frontLayer, origin: RenderPoint(x: area.minX, y: area.minY)) { try $0.render(split.front, in: $1) }
-                            }
-                            session.frontShown = split.front
-                        }
-                    } else {
-                        totalPainted.append(bounds)
-                        frontLayer.setNeedsDisplay()
-                        paintLayer(frontLayer, origin: RenderPoint(x: area.minX, y: area.minY)) { try $0.render(split.front, in: $1) }
-                        session.frontShown = split.front
-                    }
-                } else if let existingFront = session.frontLayer {
-                    existingFront.removeFromSuperlayer()
-                    session.frontLayer = nil
-                    session.frontShown = nil
                 }
 
                 paintedAreas = totalPainted
