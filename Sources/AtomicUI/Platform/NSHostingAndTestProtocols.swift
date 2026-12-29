@@ -149,6 +149,55 @@ private final class _PassiveVisualEffectView: AppKit.NSVisualEffectView {
     override func hitTest(_ point: AppKit.NSPoint) -> AppKit.NSView? { nil }
 }
 
+private final class _TransformContainerLayer: CALayer {
+    override init() {
+        super.init()
+        isGeometryFlipped = true
+        zPosition = 0
+    }
+    override init(layer: Any) { super.init(layer: layer) }
+    required init?(coder: NSCoder) { nil }
+    override func action(forKey event: String) -> (any CAAction)? { nil }
+}
+
+private final class _TransformClipLayer: CALayer {
+    override init() { super.init() }
+    override init(layer: Any) { super.init(layer: layer) }
+    required init?(coder: NSCoder) { nil }
+    override func action(forKey event: String) -> (any CAAction)? { nil }
+}
+
+private final class _TransformedGroupSession {
+    let containerLayer = _TransformContainerLayer()
+    let clipLayer = _TransformClipLayer()
+    let groupLayer = _WindowContentLayer()
+    var frontLayer: _WindowContentLayer?
+    let group: RenderDisplayList
+    let groupBounds: RenderRect
+    let layerScale: CGFloat
+    var backShown: RenderDisplayList?
+    var frontShown: RenderDisplayList?
+
+    init(group: RenderDisplayList, groupBounds: RenderRect, layerScale: CGFloat) {
+        self.group = group
+        self.groupBounds = groupBounds
+        self.layerScale = layerScale
+        groupLayer.zPosition = 0
+        groupLayer.anchorPoint = .zero
+        groupLayer.contentsScale = layerScale
+        groupLayer.bounds = CoreGraphics.CGRect(x: 0, y: 0, width: groupBounds.width, height: groupBounds.height)
+        groupLayer.position = .zero
+        clipLayer.addSublayer(groupLayer)
+        containerLayer.addSublayer(clipLayer)
+    }
+
+    func removeFromSuperlayer() {
+        containerLayer.removeFromSuperlayer()
+        frontLayer?.removeFromSuperlayer()
+        frontLayer = nil
+    }
+}
+
 private final class _WindowContentLayer: CALayer {
     var paint: ((CoreGraphics.CGContext) -> Void)?
     /// What it shows, or `nil` when all of it has to be drawn again.
@@ -2350,12 +2399,36 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     #if os(macOS)
     private var windowLayer: _WindowContentLayer?
+    private var transformSession: _TransformedGroupSession?
+    private var transformSettleTimer: Foundation.Timer?
     /// Where the last frame was drawn again in the layer of the window.
     private(set) var paintedAreas: [RenderRect] = []
+
+    private func teardownTransformSession() {
+        transformSettleTimer?.invalidate()
+        transformSettleTimer = nil
+        transformSession?.removeFromSuperlayer()
+        transformSession = nil
+    }
+
+    private func scheduleTransformSettle() {
+        transformSettleTimer?.invalidate()
+        let timer = Foundation.Timer(timeInterval: 0.15, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.transformSession != nil else { return }
+                self.teardownTransformSession()
+                self.windowLayer?.shown = nil
+                self.needsDisplay = true
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        transformSettleTimer = timer
+    }
 
     /// Has the next frame drawn whole: the same things look different.
     private func drawAllAgain() {
         NativeMacRenderer.forgetDrawings()
+        teardownTransformSession()
         guard let windowLayer else { return }
         windowLayer.shown = nil
         needsDisplay = true
@@ -2364,12 +2437,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// Draws the content of a window in a layer of its own, when it goes to the screen. Returns whether it did.
     private func drawInWindowLayer() -> Bool {
         guard let window, window.contentView === self, let layer, let frameView = superview else {
+            teardownTransformSession()
             windowLayer?.removeFromSuperlayer()
             windowLayer = nil
             return false
         }
         // A picture of the view or a page to print is drawn where it was asked for.
         guard let context = NSGraphicsContext.current, context.isDrawingToScreen, context.cgContext.data == nil else {
+            teardownTransformSession()
             windowLayer?.isInPicture = true
             return false
         }
@@ -2384,6 +2459,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let area = convert(frameView.bounds, from: frameView)
         let frame = convertToLayer(area), scale = window.backingScaleFactor
         if content.frame != frame || content.contentsScale != scale {
+            teardownTransformSession()
             content.frame = frame
             content.contentsScale = scale
             content.shown = nil
@@ -2394,29 +2470,172 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             content.wantsExtendedDynamicRangeContent = wantsEDR
         }
         guard let list = renderList(of: backItems) else {
+            teardownTransformSession()
             content.shown = nil
             return true
         }
-        /// Draws in the layer, in the coordinates of the view.
-        func paint(_ draw: @escaping (NativeMacRenderer, CoreGraphics.CGContext) throws -> Void) {
-            content.paint = { [unowned self] target in
+        /// Draws in a layer, in the coordinates of the view.
+        func paintLayer(_ targetLayer: _WindowContentLayer, origin: RenderPoint,
+                        _ draw: @escaping (NativeMacRenderer, CoreGraphics.CGContext) throws -> Void) {
+            targetLayer.paint = { [unowned self] target in
                 if target.ctm.d > 0 {
-                    target.translateBy(x: 0, y: area.height)
+                    target.translateBy(x: 0, y: targetLayer.bounds.height)
                     target.scaleBy(x: 1, y: -1)
                 }
-                target.translateBy(x: -area.minX, y: -area.minY)
+                target.translateBy(x: -origin.x, y: -origin.y)
                 let outer = NSGraphicsContext.current
                 NSGraphicsContext.current = NSGraphicsContext(cgContext: target, flipped: true)
                 render { try draw($0, target) }
                 NSGraphicsContext.current = outer
             }
-            content.displayIfNeeded()
-            content.paint = nil
+            targetLayer.displayIfNeeded()
+            targetLayer.paint = nil
+        }
+        func paint(_ draw: @escaping (NativeMacRenderer, CoreGraphics.CGContext) throws -> Void) {
+            paintLayer(content, origin: RenderPoint(x: area.minX, y: area.minY), draw)
         }
         // The pixels of the layer are those of the view.
         let isAligned = [area.minX, area.minY, area.width, area.height].allSatisfy { ($0 * scale).rounded() == $0 * scale }
+        let bounds = RenderRect(x: area.minX, y: area.minY, width: area.width, height: area.height)
+        if let shown = content.shown, isAligned, renderingError == nil,
+           let split = list.promotedTransform(matching: shown, activeGroup: transformSession?.group) {
+            let maxPixels = 2_200_000.0
+            let pixelArea = split.groupBounds.width * split.groupBounds.height
+            let desiredPixels = pixelArea * Double(scale * scale)
+            let layerScale = desiredPixels > maxPixels ? max(1.0, (maxPixels / pixelArea).squareRoot()) : Double(scale)
+            if pixelArea * layerScale * layerScale <= maxPixels + 1 {
+                let isReuse = transformSession != nil
+                    && transformSession?.group == split.group
+                    && transformSession?.groupBounds == split.groupBounds
+                    && abs((transformSession?.layerScale ?? 0) - CGFloat(layerScale)) < 1e-4
+                let session: _TransformedGroupSession
+                if isReuse, let existing = transformSession {
+                    session = existing
+                } else {
+                    teardownTransformSession()
+                    let created = _TransformedGroupSession(group: split.group, groupBounds: split.groupBounds, layerScale: CGFloat(layerScale))
+                    content.addSublayer(created.containerLayer)
+                    created.groupLayer.setNeedsDisplay()
+                    paintLayer(created.groupLayer, origin: RenderPoint(x: split.groupBounds.x, y: split.groupBounds.y)) {
+                        try $0.render(split.group, in: $1)
+                    }
+                    transformSession = created
+                    session = created
+                }
+                session.containerLayer.frame = content.bounds
+                let clipOffsetX: Double
+                let clipOffsetY: Double
+                if let clip = split.clipRect {
+                    session.clipLayer.masksToBounds = true
+                    session.clipLayer.frame = CoreGraphics.CGRect(
+                        x: clip.x - bounds.x, y: clip.y - bounds.y, width: clip.width, height: clip.height
+                    )
+                    clipOffsetX = clip.x - bounds.x
+                    clipOffsetY = clip.y - bounds.y
+                } else {
+                    session.clipLayer.masksToBounds = false
+                    session.clipLayer.frame = session.containerLayer.bounds
+                    clipOffsetX = 0
+                    clipOffsetY = 0
+                }
+                let t = split.transform
+                let affine = CoreGraphics.CGAffineTransform(
+                    translationX: split.groupBounds.x, y: split.groupBounds.y
+                ).concatenating(
+                    CoreGraphics.CGAffineTransform(a: t.a, b: t.b, c: t.c, d: t.d, tx: t.tx, ty: t.ty)
+                ).concatenating(
+                    CoreGraphics.CGAffineTransform(translationX: -bounds.x - clipOffsetX, y: -bounds.y - clipOffsetY)
+                )
+                session.groupLayer.transform = CATransform3DMakeAffineTransform(affine)
+
+                // Update back layer incrementally (usually empty changes once promoted).
+                var totalPainted: [RenderRect] = []
+                if let backShown = session.backShown {
+                    let backChanges = NativeMacRenderer(imageResolver: Self.image).changes(in: split.back, from: backShown, in: bounds, pixelScale: scale)
+                    if !backChanges.isEmpty {
+                        totalPainted.append(contentsOf: backChanges)
+                        if backChanges != [bounds] {
+                            let isFlipped = content.contentsAreFlipped()
+                            for change in backChanges {
+                                let top = change.y - bounds.y
+                                content.setNeedsDisplay(CoreGraphics.CGRect(
+                                    x: change.x - bounds.x, y: isFlipped ? top : bounds.height - top - change.height,
+                                    width: change.width, height: change.height))
+                            }
+                            paint { renderer, target in
+                                for change in backChanges { try renderer.render(split.back, onlyIn: change, of: target) }
+                            }
+                        } else {
+                            content.setNeedsDisplay()
+                            paint { try $0.render(split.back, in: $1) }
+                        }
+                        session.backShown = split.back
+                    }
+                } else {
+                    totalPainted.append(bounds)
+                    content.setNeedsDisplay()
+                    paint { try $0.render(split.back, in: $1) }
+                    session.backShown = split.back
+                }
+
+                // Update optional front overlay layer.
+                if !split.front.commands.isEmpty {
+                    let frontLayer: _WindowContentLayer
+                    if let existingFront = session.frontLayer {
+                        frontLayer = existingFront
+                    } else {
+                        let createdFront = _WindowContentLayer()
+                        createdFront.zPosition = 1
+                        createdFront.frame = content.bounds
+                        createdFront.contentsScale = scale
+                        content.addSublayer(createdFront)
+                        session.frontLayer = createdFront
+                        frontLayer = createdFront
+                    }
+                    if let frontShown = session.frontShown {
+                        let frontChanges = NativeMacRenderer(imageResolver: Self.image).changes(in: split.front, from: frontShown, in: bounds, pixelScale: scale)
+                        if !frontChanges.isEmpty {
+                            totalPainted.append(contentsOf: frontChanges)
+                            if frontChanges != [bounds] {
+                                let isFlipped = frontLayer.contentsAreFlipped()
+                                for change in frontChanges {
+                                    let top = change.y - bounds.y
+                                    frontLayer.setNeedsDisplay(CoreGraphics.CGRect(
+                                        x: change.x - bounds.x, y: isFlipped ? top : bounds.height - top - change.height,
+                                        width: change.width, height: change.height))
+                                }
+                                paintLayer(frontLayer, origin: RenderPoint(x: area.minX, y: area.minY)) { renderer, target in
+                                    for change in frontChanges { try renderer.render(split.front, onlyIn: change, of: target) }
+                                }
+                            } else {
+                                frontLayer.setNeedsDisplay()
+                                paintLayer(frontLayer, origin: RenderPoint(x: area.minX, y: area.minY)) { try $0.render(split.front, in: $1) }
+                            }
+                            session.frontShown = split.front
+                        }
+                    } else {
+                        totalPainted.append(bounds)
+                        frontLayer.setNeedsDisplay()
+                        paintLayer(frontLayer, origin: RenderPoint(x: area.minX, y: area.minY)) { try $0.render(split.front, in: $1) }
+                        session.frontShown = split.front
+                    }
+                } else if let existingFront = session.frontLayer {
+                    existingFront.removeFromSuperlayer()
+                    session.frontLayer = nil
+                    session.frontShown = nil
+                }
+
+                paintedAreas = totalPainted
+                content.shown = list
+                scheduleTransformSettle()
+                return true
+            }
+        }
+        if transformSession != nil {
+            teardownTransformSession()
+            content.shown = nil
+        }
         if let shown = content.shown, isAligned, renderingError == nil {
-            let bounds = RenderRect(x: area.minX, y: area.minY, width: area.width, height: area.height)
             let changes = NativeMacRenderer(imageResolver: Self.image).changes(in: list, from: shown, in: bounds, pixelScale: scale)
             paintedAreas = changes
             guard !changes.isEmpty else { return true }
@@ -2434,7 +2653,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 return true
             }
         }
-        paintedAreas = [RenderRect(x: area.minX, y: area.minY, width: area.width, height: area.height)]
+        paintedAreas = [bounds]
         content.setNeedsDisplay()
         paint { try $0.render(list, in: $1) }
         content.shown = list

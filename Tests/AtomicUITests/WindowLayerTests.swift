@@ -110,6 +110,48 @@ import Testing
         let color = try #require(picture.colorAt(x: picture.pixelsWide / 2, y: picture.pixelsHigh / 2))
         #expect(abs(color.alphaComponent - 0.5) < 0.02 && color.redComponent > 0.8 && color.greenComponent < 0.3)
     }
+
+    @MainActor @Observable final class ZoomModel {
+        var scale: Double = 1.0
+    }
+
+    struct ScaledCards: View {
+        let model: ZoomModel
+
+        var body: some View {
+            ZStack {
+                ForEach(0..<20, id: \.self) { index in
+                    RoundedRectangle(cornerRadius: 6)
+                        .fill(Color.blue)
+                        .frame(width: 24, height: 16)
+                        .position(x: Double(index % 5) * 35 + 30, y: Double(index / 5) * 28 + 25)
+                }
+            }
+            .frame(width: 200, height: 160)
+            .scaleEffect(model.scale)
+        }
+    }
+
+    @Test func scaledGroupPromotesToLayerWithoutRepainting() throws {
+        let model = ZoomModel()
+        let stage = Stage(ScaledCards(model: model), width: 200, height: 160, isShown: true)
+        defer { stage.window.close() }
+        stage.hosting.wantsLayer = true
+        stage.hosting.display()
+
+        // First scale change promotes the unchanged transformed group to its own CALayer.
+        model.scale = 1.1
+        stage.settle()
+        stage.hosting.display()
+
+        // Subsequent scale changes only update the layer transform: zero repainted areas.
+        for next in [1.2, 1.3, 1.4] {
+            model.scale = next
+            stage.settle()
+            stage.hosting.display()
+            #expect(stage.hosting.paintedAreas.isEmpty, "scale \(next) should not repaint window layer")
+        }
+    }
 }
 
 /// A control is one thing for what is around it, with its bezel and its title.
