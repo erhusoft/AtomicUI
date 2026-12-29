@@ -320,8 +320,11 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
         let sidebarFill: Color
         if isSceneRoot && !isProminentDetail && usesNativeSidebarBackdrop {
             #if os(Windows)
-            // Windows 11 dark Acrylic has a lighter luminosity veil than macOS sidebar vibrancy; tint it to match.
-            sidebarFill = isDark ? Color(red: 20.0 / 255.0, green: 20.0 / 255.0, blue: 24.0 / 255.0, opacity: 0.48) : .clear
+            // Windows 11 Acrylic lets more behind-window contrast bleed through than macOS sidebar vibrancy;
+            // apply a frosted veil in both schemes so light mode stays bright over dark windows and dark mode stays charcoal.
+            sidebarFill = isDark
+                ? Color(red: 20.0 / 255.0, green: 20.0 / 255.0, blue: 24.0 / 255.0, opacity: 0.48)
+                : Color(red: 242.0 / 255.0, green: 242.0 / 255.0, blue: 245.0 / 255.0, opacity: 0.72)
             #else
             sidebarFill = .clear
             #endif
