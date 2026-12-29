@@ -30,8 +30,8 @@ enum FilePanel {
     /// Shows a panel. Tests replace it.
     static var present: @MainActor (Request) -> Void = presentNative
 
-    /// Shows a file panel through `AtomicKit`, attached to the key window when there is one.
-    static func presentNative(_ request: Request) {
+    /// Builds and configures the cross-platform `AtomicKit` file panel for `request`.
+    static func makePanel(for request: Request) -> AtomicKit.NSSavePanel {
         let panel: AtomicKit.NSSavePanel
         if request.isSave {
             panel = AtomicKit.NSSavePanel()
@@ -43,9 +43,13 @@ enum FilePanel {
             open.canChooseDirectories = request.types.contains { $0.conforms(to: .folder) }
             panel = open
         }
+        let settings = request.settings
+        if let directory = settings.directory { panel.directoryURL = directory }
+        if let prompt = settings.confirmationLabel ?? request.confirmation { panel.prompt = prompt }
+        panel.canCreateDirectories = true
+        if !request.types.isEmpty { panel.allowedContentTypes = request.types }
         #if os(macOS)
         panel.configure = { native in
-            let settings = request.settings
             native.message = settings.message ?? ""
             if let prompt = settings.confirmationLabel ?? request.confirmation { native.prompt = prompt }
             if let label = settings.filenameLabel { native.nameFieldLabel = label }
@@ -64,7 +68,12 @@ enum FilePanel {
             }
         }
         #endif
-        if !request.types.isEmpty { panel.allowedContentTypes = request.types }
+        return panel
+    }
+
+    /// Shows a file panel through `AtomicKit`, attached to the key window when there is one.
+    static func presentNative(_ request: Request) {
+        let panel = makePanel(for: request)
         panel.beginModalOrSheetForKeyWindow { response in
             guard response == .OK else { return request.complete(nil) }
             if let open = panel as? AtomicKit.NSOpenPanel { request.complete(open.urls) } else { request.complete(panel.url.map { [$0] }) }
