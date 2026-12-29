@@ -58,7 +58,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: _RemoveGlobalAct
             // Every page stays, so that it keeps its state.
             ZStack {
                 ForEach(pages) { page in
-                    page.entry.view._page(isActive: page.isSelected)
+                    page.entry.view._page(isActive: page.isSelected, keepsLifecycle: false)
                 }
             }
             _TabStrip(pages: pages, current: current, choose: choose)
@@ -97,7 +97,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: _RemoveGlobalAct
             // Every page stays, so that it keeps its state.
             ZStack {
                 ForEach(pages) { page in
-                    page.entry.view._page(isActive: page.isSelected)
+                    page.entry.view._page(isActive: page.isSelected, keepsLifecycle: false)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -142,7 +142,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: _RemoveGlobalAct
             .frame(width: 200)
             Divider()
             ZStack {
-                ForEach(pages) { page in page.entry.view._page(isActive: page.isSelected) }
+                ForEach(pages) { page in page.entry.view._page(isActive: page.isSelected, keepsLifecycle: false) }
             }
             .environment(\._tabSidebarParts, _TabSidebarParts())
             .frame(maxWidth: .infinity, maxHeight: .infinity)

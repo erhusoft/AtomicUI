@@ -129,6 +129,36 @@ private struct Menus: View {
         #expect(screen.strings.contains("count 1") && screen.strings.contains("first page 1"))
     }
 
+    @Test func tabsFireOnDisappearAndOnAppearWhileKeepingState() throws {
+        final class Log { var events: [String] = [] }
+        struct CounterTab: View {
+            let name: String
+            let log: Log
+            @State private var hits = 0
+            var body: some View {
+                Text("\(name):\(hits)")
+                    .onAppear { hits += 1; log.events.append("+\(name)(\(hits))") }
+                    .onDisappear { log.events.append("-\(name)") }
+            }
+        }
+        struct Host: View {
+            let log: Log
+            var body: some View {
+                TabView {
+                    CounterTab(name: "t0", log: log).tabItem { Text("First") }
+                    CounterTab(name: "t1", log: log).tabItem { Text("Second") }
+                }
+            }
+        }
+        let log = Log()
+        let screen = Screen(Host(log: log), width: 300, height: 200)
+        #expect(log.events == ["+t0(1)"])
+        try screen.click("Second")
+        #expect(log.events == ["+t0(1)", "+t1(1)", "-t0"])
+        try screen.click("First")
+        #expect(log.events == ["+t0(1)", "+t1(1)", "-t0", "+t0(2)", "-t1"])
+    }
+
     @Test func tabsFollowTheirSelectionBothWays() throws {
         let screen = Screen(SelectedTabs(), width: 300, height: 240)
         #expect(screen.strings.contains("page b"))
