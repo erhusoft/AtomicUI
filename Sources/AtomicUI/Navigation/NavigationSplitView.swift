@@ -317,7 +317,17 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
         let contentWidth: CGFloat? = min(contentMaximum, max(contentMinimum, resizedContent ?? contentBounds?.ideal ?? CGFloat(Self.defaultContentWidth)))
         let titlebarH = max(28, sceneTitlebarHeight)
         let isProminentDetail = splitStyle is ProminentDetailNavigationSplitViewStyle
-        let sidebarFill: Color = (isSceneRoot && !isProminentDetail && usesNativeSidebarBackdrop) ? .clear : sidebarSurface
+        let sidebarFill: Color
+        if isSceneRoot && !isProminentDetail && usesNativeSidebarBackdrop {
+            #if os(Windows)
+            // Windows 11 dark Acrylic has a lighter luminosity veil than macOS sidebar vibrancy; tint it to match.
+            sidebarFill = isDark ? Color(red: 20.0 / 255.0, green: 20.0 / 255.0, blue: 24.0 / 255.0, opacity: 0.48) : .clear
+            #else
+            sidebarFill = .clear
+            #endif
+        } else {
+            sidebarFill = sidebarSurface
+        }
 
         let sidebarColumn = VStack(spacing: 0) {
             if let sidebarSearch { sidebarSearch.modifier(Searchable._InSidebar()) }
