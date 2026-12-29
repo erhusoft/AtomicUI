@@ -221,4 +221,14 @@ private struct Arranged: View {
         let accessoryView = try #require(window.titlebarAccessoryViewControllers.first?.view)
         #expect(accessoryView.appearance?.name == .aqua)
     }
+
+    @Test func genericTransferableNavigationDocumentSetsWindowRepresentedURL() throws {
+        func attach<D: Transferable>(_ document: D) -> some View {
+            Text("doc").navigationDocument(document)
+        }
+        let url = URL(fileURLWithPath: "/tmp/atomic-doc.txt")
+        let (window, _) = shown(attach(url))
+        defer { window.close() }
+        #expect(window.representedURL == url)
+    }
 }
