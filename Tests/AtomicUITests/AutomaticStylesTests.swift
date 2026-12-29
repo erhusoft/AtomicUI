@@ -14,10 +14,11 @@ struct AutomaticStylesTests {
         )
 
         let body = style.makeBody(configuration: config)
-        #expect(body is AnyView)
+        let hosting = NSHostingView(rootView: body)
+        #expect(hosting.fittingSize.width > 0 && hosting.fittingSize.height > 0)
 
-        let view = Text("Group View").controlGroupStyle(.automatic)
-        #expect(view != nil)
+        let styled = NSHostingView(rootView: ControlGroup { Button("A") {}; Button("B") {} }.controlGroupStyle(.automatic))
+        #expect(styled.fittingSize.width > 0 && styled.fittingSize.height > 0)
     }
 
     private struct TitledControlGroupStyle: ControlGroupStyle {
@@ -50,9 +51,11 @@ struct AutomaticStylesTests {
 
         #expect(config.isExpanded)
 
-        _ = style.makeBody(configuration: config)
+        let body = style.makeBody(configuration: config)
+        let hosting = NSHostingView(rootView: body)
+        #expect(hosting.fittingSize.width > 0 && hosting.fittingSize.height > 0)
 
-        let view = Text("Disclosure Container").disclosureGroupStyle(.automatic)
-        #expect(view != nil)
+        let styled = NSHostingView(rootView: DisclosureGroup("Header Title") { Text("Inner Content") }.disclosureGroupStyle(.automatic))
+        #expect(styled.fittingSize.width > 0 && styled.fittingSize.height > 0)
     }
 }
