@@ -210,6 +210,7 @@ private struct _NativeSwitch: _RemoveGlobalActorIsolation, View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.controlActiveState) private var activeState
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\._tint) private var tint
 
     var body: some View {
         let isOn = configuration.$isOn
@@ -226,11 +227,17 @@ private struct _NativeSwitch: _RemoveGlobalActorIsolation, View {
         _LabeledControl(configuration.label._bodyLabel()) {
             _WithControlPalette { palette in
                 let offTrack = isDark ? Color(white: 1, opacity: 0.16) : Color(white: 0, opacity: 0.14)
-                let onTrack = isActive ? palette.accent : (isDark ? Color(white: 1, opacity: 0.24) : Color(white: 0, opacity: 0.22))
+                let inactiveOnTrack = isDark ? Color(white: 1, opacity: 0.24) : Color(white: 175.0 / 255.0)
+                let onTrack = isActive ? palette.accent : inactiveOnTrack
                 ZStack(alignment: on ? .trailing : .leading) {
                     Capsule()
                         .fill(on ? onTrack : offTrack)
                         .frame(width: size.width, height: size.height)
+                    if on && isActive && tint != nil {
+                        Capsule()
+                            .fill(Color.black.opacity(0.11))
+                            .frame(width: size.width, height: size.height)
+                    }
                     Capsule()
                         .stroke(isDark ? Color(white: 1, opacity: 0.12) : Color(white: 0, opacity: 0.08), lineWidth: 0.5)
                         .frame(width: size.width, height: size.height)

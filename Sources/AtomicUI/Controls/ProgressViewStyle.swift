@@ -160,6 +160,7 @@ private struct _MacLinearProgress: _RemoveGlobalActorIsolation, View {
 
     var body: some View {
         let colors = _ProgressColors(dark: colorScheme == .dark, active: activeState == .key, tint: ownTint ?? tint)
+        let hasActiveTint = activeState == .key && (ownTint ?? tint) != nil
         let barHeight = controlSize == .mini || controlSize == .small ? 3.0 : 6.0
         let frameHeight = controlSize == .mini || controlSize == .small ? 12.0 : 18.0
         VStack(alignment: .leading, spacing: 0) {
@@ -174,8 +175,11 @@ private struct _MacLinearProgress: _RemoveGlobalActorIsolation, View {
                         // light gray of the track, and over any other background it keeps that hue.
                         context.fill(capsule(x: 0, y: y, width: size.width, height: barHeight),
                                      with: .color(Color(red: 0, green: 0, blue: 0, opacity: 0.045)))
-                        context.fill(capsule(x: 0, y: y, width: barHeight + (size.width - barHeight) * min(max(fraction, 0), 1), height: barHeight),
-                                     with: .color(colors.fill))
+                        let fillBar = capsule(x: 0, y: y, width: barHeight + (size.width - barHeight) * min(max(fraction, 0), 1), height: barHeight)
+                        context.fill(fillBar, with: .color(colors.fill))
+                        if hasActiveTint {
+                            context.fill(fillBar, with: .color(Color(red: 0, green: 0, blue: 0, opacity: 0.11)))
+                        }
                     }
                 } else {
                     TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
