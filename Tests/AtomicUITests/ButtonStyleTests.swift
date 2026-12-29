@@ -146,5 +146,68 @@ private struct Styles: View {
         screen.click(x: box.minX + 2, y: box.minY + 2)
         #expect(log.events == ["default"])
     }
+
+    @Test func changingOnlyButtonActionDoesNotReevaluateStyleOrLabel() throws {
+        final class Counter: @unchecked Sendable {
+            var styleEvaluations = 0
+            var labelEvaluations = 0
+            var firedValues: [Int] = []
+        }
+
+        struct CountingStyle: ButtonStyle {
+            let counter: Counter
+            func makeBody(configuration: ButtonStyleConfiguration) -> some View {
+                counter.styleEvaluations += 1
+                return configuration.label
+            }
+        }
+
+        struct CountingLabel: View {
+            let title: String
+            let counter: Counter
+            var body: some View {
+                counter.labelEvaluations += 1
+                return Text(title)
+            }
+        }
+
+        struct Host: View {
+            let tick: Int
+            let counter: Counter
+            var body: some View {
+                VStack(spacing: 4) {
+                    ForEach(0..<5, id: \.self) { index in
+                        Button {
+                            counter.firedValues.append(tick * 10 + index)
+                        } label: {
+                            CountingLabel(title: "Row \(index)", counter: counter)
+                        }
+                        .buttonStyle(CountingStyle(counter: counter))
+                    }
+                }
+            }
+        }
+
+        let counter = Counter()
+        let screen = Screen(Host(tick: 1, counter: counter), width: 240, height: 240)
+        // Warm up the first graph comparison for `_ButtonVisual<CountingLabel>`.
+        screen.hosting.rootView = Host(tick: 2, counter: counter)
+        screen.settle()
+        let settledStyle = counter.styleEvaluations
+        let settledLabel = counter.labelEvaluations
+
+        for nextTick in 3...7 {
+            screen.hosting.rootView = Host(tick: nextTick, counter: counter)
+            screen.settle()
+        }
+
+        // Updating only the captured closure value must not re-evaluate button styles or labels.
+        #expect(counter.styleEvaluations == settledStyle)
+        #expect(counter.labelEvaluations == settledLabel)
+
+        // Clicking must still invoke the latest captured action closure (tick == 7, index == 2).
+        try screen.click("Row 2")
+        #expect(counter.firedValues == [72])
+    }
 }
 #endif
