@@ -80,6 +80,7 @@ private struct _SheetRoot: _RemoveGlobalActorIsolation, View {
 /// Shows a sheet for as long as it is in the view tree: a window of its own over the one of the view.
 struct _SystemSheet<Content: View>: _RemoveGlobalActorIsolation, View {
     let isPresented: Binding<Bool>
+    var isAlert: Bool = false
     let onDismiss: (() -> Void)?
     let content: () -> Content
     @Environment(\._systemPopoverHost) private var host

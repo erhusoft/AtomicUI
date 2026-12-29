@@ -265,6 +265,11 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenu
         deliver(.redo)
     }
 
+    @objc open override func cancelOperation(_ sender: Any?) {
+        if !hasMarkedText() && perform(_KeyShortcut("\u{1b}", modifiers: [])) { return }
+        nextResponder?.tryToPerform(#selector(NSResponder.cancelOperation(_:)), with: sender)
+    }
+
     /// The editing shortcuts, which otherwise only arrive through the Edit menu of an app that has one, and then
     /// those of the views.
     open override func performKeyEquivalent(with event: NSEvent) -> Bool {

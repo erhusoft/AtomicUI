@@ -5,6 +5,7 @@ public struct Form<Content: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.formStyle) private var style
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\._scrollContentBackground) private var backgroundVisibility
+    @Environment(\._detailStackHost) private var detailStackHost
     public let content: Content
     /// The style that draws the form it was made from, if a style made it.
     private var styleInUse: Any.Type?
@@ -84,7 +85,7 @@ public struct Form<Content: View>: _RemoveGlobalActorIsolation, View {
             ._accessibilityContainer(.group)
         }
         .transformEnvironment(\._scrollSettings) { $0.barIsInMargins = true }
-        .background(backgroundVisibility == .hidden ? .clear : pageFill)
+        .background(backgroundVisibility == .hidden || (backgroundVisibility == .automatic && detailStackHost != nil) ? .clear : pageFill)
 
         if style is GroupedFormStyle {
             return AnyView(grouped)

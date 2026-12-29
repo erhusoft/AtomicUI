@@ -90,14 +90,15 @@ struct _PresentedPanel<Content: View>: _RemoveGlobalActorIsolation, View {
     var body: some View { content() }
 }
 
-/// Where the popover goes: on the side of the view the arrow's edge names, below it when none is named.
+/// Where the popover goes: on the side of the view the arrow's edge names, above it when none is named (matching
+/// SwiftUI on macOS).
 private func _systemPopoverEdge(_ edge: Edge?) -> AppKit.NSRectEdge {
     switch edge {
     case .top: .maxY
     case .bottom: .minY
     case .leading: .maxX
     case .trailing: .minX
-    case nil: .minY
+    case nil: .maxY
     }
 }
 

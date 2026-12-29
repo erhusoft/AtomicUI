@@ -29,6 +29,7 @@ extension EnvironmentValues {
 private struct _SheetRoot: _RemoveGlobalActorIsolation, View {
     let content: AnyView
     let limit: LayoutSize
+    let isAlert: Bool
     let dismiss: () -> Void
     let preventTermination: (Bool) -> Void
     @State private var settings = PresentationSettings()
@@ -45,10 +46,10 @@ private struct _SheetRoot: _RemoveGlobalActorIsolation, View {
                     settings = $0
                     preventTermination($0.preventsTermination ?? true)
                 }
-                .modifier(_SheetToolbar(isSheet: true))
+                .modifier(_SheetToolbar(isSheet: !isAlert))
         }
         .background { settings.background }
-        .background { Color.clear._barrier(cancel: leave) {} }
+        .background { Color.clear._barrier(cancel: isAlert ? nil : leave) {} }
     }
 }
 
@@ -56,6 +57,7 @@ private struct _SheetRoot: _RemoveGlobalActorIsolation, View {
 /// SwiftUI does on the Mac [O: mini apps «chain» and «hojas»].
 struct _SystemSheet<Content: View>: _RemoveGlobalActorIsolation, View {
     let isPresented: Binding<Bool>
+    var isAlert: Bool = false
     let onDismiss: (() -> Void)?
     let content: () -> Content
 
@@ -83,6 +85,7 @@ struct _SystemSheet<Content: View>: _RemoveGlobalActorIsolation, View {
                     sheet.onDismiss = onDismiss
                     sheet.dismiss = { presented.wrappedValue = false }
                     sheet.isDark = environment.colorScheme == .dark
+                    sheet.isAlert = isAlert
                     sheet.show(shown, over: view)
                 }
             }
@@ -101,7 +104,35 @@ struct _SystemSheet<Content: View>: _RemoveGlobalActorIsolation, View {
 @MainActor var _isInApp = false
 
 private final class _SheetWindow: AppKit.NSWindow {
+    var onCancel: (() -> Void)?
     override var canBecomeKey: Bool { true }
+
+    @objc override func cancelOperation(_ sender: Any?) {
+        if let onCancel { onCancel() } else { super.cancelOperation(sender) }
+    }
+}
+
+/// Dimmed modal backdrop over the parent window while a centered alert is shown: blocks outside clicks and beeps.
+private final class _AlertScrimWindow: AppKit.NSWindow {
+    weak var alertWindow: AppKit.NSWindow?
+
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+
+    override func mouseDown(with event: NSEvent) {
+        AppKit.NSSound.beep()
+        alertWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        AppKit.NSSound.beep()
+        alertWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    override func otherMouseDown(with event: NSEvent) {
+        AppKit.NSSound.beep()
+        alertWindow?.makeKeyAndOrderFront(nil)
+    }
 }
 
 /// The sheets of a window, one at a time.
@@ -125,9 +156,11 @@ private final class _SheetPresentation: @unchecked Sendable {
     @MainActor var onDismiss: (() -> Void)?
     @MainActor var dismiss: (() -> Void)?
     @MainActor var isDark = false
+    @MainActor var isAlert = false
     @MainActor private var content: AnyView?
     @MainActor private var hosting: NSHostingView<_SheetRoot>?
     @MainActor private var window: _SheetWindow?
+    @MainActor private var scrim: _AlertScrimWindow?
     @MainActor private var preventsTermination = true {
         didSet { window?.preventsApplicationTerminationWhenModal = preventsTermination }
     }
@@ -170,6 +203,7 @@ private final class _SheetPresentation: @unchecked Sendable {
         // Room for the edges of the window it is over.
         let around = parent?.contentLayoutRect.size ?? .zero
         return _SheetRoot(content: content ?? AnyView(EmptyView()), limit: LayoutSize(width: around.width, height: max(80, around.height - 12)),
+                          isAlert: isAlert,
                           dismiss: { [weak self] in MainActor.assumeIsolated { self?.dismiss?() } },
                           preventTermination: { [weak self] prevents in MainActor.assumeIsolated { self?.preventsTermination = prevents } })
     }
@@ -203,7 +237,8 @@ private final class _SheetPresentation: @unchecked Sendable {
     @MainActor private func open(over parent: AppKit.NSWindow) {
         let hosting = NSHostingView(unsized: root)
         let size = hosting.calculateFittingSize(proposal: .unspecified, isWhole: true)
-        let window = _SheetWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .docModalWindow],
+        let styleMask: AppKit.NSWindow.StyleMask = isAlert ? [.titled, .fullSizeContentView] : [.titled, .docModalWindow]
+        let window = _SheetWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: styleMask,
                                   backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.isOpaque = false
@@ -213,9 +248,79 @@ private final class _SheetPresentation: @unchecked Sendable {
         self.hosting = hosting
         self.window = window
         hosting.onIdealSize = { [weak self] in self?.resize(to: $0) }
-        parent.beginSheet(window) { [self] _ in ended() }
+        if isAlert {
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.standardWindowButton(.closeButton)?.isHidden = true
+            window.standardWindowButton(.miniaturizeButton)?.isHidden = true
+            window.standardWindowButton(.zoomButton)?.isHidden = true
+            window.isMovable = false
+            window.animationBehavior = .none
+            let origin = NSPoint(
+                x: (parent.frame.midX - size.width / 2).rounded(),
+                y: (parent.frame.midY - size.height / 2).rounded()
+            )
+            window.setFrameOrigin(origin)
+
+            let scrim = _AlertScrimWindow(contentRect: parent.frame, styleMask: [.borderless],
+                                          backing: .buffered, defer: false)
+            scrim.isReleasedWhenClosed = false
+            scrim.isOpaque = false
+            scrim.backgroundColor = .clear
+            scrim.hasShadow = false
+            scrim.ignoresMouseEvents = false
+            scrim.alertWindow = window
+            let backdrop = AppKit.NSView(frame: NSRect(origin: .zero, size: parent.frame.size))
+            backdrop.wantsLayer = true
+            backdrop.layer?.backgroundColor = AppKit.NSColor.black.withAlphaComponent(isDark ? 0.36 : 0.18).cgColor
+            backdrop.layer?.cornerRadius = 10
+            backdrop.layer?.masksToBounds = true
+            scrim.contentView = backdrop
+            self.scrim = scrim
+
+            if _isInApp {
+                window.alphaValue = 0
+                scrim.alphaValue = 0
+            }
+            parent.addChildWindow(window, ordered: .above)
+            window.addChildWindow(scrim, ordered: .below)
+            window.makeKeyAndOrderFront(nil)
+            if _isInApp {
+                if let frameLayer = window.contentView?.superview?.layer ?? window.contentView?.layer {
+                    let bounds = frameLayer.bounds
+                    let anim = CABasicAnimation(keyPath: "transform")
+                    anim.fromValue = Self.centeredScale(0.92, size: bounds.size)
+                    anim.toValue = CATransform3DIdentity
+                    anim.duration = 0.17
+                    anim.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    frameLayer.add(anim, forKey: "alertAppearScale")
+                }
+                AppKit.NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.17
+                    context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                    window.animator().alphaValue = 1
+                    scrim.animator().alphaValue = 1
+                }
+            }
+        } else {
+            window.onCancel = { [weak hosting] in
+                guard let hosting else { return }
+                _ = hosting.perform(_KeyShortcut("\u{1b}", modifiers: []))
+            }
+            parent.beginSheet(window) { [self] _ in ended() }
+        }
+        hosting.renderPass()
         if window.firstResponder === window { window.makeFirstResponder(hosting) }
         hosting.focusFirstField()
+        if !isAlert {
+            DispatchQueue.main.async { [weak self, weak window, weak hosting] in
+                guard let self, !self.isClosed, let window, let hosting else { return }
+                hosting.renderPass()
+                if window.firstResponder === window { window.makeFirstResponder(hosting) }
+                hosting.focusFirstField()
+                hosting.needsDisplay = true
+            }
+        }
     }
 
     /// Follows the size of what it shows, in the middle of the window it is over.
@@ -248,7 +353,54 @@ private final class _SheetPresentation: @unchecked Sendable {
         // The sheets over this one go with it.
         _SheetQueue.of(window).current?.close()
         // The views are being updated.
-        DispatchQueue.main.async { parent.endSheet(window) }
+        if isAlert {
+            DispatchQueue.main.async { [self] in
+                let finish: @MainActor () -> Void = { [self] in
+                    if let scrim {
+                        window.removeChildWindow(scrim)
+                        scrim.orderOut(nil)
+                        self.scrim = nil
+                    }
+                    parent.removeChildWindow(window)
+                    ended()
+                    parent.makeKeyAndOrderFront(nil)
+                }
+                if _isInApp {
+                    scrim?.ignoresMouseEvents = true
+                    if let frameLayer = window.contentView?.superview?.layer ?? window.contentView?.layer {
+                        let bounds = frameLayer.bounds
+                        let anim = CABasicAnimation(keyPath: "transform")
+                        anim.fromValue = CATransform3DIdentity
+                        anim.toValue = Self.centeredScale(0.94, size: bounds.size)
+                        anim.duration = 0.15
+                        anim.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                        anim.fillMode = .forwards
+                        anim.isRemovedOnCompletion = false
+                        frameLayer.add(anim, forKey: "alertDisappearScale")
+                    }
+                    AppKit.NSAnimationContext.runAnimationGroup({ context in
+                        context.duration = 0.15
+                        context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+                        window.animator().alphaValue = 0
+                        scrim?.animator().alphaValue = 0
+                    }, completionHandler: {
+                        MainActor.assumeIsolated { finish() }
+                    })
+                } else {
+                    finish()
+                }
+            }
+        } else {
+            DispatchQueue.main.async { parent.endSheet(window) }
+        }
+    }
+
+    private static func centeredScale(_ s: CGFloat, size: CGSize) -> CATransform3D {
+        var t = CATransform3DIdentity
+        t = CATransform3DTranslate(t, size.width / 2, size.height / 2, 0)
+        t = CATransform3DScale(t, s, s, 1)
+        t = CATransform3DTranslate(t, -size.width / 2, -size.height / 2, 0)
+        return t
     }
 
     @MainActor private func ended() {

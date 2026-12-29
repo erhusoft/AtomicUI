@@ -195,6 +195,7 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
     @State private var contentTitle = ""
     @State private var sidebarLinks = _ColumnLinks()
     @State private var contentLinks = _ColumnLinks()
+    @State private var detailStack = _DetailStackHost()
     @Environment(\._isSceneRoot) private var isSceneRoot
     @Environment(\._windowReference) private var windowReference
     @Environment(\._sceneTitlebarHeight) private var sceneTitlebarHeight
@@ -282,10 +283,12 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
     }
 
     private func toggleSidebar() {
-        if showsSidebar {
-            setVisibility(Self.hasMiddleColumn ? .doubleColumn : .detailOnly)
-        } else {
-            setVisibility(.all)
+        withAnimation(.easeInOut(duration: 0.22)) {
+            if showsSidebar {
+                setVisibility(Self.hasMiddleColumn ? .doubleColumn : .detailOnly)
+            } else {
+                setVisibility(.all)
+            }
         }
     }
 
@@ -397,7 +400,9 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
                     .zIndex(1)
                 }
 
-                _LinkedColumn(shown: Self.hasMiddleColumn ? contentLinks.shown : sidebarLinks.shown, own: detail)
+                _DetailStackContainer(host: detailStack) {
+                    _LinkedColumn(shown: Self.hasMiddleColumn ? contentLinks.shown : sidebarLinks.shown, own: detail)
+                }
                     .onPreferenceChange(SplitColumnWidthPreference.self) { detailBounds = $0 }
                     .frame(minWidth: showsContent ? detailMinimum : nil, maxWidth: .infinity,
                            maxHeight: .infinity)
@@ -527,5 +532,62 @@ extension NavigationSplitView where Content == EmptyView {
         @ViewBuilder sidebar: () -> Sidebar, @ViewBuilder detail: () -> Detail
     ) {
         self.init(sidebar: sidebar, detail: detail)
+    }
+}
+
+/// Hosts the active pushed page of a `NavigationStack` nested inside a `NavigationSplitView`'s detail column,
+/// so pushing a destination covers the full detail column just as SwiftUI does on macOS.
+final class _DetailStackHost: ObservableObject, @unchecked Sendable {
+    @Published var activePage: AnyView?
+    private var ownerID: ObjectIdentifier?
+
+    func present(_ page: AnyView?, owner: ObjectIdentifier) {
+        if let page {
+            ownerID = owner
+            activePage = page
+        } else if ownerID == owner {
+            ownerID = nil
+            activePage = nil
+        }
+    }
+
+    func clear(owner: ObjectIdentifier) {
+        guard ownerID == owner else { return }
+        ownerID = nil
+        activePage = nil
+    }
+}
+
+private struct _DetailStackHostKey: EnvironmentKey {
+    static let defaultValue: _DetailStackHost? = nil
+}
+
+extension EnvironmentValues {
+    var _detailStackHost: _DetailStackHost? {
+        get { self[_DetailStackHostKey.self] }
+        set { self[_DetailStackHostKey.self] = newValue }
+    }
+}
+
+private struct _DetailStackContainer<Content: View>: _RemoveGlobalActorIsolation, View {
+    @ObservedObject var host: _DetailStackHost
+    let content: Content
+
+    init(host: _DetailStackHost, @ViewBuilder content: () -> Content) {
+        self._host = ObservedObject(wrappedValue: host)
+        self.content = content()
+    }
+
+    var body: some View {
+        ZStack {
+            content
+                ._page(isActive: host.activePage == nil)
+            if let page = host.activePage {
+                page
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .environment(\._detailStackHost, nil)
+            }
+        }
+        .environment(\._detailStackHost, host)
     }
 }

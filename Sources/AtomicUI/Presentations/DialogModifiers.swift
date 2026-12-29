@@ -1,4 +1,7 @@
 import Foundation
+#if os(macOS)
+import AppKit
+#endif
 @_spi(Host) import AtomicCore
 import AtomicGraph
 
@@ -193,15 +196,21 @@ extension EnvironmentValues {
     }
 }
 
-/// What a dialog shows over its title: its icon, and whether it is critical.
+/// What a dialog shows over its title: its icon, whether it is critical, or the app icon on macOS.
 struct _DialogIcon: _RemoveGlobalActorIsolation, View {
     @Environment(\._dialogSettings) private var settings
 
     var body: some View {
         if let icon = settings.icon {
-            icon.resizable().scaledToFit().frame(width: 40, height: 40)
+            icon.resizable().scaledToFit().frame(width: 56, height: 56)
         } else if settings.isCritical {
-            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 34)).foregroundStyle(.yellow)
+            Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 48)).foregroundStyle(.yellow)
+        } else {
+            #if os(macOS)
+            if let appIcon = MainActor.assumeIsolated({ AppKit.NSApplication.shared.applicationIconImage }) {
+                Image(nsImage: appIcon).resizable().scaledToFit().frame(width: 64, height: 64)
+            }
+            #endif
         }
     }
 }

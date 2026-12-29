@@ -374,20 +374,60 @@ extension ButtonStyleConfiguration {
     }
 }
 
-/// The choices of a dialog or alert: macOS-style rounded button pills preserving role colors.
+struct _DialogButtonRoleKey: EnvironmentKey {
+    static let defaultValue = _DialogButtonContext()
+}
+
+struct _DialogButtonContext: Sendable, Equatable {
+    var isFirst = false
+    var isStacked = false
+    var hasDestructive = false
+}
+
+extension EnvironmentValues {
+    var _dialogButtonContext: _DialogButtonContext {
+        get { self[ _DialogButtonRoleKey.self ] }
+        set { self[ _DialogButtonRoleKey.self ] = newValue }
+    }
+}
+
+/// The choices of a dialog or alert: macOS NSAlert-style rounded button pills.
+/// The default choice uses the prominent accent fill with white text; destructive actions use red text on a subtle
+/// fill; secondary and cancel actions use primary text on a subtle fill.
 struct _DialogButtonStyle: _RemoveGlobalActorIsolation, ButtonStyle {
     func makeBody(configuration: ButtonStyleConfiguration) -> some View {
-        _WithControlPalette { palette in
-            _DimmingLabel(content: configuration._labelShowingRole)
+        _DialogButtonBody(configuration: configuration)
+    }
+}
+
+private struct _DialogButtonBody: _RemoveGlobalActorIsolation, View {
+    let configuration: ButtonStyleConfiguration
+    @Environment(\._dialogButtonContext) private var context
+
+    var body: some View {
+        let isDestructive = configuration.role == .destructive
+        let isCancel = configuration.role == .cancel
+        let isProminent = !isDestructive && (context.hasDestructive ? (!context.isStacked && isCancel) : context.isFirst)
+        return _WithControlPalette { palette in
+            let fill = isProminent
+                ? (configuration.isPressed ? palette.accent.opacity(0.82) : palette.accent)
+                : (configuration.isPressed ? palette.pressedButton : palette.subtle)
+            let foreground: Color = isProminent
+                ? .white
+                : (isDestructive ? palette.destructive : .primary)
+            configuration.label
+                .font(.system(size: 13, weight: isProminent || isDestructive ? .medium : .regular))
+                .foregroundColor(foreground)
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 12)
-                .padding(.vertical, 5)
+                .padding(.vertical, 6)
                 .background(
                     RoundedRectangle(cornerRadius: 6)
-                        .fill(configuration.isPressed ? palette.pressedButton : palette.subtle)
+                        .fill(fill)
                 )
         }
-        .opacity(configuration.isPressed ? 0.85 : 1.0)
+        .padding(.top, context.isStacked && isCancel ? 6 : 0)
+        .opacity(configuration.isPressed ? 0.9 : 1.0)
     }
 }
 

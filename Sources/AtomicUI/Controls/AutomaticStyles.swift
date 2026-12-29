@@ -170,7 +170,17 @@ private struct _StandardDisclosure: _RemoveGlobalActorIsolation, View {
         let isExpanded = configuration.$isExpanded
         VStack(alignment: .leading, spacing: 0) {
             Button {
+                #if os(macOS)
+                if MainActor.assumeIsolated({ _isInApp }) {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        isExpanded.wrappedValue.toggle()
+                    }
+                } else {
+                    isExpanded.wrappedValue.toggle()
+                }
+                #else
                 isExpanded.wrappedValue.toggle()
+                #endif
             } label: {
                 HStack(spacing: 0) {
                     Color.clear
@@ -184,6 +194,7 @@ private struct _StandardDisclosure: _RemoveGlobalActorIsolation, View {
                 .padding(.vertical, 4)
             }
             .buttonStyle(.plain)
+            ._controlHoverHighlight()
             .overlay(alignment: .leading) {
                 // The arrow keeps its ink in a disabled group.
                 _DisclosureArrow(isDown: isExpanded.wrappedValue, isMini: controlSize == .mini)
@@ -192,7 +203,6 @@ private struct _StandardDisclosure: _RemoveGlobalActorIsolation, View {
                     .frame(width: 10, height: 10)
                     .allowsHitTesting(false)
             }
-            ._controlHoverHighlight()
             ._accessibilityToggle(.disclosure, isOn: isExpanded.wrappedValue)
             if isExpanded.wrappedValue {
                 VStack {

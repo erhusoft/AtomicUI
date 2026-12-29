@@ -214,12 +214,13 @@ struct _InteractiveStepper: _RemoveGlobalActorIsolation, View {
     var body: some View {
         let size = controlSize.stepperSize
         let renderingSize = controlSize == .large || controlSize == .extraLarge ? .regular : controlSize.renderSize
+        // The renderer never lets NSStepperCell highlight the lower arrow; the pressed half is shaded in the overlay.
         _NativeControlBezel(RenderControl(.stepper, size: renderingSize, isPressed: pressed != nil))
             .frame(width: size.width, height: size.height)
             .overlay(VStack(spacing: 0) {
                 arrow(1)
                 arrow(-1)
-            })
+            }.clipShape(RoundedRectangle(cornerRadius: 4)))
     }
 
     private func arrow(_ direction: Int) -> some View {

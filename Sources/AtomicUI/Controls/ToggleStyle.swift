@@ -211,6 +211,7 @@ private struct _NativeSwitch: _RemoveGlobalActorIsolation, View {
     @Environment(\.controlActiveState) private var activeState
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\._tint) private var tint
+    @State private var isPressed = false
 
     var body: some View {
         let isOn = configuration.$isOn
@@ -229,7 +230,9 @@ private struct _NativeSwitch: _RemoveGlobalActorIsolation, View {
                 let offTrack = isDark ? Color(white: 1, opacity: 0.16) : Color(white: 0, opacity: 0.14)
                 let inactiveOnTrack = isDark ? Color(white: 1, opacity: 0.24) : Color(white: 175.0 / 255.0)
                 let onTrack = isActive ? palette.accent : inactiveOnTrack
-                ZStack(alignment: on ? .trailing : .leading) {
+                let knobWidth = isPressed ? min(size.width - inset * 2, knob + 3) : knob
+                let travel = max(0, size.width - inset * 2 - knobWidth)
+                ZStack(alignment: .leading) {
                     Capsule()
                         .fill(on ? onTrack : offTrack)
                         .frame(width: size.width, height: size.height)
@@ -239,20 +242,26 @@ private struct _NativeSwitch: _RemoveGlobalActorIsolation, View {
                             .frame(width: size.width, height: size.height)
                     }
                     Capsule()
-                        .stroke(isDark ? Color(white: 1, opacity: 0.12) : Color(white: 0, opacity: 0.08), lineWidth: 0.5)
+                        .strokeBorder(isDark ? Color(white: 1, opacity: 0.22) : Color(white: 0, opacity: 0.12), lineWidth: 1.0)
                         .frame(width: size.width, height: size.height)
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: knob, height: knob)
+                    Capsule()
+                        .fill(isDark ? Color(white: isPressed ? 0.68 : 0.78) : Color(white: isPressed ? 0.92 : 1.0))
+                        .overlay {
+                            Capsule()
+                                .strokeBorder(Color.black.opacity(isDark ? 0.28 : 0.14), lineWidth: 0.75)
+                        }
+                        .frame(width: knobWidth, height: knob)
                         .shadow(color: Color.black.opacity(0.22), radius: 1.2, x: 0, y: 0.5)
                         .padding(.horizontal, inset)
+                        .offset(x: on ? travel : 0)
                 }
                 .opacity(isEnabled ? 1.0 : 0.45)
-                .animation(.easeInOut(duration: 0.18), value: on)
+                .animation(.easeInOut(duration: 0.16), value: on)
+                .animation(.easeInOut(duration: 0.10), value: isPressed)
             }
             .frame(width: size.width, height: size.height)
             ._controlBaseline(line)
-            ._onPress { isOn.wrappedValue.toggle() }
+            ._onPress(pressing: { isPressed = $0 }) { isOn.wrappedValue.toggle() }
             ._accessibilityToggle(.switch, isOn: on)
         }
     }

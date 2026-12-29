@@ -24,10 +24,20 @@ private enum LoadedNSImages {
         if let data = known.object(forKey: image), data.width == Double(size.width), data.height == Double(size.height) {
             return data
         }
-        // Two pixels for each point, for what is drawn at any scale.
-        let scale = AffineTransform(scale: 2)
-        guard let pixels = image.cgImage(forProposedRect: nil, context: nil,
-                                         hints: [.ctm: NSAffineTransform(transform: scale)]) else {
+        // Preserve the native pixel grid of single-representation bitmap NSImages so `.interpolation(.none)` shows
+        // exact nearest-neighbor pixels instead of a pre-upscaled 2x image.
+        let pixels: CGImage?
+        if image.representations.count == 1,
+           let bitmap = image.representations.first as? AppKit.NSBitmapImageRep,
+           let native = bitmap.cgImage {
+            pixels = native
+        } else {
+            // Two pixels for each point, for vector or multi-representation images drawn at any scale.
+            let scale = AffineTransform(scale: 2)
+            pixels = image.cgImage(forProposedRect: nil, context: nil,
+                                   hints: [.ctm: NSAffineTransform(transform: scale)])
+        }
+        guard let pixels else {
             return _ImageData(Data(), width: Double(size.width), height: Double(size.height))
         }
         let data = _ImageData(RenderBitmap(native: pixels), width: Double(size.width), height: Double(size.height),

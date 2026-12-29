@@ -1277,8 +1277,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let pointerHandled = handlePointerEvent(event, deferRender: true)
         let hoverHandled = hover(at: event, deferRender: true)
         if pointerHandled || hoverHandled {
-            renderPass()
-            needsDisplay = true
+            // Coalesce rapid pointer drags: if a newer drag event is already queued, defer rendering to it so
+            // fast scrollbar / slider drags stay locked to the pointer without falling behind.
+            let hasQueuedDrag = AppKit.NSApp?.nextEvent(
+                matching: .leftMouseDragged, until: .distantPast, inMode: .default, dequeue: false
+            ) != nil
+            if !hasQueuedDrag {
+                renderPass()
+                needsDisplay = true
+            }
         }
         let location = convert(event.locationInWindow, from: nil)
         updateCursor(at: LayoutPoint(x: location.x, y: location.y))
@@ -1404,10 +1411,58 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         return menu
     }
 
+    /// Where a pull-down `Menu` opens and how wide it should be at least: aligned to the leading bottom edge of its
+    /// button and at least as wide as the button, matching native macOS `Menu` / `NSPopUpButton` pull-down behavior.
+    /// For a split primary-action `Menu`, opens compactly under the trailing chevron segment instead.
+    func actionMenuPlacement(at cursor: NSPoint) -> (origin: NSPoint, minimumWidth: CGFloat)? {
+        func containsCursor(_ item: DisplayListItem) -> Bool {
+            cursor.x >= item.frame.x && cursor.x <= item.frame.x + item.size.width
+                && cursor.y >= item.frame.y && cursor.y <= item.frame.y + item.size.height
+        }
+        let anchor = presentedItems.last { item in
+            if case let .control(ctrl)? = item.content,
+               ctrl.kind == .pullDownButton || ctrl.kind == .popupButton || ctrl.kind == .pushButton {
+                return containsCursor(item)
+            }
+            return false
+        } ?? presentedItems.last { item in
+            if case let .hitRegion(region)? = item.content, region.kind == .press {
+                return containsCursor(item)
+            }
+            return false
+        }
+        guard let anchor else { return nil }
+        // NSMenu.popUp aligns the first item to `origin.y`, adding ~5pt of top menu padding above it;
+        // offset by +8pt so the menu's top border sits cleanly ~3-4pt below the button, as AppKit does.
+        let y = anchor.frame.y + anchor.size.height + 8
+        // A primary-action split Menu overlays a narrower press hitRegion over the label portion, leaving only the
+        // trailing chevron exposed. When triggered from that chevron, anchor compactly under the chevron segment.
+        let splitPrimary = presentedItems.last { item in
+            guard case let .hitRegion(region)? = item.content, region.kind == .press else { return false }
+            let sameRow = abs(item.frame.y - anchor.frame.y) <= 4 && abs(item.size.height - anchor.size.height) <= 8
+            let rightEdge = item.frame.x + item.size.width
+            return sameRow
+                && item.frame.x >= anchor.frame.x - 4
+                && rightEdge < anchor.frame.x + anchor.size.width - 4
+                && cursor.x >= rightEdge - 1
+                && cursor.y >= item.frame.y && cursor.y <= item.frame.y + item.size.height
+        }
+        if let splitPrimary {
+            let chevronX = splitPrimary.frame.x + splitPrimary.size.width
+            return (NSPoint(x: chevronX, y: y), 0)
+        }
+        return (NSPoint(x: anchor.frame.x, y: y), anchor.size.width)
+    }
+
     private func openMenu(_ entries: [_MenuEntry]) {
         let menu = nativeMenu(entries)
-        let location = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) } ?? .zero
-        _ = menu.popUp(positioning: nil, at: location, in: self)
+        let cursor = window.map { convert($0.mouseLocationOutsideOfEventStream, from: nil) } ?? .zero
+        if let placement = actionMenuPlacement(at: cursor) {
+            menu.minimumWidth = placement.minimumWidth
+            _ = menu.popUp(positioning: nil, at: placement.origin, in: self)
+        } else {
+            _ = menu.popUp(positioning: nil, at: cursor, in: self)
+        }
         needsLayout = true
         needsDisplay = true
     }
@@ -1956,8 +2011,44 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     private func openMenu(_ entries: [_MenuEntry], at point: NSPoint? = nil) {
         guard let window else { return }
-        let point = point.map { NSPoint(x: frame.origin.x + $0.x, y: frame.origin.y + $0.y) } ?? pressedPlace
-        WindowsMenu.popUp(windowsMenuItems(for: entries), at: point, in: window)
+        let resolved: NSPoint
+        if let point {
+            resolved = NSPoint(x: frame.origin.x + point.x, y: frame.origin.y + point.y)
+        } else {
+            let localCursor = NSPoint(x: pressedPlace.x - frame.origin.x, y: pressedPlace.y - frame.origin.y)
+            let anchor = presentedItems.last { item in
+                let inside = localCursor.x >= item.frame.x && localCursor.x <= item.frame.x + item.size.width
+                    && localCursor.y >= item.frame.y && localCursor.y <= item.frame.y + item.size.height
+                guard inside else { return false }
+                if case let .control(ctrl)? = item.content {
+                    return ctrl.kind == .pullDownButton || ctrl.kind == .popupButton || ctrl.kind == .pushButton
+                }
+                return false
+            } ?? presentedItems.last { item in
+                let inside = localCursor.x >= item.frame.x && localCursor.x <= item.frame.x + item.size.width
+                    && localCursor.y >= item.frame.y && localCursor.y <= item.frame.y + item.size.height
+                guard inside else { return false }
+                if case let .hitRegion(region)? = item.content { return region.kind == .press }
+                return false
+            }
+            if let anchor {
+                let splitPrimary = presentedItems.last { item in
+                    guard case let .hitRegion(region)? = item.content, region.kind == .press else { return false }
+                    let sameRow = abs(item.frame.y - anchor.frame.y) <= 4 && abs(item.size.height - anchor.size.height) <= 8
+                    let rightEdge = item.frame.x + item.size.width
+                    return sameRow
+                        && item.frame.x >= anchor.frame.x - 4
+                        && rightEdge < anchor.frame.x + anchor.size.width - 4
+                        && localCursor.x >= rightEdge - 1
+                        && localCursor.y >= item.frame.y && localCursor.y <= item.frame.y + item.size.height
+                }
+                let anchorX = splitPrimary.map { $0.frame.x + $0.size.width } ?? anchor.frame.x
+                resolved = NSPoint(x: frame.origin.x + anchorX, y: frame.origin.y + anchor.frame.y + anchor.size.height + 2)
+            } else {
+                resolved = pressedPlace
+            }
+        }
+        WindowsMenu.popUp(windowsMenuItems(for: entries), at: resolved, in: window)
         renderPass()
         needsDisplay = true
     }

@@ -18,6 +18,7 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
     @State private var hidesBack: Set<AnyHashable> = []
     @Environment(\._usesWindowToolbar) private var usesWindowToolbar
     @Environment(\._isInSheet) private var isInSheet
+    @Environment(\._detailStackHost) private var detailStackHost
 
     public init(@ViewBuilder root: () -> Root) {
         self.root = root()
@@ -63,9 +64,10 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
                 entries.append((AnyHashable(page.id), view))
             }
             if depth < path.count {
+                let _ = destinationTypes
                 let value = path[depth]
                 let type = ObjectIdentifier(Swift.type(of: value.base) as Any.Type)
-                let view = destinationTypes.contains(type) ? navigator.destinations[type]?(value.base) : nil
+                let view = navigator.destinations[type]?(value.base)
                 entries.append((AnyHashable(ValuePage(depth: depth, value: value)), view ?? AnyView(EmptyView())))
             }
         }
@@ -115,6 +117,21 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
         #endif
         let pages = entries.map { NavigationPage(id: $0.id, view: $0.view, isActive: $0.id == top) }
         let goesBack = !pages.isEmpty && !hidesBack.contains(top ?? AnyHashable(RootPage()))
+        let usesDetailHost = detailStackHost != nil && !isInSheet
+        let ownerID = ObjectIdentifier(navigator)
+        let activeDetailPage: AnyView? = usesDetailHost ? pages.last.map { page in
+            AnyView(
+                page.view
+                    .environment(\.navigator, navigator)
+                    .environment(\.dismiss, DismissAction {
+                        MainActor.assumeIsolated { navigator.pop() }
+                    })
+                    .onPreferenceChange(NavigationTitleKey.self) { titles[page.id] = $0 }
+                    .onPreferenceChange(BackButtonHiddenKey.self) {
+                        if $0 { hidesBack.insert(page.id) } else { hidesBack.remove(page.id) }
+                    }
+            )
+        } : nil
         return VStack(spacing: 0) {
             // In the window of a scene the button is in the toolbar.
             if isInSheet, goesBack || !title.isEmpty {
@@ -135,21 +152,36 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
                 root
                     .onPreferenceChange(NavigationTitleKey.self) { titles[AnyHashable(RootPage())] = $0 }
                     .modifier(_PageBars(isActive: pages.isEmpty))
-                    ._page(isActive: pages.isEmpty)
-                ForEach(pages) { page in
-                    page.view
-                        .environment(\.dismiss, DismissAction {
-                            MainActor.assumeIsolated { navigator.pop() }
-                        })
-                        .onPreferenceChange(NavigationTitleKey.self) { titles[page.id] = $0 }
-                        .onPreferenceChange(BackButtonHiddenKey.self) {
-                            if $0 { hidesBack.insert(page.id) } else { hidesBack.remove(page.id) }
-                        }
-                        .modifier(_PageBars(isActive: page.isActive))
-                        ._page(isActive: page.isActive)
+                    ._page(isActive: usesDetailHost ? true : pages.isEmpty)
+                if !usesDetailHost {
+                    ForEach(pages) { page in
+                        page.view
+                            .environment(\.dismiss, DismissAction {
+                                MainActor.assumeIsolated { navigator.pop() }
+                            })
+                            .onPreferenceChange(NavigationTitleKey.self) { titles[page.id] = $0 }
+                            .onPreferenceChange(BackButtonHiddenKey.self) {
+                                if $0 { hidesBack.insert(page.id) } else { hidesBack.remove(page.id) }
+                            }
+                            .modifier(_PageBars(isActive: page.isActive))
+                            ._page(isActive: page.isActive)
+                    }
                 }
             }
-            .onPreferenceChange(NavigationDestinationsKey.self) { destinationTypes = $0 }
+            .onPreferenceChange(NavigationDestinationsKey.self) { destinationTypes.formUnion($0) }
+        }
+        .onAppear {
+            if usesDetailHost {
+                detailStackHost?.present(activeDetailPage, owner: ownerID)
+            }
+        }
+        .onChange(of: top) { _, _ in
+            if usesDetailHost {
+                detailStackHost?.present(activeDetailPage, owner: ownerID)
+            }
+        }
+        .onDisappear {
+            detailStackHost?.clear(owner: ownerID)
         }
         .modifier(_BackInToolbar(isShown: usesWindowToolbar && goesBack, action: navigator.pop))
         .environment(\.navigator, navigator)
@@ -177,9 +209,11 @@ private struct _BackInToolbar: _RemoveGlobalActorIsolation, ViewModifier {
             if isShown {
                 ToolbarItem(placement: .navigation) {
                     Button(action: action) {
-                        Image(systemName: "chevron.backward").frame(width: 29, height: 28).contentShape(Rectangle())
+                        Image(systemName: "chevron.backward")
+                            .font(.system(size: 15, weight: .medium))
+                            .frame(width: 19, height: 28)
+                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.borderless)
                     .accessibilityLabel("Back")
                 }
             }

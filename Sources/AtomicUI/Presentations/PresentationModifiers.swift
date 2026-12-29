@@ -121,11 +121,14 @@ private struct _OverlayPresentation<Content: View>: _RemoveGlobalActorIsolation,
         nonisolated(unsafe) let presented = isPresented
         if isPresented.wrappedValue {
             #if os(macOS) || os(Windows)
-            if let width, !dismissesOutside, MainActor.assumeIsolated({ _presentsWindows(host) }) {
-                // A window-modal alert also blocks native controls and the window toolbar.
-                _SystemSheet(isPresented: isPresented, onDismiss: onDismiss) {
+            if let width, MainActor.assumeIsolated({ _presentsWindows(host) }) {
+                // On macOS, both alerts and confirmation dialogs present as centered window-modal alerts that
+                // block outside clicks, native controls, and the window toolbar.
+                _SystemSheet(isPresented: isPresented, isAlert: true, onDismiss: onDismiss) {
                     content()
-                        .padding(16)
+                        .padding(.top, 20)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 16)
                         .frame(width: width)
                 }
             } else {
@@ -186,6 +189,17 @@ private struct _SheetPresentation<Content: View>: _RemoveGlobalActorIsolation, V
             _Sheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
         }
     }
+}
+
+/// Checks whether an alert/dialog actions view tree contains a destructive `ButtonRole`.
+private func _containsDestructiveRole(_ value: Any, depth: Int = 0) -> Bool {
+    guard depth < 6 else { return false }
+    if let role = value as? ButtonRole { return role == .destructive }
+    for child in Mirror(reflecting: value).children {
+        if let role = child.value as? ButtonRole, role == .destructive { return true }
+        if _containsDestructiveRole(child.value, depth: depth + 1) { return true }
+    }
+    return false
 }
 
 nonisolated extension View {
@@ -250,13 +264,20 @@ nonisolated extension View {
         let accepting = buttons.count == 1 ? 0 : buttons.firstIndex { $0.style == .default }
         return presentation(isPresented: isPresented, width: 260, dismissesOnEscape: false) {
             VStack(spacing: 10) {
-                alert.title.font(.system(size: 13, weight: .bold))
+                _DialogIcon()
+                    .padding(.bottom, 4)
+                alert.title
+                    .font(.system(size: 13, weight: .bold))
+                    .multilineTextAlignment(.center)
                 if let message = alert.message {
-                    message.font(.system(size: 11))
+                    message
+                        .font(.system(size: 11))
+                        .multilineTextAlignment(.center)
                 }
                 HStack(spacing: 8) {
                     ForEach(Array(buttons.indices), id: \.self) { index in
                         let cancels = buttons.count == 1 || buttons[index].style == .cancel
+                        let isDestructive = buttons[index].style == .destructive
                         let isDefault = index == accepting && buttons[index].style == .default
                         Button(role: cancels ? .cancel : nil, action: {
                             isPresented.wrappedValue = false
@@ -264,13 +285,14 @@ nonisolated extension View {
                         }) {
                             _WithControlPalette { palette in
                                 buttons[index].label
+                                    .font(.system(size: 13, weight: isDefault || isDestructive ? .medium : .regular))
                                     .foregroundColor(
                                         isDefault ? .white :
-                                            (buttons[index].style == .destructive ? palette.destructive : palette.accent)
+                                            (isDestructive ? palette.destructive : .primary)
                                     )
                                     .frame(maxWidth: .infinity)
                                     .padding(.horizontal, 12)
-                                    .padding(.vertical, 5)
+                                    .padding(.vertical, 6)
                                     .background(
                                         RoundedRectangle(cornerRadius: 6)
                                             .fill(isDefault ? palette.accent : palette.subtle)
@@ -281,6 +303,7 @@ nonisolated extension View {
                         .keyboardShortcut(index == accepting ? .defaultAction : nil)
                     }
                 }
+                .padding(.top, 6)
             }
         }
     }
@@ -293,33 +316,49 @@ nonisolated extension View {
         actions: Actions,
         message: Message
     ) -> some View {
+        let hasDestructive = _containsDestructiveRole(actions)
         // A dialog can be left without choosing; an alert asks for one of its buttons.
-        presentation(isPresented: isPresented, width: 260, dismissesOutside: dismissesOutside,
+        return presentation(isPresented: isPresented, width: 260, dismissesOutside: dismissesOutside,
                      dismissesOnEscape: dismissesOutside) {
             VStack(spacing: 10) {
                 _DialogIcon()
-                title.font(.system(size: 13, weight: .bold))
-                message.font(.system(size: 11))
+                    .padding(.bottom, 4)
+                title
+                    .font(.system(size: 13, weight: .bold))
+                    .multilineTextAlignment(.center)
+                message
+                    .font(.system(size: 11))
+                    .multilineTextAlignment(.center)
                 Group {
                     if Actions.self == EmptyView.self {
                         Button("OK", role: .cancel) {}
                             .keyboardShortcut(.defaultAction)
+                            .environment(\._dialogButtonContext, _DialogButtonContext(isFirst: true))
                     } else {
                         Group(subviews: actions) { subviews in
                             if subviews.count <= 2 {
                                 HStack(spacing: 8) {
-                                    subviews
+                                    ForEach(Array(subviews.enumerated()), id: \.offset) { index, subview in
+                                        subview.environment(
+                                            \._dialogButtonContext,
+                                            _DialogButtonContext(isFirst: index == 0, isStacked: false, hasDestructive: hasDestructive)
+                                        )
+                                    }
                                 }
                             } else {
                                 VStack(spacing: 6) {
-                                    subviews
+                                    ForEach(Array(subviews.enumerated()), id: \.offset) { index, subview in
+                                        subview.environment(
+                                            \._dialogButtonContext,
+                                            _DialogButtonContext(isFirst: index == 0, isStacked: true, hasDestructive: hasDestructive)
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
-                .padding(.top, 4)
-                ._accentForeground()
+                .padding(.top, 6)
                 .buttonStyle(_DialogButtonStyle())
                 ._afterPress { isPresented.wrappedValue = false }
                 _DialogSuppression()
