@@ -1,5 +1,8 @@
 import Testing
 import AtomicUI
+#if os(macOS)
+import AppKit
+#endif
 
 @Suite("AtomicUIGestureTests")
 @MainActor
@@ -67,4 +70,90 @@ struct AtomicUIGestureTests {
 
         _ = view
     }
+
+    #if os(macOS)
+    @Test
+    @MainActor
+    func mouseDraggedWithContinuousHoverRunsSingleRenderPass() {
+        final class Counter: @unchecked Sendable {
+            var bodies = 0
+            var hoverPoints = 0
+        }
+
+        struct DragAndHoverView: View {
+            let counter: Counter
+            @State private var offset: Double = 0
+            @State private var hoveredX: Double = 0
+
+            var body: some View {
+                counter.bodies += 1
+                return Color.blue
+                    .frame(width: 200, height: 200)
+                    .offset(x: offset, y: hoveredX * 0)
+                    .contentShape(Rectangle())
+                    .onContinuousHover { phase in
+                        if case .active(let pt) = phase {
+                            counter.hoverPoints += 1
+                            hoveredX = pt.x
+                        }
+                    }
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { val in
+                        offset = val.translation.width
+                    })
+            }
+        }
+
+        let counter = Counter()
+        let screen = Screen(DragAndHoverView(counter: counter), width: 200, height: 200)
+        let hosting = screen.hosting
+        let winNum = hosting.window?.windowNumber ?? 0
+
+        let down = NSEvent.mouseEvent(
+            with: .leftMouseDown,
+            location: NSPoint(x: 40, y: 100),
+            modifierFlags: [],
+            timestamp: 1.0,
+            windowNumber: winNum,
+            context: nil,
+            eventNumber: 1,
+            clickCount: 1,
+            pressure: 1
+        )!
+        hosting.mouseDown(with: down)
+
+        let bodiesBeforeDrag = counter.bodies
+        for step in 1...5 {
+            let drag = NSEvent.mouseEvent(
+                with: .leftMouseDragged,
+                location: NSPoint(x: 40 + CGFloat(step * 10), y: 100),
+                modifierFlags: [],
+                timestamp: 1.0 + Double(step) * 0.016,
+                windowNumber: winNum,
+                context: nil,
+                eventNumber: 1 + step,
+                clickCount: 1,
+                pressure: 1
+            )!
+            hosting.mouseDragged(with: drag)
+        }
+        let bodiesDuringDrag = counter.bodies - bodiesBeforeDrag
+
+        let up = NSEvent.mouseEvent(
+            with: .leftMouseUp,
+            location: NSPoint(x: 90, y: 100),
+            modifierFlags: [],
+            timestamp: 1.2,
+            windowNumber: winNum,
+            context: nil,
+            eventNumber: 10,
+            clickCount: 1,
+            pressure: 0
+        )!
+        hosting.mouseUp(with: up)
+
+        // Each mouseDragged event must coalesce pointer + hover updates into a single renderPass (<= 5, not 10).
+        #expect(counter.hoverPoints >= 5)
+        #expect(bodiesDuringDrag == 5)
+    }
+    #endif
 }

@@ -827,12 +827,16 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     @objc private func cancelPendingLongPress(_ notification: Notification) {
+        isDraggingPointer = false
         // The controls lose their color, with or without a gesture to cancel.
         if updateControlActiveState() { needsLayout = true; needsDisplay = true }
         let cancelledGesture = graphHost?.cancelGestureInteractions() == true
         if graphHost?.cancelLongPress() == true || cancelledGesture {
             renderPass()
             needsDisplay = true
+        } else {
+            updateHelpTags()
+            updateDropTypes()
         }
         scheduleLongPress()
     }
@@ -1090,16 +1094,25 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     /// Tells the views where the pointer is, or with `nil` that it has left.
-    private func hover(at event: NSEvent?) {
+    @discardableResult
+    private func hover(at event: NSEvent?, deferRender: Bool = false) -> Bool {
         let point = event.map { event in
             let location = convert(event.locationInWindow, from: nil)
             return LayoutPoint(x: location.x, y: location.y)
         }
         if presentedItems.isEmpty { renderPass() }
-        if graphHost?.send(hoverAt: point) == true {
-            renderPass()
-            needsDisplay = true
+        let changed = graphHost?.send(hoverAt: point) == true
+        if !deferRender {
+            if changed {
+                renderPass()
+                needsDisplay = true
+            }
+            updateCursor(at: point)
         }
+        return changed
+    }
+
+    private func updateCursor(at point: LayoutPoint?) {
         // An AppKit view under the pointer sets its own.
         if let point, !platformViews.isEmpty, graphHost?.platformView(at: point) != nil { return }
         let cursor = point.flatMap { graphHost?.cursor(at: $0) } ?? .arrow
@@ -1169,13 +1182,26 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     open override func mouseUp(with event: NSEvent) {
         super.mouseUp(with: event)
-        handlePointerEvent(event)
+        let wasDragging = isDraggingPointer
+        isDraggingPointer = false
+        let handled = handlePointerEvent(event)
+        if wasDragging && !handled {
+            updateHelpTags()
+            updateDropTypes()
+        }
     }
 
     open override func mouseDragged(with event: NSEvent) {
         super.mouseDragged(with: event)
-        handlePointerEvent(event)
-        hover(at: event)
+        isDraggingPointer = true
+        let pointerHandled = handlePointerEvent(event, deferRender: true)
+        let hoverHandled = hover(at: event, deferRender: true)
+        if pointerHandled || hoverHandled {
+            renderPass()
+            needsDisplay = true
+        }
+        let location = convert(event.locationInWindow, from: nil)
+        updateCursor(at: LayoutPoint(x: location.x, y: location.y))
     }
 
     open override func magnify(with event: NSEvent) {
@@ -1358,6 +1384,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// The press the pointer is in, from which a drag begins.
     private var pressEvent: NSEvent?
     private var dragCarrier: _DragCarrier?
+    /// True while a mouse drag is active, deferring tooltip and drop-type rebuilds until mouse up.
+    private var isDraggingPointer = false
     /// Begins a drag of the system, in a window on the screen: elsewhere the drag stays in the view.
     var startDrag: (([NSDraggingItem], NSEvent, _DragCarrier) -> Void)?
 
@@ -1923,7 +1951,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     #endif
 
     /// Sends a pointer event to the views under it and draws what their actions changed.
-    private func handlePointerEvent(_ event: NSEvent) {
+    @discardableResult
+    private func handlePointerEvent(_ event: NSEvent, deferRender: Bool = false) -> Bool {
         #if os(macOS)
         let location = convert(event.locationInWindow, from: nil)
         #elseif os(Windows)
@@ -1952,17 +1981,19 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         case .leftMouseUp:
             pointerEvent = .up(point, time: event.timestamp)
         default:
-            return
+            return false
         }
 
         if presentedItems.isEmpty { renderPass() }
-        if graphHost?.send(pointerEvent) == true {
+        let handled = graphHost?.send(pointerEvent) == true
+        if handled && !deferRender {
             renderPass()
             needsDisplay = true
         }
         #if os(macOS) || os(Windows)
         scheduleLongPress()
         #endif
+        return handled
     }
 
     /// Performs the synchronous graph rendering and layout update pass.
@@ -2023,8 +2054,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let splitChromeChanged = updateWindowSplitChrome()
         updateWindowToolbar()
         if splitChromeChanged || updateWindowTitlebarHeight() { renderer.render(at: Time(seconds: 0)) { _ in } }
-        updateHelpTags()
-        updateDropTypes()
+        if !isDraggingPointer {
+            updateHelpTags()
+            updateDropTypes()
+        }
         updateSizes()
         renderPassFresh = !animator.isAnimating && graphHost?.isMoving != true
         #elseif os(Windows)
