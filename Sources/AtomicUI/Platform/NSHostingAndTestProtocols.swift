@@ -161,7 +161,10 @@ private final class _TransformContainerLayer: CALayer {
 }
 
 private final class _TransformClipLayer: CALayer {
-    override init() { super.init() }
+    override init() {
+        super.init()
+        isGeometryFlipped = true
+    }
     override init(layer: Any) { super.init(layer: layer) }
     required init?(coder: NSCoder) { nil }
     override func action(forKey event: String) -> (any CAAction)? { nil }
@@ -180,6 +183,7 @@ private final class _TransformedGroupSession {
         self.group = group
         self.groupBounds = groupBounds
         self.layerScale = layerScale
+        groupLayer.isGeometryFlipped = true
         groupLayer.zPosition = 0
         groupLayer.anchorPoint = .zero
         groupLayer.contentsScale = layerScale
@@ -1070,6 +1074,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     open override func mouseDown(with event: NSEvent) {
+        endPointerDragIfNeeded()
         window?.makeFirstResponder(self)
         // A click with Control is a secondary click.
         if event.modifierFlags.contains(.control) && openContextMenu(event) { return }
@@ -1124,16 +1129,19 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     open override func mouseEntered(with event: NSEvent) {
+        endPointerDragIfNeeded()
         super.mouseEntered(with: event)
         hover(at: event)
     }
 
     open override func mouseMoved(with event: NSEvent) {
+        endPointerDragIfNeeded()
         super.mouseMoved(with: event)
         hover(at: event)
     }
 
     open override func mouseExited(with event: NSEvent) {
+        endPointerDragIfNeeded()
         super.mouseExited(with: event)
         hover(at: nil)
     }
@@ -1229,6 +1237,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         super.mouseUp(with: event)
         let wasDragging = isDraggingPointer
         isDraggingPointer = false
+        dragWatchdogTimer?.invalidate()
+        dragWatchdogTimer = nil
         let handled = handlePointerEvent(event)
         if wasDragging && !handled {
             updateHelpTags()
@@ -1239,6 +1249,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     open override func mouseDragged(with event: NSEvent) {
         super.mouseDragged(with: event)
         isDraggingPointer = true
+        scheduleDragWatchdog()
         let pointerHandled = handlePointerEvent(event, deferRender: true)
         let hoverHandled = hover(at: event, deferRender: true)
         if pointerHandled || hoverHandled {
@@ -1247,6 +1258,31 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
         let location = convert(event.locationInWindow, from: nil)
         updateCursor(at: LayoutPoint(x: location.x, y: location.y))
+    }
+
+    private func endPointerDragIfNeeded() {
+        dragWatchdogTimer?.invalidate()
+        dragWatchdogTimer = nil
+        guard isDraggingPointer else { return }
+        isDraggingPointer = false
+        updateHelpTags()
+        updateDropTypes()
+    }
+
+    private func scheduleDragWatchdog() {
+        dragWatchdogTimer?.invalidate()
+        let timer = Foundation.Timer(timeInterval: 0.5, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isDraggingPointer else { return }
+                if AppKit.NSEvent.pressedMouseButtons == 0 {
+                    self.endPointerDragIfNeeded()
+                } else {
+                    self.scheduleDragWatchdog()
+                }
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        dragWatchdogTimer = timer
     }
 
     open override func magnify(with event: NSEvent) {
@@ -1431,6 +1467,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var dragCarrier: _DragCarrier?
     /// True while a mouse drag is active, deferring tooltip and drop-type rebuilds until mouse up.
     private var isDraggingPointer = false
+    /// Safety watchdog that resets `isDraggingPointer` if a matching `mouseUp` never reaches this view.
+    private var dragWatchdogTimer: Foundation.Timer?
     /// Begins a drag of the system, in a window on the screen: elsewhere the drag stays in the view.
     var startDrag: (([NSDraggingItem], NSEvent, _DragCarrier) -> Void)?
 

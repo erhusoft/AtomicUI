@@ -151,6 +151,20 @@ import Testing
             stage.hosting.display()
             #expect(stage.hosting.paintedAreas.isEmpty, "scale \(next) should not repaint window layer")
         }
+
+        // Verify the promoted layer renders the scaled cards in the right position compared to a direct full redraw.
+        let layer = try #require(drawn(stage.hosting).first)
+        let promoted = try pixels(layer)
+        stage.hosting.viewDidChangeBackingProperties()
+        stage.hosting.display()
+        let direct = try pixels(layer)
+        #expect(promoted.count == direct.count && !promoted.isEmpty)
+        let diffs = zip(promoted, direct).map { abs(Int($0) - Int($1)) }
+        let meanDiff = Double(diffs.reduce(0, +)) / Double(diffs.count)
+        let matching = diffs.filter { $0 <= 16 }.count
+        let matchRatio = Double(matching) / Double(diffs.count)
+        #expect(meanDiff < 6.0, "promoted layer mean pixel diff too high: \(meanDiff)")
+        #expect(matchRatio > 0.90, "promoted layer match ratio too low: \(matchRatio)")
     }
 }
 

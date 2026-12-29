@@ -1,5 +1,5 @@
 import Testing
-import AtomicUI
+@testable import AtomicUI
 #if os(macOS)
 import AppKit
 #endif
@@ -154,6 +154,38 @@ struct AtomicUIGestureTests {
         // Each mouseDragged event must coalesce pointer + hover updates into a single renderPass (<= 5, not 10).
         #expect(counter.hoverPoints >= 5)
         #expect(bodiesDuringDrag == 5)
+    }
+
+    @Test
+    @MainActor
+    func mouseMovedAfterOrphanDragRefreshesHelpTags() {
+        struct HelpDragView: View {
+            @State private var dragged = false
+
+            var body: some View {
+                Color.blue
+                    .frame(width: 100, height: 100)
+                    .help(dragged ? "After" : "Before")
+                    .gesture(DragGesture(minimumDistance: 5).onChanged { _ in dragged = true })
+            }
+        }
+
+        let screen = Screen(HelpDragView(), width: 100, height: 100)
+        let hosting = screen.hosting
+        let winNum = hosting.window?.windowNumber ?? 0
+        #expect(hosting.helpTags.map(\.text) == ["Before"])
+
+        let down = NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 20, y: 20), modifierFlags: [], timestamp: 1.0, windowNumber: winNum, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+        let drag = NSEvent.mouseEvent(with: .leftMouseDragged, location: NSPoint(x: 40, y: 20), modifierFlags: [], timestamp: 1.02, windowNumber: winNum, context: nil, eventNumber: 2, clickCount: 1, pressure: 1)!
+        hosting.mouseDown(with: down)
+        hosting.mouseDragged(with: drag)
+        // Tooltips are deferred while dragging.
+        #expect(hosting.helpTags.map(\.text) == ["Before"])
+
+        // Even without a matching mouseUp, a subsequent mouseMoved must reset drag state and refresh tooltips.
+        let moved = NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 50, y: 20), modifierFlags: [], timestamp: 1.05, windowNumber: winNum, context: nil, eventNumber: 3, clickCount: 0, pressure: 0)!
+        hosting.mouseMoved(with: moved)
+        #expect(hosting.helpTags.map(\.text) == ["After"])
     }
     #endif
 }
