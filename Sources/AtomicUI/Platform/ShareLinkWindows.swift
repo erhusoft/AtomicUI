@@ -1,7 +1,49 @@
-#if os(Windows)
 import Foundation
-import AtomicKit
 @_spi(Host) import AtomicCore
+
+/// What a share button hands over on Windows: what is shared as text, and the address to open, with accompanying texts.
+struct _SharedText: Equatable {
+    var items: [String] = []
+    var open: String?
+    var subject: String?
+    var message: String?
+
+    /// Joins multiple shared items into a single clipboard payload so copying all items does not overwrite earlier ones.
+    var clipboardString: String? {
+        guard !items.isEmpty else { return nil }
+        return items.joined(separator: "\n")
+    }
+}
+
+enum _WindowsShareFormat {
+    /// Extracts shareable text and an optional URL to open from `item`.
+    static func shared(of item: some Any, subject: String?, message: String?) -> _SharedText {
+        var items: [String] = []
+        var open: String?
+        if let string = item as? String {
+            items = [string]
+        } else if let attributed = item as? AttributedString {
+            items = [String(attributed.characters)]
+        } else if let data = item as? Data, let string = String(data: data, encoding: .utf8) {
+            items = [string]
+        } else if let url = item as? URL {
+            items = [url.absoluteString]
+            open = url.absoluteString
+        } else if let strings = item as? [String] {
+            items = strings
+        } else if let urls = item as? [URL] {
+            items = urls.map(\.absoluteString)
+            open = urls.first?.absoluteString
+        } else if !(item is Image), let convertible = item as? CustomStringConvertible {
+            let text = convertible.description
+            if !text.isEmpty { items = [text] }
+        }
+        return _SharedText(items: items, open: open, subject: subject, message: message)
+    }
+}
+
+#if os(Windows)
+import AtomicKit
 
 @_silgen_name("GetCursorPos")
 private func _GetCursorPos(_ point: UnsafeMutablePointer<_SharePoint>?) -> Int32
@@ -10,14 +52,6 @@ private func _GetCursorPos(_ point: UnsafeMutablePointer<_SharePoint>?) -> Int32
 struct _SharePoint {
     var x: Int32 = 0
     var y: Int32 = 0
-}
-
-/// What a share button hands over: what is shared as text, and the address to open, with the texts that go with it.
-struct _SharedText {
-    var items: [String] = []
-    var open: String?
-    var subject: String?
-    var message: String?
 }
 
 /// Opens the menu of sharing of Windows (`_Sharing` on the Mac): to copy what is shared to the clipboard, and to open
@@ -31,11 +65,11 @@ struct _SharedText {
             header.kind = .header
             items.append(header)
         }
-        if !content.items.isEmpty {
+        if let clipboardText = content.clipboardString {
             let copy = WindowsMenuItem(title: "Copy") {
                 Update.begin()
                 NSPasteboard.general.clearContents()
-                for item in content.items { NSPasteboard.general.setString(item, forType: .string) }
+                _ = NSPasteboard.general.setString(clipboardText, forType: .string)
                 Update.end()
             }
             items.append(copy)
@@ -61,25 +95,9 @@ struct _SharedText {
                          y: Double(where_.y) - window.screenFrame.origin.y)
         WindowsMenu.popUp(items, at: at, in: window)
     }
-}
 
-extension _Sharing {
-    /// What an item that is shared says as text: strings and data go as they are, an address opens, and an image
-    /// cannot be shared yet, for the clipboard of Windows only takes texts here.
     static func shared(of item: some Any, subject: String?, message: String?) -> _SharedText {
-        var text: String?
-        var open: String?
-        if let string = item as? String {
-            text = string
-        } else if let data = item as? Data, let string = String(data: data, encoding: .utf8) {
-            text = string
-        } else if let url = item as? URL {
-            text = url.absoluteString
-            open = url.absoluteString
-        }
-        return _SharedText(items: text.map { [$0] } ?? [], open: open,
-                           subject: subject, message: message)
+        _WindowsShareFormat.shared(of: item, subject: subject, message: message)
     }
 }
-
 #endif
