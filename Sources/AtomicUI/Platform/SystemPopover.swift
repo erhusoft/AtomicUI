@@ -217,8 +217,15 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
         guard shown else { return }
         closing = true
         popover.close()
+        tearDownHosting()
         closing = false
         shown = false
+    }
+
+    private func tearDownHosting() {
+        hosting?.graphHost?.endLifecycle()
+        hosting = nil
+        popover.contentViewController = nil
     }
 
     private func monitorOutsideClicks() {
@@ -268,6 +275,7 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
     func popoverDidClose(_ notification: Notification) {
         stopMonitoringClicks()
         shown = false
+        if !closing { tearDownHosting() }
         guard !closing, let isPresented = anchorView?.isPresented else { return }
         if isPresented.wrappedValue { isPresented.wrappedValue = false }
     }

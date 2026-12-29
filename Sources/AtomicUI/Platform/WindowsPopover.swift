@@ -169,8 +169,15 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
         guard shown else { return }
         closing = true
         popover.close()
+        tearDownHosting()
         closing = false
         shown = false
+    }
+
+    private func tearDownHosting() {
+        hosting?.graphHost?.endLifecycle()
+        hosting = nil
+        popover.contentView = nil
     }
 
     /// Gives the popover the size that what it shows takes on its own.
@@ -187,6 +194,7 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
     func popoverDidClose(_ notification: Notification) {
         stopWaiting()
         shown = false
+        if !closing { tearDownHosting() }
         guard !closing, let isPresented else { return }
         if isPresented.wrappedValue { isPresented.wrappedValue = false }
     }

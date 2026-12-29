@@ -286,6 +286,35 @@ import Testing
         #expect(!popover.isShown)
     }
 
+    @Test func closingFromBindingEndsLifecycleAndFiresOnDisappear() throws {
+        let (window, anchor) = makeWindow()
+        defer { window.close() }
+        var isPresented = true
+        let binding = Binding(get: { isPresented }, set: { isPresented = $0 })
+        anchor.isPresented = binding
+        let coordinator = anchor.coordinator
+        coordinator.attach(to: anchor)
+        coordinator.popover.animates = false
+
+        var events: [String] = []
+        let modifier = _SystemPopover(isPresented: binding, panel: {
+            Text("Pop")
+                .frame(width: 100, height: 60)
+                .onAppear { events.append("+pop") }
+                .onDisappear { events.append("-pop") }
+        }, anchor: .rect(.bounds), edge: nil, isDark: false)
+
+        coordinator.update(modifier)
+        let hosting = try #require(coordinator.hosting)
+        hosting.layout()
+        #expect(events == ["+pop"])
+
+        isPresented = false
+        coordinator.update(modifier)
+        #expect(events == ["+pop", "-pop"])
+        #expect(coordinator.hosting == nil)
+    }
+
     private static var shown = false
 }
 #endif

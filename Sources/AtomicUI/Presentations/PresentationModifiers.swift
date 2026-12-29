@@ -158,6 +158,24 @@ private struct _OverlayPresentation<Content: View>: _RemoveGlobalActorIsolation,
 
 /// Reads `isPresented` in its own body so attaching `.sheet(isPresented:)` does not subscribe the caller's body
 /// to `isPresented` writes, matching SwiftUI macOS 15.8.3 [O: AtomicUI/Probes, `restaurant`].
+private struct _SheetItemContent<Item: Identifiable, Content: View>: _RemoveGlobalActorIsolation, View {
+    let item: Binding<Item?>
+    let content: (Item) -> Content
+    @State private var retained = Box()
+
+    private final class Box {
+        var value: Item?
+    }
+
+    var body: some View {
+        let current = item.wrappedValue ?? retained.value
+        let _ = { if let value = item.wrappedValue { retained.value = value } }()
+        if let current {
+            content(current).id(current.id)
+        }
+    }
+}
+
 private struct _SheetPresentation<Content: View>: _RemoveGlobalActorIsolation, View {
     let isPresented: Binding<Bool>
     let onDismiss: (() -> Void)?
@@ -213,9 +231,7 @@ nonisolated extension View {
             get: { item.wrappedValue != nil },
             set: { if !$0 { item.wrappedValue = nil } })
         return sheet(isPresented: isPresented, onDismiss: onDismiss) {
-            if let value = item.wrappedValue {
-                content(value)
-            }
+            _SheetItemContent(item: item, content: content)
         }
     }
 
