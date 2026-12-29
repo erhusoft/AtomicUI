@@ -46,7 +46,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
     @State private var rowsHeight = 0.0
     @State private var cursor = RowSelectionCursor()
     @State private var identity = UUID()
-    @State private var viewport = ScrollGeometry()
+    @State private var viewportRelay = _VirtualViewportRelay()
     @State private var order: SortColumn?
     /// The rows with others inside that are open, for those that keep it themselves.
     @State private var expanded: Set<AnyHashable> = []
@@ -342,7 +342,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                 }
                 ScrollViewReader { proxy in
                     ScrollView(scrolls ? [.horizontal, .vertical] : .vertical) {
-                        VirtualRows(rows: listed, viewport: viewport, id: { $0.id }, scrollID: { $0.row.id }) { entry, index in
+                        VirtualRows(rows: listed, viewportRelay: viewportRelay, id: { $0.id }, scrollID: { $0.row.id }) { entry, index in
                             if let heading = entry.row.header {
                                 HStack(spacing: 4) {
                                     if let isExpanded = entry.row.isExpanded {
@@ -428,9 +428,7 @@ where Value == Rows.TableRowValue, Rows.TableRowValue == Columns.TableRowValue {
                     .transformEnvironment(\._scrollSettings) { $0.wheelLine = 24 }
                     ._observeScrollViewport { next in
                         if scrolls, across != next.contentOffset.x { across = next.contentOffset.x }
-                        if shouldUpdateVirtualViewport(from: viewport, to: next) {
-                            viewport = next
-                        }
+                        viewportRelay.update(next)
                     }
                 }
             }

@@ -14,7 +14,7 @@ public struct List<SelectionValue: Hashable, Content: View>: _RemoveGlobalActorI
     @Environment(\._listSettings) private var settings
     @Environment(\._isInSidebar) private var isInSidebar
     @Environment(\.sidebarRowSize) private var sidebarRows
-    @State private var viewport = ScrollGeometry()
+    @State private var viewportRelay = _VirtualViewportRelay()
     /// Where the rows end, and the place that a row after them would have among those marked every other one.
     @State private var end = _ListRowsEnd()
 
@@ -56,7 +56,7 @@ public struct List<SelectionValue: Hashable, Content: View>: _RemoveGlobalActorI
         let isBordered = style is BorderedListStyle
         return ScrollViewReader { proxy in
             ScrollView(.vertical) {
-                _ListRows(content: content, selection: selection, scroll: proxy, viewport: viewport, ends: ends) { end = $0 }
+                _ListRows(content: content, selection: selection, scroll: proxy, viewportRelay: viewportRelay, ends: ends) { end = $0 }
             }
             .background(alignment: .top) {
                 if alternates, end.height > 0 {
@@ -68,9 +68,7 @@ public struct List<SelectionValue: Hashable, Content: View>: _RemoveGlobalActorI
             }
             .background { ListDropRoom(ends: ends, top: metrics.top) }
             ._observeScrollViewport { next in
-                if shouldUpdateVirtualViewport(from: viewport, to: next) {
-                    viewport = next
-                }
+                viewportRelay.update(next)
             }
         }
         .transformEnvironment(\._scrollSettings) { $0.wheelLine = metrics.rowHeight }
@@ -828,7 +826,7 @@ public struct _ListRows<Content: View>: _RemoveGlobalActorIsolation, View {
     @Environment(\.defaultMinListRowHeight) private var minHeight
     @Environment(\.defaultMinListHeaderHeight) private var minHeaderHeight
     let scroll: ScrollViewProxy
-    let viewport: ScrollGeometry
+    let viewportRelay: _VirtualViewportRelay
     /// Told which rows are the first and the last.
     let ends: ListEnds
     /// Told where the rows end, when the list goes on marking every other one below them.
@@ -865,7 +863,7 @@ public struct _ListRows<Content: View>: _RemoveGlobalActorIsolation, View {
         let canDrag = rows.contains { $0.isDraggable || $0.move?.group.perform != nil }
         let isLight = !canDrag && selection == nil && !listed.hasLinks && !listed.usesRowStyling && !alternates && settings.menu == nil
             && settings.primaryAction == nil
-        return VirtualRows(rows: rows, viewport: viewport, topInset: metrics.top,
+        return VirtualRows(rows: rows, viewportRelay: viewportRelay, topInset: metrics.top,
                            id: { $0.id }, scrollID: { $0.id.tag }) { row, index in
             let value = row.makeView()
             let decoration = _ListRowDecoration(of: value)

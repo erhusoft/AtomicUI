@@ -53,6 +53,9 @@ import class AtomicKit.NSTrackingArea
 import class AtomicKit.NSAppearance
 #elseif os(Windows)
 import AtomicKit
+#if canImport(WinSDK)
+import WinSDK
+#endif
 #endif
 import AtomicGraph
 import AtomicRender
@@ -1898,8 +1901,20 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     open override func mouseDragged(with event: NSEvent) {
         if forwardToPlatformView(event) { return }
         super.mouseDragged(with: event)
-        handlePointerEvent(event)
-        hover(at: event)
+        let pointerHandled = handlePointerEvent(event, deferRender: true)
+        let hoverHandled = hover(at: event, deferRender: true)
+        if pointerHandled || hoverHandled {
+            #if canImport(WinSDK)
+            var queued = MSG()
+            let hasQueuedDrag = PeekMessageW(&queued, nil, UINT(WM_MOUSEMOVE), UINT(WM_MOUSEMOVE), UINT(PM_NOREMOVE))
+            #else
+            let hasQueuedDrag = false
+            #endif
+            if !hasQueuedDrag {
+                renderPass()
+                needsDisplay = true
+            }
+        }
     }
 
     open override func mouseMoved(with event: NSEvent) {
@@ -1934,10 +1949,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     /// Tells the views where the pointer is, or with `nil` that it has left.
-    private func hover(at event: NSEvent?) {
+    @discardableResult
+    private func hover(at event: NSEvent?, deferRender: Bool = false) -> Bool {
         let point = event.map { LayoutPoint(x: $0.locationInWindow.x, y: $0.locationInWindow.y) }
         if presentedItems.isEmpty { renderPass() }
-        if graphHost?.send(hoverAt: point) == true {
+        let handled = graphHost?.send(hoverAt: point) == true
+        if handled && !deferRender {
             renderPass()
             needsDisplay = true
         }
@@ -1955,7 +1972,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             case .closedHand: NSCursor.closedHand.set()
             case .crosshair: NSCursor.crosshair.set()
             }
-            return
+            return handled
         }
         if let point {
             help(at: NSPoint(x: point.x, y: point.y))
@@ -1973,6 +1990,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         case .crosshair: NSCursor.crosshair.set()
         default: NSCursor.arrow.set()
         }
+        return handled
     }
 
     open override func rightMouseDown(with event: NSEvent) {
