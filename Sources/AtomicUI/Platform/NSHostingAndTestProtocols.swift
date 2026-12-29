@@ -2002,15 +2002,17 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         deliver(.focusNext)
     }
 
-    private func copy() {
-        guard let selected = graphHost?.selectedText() else { return }
+    @discardableResult
+    private func copy() -> Bool {
+        guard let selected = graphHost?.selectedText() else { return false }
         NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(selected, forType: .string)
+        return NSPasteboard.general.setString(selected, forType: .string)
     }
     private func cut() {
         guard canEditText, graphHost?.selectedText() != nil else { return }
-        copy()
-        deliver(.deleteBackward)
+        if copy() {
+            deliver(.deleteBackward)
+        }
     }
     private func paste() {
         if canEditText, let string = NSPasteboard.general.string(forType: .string) { deliver(.paste(string)) }

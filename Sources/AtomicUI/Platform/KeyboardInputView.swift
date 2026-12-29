@@ -215,13 +215,24 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenu
         }
     }
 
+    /// Writes the current selection to the pasteboard, returning whether the system accepted it.
+    var writePasteboardString: ((String) -> Bool)?
+
+    private func copySelection() -> Bool {
+        guard let selected = selectedText() else { return false }
+        if let writePasteboardString {
+            return writePasteboardString(selected)
+        }
+        pasteboard.clearContents()
+        return pasteboard.setString(selected, forType: .string)
+    }
+
     @objc public func copy(_ sender: Any?) {
-        guard let selected = selectedText() else {
+        guard selectedText() != nil else {
             _ = sendKey(.command("c"))
             return
         }
-        pasteboard.clearContents()
-        pasteboard.setString(selected, forType: .string)
+        _ = copySelection()
     }
 
     @objc public func cut(_ sender: Any?) {
@@ -229,8 +240,9 @@ open class _KeyboardInputView: NSView, @preconcurrency NSTextInputClient, NSMenu
             _ = sendKey(.command("x"))
             return
         }
-        copy(sender)
-        deliver(.deleteBackward)
+        if copySelection() {
+            deliver(.deleteBackward)
+        }
     }
 
     @objc public func paste(_ sender: Any?) {
