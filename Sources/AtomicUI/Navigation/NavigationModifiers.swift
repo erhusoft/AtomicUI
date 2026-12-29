@@ -25,6 +25,8 @@ struct ToolbarSettings: Equatable {
     var hidesBackground = false
     /// What is behind the toolbar.
     var background: AnyShapeStyle?
+    /// The preferred color scheme of the toolbar, when explicitly requested.
+    var colorScheme: ColorScheme?
     /// What is said of the bars under the toolbar, by their names.
     var accessoryBars: [String: AccessoryBar] = [:]
 
@@ -32,6 +34,7 @@ struct ToolbarSettings: Equatable {
         var isHidden = false
         var hidesBackground = false
         var background: AnyShapeStyle?
+        var colorScheme: ColorScheme?
     }
     var hidesTitle = false
     /// Whether there is no button for the sidebar.
@@ -52,9 +55,10 @@ struct ToolbarSettingsKey: PreferenceKey {
         value.hidesTitle = value.hidesTitle || next.hidesTitle
         value.hidesSidebarToggle = value.hidesSidebarToggle || next.hidesSidebarToggle
         value.background = value.background ?? next.background
+        value.colorScheme = value.colorScheme ?? next.colorScheme
         value.accessoryBars.merge(next.accessoryBars) {
             .init(isHidden: $0.isHidden || $1.isHidden, hidesBackground: $0.hidesBackground || $1.hidesBackground,
-                  background: $0.background ?? $1.background)
+                  background: $0.background ?? $1.background, colorScheme: $0.colorScheme ?? $1.colorScheme)
         }
         value.customizationID = value.customizationID ?? next.customizationID
         if value.fullScreen == .automatic { value.fullScreen = next.fullScreen }
@@ -203,6 +207,11 @@ nonisolated extension View {
     nonisolated public func toolbarBackground<S: ShapeStyle>(_ style: S, for bars: ToolbarPlacement...) -> some View {
         nonisolated(unsafe) let style = AnyShapeStyle(style)
         return toolbarSettings(bars, { $0.background = style }, accessory: { $0.background = style })
+    }
+
+    /// Sets the preferred color scheme of the window toolbar or accessory bars (`SwiftUI.View.toolbarColorScheme(_:for:)`).
+    nonisolated public func toolbarColorScheme(_ colorScheme: ColorScheme?, for bars: ToolbarPlacement...) -> some View {
+        toolbarSettings(bars, { $0.colorScheme = colorScheme }, accessory: { $0.colorScheme = colorScheme })
     }
 
     /// Takes something the system puts in the toolbar out of it (`SwiftUI.View.toolbar(removing:)`).

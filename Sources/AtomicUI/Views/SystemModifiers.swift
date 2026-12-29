@@ -568,7 +568,4 @@ nonisolated extension View {
     nonisolated public func navigationLinkIndicatorVisibility(_ visibility: Visibility) -> some View {
         environment(\.navigationLinkIndicatorVisibility, visibility)
     }
-
-    /// The color scheme of a bar (`SwiftUI.View.toolbarColorScheme(_:for:)`). A window's bar follows the window's.
-    nonisolated public func toolbarColorScheme(_ colorScheme: ColorScheme?, for bars: ToolbarPlacement...) -> some View { self }
 }

@@ -204,4 +204,21 @@ private struct Arranged: View {
         #expect(bars.map { $0.view.frame.height == 28 } == [true, true])
         #expect(bars.map { $0.view.accessibilityChildren()?.count } == [2, 1])
     }
+
+    @Test func toolbarColorSchemeAppliesToWindowToolbarAndAccessoryBars() throws {
+        let (window, _) = shown(
+            Text("content")
+                .toolbar {
+                    ToolbarItem { Button("Action") {} }
+                    ToolbarItem(placement: .accessoryBar(id: "sub")) { Text("Sub") }
+                }
+                .toolbarColorScheme(.dark, for: .windowToolbar)
+                .toolbarColorScheme(.light, for: .accessoryBar(id: "sub"))
+        )
+        defer { window.close() }
+        let itemView = try #require(window.toolbar?.items.first?.view)
+        #expect(itemView.appearance?.name == .darkAqua)
+        let accessoryView = try #require(window.titlebarAccessoryViewControllers.first?.view)
+        #expect(accessoryView.appearance?.name == .aqua)
+    }
 }

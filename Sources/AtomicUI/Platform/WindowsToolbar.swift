@@ -19,6 +19,7 @@ import AtomicGraph
     private var appliedTitle = "", titleOfScene = ""
     private var appliedSubtitle = ""
     private var appliedHidesTitle = false
+    private var appliedColorScheme: ColorScheme?
 
     init() {
         toolbar.delegate = self
@@ -53,12 +54,17 @@ import AtomicGraph
         let isCompactSearch = window.frame.size.width < 680
         let newArrangement = _ToolbarArrangement(entries, pushesToTheEnd: split != nil && (settings.hidesTitle || window.titleVisibility == .hidden), sidebar: split?.isSidebarShown)
         let newIDs = entries.map(\.id)
+        let colorSchemeChanged = settings.colorScheme != appliedColorScheme
+        appliedColorScheme = settings.colorScheme
         if newArrangement == arrangement, newIDs == ids, hosts.count == entries.count, toolbar.isAttached(to: window) {
             var didChange = false
             for (host, entry) in zip(hosts, entries) {
+                if colorSchemeChanged, let scheme = settings.colorScheme {
+                    host.graphHost?.data.environment.value.colorScheme = scheme
+                }
                 if isCompactSearch != self.isCompactSearch {
                     host.graphHost?.data.environment.value._toolbarCompactSearch = isCompactSearch
-                } else if haveSameContent(host.rootView, entry.view) {
+                } else if !colorSchemeChanged, haveSameContent(host.rootView, entry.view) {
                     continue
                 }
                 host.rootView = entry.view
@@ -75,6 +81,9 @@ import AtomicGraph
         ids = newIDs
         hosts = entries.map { entry in
             let host = makeHost(entry.view)
+            if let scheme = settings.colorScheme {
+                host.graphHost?.data.environment.value.colorScheme = scheme
+            }
             fit(host)
             return host
         }

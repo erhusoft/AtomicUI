@@ -141,13 +141,14 @@ struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
         windowWidth: Double,
         hasFullSizeContentView: Bool,
         pushesToTheEnd: Bool = false,
+        colorScheme: ColorScheme? = nil,
         accessoryBars: [String: ToolbarSettings.AccessoryBar] = [:],
         split: _SplitToolbar? = nil,
         hasSidebarToggle: Bool = false,
         in view: AppKit.NSView? = nil,
         attachTarget: AnyObject
     ) {
-        updateAccessoryBars(all, accessoryBars, attachTarget: attachTarget)
+        updateAccessoryBars(all, accessoryBars, fallbackColorScheme: colorScheme, attachTarget: attachTarget)
         var entries = all.filter { if case .accessoryBar = $0.placement.role { false } else { true } }
         if let split {
             if hasSidebarToggle { entries.insert(sidebarToggle(split), at: 0) }
@@ -170,11 +171,14 @@ struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
         let newArrangement = _ToolbarArrangement(entries, pushesToTheEnd: pushesToTheEnd,
                                                  sidebar: mirror == nil ? nil : split?.isSidebarShown)
         let newIDs = entries.map(\.id)
+        let appearance = colorScheme.flatMap { AppKit.NSAppearance(named: $0 == .dark ? .darkAqua : .aqua) }
         guard newArrangement != arrangement || newIDs != ids || !toolbar.isAttached(toNativeWindow: attachTarget) else {
             for (host, entry) in zip(hosts, entries) {
+                let appearanceChanged = host.appearance?.name != appearance?.name
+                if appearanceChanged { host.appearance = appearance }
                 if isCompactSearch != self.isCompactSearch {
                     host.graphHost?.data.environment.value._toolbarCompactSearch = isCompactSearch
-                } else if haveSameContent(host.rootView, entry.view), host.isUpToDate,
+                } else if !appearanceChanged, haveSameContent(host.rootView, entry.view), host.isUpToDate,
                           let layout = host.layoutComputer, layout == fitted[ObjectIdentifier(host)] {
                     continue
                 }
@@ -193,6 +197,7 @@ struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
         hosts = entries.map { entry in
             let host = isCustomizable ? entry.id.flatMap { known[$0] } ?? makeHost(entry.view, isInBar: true)
                 : makeHost(entry.view, isInBar: true)
+            host.appearance = appearance
             host.rootView = entry.view
             fit(host)
             return host
@@ -284,7 +289,7 @@ struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
 
     /// Shows a bar under the toolbar for each name there are items for, with its items one after another.
     private func updateAccessoryBars(_ entries: [_ToolbarEntry], _ settings: [String: ToolbarSettings.AccessoryBar],
-                                     attachTarget: AnyObject) {
+                                     fallbackColorScheme: ColorScheme? = nil, attachTarget: AnyObject) {
         var bars: [(id: String, views: [AnyView])] = []
         for entry in entries {
             guard case let .accessoryBar(id) = entry.placement.role, settings[id]?.isHidden != true else { continue }
@@ -301,13 +306,22 @@ struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
             .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
             .background(settings[bar.id].flatMap { $0.hidesBackground ? nil : $0.background } ?? AnyShapeStyle(.clear)))
         }
+        let appearances = bars.map { bar -> AppKit.NSAppearance? in
+            let scheme = settings[bar.id]?.colorScheme ?? fallbackColorScheme
+            return scheme.flatMap { AppKit.NSAppearance(named: $0 == .dark ? .darkAqua : .aqua) }
+        }
         if accessoryHosts.map(\.id) == bars.map(\.id) {
-            for (bar, content) in zip(accessoryHosts, contents) where !haveSameContent(bar.host.rootView, content) {
-                bar.host.rootView = content
+            for ((bar, content), appearance) in zip(zip(accessoryHosts, contents), appearances) {
+                bar.host.appearance = appearance
+                if !haveSameContent(bar.host.rootView, content) {
+                    bar.host.rootView = content
+                }
             }
         } else {
-            accessoryHosts = zip(bars, contents).map { bar, content in
+            accessoryHosts = zip(zip(bars, contents), appearances).map { pair, appearance in
+                let (bar, content) = pair
                 let host = makeHost(content, isInBar: false)
+                host.appearance = appearance
                 host.sizingOptions = []
                 host.frame.size = AtomicGraphics.CGSize(width: 100, height: 28).platformValue
                 return (bar.id, host)

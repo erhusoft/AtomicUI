@@ -2434,6 +2434,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             windowWidth: AtomicGraphics.CGRect(platformValue: window.frame).width,
             hasFullSizeContentView: window.styleMask.contains(.fullSizeContentView),
             pushesToTheEnd: split != nil && (settings.hidesTitle || window.titleVisibility == .hidden),
+            colorScheme: settings.colorScheme,
             accessoryBars: settings.accessoryBars,
             split: split,
             hasSidebarToggle: !settings.hidesSidebarToggle,
