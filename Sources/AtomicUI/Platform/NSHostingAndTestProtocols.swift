@@ -859,7 +859,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     weak var controlActivationWindow: NSWindow?
 
     /// Presses what has this shortcut in the views, and draws again: it is how a window hands its Escape to a sheet.
-    override func perform(_ shortcut: _KeyShortcut) -> Bool {
+    func performShortcut(_ shortcut: _KeyShortcut) -> Bool {
         renderPass()
         guard graphHost?.perform(shortcut) == true else { return false }
         renderPass()
@@ -1570,6 +1570,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     override var hasKeyboard: Bool {
         graphHost?.hasKeyboardFocus ?? false
+    }
+
+    override func perform(_ shortcut: _KeyShortcut) -> Bool {
+        performShortcut(shortcut)
     }
 
     override func sendKey(_ input: _KeyInput) -> Bool {

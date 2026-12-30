@@ -260,7 +260,7 @@ private final class _SheetPresentation: @unchecked Sendable {
         parent.presentSheet(window, isAlert: isAlert, animates: _isInApp,
                             onCancel: { [weak hosting] in
                                 guard let hosting else { return }
-                                _ = hosting.perform(_KeyShortcut("\u{1b}", modifiers: []))
+                                _ = hosting.performShortcut(_KeyShortcut("\u{1b}", modifiers: []))
                             },
                             completionHandler: { [self] _ in ended() })
         hosting.renderPass()
