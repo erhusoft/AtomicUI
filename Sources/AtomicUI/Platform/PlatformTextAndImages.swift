@@ -254,42 +254,32 @@ struct WindowsImageProvider: PlatformImageProvider {
 extension NSEvent {
     var heldModifiers: EventModifiers { EventModifiers(modifierFlags) }
 
-    /// The keys that the views know by a character of their own, as on the Mac.
-    private static let special: [UInt16: Character] = [
-        0x26: "\u{F700}", 0x28: "\u{F701}", 0x25: "\u{F702}", 0x27: "\u{F703}", 0x24: "\u{F729}", 0x23: "\u{F72B}", 0x21: "\u{F72C}", 0x22: "\u{F72D}",
-        0x2E: "\u{F728}", 0x08: "\u{7F}", 0x0D: "\r", 0x09: "\t", 0x1B: "\u{1B}", 0x20: " ",
-    ]
-
+    /// The key, by the character AppKit gives it with no modifier but Shift, as on the Mac.
     func input(_ phase: _KeyInput.Phase) -> _KeyInput? {
-        let typed = characters ?? ""
-        var key = Self.special[keyCode]
-        // With Control the character is a code: the keys of letters and digits are numbered as their characters.
-        if key == nil, (0x30...0x5A).contains(keyCode) { key = Character(Unicode.Scalar(UInt8(keyCode))).lowercased().first }
-        if key == nil { key = typed.lowercased().first }
-        if (0x70...0x7B).contains(keyCode) { key = Unicode.Scalar(0xF704 + UInt32(keyCode) - 0x70).map(Character.init) }
-        guard let key else { return nil }
-        let isText = typed.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value != 0x7F }
-        return _KeyInput(key: key, characters: isText && !typed.isEmpty ? typed : String(key), modifiers: heldModifiers, phase: phase)
+        guard let key = charactersIgnoringModifiers?.lowercased().first else { return nil }
+        return _KeyInput(key: key, characters: characters ?? String(key), modifiers: heldModifiers, phase: phase)
     }
 
     /// What the key asks of a text: the keys of Windows, with Control where the Mac has Option or Command.
     var edit: TextInputEvent? {
         let held = heldModifiers, isExtending = held.contains(.shift), byWords = held.contains(.command) || held.contains(.option)
-        switch keyCode {
-        case 0x25: return .move(byWords ? .wordLeft : .left, extending: isExtending)
-        case 0x27: return .move(byWords ? .wordRight : .right, extending: isExtending)
-        case 0x26: return .move(.up, extending: isExtending)
-        case 0x28: return .move(.down, extending: isExtending)
-        case 0x24: return .move(byWords ? .documentStart : .start, extending: isExtending)
-        case 0x23: return .move(byWords ? .documentEnd : .end, extending: isExtending)
-        case 0x08: return byWords ? .delete(.wordLeft) : .deleteBackward
-        case 0x2E: return .delete(byWords ? .wordRight : .right)
+        switch charactersIgnoringModifiers?.unicodeScalars.first?.value {
+        case 0xF702: return .move(byWords ? .wordLeft : .left, extending: isExtending)
+        case 0xF703: return .move(byWords ? .wordRight : .right, extending: isExtending)
+        case 0xF700: return .move(.up, extending: isExtending)
+        case 0xF701: return .move(.down, extending: isExtending)
+        case 0xF729: return .move(byWords ? .documentStart : .start, extending: isExtending)
+        case 0xF72B: return .move(byWords ? .documentEnd : .end, extending: isExtending)
+        case 0x7F: return byWords ? .delete(.wordLeft) : .deleteBackward
+        case 0xF728: return .delete(byWords ? .wordRight : .right)
         case 0x0D: return .submit
         case 0x09: return isExtending ? .focusPrevious : .focusNext
         default: break
         }
+        // The keys of functions type characters of their own, which are not text.
         guard !held.contains(.command), let characters, !characters.isEmpty,
-              characters.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value != 0x7F }) else { return nil }
+              characters.unicodeScalars.allSatisfy({ $0.value >= 0x20 && $0.value != 0x7F && !(0xF700...0xF8FF).contains($0.value) })
+        else { return nil }
         return .insert(characters)
     }
 }

@@ -1968,7 +1968,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         let local = NSPoint(x: event.locationInWindow.x - frame.origin.x, y: event.locationInWindow.y - frame.origin.y)
         let localEvent = NSEvent(type: event.type, location: local, modifierFlags: event.modifierFlags,
                                  timestamp: event.timestamp, windowNumber: event.windowNumber,
-                                 characters: event.characters, keyCode: event.keyCode,
+                                 characters: event.characters, charactersIgnoringModifiers: event.charactersIgnoringModifiers,
+                                 keyCode: event.keyCode,
                                  deltaX: event.deltaX, deltaY: event.deltaY, clickCount: event.clickCount)
         switch event.type {
         case .leftMouseDown: view.mouseDown(with: localEvent)
