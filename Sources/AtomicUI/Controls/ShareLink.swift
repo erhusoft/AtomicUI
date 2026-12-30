@@ -421,42 +421,39 @@ struct _SharePoint {
 /// it, which takes the share to the app that reads it.
 @MainActor enum _Sharing {
     static func present(_ content: _SharedText) {
-        guard let window = NSApplication.shared.keyWindow ?? NSApplication.shared.windows.first else { return }
-        var items: [WindowsMenuItem] = []
+        guard let window = NSApplication.shared.keyWindow ?? NSApplication.shared.windows.first,
+              let view = window.contentView else { return }
+        var items: [NSMenuItem] = []
         if let subject = content.subject, !subject.isEmpty {
-            var header = WindowsMenuItem(title: subject)
-            header.kind = .header
-            items.append(header)
+            items.append(.sectionHeader(title: subject))
         }
         if let clipboardText = content.clipboardString {
-            let copy = WindowsMenuItem(title: "Copy") {
+            let copy = NSMenuItem(title: "Copy", action: {
                 Update.begin()
                 NSPasteboard.general.clearContents()
                 _ = NSPasteboard.general.setString(clipboardText, forType: .string)
                 Update.end()
-            }
+            })
             items.append(copy)
         }
         if let open = content.open, let url = URL(string: open) {
-            let opener = WindowsMenuItem(title: "Open") {
+            let opener = NSMenuItem(title: "Open", action: {
                 Update.begin()
                 _ = NSWorkspace.shared.open(url)
                 Update.end()
-            }
+            })
             items.append(opener)
         }
         if let message = content.message, !message.isEmpty {
-            items.append(.separator)
-            var note = WindowsMenuItem(title: message)
-            note.kind = .header
-            items.append(note)
+            items.append(.separator())
+            items.append(.sectionHeader(title: message))
         }
         guard !items.isEmpty else { return }
         var where_ = _SharePoint()
         _GetCursorPos(&where_)
         let at = NSPoint(x: Double(where_.x) - window.screenFrame.origin.x,
                          y: Double(where_.y) - window.screenFrame.origin.y)
-        WindowsMenu.popUp(items, at: at, in: window)
+        NSMenu(items: items).popUp(positioning: nil, at: view.convert(at, from: nil), in: view)
     }
 
     static func shared(of item: some Any, subject: String?, message: String?) -> _SharedText {

@@ -304,55 +304,65 @@ extension EventModifiers {
     }
 }
 
-/// The items of a menu for `WindowsMenu`. Separators that separate nothing are left out.
-@MainActor func windowsMenuItems(for entries: [_MenuEntry]) -> [WindowsMenuItem] {
-    var items: [WindowsMenuItem] = []
+/// The items of a menu, for `NSMenu`. Separators that separate nothing are left out.
+@MainActor func windowsMenuItems(for entries: [_MenuEntry]) -> [NSMenuItem] {
+    var items: [NSMenuItem] = []
     for entry in entries {
-        var item: WindowsMenuItem
+        let item: NSMenuItem
         switch entry {
         case let .action(title, action, shortcut, details):
-            item = WindowsMenuItem(title: title) {
+            item = NSMenuItem(title: title, action: {
                 Update.begin()
                 action()
                 Update.end()
-            }
-            item.subtitle = details.subtitle ?? ""
-            item.keys = shortcut?.shown ?? ""
-            item.mark = details.mark == .on ? .on : details.mark == .mixed ? .mixed : .none
+            })
+            item.show(shortcut)
+            item.show(details)
         case let .disabled(title, shortcut, details):
-            item = WindowsMenuItem(title: title)
+            item = NSMenuItem(title: title)
             item.isEnabled = false
-            item.subtitle = details.subtitle ?? ""
-            item.keys = shortcut?.shown ?? ""
-            item.mark = details.mark == .on ? .on : details.mark == .mixed ? .mixed : .none
+            item.show(shortcut)
+            item.show(details)
         case .separator:
-            if items.last.map({ $0.kind == .separator }) ?? true { continue }
-            item = .separator
+            if items.last?.isSeparatorItem ?? true { continue }
+            item = .separator()
         case let .header(title):
-            item = WindowsMenuItem(title: title)
-            item.kind = .header
+            item = .sectionHeader(title: title)
         case let .submenu(title, entries, details):
-            item = WindowsMenuItem(title: title)
-            item.subtitle = details.subtitle ?? ""
-            item.submenu = windowsMenuItems(for: entries)
+            item = NSMenuItem(title: title)
+            item.subtitle = details.subtitle
+            item.submenu = NSMenu(items: windowsMenuItems(for: entries), title: title)
         }
         items.append(item)
     }
-    if items.last?.kind == .separator { items.removeLast() }
+    if items.last?.isSeparatorItem == true { items.removeLast() }
     return items
 }
 
-private extension _KeyShortcut {
-    /// The keys, as they are written on a keyboard for Windows.
-    var shown: String {
-        var parts: [String] = []
-        if modifiers.contains(.command) { parts.append("Ctrl") }
-        if modifiers.contains(.control) { parts.append("Win") }
-        if modifiers.contains(.option) { parts.append("Alt") }
-        if modifiers.contains(.shift) { parts.append("Shift") }
-        let names: [Character: String] = ["\r": "Enter", "\u{1B}": "Esc", "\u{7F}": "Backspace", "\u{8}": "Backspace", "\u{F728}": "Del", "\t": "Tab", " ": "Space",
-                                          "\u{F700}": "↑", "\u{F701}": "↓", "\u{F702}": "←", "\u{F703}": "→"]
-        return (parts + [names[key] ?? key.uppercased()]).joined(separator: "+")
+extension NSMenu {
+    /// A menu with these items, which are enabled as they say.
+    convenience init(items: [NSMenuItem], title: String = "") {
+        self.init(title: title)
+        autoenablesItems = false
+        self.items = items
+    }
+}
+
+private extension NSMenuItem {
+    func show(_ shortcut: _KeyShortcut?) {
+        guard let shortcut else { return }
+        keyEquivalent = String(shortcut.key)
+        var flags: NSEventModifierFlags = []
+        if shortcut.modifiers.contains(.command) { flags.insert(.command) }
+        if shortcut.modifiers.contains(.shift) { flags.insert(.shift) }
+        if shortcut.modifiers.contains(.option) { flags.insert(.option) }
+        if shortcut.modifiers.contains(.control) { flags.insert(.control) }
+        keyEquivalentModifierMask = flags
+    }
+
+    func show(_ details: _MenuItemDetails) {
+        state = details.mark == .on ? .on : details.mark == .mixed ? .mixed : .off
+        subtitle = details.subtitle
     }
 }
 #endif

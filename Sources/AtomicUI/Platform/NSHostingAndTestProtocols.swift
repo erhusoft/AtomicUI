@@ -2088,25 +2088,28 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 resolved = pressedPlace
             }
         }
-        WindowsMenu.popUp(windowsMenuItems(for: entries), at: resolved, in: window)
+        NSMenu(items: windowsMenuItems(for: entries)).popUp(positioning: nil, at: convert(resolved, from: nil), in: self)
         renderPass()
         needsDisplay = true
     }
 
     private func openMenu(_ titles: [String], selected: Int?, anchor: _OptionMenuAnchor, choose: @escaping (Int) -> Void) {
-        guard let window else { return }
-        let items = titles.enumerated().map { index, title in
-            var item = WindowsMenuItem(title: title) { choose(index) }
-            if index == selected { item.mark = .on }
+        guard window != nil else { return }
+        let menu = NSMenu(items: titles.enumerated().map { index, title in
+            let item = NSMenuItem(title: title, action: { choose(index) })
+            if index == selected { item.state = .on }
             return item
-        }
+        })
         let control = presentedItems.first {
             if case let .hitRegion(region)? = $0.content { return region.id == anchor.region && region.kind == .press }
             return false
         }
         // The option chosen opens over the title of the control.
         let place = control.map { NSPoint(x: frame.origin.x + $0.frame.x - 16, y: frame.origin.y + $0.frame.y + ($0.size.height - (anchor.fontSize * 1.7).rounded()) / 2) }
-        WindowsMenu.popUp(items, at: place ?? pressedPlace, over: selected ?? 0, minimumWidth: (control?.size.width ?? 0) + 16, fontSize: anchor.fontSize, in: window)
+        menu.minimumWidth = (control?.size.width ?? 0) + 16
+        menu.font = .systemFont(ofSize: anchor.fontSize)
+        let positioning = menu.items.indices.contains(selected ?? 0) ? menu.items[selected ?? 0] : nil
+        menu.popUp(positioning: positioning, at: convert(place ?? pressedPlace, from: nil), in: self)
         renderPass()
         needsDisplay = true
     }
@@ -3086,17 +3089,13 @@ open class NSHostingController<Content: View>: NSViewController {
     }
 }
 
-/// A menu whose items are a view hierarchy (`SwiftUI.NSHostingMenu`). Its `items` are those of a popup of Windows, for
-/// `WindowsMenu.popUp`.
+/// A menu whose items are a view hierarchy (`SwiftUI.NSHostingMenu`).
 @MainActor @preconcurrency
-open class NSHostingMenu<Content: View>: @unchecked Sendable {
+open class NSHostingMenu<Content: View>: NSMenu {
     /// The views the items are made from.
     public var rootView: Content {
         didSet { hosting.rootView = hosted; fill() }
     }
-
-    /// The items of the menu, as Windows draws them.
-    public private(set) var items: [WindowsMenuItem] = []
 
     private let source = _MenuSource()
     private var hosting: NSHostingView<AnyView>!
@@ -3104,6 +3103,8 @@ open class NSHostingMenu<Content: View>: @unchecked Sendable {
 
     public init(rootView: Content) {
         self.rootView = rootView
+        super.init(title: "")
+        autoenablesItems = false
         hosting = NSHostingView(unsized: hosted)
         fill()
     }

@@ -498,7 +498,7 @@ import AtomicKit
     // MARK: The items that a popup shows
 
     /// The menus of the commands as items of a popup of Windows, each with its title.
-    func commandMenus() -> [(title: String, items: [WindowsMenuItem])] {
+    func commandMenus() -> [(title: String, items: [NSMenuItem])] {
         let list = resolve()
         let snapshot = current()
         return zip(list.menus, snapshot.menus).map { menu, entries in
