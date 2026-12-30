@@ -14,12 +14,9 @@ public protocol Scene {
 /// Internal scene protocol capable of presenting native window instances.
 @MainActor @preconcurrency
 public protocol _SceneInternal {
-    #if os(macOS) || os(Windows)
     func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow]
-    #endif
 }
 
-#if os(macOS) || os(Windows)
 extension Scene {
     @MainActor @preconcurrency
     public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
@@ -32,7 +29,6 @@ extension Scene {
         return body._makeAndPresentNativeWindows()
     }
 }
-#endif // Linux window presentation is pending.
 
 extension Never: Scene {
     public typealias Body = Never

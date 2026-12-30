@@ -1,9 +1,7 @@
 import Foundation
 @_spi(Host) import AtomicCore
 import AtomicKit
-#if os(macOS) || os(Windows)
 import AtomicRender
-#endif
 
 // MARK: - ColorPicker
 
@@ -721,7 +719,6 @@ public struct ControlGroup<Content: View>: _RemoveGlobalActorIsolation, View {
             func open<S: ControlGroupStyle>(_ style: S) -> AnyView { AnyView(style.makeBody(configuration: configuration)) }
             return _openExistential(style, do: open)
         }
-        #if os(macOS) || os(Windows)
         // In a toolbar each one is a button by itself.
         if isInToolbar { return AnyView(HStack(spacing: 8) { (content as? any _LabeledGroupContent)?.controls ?? AnyView(content) }) }
         let size = controlSize
@@ -748,17 +745,9 @@ public struct ControlGroup<Content: View>: _RemoveGlobalActorIsolation, View {
             }
             ._accessibilityContainer(.group)
         )
-        #else
-        AnyView(
-            HStack {
-                content
-            }
-        )
-        #endif
     }
 }
 
-#if os(macOS) || os(Windows)
 extension RenderControl {
     /// The bezel of a control made of several pieces.
     static func plainBezel(size: RenderControl.Size, isPressed: Bool = false) -> RenderControl {
@@ -814,7 +803,6 @@ struct _SegmentLine: _RemoveGlobalActorIsolation, View {
             : Color(white: colorScheme == .dark ? 1 : 0, opacity: 0.12)).frame(height: height).frame(maxWidth: 1)
     }
 }
-#endif
 
 // MARK: - DisclosureGroup
 

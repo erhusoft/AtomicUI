@@ -71,7 +71,6 @@ private struct _Sheet<Content: View>: _RemoveGlobalActorIsolation, View {
     let isPresented: Binding<Bool>
     let onDismiss: (() -> Void)?
     let content: () -> Content
-    #if os(macOS) || os(Windows)
     @Environment(\._systemPopoverHost) private var host
     /// What was chosen when it was presented.
     @State private var isWindow = Choice()
@@ -85,18 +84,13 @@ private struct _Sheet<Content: View>: _RemoveGlobalActorIsolation, View {
         isWindow.value = value
         return value
     }
-    #endif
 
     var body: some View {
-        #if os(macOS) || os(Windows)
         if usesWindow {
             _SystemSheet(isPresented: isPresented, onDismiss: onDismiss, content: content)
         } else {
             drawn
         }
-        #else
-        drawn
-        #endif
     }
 
     private var drawn: some View {
@@ -113,14 +107,11 @@ private struct _OverlayPresentation<Content: View>: _RemoveGlobalActorIsolation,
     let dismissesOnEscape: Bool
     let onDismiss: (() -> Void)?
     let content: () -> Content
-    #if os(macOS) || os(Windows)
     @Environment(\._systemPopoverHost) private var host
-    #endif
 
     var body: some View {
         nonisolated(unsafe) let presented = isPresented
         if isPresented.wrappedValue {
-            #if os(macOS) || os(Windows)
             if let width, MainActor.assumeIsolated({ _presentsWindows(host) }) {
                 // On macOS, both alerts and confirmation dialogs present as centered window-modal alerts that
                 // block outside clicks, native controls, and the window toolbar.
@@ -134,9 +125,6 @@ private struct _OverlayPresentation<Content: View>: _RemoveGlobalActorIsolation,
             } else {
                 overlay(presented)
             }
-            #else
-            overlay(presented)
-            #endif
         }
     }
 
@@ -452,16 +440,12 @@ private struct AttachedPopover<Panel: View>: _RemoveGlobalActorIsolation, ViewMo
 
     @ViewBuilder func body(content: Content) -> some View {
         let isDark = colorScheme == .dark
-        #if os(macOS) || os(Windows)
         if !drawn {
             // The system popover: attached with its arrow, past the window's edges, closed by a press anywhere else.
             content.modifier(_SystemPopover(isPresented: isPresented, panel: panel, anchor: anchor, edge: edge, isDark: isDark))
         } else {
             drawnPanel(isDark, content: content)
         }
-        #else
-        drawnPanel(isDark, content: content)
-        #endif
     }
 
     /// The panel drawn over the window, under a barrier that dismisses it when pressed.

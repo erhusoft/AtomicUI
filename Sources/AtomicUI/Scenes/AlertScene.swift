@@ -83,7 +83,6 @@ extension AlertScene where Message == EmptyView {
     }
 }
 
-#if os(macOS) || os(Windows)
 extension AlertScene: _SceneInternal, _SceneEntryProviding {
     func _entries() -> [_SceneEntry] {
         // Read here, so that the app follows it.
@@ -141,4 +140,3 @@ extension AlertScene: _SceneInternal, _SceneEntryProviding {
         if actions.indices.contains(answer) { actions[answer]() }
     }
 }
-#endif

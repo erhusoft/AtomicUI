@@ -103,7 +103,6 @@ public extension WindowToolbarStyle where Self == ExpandedWindowToolbarStyle {
 
 // MARK: - Scene Modifiers
 
-#if os(macOS) || os(Windows)
 /// A scene wrapper that configures each `AtomicKit.NSWindow` created by `base`.
 public struct _ConfiguredWindowScene<Base: Scene>: Scene, _SceneInternal {
     public let base: Base
@@ -122,9 +121,7 @@ public struct _ConfiguredWindowScene<Base: Scene>: Scene, _SceneInternal {
         return windows
     }
 }
-#endif
 
-#if os(macOS) || os(Windows)
 /// How a window looks with each style.
 @MainActor enum _WindowStyling {
     static func apply(_ style: any WindowStyle, to window: AtomicKit.NSWindow) {
@@ -169,7 +166,6 @@ public struct _ConfiguredWindowScene<Base: Scene>: Scene, _SceneInternal {
         }
     }
 }
-#endif
 
 nonisolated extension View {
     /// The style of the windows that the views within open (`SwiftUI.View.presentedWindowStyle(_:)`).
@@ -187,31 +183,19 @@ nonisolated extension View {
 public extension Scene {
     /// Sets the style for windows created by this scene (`SwiftUI.Scene.windowStyle(_:)`).
     func windowStyle<S: WindowStyle>(_ style: S) -> some Scene {
-        #if os(macOS) || os(Windows)
         _ConfiguredWindowScene(base: self) { _WindowStyling.apply(style, to: $0) }
-        #else
-        self
-        #endif
     }
 
     /// Sets the style for toolbars in windows created by this scene (`SwiftUI.Scene.windowToolbarStyle(_:)`).
     func windowToolbarStyle<S: WindowToolbarStyle>(_ style: S) -> some Scene {
-        #if os(macOS) || os(Windows)
         _ConfiguredWindowScene(base: self) { _WindowStyling.apply(style, to: $0) }
-        #else
-        self
-        #endif
     }
 
     /// Sets the initial content size for windows created by this scene (`SwiftUI.Scene.defaultSize(width:height:)`).
     func defaultSize(width: Double, height: Double) -> some Scene {
-        #if os(macOS) || os(Windows)
         _ConfiguredWindowScene(base: self) { window in
             window.setContentSize(AtomicGraphics.CGSize(width: width, height: height))
         }
-        #else
-        self
-        #endif
     }
 
     /// Applies a scene modifier to this scene.

@@ -1,8 +1,6 @@
 import Foundation
 @_spi(Host) import AtomicCore
-#if os(macOS) || os(Windows)
 import AtomicRender
-#endif
 
 /// A control that performs increment and decrement actions (`SwiftUI.Stepper`).
 public struct Stepper<Label: View>: _RemoveGlobalActorIsolation, View {
@@ -103,17 +101,12 @@ public struct Stepper<Label: View>: _RemoveGlobalActorIsolation, View {
         _LabeledControl(label._bodyLabel().padding(.bottom, field == nil ? 0 : 1)) {
             HStack(spacing: field == nil ? 2 : 3) {
                 if let field { field }
-                #if os(macOS) || os(Windows)
                 _InteractiveStepper(step: { $0 > 0 ? increment() : decrement() }, onEditingChanged: onEditingChanged)
                     .controlSize(form == .grouped && controlSize != .mini ? .small : controlSize)
                     ._controlBaseline(form == .grouped ? 13 : _ControlBaseline.stepper[controlSize])
                     ._accessibility(.stepper, children: .replaced) {
                         $0.adjust = { $0 ? increment() : decrement() }
                     }
-                #else
-                Button("-") { decrement() }
-                Button("+") { increment() }
-                #endif
             }
         }
         ._standardSpacing()
@@ -203,7 +196,6 @@ extension Stepper where Label == Text {
     }
 }
 
-#if os(macOS) || os(Windows)
 struct _InteractiveStepper: _RemoveGlobalActorIsolation, View {
     @Environment(\.controlSize) private var controlSize
     @Environment(\.colorScheme) private var scheme
@@ -244,4 +236,3 @@ extension ControlSize {
         }
     }
 }
-#endif

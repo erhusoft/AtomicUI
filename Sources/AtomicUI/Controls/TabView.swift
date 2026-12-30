@@ -1,7 +1,5 @@
 @_spi(Host) import AtomicCore
-#if os(macOS) || os(Windows)
 import AtomicRender
-#endif
 
 /// A view that switches between multiple child views using interactive user interface elements (`SwiftUI.TabView`).
 ///
@@ -53,7 +51,6 @@ public struct TabView<SelectionValue: Hashable, Content: View>: _RemoveGlobalAct
             }
             return AnyView(sidebar(rows, pages, choose))
         }
-        #if os(macOS) || os(Windows)
         return AnyView(_TabPaneLayout(count: pages.count) {
             // Every page stays, so that it keeps its state.
             ZStack {
@@ -70,39 +67,6 @@ public struct TabView<SelectionValue: Hashable, Content: View>: _RemoveGlobalAct
             }
         }
         ._standardSpacing())
-        #else
-        return AnyView(VStack(spacing: 8) {
-            HStack(spacing: 2) {
-                ForEach(pages) { page in
-                    page.entry.title
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 3)
-                        .background(
-                            _WithControlPalette { palette in
-                                RoundedRectangle(cornerRadius: 5)
-                                    .fill(palette.segment.opacity(page.isSelected ? 1 : 0))
-                            }
-                        )
-                        ._onPress { choose(page) }
-                        ._accessibilityToggle(.tab, isOn: page.isSelected)
-                }
-            }
-            .padding(2)
-            .background(
-                _WithControlPalette { palette in
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(palette.track)
-                }
-            )
-            // Every page stays, so that it keeps its state.
-            ZStack {
-                ForEach(pages) { page in
-                    page.entry.view._page(isActive: page.isSelected, keepsLifecycle: false)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        })
-        #endif
     }
 
     /// The tabs in a sidebar, under the headers of their sections, beside the page of the chosen one.
@@ -150,7 +114,6 @@ public struct TabView<SelectionValue: Hashable, Content: View>: _RemoveGlobalAct
     }
 }
 
-#if os(macOS) || os(Windows)
 /// The page of the tabs of the Mac and the strip of titles over the top edge of their pane.
 private struct _TabPaneLayout: Layout {
     let count: Int
@@ -292,7 +255,6 @@ private struct _TabStrip: _RemoveGlobalActorIsolation, View {
 private struct _TabRoom: _RemoveGlobalActorIsolation, ViewModifier {
     func body(content: Content) -> some View { content.frame(maxWidth: .infinity, maxHeight: .infinity) }
 }
-#endif
 
 /// What a sidebar of tabs shows besides them.
 struct _TabSidebarParts {

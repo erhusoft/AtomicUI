@@ -62,7 +62,6 @@ import AtomicRender
 @_spi(Host) import AtomicCore
 
 // Linux hosting and its AtomicRender executor are pending; do not alias another platform's host.
-#if os(macOS) || os(Windows)
 #if os(macOS)
 /// Receives the choice made in a menu.
 @MainActor private final class MenuChoice: NSObject {
@@ -627,7 +626,6 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var animator = DisplayListAnimator()
     nonisolated(unsafe) private var animationTimer: Foundation.Timer?
 
-    #if os(macOS) || os(Windows)
     nonisolated(unsafe) private var longPressTimer: Foundation.Timer?
     private var scheduledLongPressDeadline: Double?
 
@@ -650,7 +648,6 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         RunLoop.main.add(timer, forMode: .common)
         longPressTimer = timer
     }
-    #endif
 
     // MARK: - What both systems share
 
@@ -2219,9 +2216,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             renderPass()
             needsDisplay = true
         }
-        #if os(macOS) || os(Windows)
         scheduleLongPress()
-        #endif
         return handled
     }
 
@@ -3127,4 +3122,3 @@ open class NSHostingSceneRepresentation: @unchecked Sendable {
     public init() {}
 }
 
-#endif // macOS native host / legacy Windows host; Linux pending

@@ -1,7 +1,5 @@
 @_spi(Host) import AtomicCore
-#if os(macOS) || os(Windows)
 import AtomicRender
-#endif
 
 /// A control for selecting a value from a bounded linear range of values (`SwiftUI.Slider`).
 public struct Slider<Label: View, ValueLabel: View>: _RemoveGlobalActorIsolation, View {
@@ -95,14 +93,10 @@ public struct Slider<Label: View, ValueLabel: View>: _RemoveGlobalActorIsolation
             let pointed = bounds.lowerBound + fraction * (bounds.upperBound - bounds.lowerBound)
             value.wrappedValue = Self.fitted(pointed, to: bounds, step: step)
         }
-        #if os(macOS) || os(Windows)
         let metrics = controlSize.sliderMetrics
         var track = _SliderTrack(fraction: fraction, native: RenderControl(.slider, size: controlSize.renderSize,
                                                                            tickMarks: tickMarks),
                                  height: metrics.height, thumb: metrics.thumb, onChange: change)
-        #else
-        var track = _SliderTrack(fraction: fraction, onChange: change)
-        #endif
         track.onEditingChanged = onEditingChanged
         return track
     }
@@ -165,7 +159,6 @@ extension Slider where Label == EmptyView, ValueLabel == EmptyView {
     }
 }
 
-#if os(macOS) || os(Windows)
 extension ControlSize {
     /// The height of a slider and the width of its knob, as on the Mac.
     var sliderMetrics: (height: Double, thumb: Double) {
@@ -176,4 +169,3 @@ extension ControlSize {
         }
     }
 }
-#endif

@@ -109,12 +109,8 @@ public struct NavigationStack<Root: View>: _RemoveGlobalActorIsolation, View {
             }
         }
         let top = entries.last?.id
-        #if os(macOS) || os(Windows)
         // On the Mac and Windows the title is the one of the window.
         let title = isInSheet ? titles[top ?? AnyHashable(RootPage())] ?? "" : ""
-        #else
-        let title = titles[top ?? AnyHashable(RootPage())] ?? ""
-        #endif
         let pages = entries.map { NavigationPage(id: $0.id, view: $0.view, isActive: $0.id == top) }
         let goesBack = !pages.isEmpty && !hidesBack.contains(top ?? AnyHashable(RootPage()))
         let usesDetailHost = detailStackHost != nil && !isInSheet

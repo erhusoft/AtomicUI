@@ -42,7 +42,6 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         fatalError("WindowGroup.body cannot be evaluated directly")
     }
 
-    #if os(macOS) || os(Windows)
     /// Instantiates a native window hosting this content scene. Linux hosting is pending.
     @MainActor @preconcurrency
     public func makeNativeWindow() -> AtomicKit.NSWindow { makeNativeWindow(for: nil, environment: { _ in }) }
@@ -54,11 +53,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
 
     /// Whether windows have the toolbar of the system.
     private static var _usesToolbars: Bool {
-        #if os(macOS) || os(Windows)
         true
-        #else
-        false
-        #endif
     }
 
     /// A window with the title of a scene that shows `root`.
@@ -110,7 +105,6 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         window.makeKeyAndOrderFront(nil)
         return [window]
     }
-    #endif
 }
 
 extension WindowGroup {
@@ -203,7 +197,6 @@ extension Text {
     }
 }
 
-#if os(macOS) || os(Windows)
 /// Internal wrapper that automatically injects the titlebar and window controls in environments requiring custom chrome.
 public struct _WindowChromeRootView<Content: View>: _RemoveGlobalActorIsolation, View {
     public let title: Text?
@@ -247,4 +240,3 @@ public struct _WindowChromeRootView<Content: View>: _RemoveGlobalActorIsolation,
     }
 }
 
-#endif // Linux window chrome is pending.

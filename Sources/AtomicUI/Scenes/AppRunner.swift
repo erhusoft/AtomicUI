@@ -4,7 +4,6 @@ import Foundation
 import AtomicCore
 import AtomicKit
 
-#if os(macOS) || os(Windows)
 /// Reads the scenes of an app, and reads them again when the state of the app changes.
 ///
 /// The app is kept in a view that is never seen, so that its `@State`, `@StateObject`, `@AppStorage` and `@Environment`
@@ -39,14 +38,12 @@ import AtomicKit
         self.registry = registry
         isRunning = true
         compareChanges()
-        #if os(macOS) || os(Windows)
         if registry === _SceneRegistry.shared {
             _ScenePhases.shared.tellApp = { [weak self] in
                 self?.readScenes()
                 self?.compareChanges()
             }
         }
-        #endif
         let windows = registry.launch(read)
         #if os(macOS)
         if registry === _SceneRegistry.shared { _MainMenu.shared.scenes = read }
@@ -114,4 +111,3 @@ struct _AppContent<A: App>: _RemoveGlobalActorIsolation, View {
         return Color.clear
     }
 }
-#endif

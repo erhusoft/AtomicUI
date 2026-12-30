@@ -358,7 +358,6 @@ public struct _CommandsScene<Base: Scene, C: Commands>: Scene {
     }
 }
 
-#if os(macOS) || os(Windows)
 extension _CommandsScene: _SceneInternal {
     @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] {
         #if os(macOS)
@@ -369,7 +368,6 @@ extension _CommandsScene: _SceneInternal {
         return base._makeAndPresentNativeWindows()
     }
 }
-#endif
 
 extension Scene {
     /// Adds commands to the scene (`SwiftUI.Scene.commands`).

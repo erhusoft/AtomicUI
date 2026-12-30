@@ -1,7 +1,5 @@
 @_spi(Host) import AtomicCore
-#if os(macOS) || os(Windows)
 import AtomicRender
-#endif
 
 /// Properties of a toggle being created (`SwiftUI.ToggleStyleConfiguration`).
 public struct ToggleStyleConfiguration {
@@ -49,11 +47,7 @@ public struct DefaultToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
-        #if os(macOS) || os(Windows)
         _DefaultToggle(configuration: configuration)
-        #else
-        SwitchToggleStyle().makeBody(configuration: configuration)
-        #endif
     }
 }
 
@@ -62,28 +56,7 @@ public struct SwitchToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
-        #if os(macOS) || os(Windows)
         _NativeSwitch(configuration: configuration)
-        #else
-        let isOn = configuration.$isOn
-        HStack(spacing: 8) {
-            configuration.label
-            ZStack(alignment: isOn.wrappedValue ? .trailing : .leading) {
-                _WithControlPalette { palette in
-                    Capsule()
-                        .fill(isOn.wrappedValue ? palette.accent : palette.emptyTrack)
-                }
-                    .frame(width: 38, height: 22)
-                Circle()
-                    .fill(Color.white)
-                    .frame(width: 18, height: 18)
-                    .padding(.all, 2)
-            }
-            .frame(width: 38, height: 22)
-            ._onPress { isOn.wrappedValue.toggle() }
-            ._accessibilityToggle(.switch, isOn: isOn.wrappedValue)
-        }
-        #endif
     }
 }
 
@@ -92,40 +65,10 @@ public struct CheckboxToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
-        #if os(macOS) || os(Windows)
         _NativeCheckbox(configuration: configuration)
-        #else
-        let isOn = configuration.$isOn
-        HStack(spacing: 6) {
-            ZStack {
-                _WithControlPalette { palette in
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(isOn.wrappedValue ? palette.accent : palette.button)
-                }
-                    .frame(width: 14, height: 14)
-                if isOn.wrappedValue {
-                    Text("✓")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundColor(Color.white)
-                } else {
-                    _WithControlPalette { palette in
-                        RoundedRectangle(cornerRadius: 3)
-                            .stroke(palette.buttonBorder, lineWidth: 1)
-                    }
-                        .frame(width: 14, height: 14)
-                }
-            }
-            .frame(width: 14, height: 14)
-            configuration.label
-        }
-        // The box and the label both toggle.
-        ._onPress { isOn.wrappedValue.toggle() }
-        ._accessibilityToggle(.checkBox, isOn: isOn.wrappedValue)
-        #endif
     }
 }
 
-#if os(macOS) || os(Windows)
 /// A checkbox as the Mac draws it: the native box, then the label in the system font of the control's size. The box
 /// and the label both toggle.
 private struct _NativeCheckbox: _RemoveGlobalActorIsolation, View {
@@ -287,32 +230,13 @@ extension ControlSize {
         }
     }
 }
-#endif
 
 /// A toggle style that displays as a button (`SwiftUI.ButtonToggleStyle`).
 public struct ButtonToggleStyle: _RemoveGlobalActorIsolation, ToggleStyle {
     public init() {}
 
     public func makeBody(configuration: ToggleStyleConfiguration) -> some View {
-        #if os(macOS) || os(Windows)
         _NativeToggleButton(configuration: configuration)
-        #else
-        let isOn = configuration.$isOn
-        // The label is what the button shows, so hiding labels leaves it.
-        configuration.label
-            .environment(\.labelsHidden, false)
-            .foregroundColor(isOn.wrappedValue ? Color.white : Color(red: 0, green: 0, blue: 0))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(
-                _WithControlPalette { palette in
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(isOn.wrappedValue ? palette.accent : palette.subtle)
-                }
-            )
-            ._onPress { isOn.wrappedValue.toggle() }
-            ._accessibilityToggle(.toggle, isOn: isOn.wrappedValue)
-        #endif
     }
 }
 

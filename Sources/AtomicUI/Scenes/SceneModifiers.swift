@@ -17,11 +17,7 @@ import AppKit
 
 extension Scene {
     private func entry(_ change: @escaping @MainActor (inout _SceneEntry) -> Void) -> some Scene {
-        #if os(macOS) || os(Windows)
         _EntryScene(base: self, change: change)
-        #else
-        self
-        #endif
     }
 
     private func views(_ change: @escaping _SceneEnvironment) -> some Scene {
@@ -110,7 +106,6 @@ extension Scene {
     /// macOS has no overlays of the system over a window (`SwiftUI.Scene.persistentSystemOverlays(_:)`).
     public func persistentSystemOverlays(_ preferredVisibility: Visibility) -> some Scene { self }
 
-    #if os(macOS) || os(Windows)
     /// How much above the others the windows are (`SwiftUI.Scene.windowLevel(_:)`).
     public func windowLevel(_ level: WindowLevel) -> some Scene {
         #if os(macOS)
@@ -164,7 +159,6 @@ extension Scene {
         self
         #endif
     }
-    #endif
 }
 
 /// The value of a scene the last time it was read.
@@ -185,7 +179,6 @@ struct _SceneChange {
     let compare: (_ before: Any?) -> Void
 }
 
-#if os(macOS) || os(Windows)
 extension _ChangeScene: _SceneInternal, _SceneEntryProviding {
     func _entries() -> [_SceneEntry] {
         let (value, action) = (value, action)
@@ -201,7 +194,6 @@ extension _ChangeScene: _SceneInternal, _SceneEntryProviding {
         return base._makeAndPresentNativeWindows()
     }
 }
-#endif
 
 extension Scene {
     /// (`SwiftUI.Scene.onChange(of:perform:)`)

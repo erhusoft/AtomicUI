@@ -76,18 +76,7 @@ public struct MenuPickerStyle: PickerStyle {
     public init() {}
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
-        #if os(macOS) || os(Windows)
         _MenuPicker(configuration: configuration)
-        #else
-        HStack(spacing: 8) {
-            configuration.label
-            // The titles come from the options themselves.
-            VStack {
-                configuration.content
-            }
-            ._optionMenu()
-        }
-        #endif
     }
 }
 
@@ -96,24 +85,7 @@ public struct SegmentedPickerStyle: PickerStyle {
     public init() {}
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
-        #if os(macOS) || os(Windows)
         _SegmentedPicker(configuration: configuration)
-        #else
-        VStack(alignment: .leading, spacing: 4) {
-            configuration.label
-            HStack(spacing: 2) {
-                configuration.content
-            }
-            .environment(\._optionAppearance, .segmented)
-            .padding(2)
-            .background(
-                _WithControlPalette { palette in
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(palette.track)
-                }
-            )
-        }
-        #endif
     }
 }
 
@@ -131,14 +103,7 @@ public struct InlinePickerStyle: PickerStyle {
     public init() {}
 
     public func makeBody(configuration: PickerStyleConfiguration) -> some View {
-        #if os(macOS) || os(Windows)
         _RadioGroup(configuration: configuration)
-        #else
-        HStack(spacing: 8) {
-            configuration.label
-            configuration.content
-        }
-        #endif
     }
 }
 
@@ -211,7 +176,6 @@ struct _RadioGroup: _RemoveGlobalActorIsolation, View {
     }
 }
 
-#if os(macOS) || os(Windows)
 /// A picker with its choices side by side in one control.
 private struct _SegmentedPicker: _RemoveGlobalActorIsolation, View {
     let configuration: PickerStyleConfiguration
@@ -259,4 +223,3 @@ struct _MenuPicker: _RemoveGlobalActorIsolation, View {
         }
     }
 }
-#endif

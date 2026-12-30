@@ -149,11 +149,7 @@ nonisolated extension View {
     nonisolated public func onModifierKeysChanged(
         mask: EventModifiers = .all, initial: Bool = true, _ action: @escaping (_ old: EventModifiers, _ new: EventModifiers) -> Void
     ) -> some View {
-        #if os(macOS) || os(Windows)
         modifier(ModifierKeysModifier(mask: mask, initial: initial, action: action))
-        #else
-        self
-        #endif
     }
 }
 

@@ -1,5 +1,4 @@
 // Where the items go and the button of the sidebar are the same on Windows; the controller below is the one of AppKit.
-#if os(macOS) || os(Windows)
 #if os(macOS)
 import class AppKit.NSView
 #endif
@@ -97,7 +96,6 @@ struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
         }
     }
 }
-#endif
 
 #if os(macOS)
 /// Shows the toolbar items of a window's root view in the window's native toolbar.

@@ -121,7 +121,6 @@ public struct TextField<Label: View>: _RemoveGlobalActorIsolation, View {
                     } }, onSetValue: commit)
     }
 
-    #if os(macOS) || os(Windows)
     /// Pastes text from the system clipboard into this textfield. Linux clipboard integration is pending.
     @MainActor @preconcurrency
     public func pasteFromClipboard() {
@@ -129,7 +128,6 @@ public struct TextField<Label: View>: _RemoveGlobalActorIsolation, View {
             text.append(clipboardString)
         }
     }
-    #endif
 }
 
 /// Runs when the editing of a field begins and ends, and when it is submitted.

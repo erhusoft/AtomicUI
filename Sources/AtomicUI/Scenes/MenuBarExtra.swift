@@ -351,7 +351,6 @@ private struct _InsertionWatcher: _RemoveGlobalActorIsolation, View {
 }
 #endif
 
-#if os(macOS) || os(Windows)
 extension MenuBarExtra: _SceneInternal, _SceneEntryProviding {
     func _entries() -> [_SceneEntry] {
         [_SceneEntry(kind: .menuBarExtra, title: "", run: { entry in
@@ -378,4 +377,3 @@ extension MenuBarExtra: _SceneInternal, _SceneEntryProviding {
         _entries().flatMap { $0.makeWindows() }
     }
 }
-#endif

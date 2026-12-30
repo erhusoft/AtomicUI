@@ -12,7 +12,6 @@ import class AppKit.NSWindow
 /// Changes to the environment of the views of a scene.
 typealias _SceneEnvironment = (inout EnvironmentValues) -> Void
 
-#if os(macOS) || os(Windows)
 /// One scene of an app: how to make its windows, and what its modifiers say of them.
 @MainActor struct _SceneEntry {
     enum Kind { case group, single, utility, settings, document, menuBarExtra, other }
@@ -529,7 +528,6 @@ struct _EntryScene<Base: Scene>: Scene, _SceneInternal, _SceneEntryProviding {
         }
     }
 }
-#endif
 
 /// The content of a scene, with the environment its modifiers give it.
 struct _SceneContent<Content: View>: _RemoveGlobalActorIsolation, View {
@@ -616,9 +614,7 @@ nonisolated extension View {
 
     private func open(_ id: String?, _ value: AnyHashable?) {
         if let action { return action(id, value) }
-        #if os(macOS) || os(Windows)
         _SceneRegistry.shared.openWindow(id: id, value: value, styles: styles)
-        #endif
     }
 
     public func callAsFunction(id: String) { open(id, nil) }
@@ -645,9 +641,7 @@ nonisolated extension View {
 
     private func close(_ id: String?, _ value: AnyHashable?) {
         if let action { return action(id, value) }
-        #if os(macOS) || os(Windows)
         _SceneRegistry.shared.dismissWindow(id: id, value: value)
-        #endif
     }
 
     /// Closes the window the view is in.
@@ -672,9 +666,7 @@ nonisolated extension View {
 
     public func callAsFunction() {
         if let action { return action() }
-        #if os(macOS) || os(Windows)
         _ = _SettingsWindowManager.shared.open()
-        #endif
     }
 }
 
@@ -738,10 +730,6 @@ extension EnvironmentValues {
 
     /// Whether the app can have several windows of a scene (`SwiftUI.EnvironmentValues.supportsMultipleWindows`).
     public var supportsMultipleWindows: Bool {
-        #if os(macOS) || os(Windows)
         true
-        #else
-        false
-        #endif
     }
 }

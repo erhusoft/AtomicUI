@@ -71,29 +71,7 @@ public struct LinearProgressViewStyle: _RemoveGlobalActorIsolation, ProgressView
     public init(tint: Color) { self.tint = tint }
 
     public func makeBody(configuration: ProgressViewStyleConfiguration) -> some View {
-        #if os(macOS) || os(Windows)
         _MacLinearProgress(configuration: configuration, ownTint: tint)
-        #else
-        VStack(alignment: .leading, spacing: 4) {
-            if let label = configuration.label {
-                label
-            }
-            _WithControlPalette { palette in
-                if let fraction = configuration.fractionCompleted {
-                    _LinearProgressBar(track: palette.track, accent: palette.accent, fraction: fraction, phase: nil)
-                } else {
-                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-                        _LinearProgressBar(track: palette.track, accent: palette.accent, fraction: 0.25,
-                                           phase: _progressPhase(context.date, period: 1.2))
-                    }
-                }
-            }
-            .frame(height: 4)
-            if let valueLabel = configuration.currentValueLabel {
-                valueLabel
-            }
-        }
-        #endif
     }
 }
 
@@ -107,14 +85,12 @@ private func capsule(x: Double, y: Double = 0, width: Double, height: Double) ->
     return path
 }
 
-#if os(macOS) || os(Windows)
 /// The system accent color in sRGB, matching what AppKit draws for active progress indicators.
 private func systemAccentColor() -> Color {
     let srgb = NSColor.systemControlAccentColor
     return Color(red: srgb.redComponent, green: srgb.greenComponent,
                  blue: srgb.blueComponent, opacity: srgb.alphaComponent)
 }
-#endif
 
 /// The colors of the progress pieces as macOS 15 shows them: accent or tint in the key window, gray when inactive.
 private struct _ProgressColors: Sendable {
@@ -137,11 +113,7 @@ private struct _ProgressColors: Sendable {
             ray = Color(red: 168 / 255, green: 168 / 255, blue: 168 / 255)
         }
         if active {
-            #if os(macOS) || os(Windows)
             fill = tint ?? systemAccentColor()
-            #else
-            fill = tint ?? .accentColor
-            #endif
         } else {
             fill = inactiveFill
         }
@@ -236,40 +208,7 @@ public struct CircularProgressViewStyle: _RemoveGlobalActorIsolation, ProgressVi
     public init(tint: Color) { self.tint = tint }
 
     public func makeBody(configuration: ProgressViewStyleConfiguration) -> some View {
-        #if os(macOS) || os(Windows)
         _MacCircularProgress(configuration: configuration, ownTint: tint)
-        #else
-        VStack(spacing: 6) {
-            ZStack {
-                _WithControlPalette { palette in
-                    Circle()
-                        .stroke(palette.separator, lineWidth: 3)
-                }
-                    .frame(width: 20, height: 20)
-                if let fraction = configuration.fractionCompleted {
-                    _WithControlPalette { palette in
-                        Circle()
-                            .trim(from: 0, to: CGFloat(fraction))
-                            .stroke(palette.accent, lineWidth: 3)
-                    }
-                        .frame(width: 20, height: 20)
-                } else {
-                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
-                        _WithControlPalette { palette in
-                            Circle()
-                                .trim(from: 0, to: 0.75)
-                                .stroke(palette.accent, lineWidth: 3)
-                        }
-                            .frame(width: 20, height: 20)
-                            .rotationEffect(.degrees(_progressPhase(context.date, period: 1) * 360))
-                    }
-                }
-            }
-            if let label = configuration.label {
-                label
-            }
-        }
-        #endif
     }
 }
 

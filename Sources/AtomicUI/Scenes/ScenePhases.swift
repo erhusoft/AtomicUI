@@ -23,7 +23,6 @@ import AppKit
     /// Makes the app hear its phase at once, before its windows hear theirs.
     @ObservationIgnored var tellApp: (@MainActor () -> Void)?
 
-    #if os(macOS) || os(Windows)
     #if os(macOS)
     typealias _PhaseWindow = AppKit.NSWindow
     #else
@@ -61,7 +60,6 @@ import AppKit
         }
         for window in followed { window.tellViews() }
     }
-    #endif
 }
 
 #if os(macOS)

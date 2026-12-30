@@ -78,34 +78,6 @@ public struct PopUpButtonPickerStyle: PickerStyle {
     public init() {}
 }
 
-#if !os(macOS) && !os(Windows)
-// MARK: - PasteButton
-/// A button that pastes items from the clipboard (`SwiftUI.PasteButton`).
-public struct PasteButton: _RemoveGlobalActorIsolation, View {
-    public var supportedContentTypes: [String]
-    public var payloadAction: ([Any]) -> Void
-
-    public init(supportedContentTypes: [String], payloadAction: @escaping ([Any]) -> Void) {
-        self.supportedContentTypes = supportedContentTypes
-        self.payloadAction = payloadAction
-    }
-
-    public init<T>(payloadType: T.Type, onPaste: @escaping ([T]) -> Void) {
-        self.supportedContentTypes = [String(describing: payloadType)]
-        self.payloadAction = { items in
-            onPaste(items.compactMap { $0 as? T })
-        }
-    }
-
-    public var body: some View {
-        Button(action: {
-            payloadAction([])
-        }) {
-            Label("Paste", systemImage: "doc.on.clipboard")
-        }
-    }
-}
-#endif
 
 // MARK: - Pencil Types
 /// The value of a double-tap gesture from an Apple Pencil (`SwiftUI.PencilDoubleTapGestureValue`).

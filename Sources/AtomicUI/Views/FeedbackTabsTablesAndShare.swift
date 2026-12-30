@@ -117,7 +117,6 @@ public struct SpatialEventGesture: _GestureRecognitionProviding {
 }
 
 // MARK: - Settings and SettingsLink
-#if os(macOS) || os(Windows)
 /// Manages the single reusable Settings window registered by a `Settings` scene and opened by `SettingsLink`.
 @MainActor final class _SettingsWindowManager {
     static let shared = _SettingsWindowManager()
@@ -148,7 +147,6 @@ public struct SpatialEventGesture: _GestureRecognitionProviding {
         builder = nil
     }
 }
-#endif
 
 /// A scene that presents an app settings interface (`SwiftUI.Settings`).
 public struct Settings<Content: View>: Scene, _SceneInternal {
@@ -164,7 +162,6 @@ public struct Settings<Content: View>: Scene, _SceneInternal {
         }
     }
 
-    #if os(macOS) || os(Windows)
     @MainActor @preconcurrency public func makeSettingsWindow() -> NSWindow {
         let hostingView = NSHostingView(inScene: content)
         let contentRect = AtomicGraphics.CGRect(x: 200, y: 200, width: 520, height: 360)
@@ -187,7 +184,6 @@ public struct Settings<Content: View>: Scene, _SceneInternal {
         _SettingsWindowManager.shared.register { copy.makeSettingsWindow() }
         return []
     }
-    #endif
 }
 
 /// A control that opens the app settings window (`SwiftUI.SettingsLink`).
@@ -200,11 +196,9 @@ public struct SettingsLink<Label: View>: _RemoveGlobalActorIsolation, View {
 
     public var body: some View {
         Button(action: {
-            #if os(macOS) || os(Windows)
             MainActor.assumeIsolated {
                 _ = _SettingsWindowManager.shared.open()
             }
-            #endif
         }) {
             label
         }

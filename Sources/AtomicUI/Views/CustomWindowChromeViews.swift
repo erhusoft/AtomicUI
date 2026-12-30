@@ -71,7 +71,6 @@ public struct _WindowDragHandlePreferenceKey: PreferenceKey {
 }
 
 // Linux window controls are pending alongside native window hosting.
-#if os(macOS) || os(Windows)
 // MARK: - Window Control Buttons (Minimize, Maximize, Close)
 
 /// Custom controls for minimize, maximize/restore, and close that blend with SwiftUI design.
@@ -141,4 +140,3 @@ public struct WindowControlButton: _RemoveGlobalActorIsolation, View {
     }
 }
 
-#endif // macOS / legacy Windows window controls

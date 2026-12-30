@@ -173,7 +173,6 @@ private struct _ReferenceDocumentView<Document: ReferenceFileDocument, Content: 
 /// Carries a value that is only used in the main thread through a closure that does not know it.
 struct _Unchecked<Value>: @unchecked Sendable { let value: Value }
 
-#if os(macOS) || os(Windows)
 extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
     func _entries() -> [_SceneEntry] {
         #if os(macOS)
@@ -193,7 +192,6 @@ extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
 
     @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] { _entries().flatMap { $0.makeWindows() } }
 }
-#endif
 
 #if os(macOS)
 // MARK: - With the documents of AppKit

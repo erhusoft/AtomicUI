@@ -1,4 +1,3 @@
-#if os(macOS) || os(Windows)
 @_spi(Host) import AtomicCore
 
 /// The label of a button, a toggle or a menu in a window's toolbar, as AppKit's controls show theirs there.
@@ -34,4 +33,3 @@ struct _ToolbarControlLabel<Content: View>: _RemoveGlobalActorIsolation, View {
             .onHover { isHovered = $0 }
     }
 }
-#endif

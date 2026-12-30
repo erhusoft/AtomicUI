@@ -172,7 +172,6 @@ private struct SuggestionRows: _RemoveGlobalActorIsolation, View {
 private struct _PanelUnderField<Panel: View>: _RemoveGlobalActorIsolation, ViewModifier {
     let isPresented: Bool
     let panel: () -> Panel
-    #if os(macOS) || os(Windows)
     @Environment(\._systemPopoverHost) private var host
     @Environment(\.colorScheme) private var colorScheme
     @State private var window = _FieldPanel()
@@ -200,11 +199,6 @@ private struct _PanelUnderField<Panel: View>: _RemoveGlobalActorIsolation, ViewM
             }
             .onDisappear { MainActor.assumeIsolated { window.close() } }
     }
-    #else
-    func body(content: Content) -> some View {
-        content._anchoredPopover(isPresented: .constant(isPresented), content: panel)
-    }
-    #endif
 }
 
 #if os(macOS)

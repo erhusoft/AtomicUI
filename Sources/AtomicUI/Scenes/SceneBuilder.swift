@@ -68,7 +68,6 @@ public struct TupleScene<T>: Scene {
     }
 }
 
-#if os(macOS) || os(Windows)
 extension Optional: _SceneInternal, _SceneEntryProviding where Wrapped: Scene {
     func _entries() -> [_SceneEntry] { self?._sceneEntries() ?? [] }
 
@@ -94,4 +93,3 @@ extension TupleScene: _SceneInternal {
         return windows
     }
 }
-#endif

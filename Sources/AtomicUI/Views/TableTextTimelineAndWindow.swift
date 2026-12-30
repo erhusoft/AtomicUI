@@ -291,7 +291,6 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
         }
     }
 
-    #if os(macOS) || os(Windows)
     @MainActor @preconcurrency public func makeUtilityPanel() -> NSPanel {
         let hostingView = NSHostingView(inScene: content)
         let contentRect = AtomicGraphics.CGRect(x: 200, y: 200, width: 320, height: 420)
@@ -322,7 +321,6 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
         case .combined(let lhs, let rhs): return plainString(lhs) + plainString(rhs)
         }
     }
-    #endif
 }
 
 /// A view arranging children vertically with split dividers (`SwiftUI.VSplitView`).
@@ -369,7 +367,6 @@ public struct WheelPickerStyle: PickerStyle {
 
 // MARK: - Window, WindowBackgroundShapeStyle, WindowDragGesture, WindowIdealSize, WindowInteractionBehavior
 /// A scene that presents an individual window (`SwiftUI.Window`).
-#if os(macOS) || os(Windows)
 /// Tracks single-instance windows created by `Window` scenes, keyed by scene ID or title.
 @MainActor final class _SingleWindowManager {
     static let shared = _SingleWindowManager()
@@ -389,7 +386,6 @@ public struct WheelPickerStyle: PickerStyle {
         windows.removeAll()
     }
 }
-#endif
 
 public struct Window<Content: View>: Scene, _SceneInternal {
     public var title: Text
@@ -419,7 +415,6 @@ public struct Window<Content: View>: Scene, _SceneInternal {
         }
     }
 
-    #if os(macOS) || os(Windows)
     @MainActor @preconcurrency public func makeSingleWindow() -> NSWindow {
         let titleString = Self.plainString(title)
         let key = id ?? titleString
@@ -442,7 +437,6 @@ public struct Window<Content: View>: Scene, _SceneInternal {
         case .combined(let lhs, let rhs): return plainString(lhs) + plainString(rhs)
         }
     }
-    #endif
 }
 
 /// A gesture for moving or dragging a window (`SwiftUI.WindowDragGesture`).

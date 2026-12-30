@@ -1,4 +1,3 @@
-#if os(macOS) || os(Windows)
 @_spi(Host) import AtomicCore
 import AtomicRender
 
@@ -189,4 +188,3 @@ struct _BareButtonStyle: _RemoveGlobalActorIsolation, ButtonStyle {
         configuration.label.opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
-#endif

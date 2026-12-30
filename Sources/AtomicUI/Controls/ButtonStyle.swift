@@ -93,24 +93,7 @@ public struct BorderedButtonStyle: _SystemButtonStyle {
     public init() {}
 
     public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
-        #if os(macOS) || os(Windows)
         _PushButton(configuration: configuration, isProminent: false)
-        #else
-        _PaddedButtonLabel { configuration._labelShowingRole }
-            .background(
-                _WithControlPalette { palette in
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(configuration.isPressed ? palette.pressedButton : palette.button)
-                }
-            )
-            .overlay(
-                _WithControlPalette { palette in
-                    RoundedRectangle(cornerRadius: 5)
-                        .stroke(palette.buttonBorder, lineWidth: 1)
-                }
-            )
-            .opacity(configuration.isPressed ? 0.8 : 1.0)
-        #endif
     }
 }
 
@@ -119,13 +102,8 @@ public struct BorderlessButtonStyle: _SystemButtonStyle {
     public init() {}
 
     public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
-        #if os(macOS) || os(Windows)
         // On the Mac its label is secondary text, whatever the role.
         _BorderlessButton(configuration: configuration)
-        #else
-        configuration._labelShowingRole
-            .opacity(configuration.isPressed ? 0.6 : 1.0)
-        #endif
     }
 }
 
@@ -152,23 +130,10 @@ public struct BorderedProminentButtonStyle: _SystemButtonStyle {
     public init() {}
 
     public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
-        #if os(macOS) || os(Windows)
         _PushButton(configuration: configuration, isProminent: true)
-        #else
-        _PaddedButtonLabel { configuration.label.foregroundColor(Color.white) }
-            .background(
-                _WithControlPalette { palette in
-                    RoundedRectangle(cornerRadius: 5)
-                        .fill(configuration.role == .destructive ? palette.destructive : Color(red: 0.0, green: 0.48, blue: 1.0))
-                        .opacity(configuration.isPressed ? 0.8 : 1.0)
-                }
-            )
-            .opacity(configuration.isPressed ? 0.85 : 1.0)
-        #endif
     }
 }
 
-#if os(macOS) || os(Windows)
 private struct InControlGroupKey: EnvironmentKey {
     static let defaultValue = false
 }
@@ -271,7 +236,6 @@ extension ControlSize {
         }
     }
 }
-#endif
 
 extension ControlSize {
     var renderSize: RenderControl.Size {
