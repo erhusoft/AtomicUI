@@ -308,4 +308,75 @@ import Testing
 
     private static var shown = false
 }
+
+@Observable private final class EdgeState {
+    var edge: Edge?
+    var shows = false
+}
+
+private struct EdgePopover: View {
+    @Bindable var state: EdgeState
+
+    var body: some View {
+        Button("Empty cart") { state.shows = true }
+            .popover(isPresented: $state.shows, arrowEdge: state.edge) {
+                Text("All items will be removed.").padding(8).frame(width: 200)
+            }
+            // In the middle of the window, so both sides have room and the arrow decides.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// The popover of a hosted window opens on the side that its arrow names, as SwiftUI does, over the anchor for an
+/// arrow to its top or for none: the hosting counts its y from the top, and the system reads the edge in the
+/// coordinates of the view it is attached to.
+@MainActor @Suite(.serialized) struct SystemPopoverEdgeTests {
+    @MainActor private static var hostedWindow: AppKit.NSWindow?
+
+    /// Where the popover of the hosted window opened on, compared with the anchor in the middle of its window: "above"
+    /// or "below". `before` are the windows there were before the test showed any: the popover comes in a window of its
+    /// own, made for it, which the system keeps for the ones that follow.
+    private func sideOfPopover(state: EdgeState, edge: Edge?, before: Set<ObjectIdentifier>) async throws -> String {
+        let window = try #require(Self.hostedWindow)
+        state.edge = edge
+        state.shows = true
+        var panel: NSHostingView<AnyView>?
+        for _ in 0..<40 {
+            window.contentView?.layout()
+            panel = AppKit.NSApp.windows
+                .filter { $0 !== window && !before.contains(ObjectIdentifier($0)) }
+                .compactMap { $0.contentView as? NSHostingView<AnyView> }
+                .first { $0.window?.isVisible == true }
+            if panel != nil { break }
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        let popoverWindow = try #require(panel?.window, "the popover is shown in its own window")
+        let side = popoverWindow.frame.midY > window.frame.midY ? "above" : "below"
+        state.shows = false
+        for _ in 0..<40 where popoverWindow.isVisible { try await Task.sleep(for: .milliseconds(25)) }
+        return side
+    }
+
+    @Test func thePopoverOpensOverItsAnchorByDefaultAndItsArrowPointsAtTheEdgeItIsGiven() async throws {
+        let state = EdgeState()
+        let hosting = WindowGroup("Edge popover") { EdgePopover(state: state) }.makeNativeWindow()
+        let window = try #require(hosting.nativeAppKitWindow)
+        window.isReleasedWhenClosed = false
+        Self.hostedWindow = window
+        defer { Self.hostedWindow = nil; window.close() }
+        // Low on the screen, so that there is room under the anchor as well as over it, wherever windows cascade.
+        if let screen = window.screen {
+            window.setFrameOrigin(NSPoint(x: screen.visibleFrame.minX + 120, y: screen.visibleFrame.minY + 20))
+        }
+        window.orderFrontRegardless()
+        try await Task.sleep(for: .milliseconds(200))
+        let before = Set(AppKit.NSApp.windows.map(ObjectIdentifier.init))
+
+        // The default of SwiftUI opens it over the anchor, and an arrow to its top does too; one to its
+        // bottom opens it under it.
+        #expect(try await sideOfPopover(state: state, edge: nil, before: before) == "above")
+        #expect(try await sideOfPopover(state: state, edge: .top, before: before) == "above")
+        #expect(try await sideOfPopover(state: state, edge: .bottom, before: before) == "below")
+    }
+}
 #endif

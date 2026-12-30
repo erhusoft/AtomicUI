@@ -198,6 +198,34 @@ private struct Note: FileDocument {
         #expect(pressed == ["cancel"])
     }
 
+    @Test func anAlertOfTheAppCarriesItsSeverityAndSuppression() throws {
+        var suppressed = false
+        let base = AlertScene("Careful", isPresented: .constant(false)) {
+            Button("Go") {}
+        } message: {
+            Text("It matters.")
+        }
+        let scene = base.dialogSeverity(.critical)
+            .dialogSuppressionToggle("Do not ask again", isSuppressed: Binding(get: { suppressed }, set: { suppressed = $0 }))
+        // The modifiers reach the alert through the environment of its entry.
+        let made = base.makeAlert(try #require(scene._sceneEntries().first))
+        #expect(made.alert.alertStyle == .critical)
+        #expect(made.alert.showsSuppressionButton)
+        #expect(made.alert.suppressionButton?.title == "Do not ask again")
+    }
+
+    @Test @MainActor func aSceneAlertStaysAwayWhileItIsSuppressed() throws {
+        var pressed: [String] = []
+        var presented = true
+        let base = AlertScene("Careful", isPresented: Binding(get: { presented }, set: { presented = $0 })) {
+            Button("Go") { pressed.append("go") }
+        }
+        let scene = base.dialogSuppressionToggle("Do not ask again", isSuppressed: .constant(true))
+        // What the presentation runs must leave the alert alone: the binding is already suppressed.
+        base.run(try #require(scene._sceneEntries().first))
+        #expect(!presented && pressed.isEmpty)
+    }
+
     @Test func theDelegateOfTheAppHandsOverWhatItDoesNotDo() {
         final class Mine: NSObject, AppKit.NSApplicationDelegate {
             var isHidden = false

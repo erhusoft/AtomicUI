@@ -5,12 +5,13 @@ import Testing
 @_spi(Host) import AtomicCore
 
 private struct EdgePopover: View {
+    // The arrow points at the edge of the anchor that it is given, so the panel opens to the other side of it.
     let edge: Edge?
     let alignLeading: Bool
 
     var body: some View {
         VStack {
-            if edge == .bottom { Spacer() }
+            if edge == .top { Spacer() }
             HStack {
                 if !alignLeading { Spacer() }
                 Button("Anchor") {}
@@ -22,7 +23,7 @@ private struct EdgePopover: View {
                     }
                 Spacer()
             }
-            if edge != .bottom { Spacer() }
+            if edge != .top { Spacer() }
         }
         .padding(edge == .leading || edge == .trailing ? 120 : 12)
     }
@@ -70,7 +71,8 @@ private struct StyledAlert: View {
 
     // The popover a control draws over the window; the public one is the system's on macOS (SystemPopoverTests).
     @Test func drawnPopoverDrawsCalloutArrowBorderAndShadow() throws {
-        let screen = Screen(EdgePopover(edge: .top, alignLeading: false), width: 340, height: 240)
+        // The arrow points at the bottom of the anchor, so the panel opens under it with its arrow on top.
+        let screen = Screen(EdgePopover(edge: .bottom, alignLeading: false), width: 340, height: 240)
         let paths = calloutPaths(in: screen)
         let fill = try #require(paths.first { $0.description == "popover-callout" && !$0.isStroke })
         let border = try #require(paths.first { $0.description == "popover-border" && $0.isStroke })
@@ -103,7 +105,7 @@ private struct StyledAlert: View {
     }
 
     @Test func drawnClampedPopoverKeepsArrowPointingAtAnchor() throws {
-        let screen = Screen(EdgePopover(edge: .top, alignLeading: true), width: 340, height: 240)
+        let screen = Screen(EdgePopover(edge: .bottom, alignLeading: true), width: 340, height: 240)
         let anchor = try #require(screen.texts.first { $0.string == "Anchor" })
         let fill = try #require(calloutPaths(in: screen).first { $0.description == "popover-callout" })
         let points = fill.elements.compactMap { el -> LayoutPoint? in

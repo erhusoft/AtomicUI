@@ -15,8 +15,9 @@ private struct PositionedPopover: View {
     @State private var isPresented = false
 
     var body: some View {
+        // The arrow points at the bottom edge of the anchor, so the panel opens under it.
         Button("Open") { isPresented = true }
-            ._anchoredPopover(isPresented: $isPresented, attachmentAnchor: .point(UnitPoint(x: 0.5, y: 1)), arrowEdge: .top) {
+            ._anchoredPopover(isPresented: $isPresented, attachmentAnchor: .point(UnitPoint(x: 0.5, y: 1)), arrowEdge: .bottom) {
                 Text("Details")
             }
             .frame(width: 300, height: 240, alignment: .topLeading)

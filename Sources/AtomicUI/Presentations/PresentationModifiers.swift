@@ -513,19 +513,27 @@ private extension PopoverAttachmentAnchor {
         }
         let arrowHeight = PopoverMetrics.arrowHeight
         let totalOffset = arrowHeight + PopoverMetrics.tipGap
+        // The side of the panel where its arrow is. The edge of the popover names the border of the anchor that the
+        // arrow points to, as `SwiftUI.Popover.arrowEdge`, so the arrow sits on the other side of the panel, and
+        // without one the panel opens over the anchor, as the system does.
         let side: Edge
         if let edge {
-            side = edge
-        } else if anchor.origin.y + anchor.height + totalOffset + panel.height <= window.height {
-            side = .top
+            switch edge {
+            case .top: side = .bottom
+            case .bottom: side = .top
+            case .leading: side = .trailing
+            case .trailing: side = .leading
+            }
         } else if anchor.origin.y - totalOffset - panel.height >= 0 {
             side = .bottom
-        } else if anchor.origin.x + anchor.width + totalOffset + panel.width <= window.width {
-            side = .leading
+        } else if anchor.origin.y + anchor.height + totalOffset + panel.height <= window.height {
+            side = .top
         } else if anchor.origin.x - totalOffset - panel.width >= 0 {
             side = .trailing
+        } else if anchor.origin.x + anchor.width + totalOffset + panel.width <= window.width {
+            side = .leading
         } else {
-            side = (window.height - (anchor.origin.y + anchor.height)) >= anchor.origin.y ? .top : .bottom
+            side = (window.height - (anchor.origin.y + anchor.height)) >= anchor.origin.y ? .bottom : .top
         }
 
         let anchorMidX = anchor.origin.x + anchor.width / 2
