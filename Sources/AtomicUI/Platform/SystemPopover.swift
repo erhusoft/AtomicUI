@@ -160,16 +160,31 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
         }
     }
 }
+#elseif canImport(WinSDK)
+/// What the view keeps of its popover: the coordinator that shows it, which the view finds again each time it is
+/// measured.
+internal final class _SystemPopoverAttachment: @unchecked Sendable {
+    var revision = 0
+    @MainActor lazy var coordinator = _SystemPopoverCoordinator()
+
+    @MainActor func update<Panel: View>(_ owner: _SystemPopover<Panel>, frame: LayoutRect, in source: NSView) {
+        coordinator.update(owner, frame: frame, in: source)
+    }
+
+    @MainActor func remove() {
+        coordinator.detach()
+    }
+}
 #endif
 
 #if canImport(AppKit)
 internal typealias _SystemPopoverCoordinatorBase = NSObject
 #elseif canImport(WinSDK)
 /// AtomicKit's `NSPopoverDelegate` only asks for `AnyObject`, as AppKit's does of an `NSObject`.
-private class _SystemPopoverCoordinatorBase {}
+internal class _SystemPopoverCoordinatorBase {}
 #endif
 
-@MainActor final class _SystemPopoverCoordinator: _SystemPopoverCoordinatorBase, NSPopoverDelegate {
+@MainActor final class _SystemPopoverCoordinator: _SystemPopoverCoordinatorBase, NSPopoverDelegate, @unchecked Sendable {
     let popover = NSPopover()
     var hosting: NSHostingView<AnyView>?
     /// True while the coordinator closes the popover itself, so that the closing is not reported as the user's.
@@ -194,7 +209,8 @@ private class _SystemPopoverCoordinatorBase {}
         popover.delegate = self
     }
     #elseif canImport(WinSDK)
-    init() {
+    override init() {
+        super.init()
         popover.behavior = .transient
         popover.delegate = self
     }
