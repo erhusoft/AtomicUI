@@ -858,6 +858,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// A transient presentation can share the control emphasis of its presenting window.
     weak var controlActivationWindow: NSWindow?
 
+    /// Presses what has this shortcut in the views, and draws again: it is how a window hands its Escape to a sheet.
+    override func perform(_ shortcut: _KeyShortcut) -> Bool {
+        renderPass()
+        guard graphHost?.perform(shortcut) == true else { return false }
+        renderPass()
+        needsDisplay = true
+        return true
+    }
+
     #if os(macOS)
     open override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
@@ -1561,14 +1570,6 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     override var hasKeyboard: Bool {
         graphHost?.hasKeyboardFocus ?? false
-    }
-
-    override func perform(_ shortcut: _KeyShortcut) -> Bool {
-        renderPass()
-        guard graphHost?.perform(shortcut) == true else { return false }
-        renderPass()
-        needsDisplay = true
-        return true
     }
 
     override func sendKey(_ input: _KeyInput) -> Bool {
