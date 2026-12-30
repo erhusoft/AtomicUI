@@ -2874,6 +2874,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private func drawForWindows(_ dirtyRect: NSRect) {
         guard let window, let target = (window.renderTarget as? D2DNativeRenderTarget)?.native else { return }
         do {
+            // A view that paints in the window by itself paints at its frame when nothing holds it, and at the
+            // origin when one does, for the one that holds it moved the target to its frame already.
+            let at = superview == nil ? frame.origin : NSPoint(x: 0, y: 0)
             let back = platformViews.prepare(presentedItems)
             let hosted = !platformViews.isEmpty
             let list = try windowsDisplayList(of: hosted ? back : presentedItems)
@@ -2887,7 +2890,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             } else {
                 renderer = windowsRenderer
             }
-            let rendered = try renderer.render(list, in: target, at: RenderPoint(x: frame.origin.x, y: frame.origin.y),
+            let rendered = try renderer.render(list, in: target, at: RenderPoint(x: at.x, y: at.y),
                                                width: frame.size.width, height: frame.size.height, scale: 1)
             if !rendered { needsDisplay = true }
             if hosted, let backend = window.renderTarget {
@@ -2895,7 +2898,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 // of a later example is behind the hosted view that follows it.
                 while windowsFrontRenderers.count > platformViews.count { windowsFrontRenderers.removeLast() }
                 for index in 0..<platformViews.count {
-                    platformViews.drawView(at: index, in: backend, window: window, at: frame.origin)
+                    platformViews.drawView(at: index, in: backend, window: window, at: at)
                     let front = platformViews.front(at: index)
                     if !front.items.isEmpty {
                         if index >= windowsFrontRenderers.count {
@@ -2903,7 +2906,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                         }
                         let frontList = try front.renderDisplayList(pixelScale: graphHost?.data.environment.value.displayScale)
                         _ = try windowsFrontRenderers[index].render(frontList, in: target,
-                                                                    at: RenderPoint(x: frame.origin.x, y: frame.origin.y),
+                                                                    at: RenderPoint(x: at.x, y: at.y),
                                                                     width: frame.size.width, height: frame.size.height, scale: 1)
                     }
                 }
