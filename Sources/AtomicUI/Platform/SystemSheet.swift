@@ -12,6 +12,7 @@ typealias _SheetParentApplication = NSApplication
 typealias _SheetHostView = NSView
 typealias _SheetSize = NSSize
 #endif
+import Foundation
 @_spi(Host) import AtomicCore
 
 // The sheets and alerts of a window: a window of their own over the one of the view, hanging from it as the Mac does.

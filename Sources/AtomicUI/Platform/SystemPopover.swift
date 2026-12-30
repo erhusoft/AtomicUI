@@ -22,6 +22,7 @@ func _popoverRect(_ rect: LayoutRect) -> NSRect {
 /// The size the popover keeps, as the sizes of the system say it.
 func _popoverSize(_ size: NSSize) -> NSSize { size }
 #endif
+import Foundation
 @_spi(Host) import AtomicCore
 
 // A transient popover of the system, attached to the view that presents it with its arrow. There is one code for every
