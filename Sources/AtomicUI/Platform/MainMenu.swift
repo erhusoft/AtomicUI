@@ -381,10 +381,11 @@ import Foundation
 import AtomicKit
 @_spi(Host) import AtomicCore
 
-/// The commands of an app on Windows: what `Scene.commands` and the scenes themselves add, read again each time a key
-/// is pressed or a menu is shown, as `_MainMenu` does with the menu bar on the Mac. There is no bar here: the shortcuts
-/// are dispatched from `NSHostingView.keyDown`, and the items go into the popups that show a menu of the app.
-@MainActor final class _WindowsCommandRegistry {
+/// The commands of an app on Windows: what `Scene.commands` and the scenes themselves add, as `_MainMenu` does on the
+/// Mac. They are the menu of the app (`NSApp.mainMenu`), whose menus are made again each time AtomicKit asks for them:
+/// before it looks for a key equivalent. Windows has no bar to show it; the items go into the popups that show a menu
+/// of the app.
+@MainActor final class _WindowsCommandRegistry: NSMenuDelegate {
     static let shared = _WindowsCommandRegistry()
 
     private typealias Host = (view: NSHostingView<AnyView>, source: _MenuSource)
@@ -392,10 +393,11 @@ import AtomicKit
     /// What the commands show, as it was read last.
     private struct Snapshot {
         var groups: [[_MenuEntry]] = []
-        var menus: [[_MenuEntry]] = []
-        var shortcuts: [_KeyShortcut] = []
+        var menus: [(name: String, entries: [_MenuEntry])] = []
     }
 
+    /// The menu of the app.
+    let menu = NSMenu()
     /// The commands that the app adds itself, which are read again each time.
     private var commands: [(inout _CommandList) -> Void] = []
     /// The scenes of the app, which have commands and items of their own.
@@ -404,7 +406,10 @@ import AtomicKit
     private var menuHosts: [Host] = []
     private var snapshot: Snapshot?
 
-    private init() {}
+    private init() {
+        menu.delegate = self
+        NSApplication.shared.mainMenu = menu
+    }
 
     /// Adds the commands of the app, which are read again each time.
     func add(_ resolve: @escaping (inout _CommandList) -> Void) {
@@ -425,8 +430,8 @@ import AtomicKit
         let list = resolve()
         var result = Snapshot()
         result.groups = Self.read(list.groups.map(\.content), with: &groupHosts)
-        result.menus = Self.read(list.menus.map(\.content), with: &menuHosts)
-        result.shortcuts = (result.groups + result.menus).flatMap(Self.shortcuts(in:))
+        result.menus = Array(zip(list.menus.map(\.name), Self.read(list.menus.map(\.content), with: &menuHosts)))
+            .map { (name: $0.0, entries: $0.1) }
         snapshot = result
         DispatchQueue.main.async { [weak self] in self?.snapshot = nil }
         return result
@@ -452,57 +457,17 @@ import AtomicKit
         AnyView(_MenuLines { content }._menuSource(source))
     }
 
-    private static func shortcuts(in entries: [_MenuEntry]) -> [_KeyShortcut] {
-        entries.flatMap { entry -> [_KeyShortcut] in
-            switch entry {
-            case let .action(_, _, shortcut, _), let .disabled(_, shortcut, _): shortcut.map { [$0] } ?? []
-            case let .submenu(_, children, _): shortcuts(in: children)
-            case .separator, .header: []
-            }
-        }
-    }
+    // MARK: The menu of the app
 
-    // MARK: Dispatching shortcuts
-
-    /// Runs the action of the command whose shortcut is this one, if there is one.
-    @discardableResult func perform(_ shortcut: _KeyShortcut) -> Bool {
+    /// Makes the menus again from the commands: first the groups, then the menus of the app, each with its title.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === self.menu else { return }
         let snapshot = current()
-        guard snapshot.shortcuts.contains(shortcut),
-              let action = Self.action(for: shortcut, in: snapshot.groups + snapshot.menus) else { return false }
-        Update.begin()
-        action()
-        Update.end()
-        return true
-    }
-
-    private static func action(for shortcut: _KeyShortcut, in groups: [[_MenuEntry]]) -> (() -> Void)? {
-        for group in groups {
-            if let action = action(for: shortcut, in: group) { return action }
-        }
-        return nil
-    }
-
-    private static func action(for shortcut: _KeyShortcut, in entries: [_MenuEntry]) -> (() -> Void)? {
-        for entry in entries {
-            switch entry {
-            case let .action(_, action, found, _) where found == shortcut:
-                return action
-            case let .submenu(_, children, _):
-                if let action = action(for: shortcut, in: children) { return action }
-            default: break
-            }
-        }
-        return nil
-    }
-
-    // MARK: The items that a popup shows
-
-    /// The menus of the commands as items of a popup of Windows, each with its title.
-    func commandMenus() -> [(title: String, items: [NSMenuItem])] {
-        let list = resolve()
-        let snapshot = current()
-        return zip(list.menus, snapshot.menus).map { menu, entries in
-            (title: menu.name, items: windowsMenuItems(for: entries))
+        let menus = snapshot.groups.map { (name: "", entries: $0) } + snapshot.menus
+        menu.items = menus.map { name, entries in
+            let item = NSMenuItem(title: name)
+            item.submenu = NSMenu(items: windowsMenuItems(for: entries), title: name)
+            return item
         }
     }
 }

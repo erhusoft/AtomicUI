@@ -2163,8 +2163,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 return
             }
             #if os(Windows)
-            // The commands of the app take the keys that the views leave, as the menus of the bar do on the Mac.
-            if _WindowsCommandRegistry.shared.perform(_KeyShortcut(input.key, modifiers: held)) {
+            // The commands of the app take the keys that the views leave, through the menu of the app.
+            if NSApplication.shared.mainMenu?.performKeyEquivalent(with: event) == true {
                 renderPass()
                 return
             }
