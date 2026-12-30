@@ -208,13 +208,8 @@ internal class _SystemPopoverCoordinatorBase {}
         popover.behavior = .transient
         popover.delegate = self
     }
-    #elseif canImport(WinSDK)
-    override init() {
-        super.init()
-        popover.behavior = .transient
-        popover.delegate = self
-    }
     #endif
+    // On Windows there is no initializer: `update` sets the behavior and the delegate each time, as it did there.
 
     func update<Panel: View>(_ modifier: _SystemPopover<Panel>, frame: LayoutRect, in source: NSView) {
         nonisolated(unsafe) let presented = modifier.isPresented
