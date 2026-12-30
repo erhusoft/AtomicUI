@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import AppKit
 import Testing
 @_spi(Host) @testable import AtomicCore
@@ -294,3 +295,4 @@ import Testing
         #expect(zip(screen.elements, before).allSatisfy { $0 === $1 })
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import AppKit
 import Testing
 @_spi(Host) @testable import AtomicCore
@@ -232,3 +233,4 @@ private struct Arranged: View {
         #expect(window.representedURL == url)
     }
 }
+#endif

@@ -1,7 +1,9 @@
 import Testing
 import Foundation
 #if canImport(CoreGraphics)
+#if canImport(CoreGraphics)
 import CoreGraphics
+#endif
 #elseif canImport(AtomicGraphics)
 import AtomicGraphics
 #endif

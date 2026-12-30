@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AppKit
 @_spi(Host) @testable import AtomicCore
@@ -98,3 +99,4 @@ private struct FileMenu: View {
         #expect(log.ran == ["PDF"])
     }
 }
+#endif

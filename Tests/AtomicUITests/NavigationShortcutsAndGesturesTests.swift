@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import UniformTypeIdentifiers
 import Testing
 import Foundation
@@ -159,3 +160,4 @@ struct NavigationShortcutsAndGesturesTests {
         #expect(onInsert.types == [.text])
     }
 }
+#endif

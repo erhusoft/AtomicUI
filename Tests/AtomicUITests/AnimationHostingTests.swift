@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AtomicGraph
 import AppKit
@@ -116,3 +117,4 @@ private struct Vanishing: View {
         }
     }
 }
+#endif

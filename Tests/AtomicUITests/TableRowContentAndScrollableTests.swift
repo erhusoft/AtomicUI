@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import Foundation
 import AtomicCore
@@ -69,3 +70,4 @@ struct TableRowContentAndScrollableTests {
         _ = type(of: layoutView.body)
     }
 }
+#endif

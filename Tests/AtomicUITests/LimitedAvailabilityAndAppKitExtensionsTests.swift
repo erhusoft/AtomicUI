@@ -3,7 +3,11 @@ import Foundation
 @testable import AtomicCore
 @testable import AtomicUI
 #if canImport(AppKit)
+#if canImport(AppKit)
 import AppKit
+#else
+import AtomicKit
+#endif
 #endif
 
 @Suite("Limited Availability and AppKit Extensions Batch 62 Tests")

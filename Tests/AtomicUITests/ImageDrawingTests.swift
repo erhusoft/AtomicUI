@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AtomicGraph
 import AppKit
@@ -49,3 +50,4 @@ struct ImageDrawingTests {
         #expect(try !pixels(Image("atomic-test-missing")).contains(where: isRed))
     }
 }
+#endif

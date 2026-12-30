@@ -4,7 +4,11 @@ import AtomicUI
 #if os(Windows)
 import AtomicKit
 #else
+#if canImport(AppKit)
 import AppKit
+#else
+import AtomicKit
+#endif
 #endif
 
 @Suite("AtomicUINavigationTests")

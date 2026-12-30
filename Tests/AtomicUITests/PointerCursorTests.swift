@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Foundation
 import Testing
 @_spi(Host) @testable import AtomicUI
@@ -21,3 +22,4 @@ import Testing
         #expect(host.cursor(at: LayoutPoint(x: -1, y: -1)) == .arrow)
     }
 }
+#endif

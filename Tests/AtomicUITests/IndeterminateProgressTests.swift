@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import Foundation
 import AtomicGraph
@@ -67,3 +68,4 @@ private func isSegmentGray(_ item: DisplayListItem) -> Bool {
         #expect(bar.size.width > 85)
     }
 }
+#endif

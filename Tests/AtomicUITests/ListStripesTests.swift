@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import AppKit
 import Testing
 @_spi(Host) @testable import AtomicUI
@@ -48,3 +49,4 @@ import Testing
         #expect(marked(List { Section { rows("ab") } header: { Text("H") }; rows("xy"); Section { rows("c") } }) == "byc")
     }
 }
+#endif

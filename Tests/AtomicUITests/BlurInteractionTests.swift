@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AppKit
 @_spi(Host) @testable import AtomicCore
@@ -33,3 +34,4 @@ private struct Blurred: View {
         #expect(screen.hosting.renderingError == nil)
     }
 }
+#endif

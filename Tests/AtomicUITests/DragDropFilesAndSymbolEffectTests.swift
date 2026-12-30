@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AtomicGraph
 import AppKit
@@ -631,3 +632,4 @@ private func scaleEffect(_ view: Mounted<some View>) -> Double? {
         if case let .beginTransform(transform)? = item.content { return transform.scaleX } else { return nil }
     }.first
 }
+#endif

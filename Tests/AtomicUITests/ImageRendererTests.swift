@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AppKit
 @_spi(Host) @testable import AtomicUI
@@ -92,3 +93,4 @@ struct ImageRendererTests {
         #expect(drew)
     }
 }
+#endif

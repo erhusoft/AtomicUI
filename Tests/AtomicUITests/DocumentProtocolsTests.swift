@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import Foundation
 #if canImport(UniformTypeIdentifiers)
@@ -113,3 +114,4 @@ struct DocumentProtocolsTests {
         _ = type(of: launchView.body)
     }
 }
+#endif

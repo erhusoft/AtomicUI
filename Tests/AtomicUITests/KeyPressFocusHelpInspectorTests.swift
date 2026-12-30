@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AtomicGraph
 import AppKit
@@ -318,3 +319,4 @@ private struct Inspected: View {
         #expect(view.text("Restored icon") == "Restored icon")
     }
 }
+#endif

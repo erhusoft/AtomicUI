@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AppKit
 @_spi(Host) @testable import AtomicCore
@@ -91,3 +92,4 @@ private func texts(_ hosting: NSHostingView<some View>) -> [String] {
         #expect(try #require(texts(hosting).first).hasSuffix(word))
     }
 }
+#endif

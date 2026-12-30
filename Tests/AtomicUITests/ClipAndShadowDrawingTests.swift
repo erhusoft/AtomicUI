@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AtomicGraph
 import AppKit
@@ -66,3 +67,4 @@ struct ClipAndShadowDrawingTests {
         #expect(try !isBlue(color(of: view, 50, 20, inWindow: inWindow)))
     }
 }
+#endif

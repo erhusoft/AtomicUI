@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import AppKit
 import Testing
 @_spi(Host) @testable import AtomicUI
@@ -65,3 +66,4 @@ import Testing
         #expect(hosting.fittingSize == NSSize(width: 120, height: 50 + hosting.safeAreaInsets.top))
     }
 }
+#endif

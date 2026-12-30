@@ -1,7 +1,11 @@
 import Testing
 import Foundation
 import AtomicGraph
+#if canImport(AppKit)
 import AppKit
+#else
+import AtomicKit
+#endif
 @_spi(Host) @testable import AtomicCore
 @_spi(Host) @testable import AtomicUI
 

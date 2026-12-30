@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AtomicGraph
 import AppKit
@@ -107,3 +108,4 @@ private struct Mounted {
         #expect(log.pressed == 0)
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import Foundation
 import AppKit
@@ -97,3 +98,4 @@ private let apple = URL(string: "https://www.apple.com")!
         #expect(r == 0 && abs(g - 104.0 / 255.0) < 0.01 && abs(b - 218.0 / 255.0) < 0.01)
     }
 }
+#endif

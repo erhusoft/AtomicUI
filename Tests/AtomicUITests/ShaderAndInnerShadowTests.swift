@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AppKit
 @_spi(Host) @testable import AtomicUI
@@ -123,3 +124,4 @@ struct ShaderAndInnerShadowTests {
                        [[255, 0, 0, 255], [0, 0, 255, 255]])
     }
 }
+#endif

@@ -1,7 +1,11 @@
 import Testing
 @testable import AtomicUI
 #if os(macOS)
+#if canImport(AppKit)
 import AppKit
+#else
+import AtomicKit
+#endif
 private typealias Application = AppKit.NSApplication
 private final class ClosingDelegate: NSObject, AppKit.NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: Application) -> Bool { true }

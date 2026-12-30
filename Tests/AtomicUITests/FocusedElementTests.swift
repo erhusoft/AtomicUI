@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AppKit
 @_spi(Host) @testable import AtomicCore
@@ -120,3 +121,4 @@ private struct Fields: View {
         #expect(screen.focused == nil)
     }
 }
+#endif

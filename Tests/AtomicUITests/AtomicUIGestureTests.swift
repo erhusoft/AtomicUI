@@ -1,7 +1,11 @@
 import Testing
 @testable import AtomicUI
 #if os(macOS)
+#if canImport(AppKit)
 import AppKit
+#else
+import AtomicKit
+#endif
 #endif
 
 @Suite("AtomicUIGestureTests")

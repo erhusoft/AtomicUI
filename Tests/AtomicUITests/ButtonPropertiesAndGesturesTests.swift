@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import Foundation
 #if canImport(CoreGraphics)
@@ -111,3 +112,4 @@ struct ButtonPropertiesAndGesturesTests {
         #expect(view != nil)
     }
 }
+#endif

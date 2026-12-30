@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Foundation
 import Testing
 @testable import AtomicUI
@@ -128,3 +129,4 @@ struct LayoutHoverAndSystemTypesTests {
         #expect(custom.character == "a")
     }
 }
+#endif

@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AtomicGraph
 import AppKit
@@ -82,3 +83,4 @@ struct TextMeasurementTests {
         #expect(typed.minX >= 4 && typed.minX < 10)
     }
 }
+#endif

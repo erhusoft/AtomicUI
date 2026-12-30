@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 @_spi(Host) @testable import AtomicUI
 @_spi(Host) import AtomicCore
@@ -70,3 +71,4 @@ import Testing
         #expect(ends == 0)
     }
 }
+#endif

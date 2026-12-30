@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AtomicRender
 import AtomicGraph
@@ -188,3 +189,4 @@ private extension Window {
         #expect(window.cursors == 0)
     }
 }
+#endif

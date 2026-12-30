@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Foundation
 import Testing
 @_spi(Host) @testable import AtomicUI
@@ -176,3 +177,4 @@ import Testing
         #expect(value.startLocation == CGPoint(x: 25, y: 100))
     }
 }
+#endif

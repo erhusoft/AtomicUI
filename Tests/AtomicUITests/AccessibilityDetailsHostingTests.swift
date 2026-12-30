@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AppKit
 import Accessibility
@@ -147,3 +148,4 @@ private struct Chart: View {
         #expect(view.modifier.details.headingLevel == .h3)
     }
 }
+#endif

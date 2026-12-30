@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import AppKit
 import Testing
 @_spi(Host) @testable import AtomicUI
@@ -119,3 +120,4 @@ import Testing
         #expect(try picker(.light).effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .aqua)
     }
 }
+#endif

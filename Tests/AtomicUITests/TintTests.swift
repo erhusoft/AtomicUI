@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import AppKit
 import AtomicRender
@@ -61,3 +62,4 @@ private func has(_ colors: [[Double]], _ color: [Double]) -> Bool {
         #expect(has(reset, systemBlue))
     }
 }
+#endif

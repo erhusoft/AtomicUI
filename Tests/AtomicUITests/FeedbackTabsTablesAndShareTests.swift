@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import Combine
 import Foundation
@@ -155,3 +156,4 @@ struct FeedbackTabsTablesAndShareTests {
         #expect(choices[visibility: "other"] == .automatic)
     }
 }
+#endif

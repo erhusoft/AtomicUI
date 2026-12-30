@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Testing
 import Foundation
 @_spi(Host) @testable import AtomicUI
@@ -161,3 +162,4 @@ struct WindowActionsAndPencilPresentationTests {
         #expect(space.identifier == "space-1")
     }
 }
+#endif

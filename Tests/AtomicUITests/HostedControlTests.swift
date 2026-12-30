@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import AppKit
 import Testing
 @_spi(Host) @testable import AtomicUI
@@ -96,3 +97,4 @@ import Testing
         #expect(color(.dark).contains(40))
     }
 }
+#endif

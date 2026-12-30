@@ -1,3 +1,4 @@
+#if canImport(AppKit)
 import Foundation
 import Testing
 @_spi(Host) @testable import AtomicUI
@@ -53,3 +54,4 @@ import AtomicRender
         }
     }
 }
+#endif
