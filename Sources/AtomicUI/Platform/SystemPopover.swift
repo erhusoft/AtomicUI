@@ -1,30 +1,21 @@
-#if os(macOS)
+#if canImport(AppKit)
 import AppKit
 @_spi(Host) import AtomicCore
+#elseif canImport(WinSDK)
+import AtomicKit
+@_spi(Host) import AtomicCore
+import Foundation
+#endif
+
+// A transient popover of the system, attached to the view that presents it with its arrow. The same code shows it on
+// every system; only how it is anchored and shown differs, in the popovers of AtomicKit and AppKit.
 
 private enum _SystemPopoverMetrics {
     /// What SwiftUI gives a popover where its content asks for nothing and takes all there is, as a list does.
     static let openLength = 250.0
 }
 
-@MainActor final class _SystemPopoverHost {
-    weak var view: AppKit.NSView?
-
-    init(view: AppKit.NSView) { self.view = view }
-}
-
-private struct _SystemPopoverHostKey: EnvironmentKey {
-    static let defaultValue: _SystemPopoverHost? = nil
-}
-
-extension EnvironmentValues {
-    var _systemPopoverHost: _SystemPopoverHost? {
-        get { self[_SystemPopoverHostKey.self] }
-        set { self[_SystemPopoverHostKey.self] = newValue }
-    }
-}
-
-/// A popover on macOS: the system's transient `NSPopover`, attached to the presenting view with its arrow.
+/// A popover of the system: a transient `NSPopover`, attached to the presenting view with its arrow.
 ///
 /// It goes past the window's edges, closes when the pointer is pressed anywhere else or when Escape is pressed, and
 /// follows the view it is attached to when the window moves or resizes.
@@ -66,6 +57,7 @@ struct _SystemPopover<Panel: View>: _RemoveGlobalActorIsolation, ViewModifier, _
         }
     }
 
+    #if canImport(AppKit)
     private static func flipped(_ rect: LayoutRect, in frame: AppKit.NSRect) -> AppKit.NSRect {
         AppKit.NSRect(x: frame.minX + rect.origin.x, y: frame.maxY - rect.origin.y - rect.height,
                       width: rect.width, height: rect.height)
@@ -81,17 +73,23 @@ struct _SystemPopover<Panel: View>: _RemoveGlobalActorIsolation, ViewModifier, _
             AppKit.NSRect(x: frame.minX + point.x * frame.width, y: frame.maxY - point.y * frame.height, width: 0, height: 0)
         }
     }
-}
-
-/// What is shown in another window than the view that presents it. The content is made here, so that the state it reads
-/// is followed.
-struct _PresentedPanel<Content: View>: _RemoveGlobalActorIsolation, View {
-    let content: () -> Content
-    var body: some View { content() }
+    #elseif canImport(WinSDK)
+    /// The part of the presenting view the popover attaches to, in the coordinates of the view that hosts it.
+    fileprivate func positioningRect(in frame: LayoutRect) -> NSRect {
+        switch anchor {
+        case .rect(let source):
+            let part = source._part(of: frame)
+            return NSRect(x: part.origin.x, y: part.origin.y, width: part.width, height: part.height)
+        case .point(let point):
+            return NSRect(x: frame.origin.x + point.x * frame.width, y: frame.origin.y + point.y * frame.height, width: 0, height: 0)
+        }
+    }
+    #endif
 }
 
 /// Where the popover goes: on the side of the view the arrow's edge names, above it when none is named (matching
-/// SwiftUI on macOS).
+/// SwiftUI on macOS). On Windows y goes down, so above the view is its lower edge there.
+#if canImport(AppKit)
 private func _systemPopoverEdge(_ edge: Edge?) -> AppKit.NSRectEdge {
     switch edge {
     case .top: .maxY
@@ -101,7 +99,18 @@ private func _systemPopoverEdge(_ edge: Edge?) -> AppKit.NSRectEdge {
     case nil: .maxY
     }
 }
+#elseif canImport(WinSDK)
+private func _systemPopoverEdge(_ edge: Edge?) -> NSPopover.Edge {
+    switch edge {
+    case .top, nil: .minY
+    case .bottom: .maxY
+    case .leading: .maxX
+    case .trailing: .minX
+    }
+}
+#endif
 
+#if canImport(AppKit)
 /// Installs the anchor in the actual hosting view, including independent hosts in a toolbar.
 private final class _SystemPopoverAttachment: @unchecked Sendable {
     var revision = 0
@@ -117,10 +126,12 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
         view.coordinator.attach(to: view)
         if view.superview !== source { source.addSubview(view) }
         if view.window != nil {
-            view.coordinator.update(owner)
+            view.coordinator.update(owner, frame: frame, in: source)
         } else {
             // Toolbar hosts can be measured before AppKit installs the toolbar item in a window.
-            view.onAttach = { [weak view] in view?.coordinator.update(owner) }
+            view.onAttach = { [weak view, weak source] in
+                if let view, let source { view.coordinator.update(owner, frame: frame, in: source) }
+            }
         }
     }
 
@@ -149,43 +160,97 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
         }
     }
 }
+#endif
 
-@MainActor final class _SystemPopoverCoordinator: NSObject, NSPopoverDelegate {
-    let popover = AppKit.NSPopover()
+#if canImport(AppKit)
+internal typealias _SystemPopoverCoordinatorBase = NSObject
+#elseif canImport(WinSDK)
+/// AtomicKit's `NSPopoverDelegate` only asks for `AnyObject`, as AppKit's does of an `NSObject`.
+private class _SystemPopoverCoordinatorBase {}
+#endif
+
+@MainActor final class _SystemPopoverCoordinator: _SystemPopoverCoordinatorBase, NSPopoverDelegate {
+    let popover = NSPopover()
     var hosting: NSHostingView<AnyView>?
     /// True while the coordinator closes the popover itself, so that the closing is not reported as the user's.
-    var closing = false
-    var shown = false
+    private var closing = false
+    private var shown = false
+    #if canImport(AppKit)
+    private weak var anchorView: _PopoverAnchorView?
     private var clickMonitor: Any?
+    #elseif canImport(WinSDK)
+    private var isPresented: Binding<Bool>?
+    nonisolated(unsafe) private var waitObserver: (any NSObjectProtocol)?
 
+    deinit {
+        if let waitObserver { NotificationCenter.default.removeObserver(waitObserver) }
+    }
+    #endif
+
+    #if canImport(AppKit)
     override init() {
         super.init()
         popover.behavior = .transient
         popover.delegate = self
     }
+    #elseif canImport(WinSDK)
+    init() {
+        popover.behavior = .transient
+        popover.delegate = self
+    }
+    #endif
 
-    func update<Panel: View>(_ modifier: _SystemPopover<Panel>) {
+    func update<Panel: View>(_ modifier: _SystemPopover<Panel>, frame: LayoutRect, in source: NSView) {
         nonisolated(unsafe) let presented = modifier.isPresented
+        #if canImport(WinSDK)
+        isPresented = presented
+        popover.behavior = .transient
+        popover.delegate = self
+        guard source.window != nil else {
+            // The view may not be in its window yet (e.g. a toolbar item); retry when the app updates.
+            waitForWindow(of: source) { [weak self, weak source] in
+                guard let self, let source else { return }
+                self.update(modifier, frame: frame, in: source)
+            }
+            return
+        }
+        stopWaiting()
+        #endif
         if presented.wrappedValue {
+            #if canImport(AppKit)
             guard let anchor = anchorView, let presentingWindow = anchor.window else { return }
+            #endif
             let content = AnyView(_PresentedPanel(content: modifier.panel)
                 .environment(\._isSceneRoot, false)
                 .environment(\._usesWindowToolbar, false)
                 .environment(\._isPresented, true)
+                #if canImport(WinSDK)
+                .environment(\.colorScheme, modifier.isDark ? .dark : .light)
+                #endif
                 .environment(\.dismiss, DismissAction { presented.wrappedValue = false }))
+            #if canImport(WinSDK)
+            popover.appearance = NSAppearance(named: modifier.isDark ? .darkAqua : .aqua)
+            #endif
             if shown, let hosting {
+                #if canImport(AppKit)
                 hosting.appearance = AppKit.NSAppearance(named: modifier.isDark ? .darkAqua : .aqua)
+                #endif
                 hosting.rootView = content
                 fit(hosting)
             } else {
                 // Start a new presentation with fresh view state, including its initial scroll position.
                 let hosting = NSHostingView(unsized: content)
+                #if canImport(AppKit)
                 hosting.controlActivationWindow = presentingWindow
                 hosting.appearance = AppKit.NSAppearance(named: modifier.isDark ? .darkAqua : .aqua)
                 self.hosting = hosting
                 let controller = AppKit.NSViewController()
                 controller.view = hosting
                 popover.contentViewController = controller
+                #elseif canImport(WinSDK)
+                self.hosting = hosting
+                popover.contentView = hosting
+                #endif
                 fit(hosting)
                 hosting.onIdealSize = { [weak self, weak hosting] _ in
                     // It is called while the views are laid out.
@@ -196,25 +261,46 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
                 }
             }
             guard !shown else { return }
+            #if canImport(AppKit)
             popover.show(relativeTo: modifier.positioningRect(in: anchor.bounds), of: anchor,
                          preferredEdge: _systemPopoverEdge(modifier.edge))
             shown = popover.isShown
             if shown { monitorOutsideClicks() }
+            #elseif canImport(WinSDK)
+            let wasShown = shown
+            popover.show(relativeTo: modifier.positioningRect(in: frame), of: source, preferredEdge: _systemPopoverEdge(modifier.edge))
+            shown = popover.isShown
+            if shown, !wasShown {
+                hosting?.renderPass()
+                hosting?.focusFirstField()
+            }
+            #endif
         } else if shown, !closing {
             closeFromBinding()
         }
     }
 
-    private weak var anchorView: _PopoverAnchorView?
-
+    #if canImport(AppKit)
     func attach(to anchor: _PopoverAnchorView) { anchorView = anchor }
 
+    /// Updates it from its anchor view alone: the anchor knows the presenting view and where it is.
+    func update<Panel: View>(_ modifier: _SystemPopover<Panel>) {
+        guard let anchor = anchorView else { return }
+        update(modifier, frame: .zero, in: anchor)
+    }
+    #endif
+
     func detach() {
+        #if canImport(WinSDK)
+        stopWaiting()
+        #endif
         closeFromBinding()
     }
 
     private func closeFromBinding() {
+        #if canImport(AppKit)
         stopMonitoringClicks()
+        #endif
         guard shown else { return }
         closing = true
         popover.close()
@@ -226,9 +312,14 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
     private func tearDownHosting() {
         hosting?.graphHost?.endLifecycle()
         hosting = nil
+        #if canImport(AppKit)
         popover.contentViewController = nil
+        #elseif canImport(WinSDK)
+        popover.contentView = nil
+        #endif
     }
 
+    #if canImport(AppKit)
     private func monitorOutsideClicks() {
         guard clickMonitor == nil else { return }
         clickMonitor = AppKit.NSEvent.addLocalMonitorForEvents(
@@ -259,6 +350,26 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
         AppKit.NSEvent.removeMonitor(clickMonitor)
         self.clickMonitor = nil
     }
+    #elseif canImport(WinSDK)
+    /// Waits for `source` to be in its window, as a toolbar item may not be in it yet, and then goes on.
+    private func waitForWindow(of source: NSView, then action: @escaping @MainActor () -> Void) {
+        guard waitObserver == nil else { return }
+        waitObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didUpdateNotification, object: nil, queue: nil
+        ) { [weak self, weak source] _ in
+            MainActor.assumeIsolated {
+                guard source?.window != nil else { return }
+                self?.stopWaiting()
+                action()
+            }
+        }
+    }
+
+    private func stopWaiting() {
+        if let waitObserver { NotificationCenter.default.removeObserver(waitObserver) }
+        waitObserver = nil
+    }
+    #endif
 
     /// Gives the popover the size that what it shows takes on its own.
     private func fit(_ hosting: NSHostingView<AnyView>) {
@@ -267,18 +378,28 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
         func length(_ ideal: Double, _ most: Double) -> Double {
             ideal == 0 && !most.isFinite ? _SystemPopoverMetrics.openLength : ideal
         }
-        let size = AppKit.NSSize(width: length(ideal.width, most.width), height: length(ideal.height, most.height))
+        let size = NSSize(width: length(ideal.width, most.width), height: length(ideal.height, most.height))
+        #if canImport(AppKit)
         // Once it is shown the popover places it, beside the room for the arrow and within the screen.
         if hosting.superview == nil { hosting.setFrameSize(size) }
+        #endif
         if popover.contentSize != size { popover.contentSize = size }
     }
 
     func popoverDidClose(_ notification: Notification) {
+        #if canImport(WinSDK)
+        stopWaiting()
+        #endif
+        #if canImport(AppKit)
         stopMonitoringClicks()
+        #endif
         shown = false
         if !closing { tearDownHosting() }
+        #if canImport(AppKit)
         guard !closing, let isPresented = anchorView?.isPresented else { return }
+        #elseif canImport(WinSDK)
+        guard !closing, let isPresented else { return }
+        #endif
         if isPresented.wrappedValue { isPresented.wrappedValue = false }
     }
 }
-#endif

@@ -1,8 +1,33 @@
-#if os(macOS)
+#if canImport(AppKit)
 import AppKit
 @_spi(Host) import AtomicCore
+#elseif canImport(WinSDK)
+import AtomicKit
+@_spi(Host) import AtomicCore
+import Foundation
+#endif
+
+// The sheets and alerts of a window: a window of their own over the one of the view, hanging from it as the Mac does.
+// The same code shows them on every system; only how the window opens and goes away differs, in the bridges of
+// AtomicKit and AppKit.
+
+/// The view that presents sheets and popovers, as `SystemPopover.swift` keeps it on the Mac.
+@MainActor final class _SystemPopoverHost {
+    weak var view: NSView?
+
+    init(view: NSView) { self.view = view }
+}
+
+private struct _SystemPopoverHostKey: EnvironmentKey {
+    static let defaultValue: _SystemPopoverHost? = nil
+}
 
 extension EnvironmentValues {
+    var _systemPopoverHost: _SystemPopoverHost? {
+        get { self[_SystemPopoverHostKey.self] }
+        set { self[_SystemPopoverHostKey.self] = newValue }
+    }
+
     /// Everything there is in the environment: what is shown in another window takes it all.
     fileprivate var _all: EnvironmentValues { removingTracker() }
 
@@ -23,6 +48,12 @@ extension EnvironmentValues {
         values.dismiss = dismiss
         return values
     }
+}
+
+/// What a presentation shows: what is in the view tree as it is, to put it in the window of the sheet or popover.
+struct _PresentedPanel<Content: View>: _RemoveGlobalActorIsolation, View {
+    let content: () -> Content
+    var body: some View { content() }
 }
 
 /// What a sheet shows, in the size and over the background it asks for.
@@ -103,6 +134,8 @@ struct _SystemSheet<Content: View>: _RemoveGlobalActorIsolation, View {
 /// Whether this is an app of AtomicUI: its views are on the way to a window, if they are in none yet.
 @MainActor var _isInApp = false
 
+#if canImport(AppKit)
+/// The sheet window: it passes Escape to its content, so that the barrier of the sheet can close it.
 private final class _SheetWindow: AppKit.NSWindow {
     var onCancel: (() -> Void)?
     override var canBecomeKey: Bool { true }
@@ -111,6 +144,8 @@ private final class _SheetWindow: AppKit.NSWindow {
         if let onCancel { onCancel() } else { super.cancelOperation(sender) }
     }
 }
+
+private typealias _SheetWindowKind = _SheetWindow
 
 /// Dimmed modal backdrop over the parent window while a centered alert is shown: blocks outside clicks and beeps.
 private final class _AlertScrimWindow: AppKit.NSWindow {
@@ -134,13 +169,14 @@ private final class _AlertScrimWindow: AppKit.NSWindow {
         alertWindow?.makeKeyAndOrderFront(nil)
     }
 }
+#elseif canImport(WinSDK)
+private typealias _SheetWindowKind = NSWindow
+#endif
 
 /// The sheets of a window, one at a time.
 @MainActor private final class _SheetQueue {
+    #if canImport(AppKit)
     private static let queues = NSMapTable<AppKit.NSWindow, _SheetQueue>.weakToStrongObjects()
-
-    var current: _SheetPresentation?
-    var waiting: [_SheetPresentation] = []
 
     static func of(_ window: AppKit.NSWindow) -> _SheetQueue {
         if let queue = queues.object(forKey: window) { return queue }
@@ -148,6 +184,25 @@ private final class _AlertScrimWindow: AppKit.NSWindow {
         queues.setObject(queue, forKey: window)
         return queue
     }
+    #elseif canImport(WinSDK)
+    private static var queues: [ObjectIdentifier: _SheetQueue] = [:]
+
+    static func of(_ window: NSWindow) -> _SheetQueue {
+        if let queue = queues[ObjectIdentifier(window)] { return queue }
+        let queue = _SheetQueue()
+        queues[ObjectIdentifier(window)] = queue
+        return queue
+    }
+
+    static func removeIfEmpty(_ window: NSWindow) {
+        let key = ObjectIdentifier(window)
+        guard let queue = queues[key], queue.current == nil, queue.waiting.isEmpty else { return }
+        queues[key] = nil
+    }
+    #endif
+
+    var current: _SheetPresentation?
+    var waiting: [_SheetPresentation] = []
 }
 
 private final class _SheetPresentation: @unchecked Sendable {
@@ -159,12 +214,14 @@ private final class _SheetPresentation: @unchecked Sendable {
     @MainActor var isAlert = false
     @MainActor private var content: AnyView?
     @MainActor private var hosting: NSHostingView<_SheetRoot>?
-    @MainActor private var window: _SheetWindow?
+    @MainActor private var window: _SheetWindowKind?
+    #if canImport(AppKit)
     @MainActor private var scrim: _AlertScrimWindow?
+    #endif
     @MainActor private var preventsTermination = true {
         didSet { window?.preventsApplicationTerminationWhenModal = preventsTermination }
     }
-    @MainActor private weak var parent: AppKit.NSWindow?
+    @MainActor private weak var parent: NSWindow?
     @MainActor private var isClosed = false
     nonisolated(unsafe) private var observer: (any NSObjectProtocol)?
 
@@ -174,12 +231,15 @@ private final class _SheetPresentation: @unchecked Sendable {
         if let observer { NotificationCenter.default.removeObserver(observer) }
     }
 
-    @MainActor func show(_ content: AnyView, over view: AppKit.NSView) {
+    @MainActor func show(_ content: AnyView, over view: NSView) {
         guard !isClosed else { return }
         self.content = content
         if let hosting {
-            window?.appearance = AppKit.NSAppearance(named: isDark ? .darkAqua : .aqua)
+            window?.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
             hosting.rootView = root
+            #if canImport(WinSDK)
+            fit()
+            #endif
             return
         }
         guard parent == nil else { return }
@@ -219,7 +279,7 @@ private final class _SheetPresentation: @unchecked Sendable {
     @MainActor private func wait(until condition: @escaping @MainActor () -> Bool, then action: @escaping @MainActor () -> Void) {
         guard observer == nil else { return }
         observer = NotificationCenter.default.addObserver(
-            forName: AppKit.NSApplication.didUpdateNotification, object: nil, queue: nil
+            forName: NSApplication.didUpdateNotification, object: nil, queue: nil
         ) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard condition() else { return }
@@ -234,9 +294,10 @@ private final class _SheetPresentation: @unchecked Sendable {
         observer = nil
     }
 
-    @MainActor private func open(over parent: AppKit.NSWindow) {
+    @MainActor private func open(over parent: NSWindow) {
         let hosting = NSHostingView(unsized: root)
         let size = hosting.calculateFittingSize(proposal: .unspecified, isWhole: true)
+        #if canImport(AppKit)
         let styleMask: AppKit.NSWindow.StyleMask = isAlert ? [.titled, .fullSizeContentView] : [.titled, .docModalWindow]
         let window = _SheetWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: styleMask,
                                   backing: .buffered, defer: false)
@@ -309,6 +370,35 @@ private final class _SheetPresentation: @unchecked Sendable {
             }
             parent.beginSheet(window) { [self] _ in ended() }
         }
+        #elseif canImport(WinSDK)
+        // A sheet hangs from its window without a title bar; an alert is centered over it and asks for nothing, so the
+        // same window does for both: no chrome, and the parent takes no input while it is over.
+        let window = _SheetWindowKind(contentRect: NSRect(origin: .zero, size: size),
+                                      styleMask: [.titled, .docModalWindow], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.preventsApplicationTerminationWhenModal = preventsTermination
+        window.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
+        window.contentView = hosting
+        self.hosting = hosting
+        self.window = window
+        hosting.onIdealSize = { [weak self] in self?.resize(to: $0) }
+        if isAlert {
+            window.titleVisibility = .hidden
+            window.standardWindowButton(.closeButton)?.isHidden = true
+            window.standardWindowButton(.miniaturizeButton)?.isHidden = true
+            window.standardWindowButton(.zoomButton)?.isHidden = true
+        } else {
+            window.alphaValue = 0
+        }
+        parent.beginSheet(window) { [self] _ in ended() }
+        if _isInApp {
+            if isAlert {
+                window.animateIn(fadeFrom: 0, scaleFrom: 0.92, duration: 0.17)
+            } else {
+                window.animateIn(fadeFrom: 0, offsetY: 20, duration: 0.2)
+            }
+        }
+        #endif
         hosting.renderPass()
         if window.firstResponder === window { window.makeFirstResponder(hosting) }
         hosting.focusFirstField()
@@ -327,11 +417,25 @@ private final class _SheetPresentation: @unchecked Sendable {
     @MainActor private func resize(to size: NSSize) {
         // It is called while the views are laid out.
         DispatchQueue.main.async { [weak self] in
-            guard let self, !isClosed, let window, window.frame.size != size else { return }
+            guard let self, !isClosed, let window else { return }
+            #if canImport(AppKit)
+            guard window.frame.size != size else { return }
             let old = window.frame
             window.setFrame(NSRect(x: (old.midX - size.width / 2).rounded(), y: (old.midY - size.height / 2).rounded(),
                                    width: size.width, height: size.height), display: true)
+            #elseif canImport(WinSDK)
+            let old = window.screenFrame
+            guard old.size != size else { return }
+            // The window it is over puts it in its middle.
+            window.setFrame(NSRect(origin: old.origin, size: size), display: true)
+            #endif
         }
+    }
+
+    /// Measures again what it shows, as its size may have changed without the layout having asked for it.
+    @MainActor private func fit() {
+        guard let hosting else { return }
+        resize(to: hosting.calculateFittingSize(proposal: .unspecified, isWhole: true))
     }
 
     @MainActor func close() {
@@ -348,11 +452,16 @@ private final class _SheetPresentation: @unchecked Sendable {
             let next = queue.waiting.removeFirst()
             queue.current = next
             next.openWhenVisible()
+        } else {
+            #if canImport(WinSDK)
+            _SheetQueue.removeIfEmpty(parent)
+            #endif
         }
         guard let window else { return }
         // The sheets over this one go with it.
         _SheetQueue.of(window).current?.close()
         // The views are being updated.
+        #if canImport(AppKit)
         if isAlert {
             DispatchQueue.main.async { [self] in
                 let finish: @MainActor () -> Void = { [self] in
@@ -393,8 +502,19 @@ private final class _SheetPresentation: @unchecked Sendable {
         } else {
             DispatchQueue.main.async { parent.endSheet(window) }
         }
+        #elseif canImport(WinSDK)
+        DispatchQueue.main.async { [self] in
+            if _isInApp {
+                // The alert scales down around its middle; the sheet only fades away.
+                window.animateOut(scaleTo: isAlert ? 0.94 : 1, duration: 0.15) { parent.endSheet(window) }
+            } else {
+                parent.endSheet(window)
+            }
+        }
+        #endif
     }
 
+    #if canImport(AppKit)
     private static func centeredScale(_ s: CGFloat, size: CGSize) -> CATransform3D {
         var t = CATransform3DIdentity
         t = CATransform3DTranslate(t, size.width / 2, size.height / 2, 0)
@@ -402,13 +522,16 @@ private final class _SheetPresentation: @unchecked Sendable {
         t = CATransform3DTranslate(t, -size.width / 2, -size.height / 2, 0)
         return t
     }
+    #endif
 
     @MainActor private func ended() {
         window?.orderOut(nil)
         onDismiss?()
         window?.contentView = nil
+        #if canImport(WinSDK)
+        window?.close()
+        #endif
         hosting = nil
         window = nil
     }
 }
-#endif

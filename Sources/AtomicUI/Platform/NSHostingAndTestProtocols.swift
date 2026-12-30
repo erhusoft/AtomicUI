@@ -308,13 +308,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 input.value = rootView
             }
             rendererHost?.invalidateProperties(.rootView, mayDeferUpdate: false)
-            #if os(macOS)
-            renderPassFresh = false
-            needsLayout = true
-            #elseif os(Windows)
-            renderPassFresh = false
-            needsDisplay = true
-            #endif
+            markContentStale()
         }
     }
 
@@ -476,13 +470,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
         host.onUpdateCallback = { [weak self] in
             guard let self else { return }
-            #if os(macOS)
-            self.renderPassFresh = false
-            self.needsLayout = true
-            #elseif os(Windows)
-            self.renderPassFresh = false
-            self.needsDisplay = true
-            #endif
+            self.markContentStale()
         }
 
         // State may be written with no event behind it, as tasks do: draw it soon.
@@ -664,6 +652,93 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
     #endif
 
+    // MARK: - What both systems share
+
+    /// The graph changed: what the views show has to be laid out and drawn again.
+    private func markContentStale() {
+        renderPassFresh = false
+        #if os(macOS)
+        needsLayout = true
+        #elseif os(Windows)
+        needsDisplay = true
+        #endif
+    }
+
+    /// Where the pointer is, in the coordinates of the views.
+    private func pointerPoint(_ event: NSEvent) -> LayoutPoint {
+        let location = convert(event.locationInWindow, from: nil)
+        return LayoutPoint(x: location.x, y: location.y)
+    }
+
+    /// Whether another drag of the pointer is already queued: a newer one will draw, so this one can leave the drawing
+    /// to it, and fast scrollbar and slider drags stay with the pointer without falling behind.
+    private func hasQueuedDragEvent() -> Bool {
+        #if canImport(WinSDK)
+        var queued = MSG()
+        return PeekMessageW(&queued, nil, UINT(WM_MOUSEMOVE), UINT(WM_MOUSEMOVE), UINT(PM_NOREMOVE))
+        #else
+        return AppKit.NSApp?.nextEvent(matching: .leftMouseDragged, until: .distantPast, inMode: .default, dequeue: false) != nil
+        #endif
+    }
+
+    /// Sends a text input to the views, and draws again when they took it.
+    @discardableResult
+    func sendTextInput(_ input: TextInputEvent) -> Bool {
+        renderPass()
+        guard graphHost?.send(input) == true else { return false }
+        renderPass()
+        needsDisplay = true
+        return true
+    }
+
+    /// The editing menu of the selected text: cutting, copying, pasting and selecting all, when there is something to do.
+    private func contextEditingEntries() -> [_MenuEntry] {
+        renderPass()
+        needsDisplay = true
+        var editing: [_MenuEntry] = []
+        if graphHost?.selectedText() != nil {
+            if canEditText {
+                #if os(macOS)
+                editing.append(.action(title: "Cut", action: { [weak self] in self?.cut(nil) }))
+                #elseif os(Windows)
+                editing.append(.action(title: "Cut", action: { [weak self] in self?.cut() }))
+                #endif
+            }
+            #if os(macOS)
+            editing.append(.action(title: "Copy", action: { [weak self] in self?.copy(nil) }))
+            #elseif os(Windows)
+            editing.append(.action(title: "Copy", action: { [weak self] in self?.copy() }))
+            #endif
+        }
+        #if os(macOS)
+        let pasteHasString = pasteboard.string(forType: .string) != nil
+        #elseif os(Windows)
+        let pasteHasString = NSPasteboard.general.string(forType: .string) != nil
+        #endif
+        if canEditText, pasteHasString {
+            #if os(macOS)
+            editing.append(.action(title: "Paste", action: { [weak self] in self?.paste(nil) }))
+            #elseif os(Windows)
+            editing.append(.action(title: "Paste", action: { [weak self] in self?.paste() }))
+            #endif
+        }
+        #if os(macOS)
+        editing.append(.action(title: "Select All", action: { [weak self] in self?.selectAll(nil) }))
+        #elseif os(Windows)
+        editing.append(.action(title: "Select All", action: { [weak self] in self?.sendTextInput(.selectAll) }))
+        #endif
+        return editing
+    }
+
+    /// Puts the keyboard in the first field of the views, as a window does when it is shown.
+    func focusFirstField() {
+        guard graphHost?.hasFocusedView == false else { return }
+        sendTextInput(.focusNext)
+        #if os(macOS)
+        takeKeyboard()
+        #endif
+    }
+
     /// Whether frames are being asked for.
     var isAnimationRunning: Bool {
         animationTimer != nil
@@ -826,13 +901,6 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             // What asked for the focus before there was a window.
             if window?.firstResponder === window { takeKeyboard() }
         }
-    }
-
-    /// Puts the keyboard in the first field of the views, as a window does when it is shown.
-    func focusFirstField() {
-        guard graphHost?.hasFocusedView == false else { return }
-        deliver(.focusNext)
-        takeKeyboard()
     }
 
     /// Makes the window send the keys here once one of the views has the focus, with no click needed.
@@ -1176,10 +1244,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// Tells the views where the pointer is, or with `nil` that it has left.
     @discardableResult
     private func hover(at event: NSEvent?, deferRender: Bool = false) -> Bool {
-        let point = event.map { event in
-            let location = convert(event.locationInWindow, from: nil)
-            return LayoutPoint(x: location.x, y: location.y)
-        }
+        let point = event.map { pointerPoint($0) }
         if presentedItems.isEmpty { renderPass() }
         let changed = graphHost?.send(hoverAt: point) == true
         if !deferRender {
@@ -1235,28 +1300,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// The menu of what was clicked, if it has one.
     private func contextMenu(at event: NSEvent) -> [_MenuEntry]? {
-        let location = convert(event.locationInWindow, from: nil)
         renderPass()
         guard let host = graphHost,
-              let click = host.secondaryClick(at: LayoutPoint(x: location.x, y: location.y)) else { return nil }
+              let click = host.secondaryClick(at: pointerPoint(event)) else { return nil }
         switch click {
         case .menu(let menu):
             return menu
         case .textInput:
-            renderPass()
-            needsDisplay = true
-            var editing: [_MenuEntry] = []
-            if selectedText() != nil {
-                if canEditText {
-                    editing.append(.action(title: "Cut", action: { [weak self] in self?.cut(nil) }))
-                }
-                editing.append(.action(title: "Copy", action: { [weak self] in self?.copy(nil) }))
-            }
-            if canEditText, pasteboard.string(forType: .string) != nil {
-                editing.append(.action(title: "Paste", action: { [weak self] in self?.paste(nil) }))
-            }
-            editing.append(.action(title: "Select All", action: { [weak self] in self?.selectAll(nil) }))
-            return editing
+            return contextEditingEntries()
         }
     }
 
@@ -1279,19 +1330,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         scheduleDragWatchdog()
         let pointerHandled = handlePointerEvent(event, deferRender: true)
         let hoverHandled = hover(at: event, deferRender: true)
-        if pointerHandled || hoverHandled {
-            // Coalesce rapid pointer drags: if a newer drag event is already queued, defer rendering to it so
-            // fast scrollbar / slider drags stay locked to the pointer without falling behind.
-            let hasQueuedDrag = AppKit.NSApp?.nextEvent(
-                matching: .leftMouseDragged, until: .distantPast, inMode: .default, dequeue: false
-            ) != nil
-            if !hasQueuedDrag {
-                renderPass()
-                needsDisplay = true
-            }
+        if pointerHandled || hoverHandled, !hasQueuedDragEvent() {
+            renderPass()
+            needsDisplay = true
         }
-        let location = convert(event.locationInWindow, from: nil)
-        updateCursor(at: LayoutPoint(x: location.x, y: location.y))
+        updateCursor(at: pointerPoint(event))
     }
 
     private func endPointerDragIfNeeded() {
@@ -1635,11 +1678,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     override func deliver(_ input: TextInputEvent) {
-        renderPass()
-        if graphHost?.send(input) == true {
-            renderPass()
-            needsDisplay = true
-        }
+        sendTextInput(input)
     }
     #elseif os(Windows)
     private let windowsRenderer = WindowsRenderer(imageResolver: WindowsHostingRenderers.imageResolver)
@@ -1903,17 +1942,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         super.mouseDragged(with: event)
         let pointerHandled = handlePointerEvent(event, deferRender: true)
         let hoverHandled = hover(at: event, deferRender: true)
-        if pointerHandled || hoverHandled {
-            #if canImport(WinSDK)
-            var queued = MSG()
-            let hasQueuedDrag = PeekMessageW(&queued, nil, UINT(WM_MOUSEMOVE), UINT(WM_MOUSEMOVE), UINT(PM_NOREMOVE))
-            #else
-            let hasQueuedDrag = false
-            #endif
-            if !hasQueuedDrag {
-                renderPass()
-                needsDisplay = true
-            }
+        if pointerHandled || hoverHandled, !hasQueuedDragEvent() {
+            renderPass()
+            needsDisplay = true
         }
     }
 
@@ -1951,7 +1982,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// Tells the views where the pointer is, or with `nil` that it has left.
     @discardableResult
     private func hover(at event: NSEvent?, deferRender: Bool = false) -> Bool {
-        let point = event.map { LayoutPoint(x: $0.locationInWindow.x, y: $0.locationInWindow.y) }
+        let point = event.map { pointerPoint($0) }
         if presentedItems.isEmpty { renderPass() }
         let handled = graphHost?.send(hoverAt: point) == true
         if handled && !deferRender {
@@ -1995,23 +2026,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     open override func rightMouseDown(with event: NSEvent) {
         renderPass()
-        guard let click = graphHost?.secondaryClick(at: LayoutPoint(x: event.locationInWindow.x, y: event.locationInWindow.y)) else { return }
+        guard let click = graphHost?.secondaryClick(at: pointerPoint(event)) else { return }
         let point = event.locationInWindow
         switch click {
         case .menu(let entries): openMenu(entries, at: point)
         case .textInput:
-            renderPass()
-            needsDisplay = true
-            var editing: [_MenuEntry] = []
-            if graphHost?.selectedText() != nil {
-                if canEditText { editing.append(.action(title: "Cut", action: { [weak self] in self?.cut() })) }
-                editing.append(.action(title: "Copy", action: { [weak self] in self?.copy() }))
-            }
-            if canEditText, NSPasteboard.general.string(forType: .string) != nil {
-                editing.append(.action(title: "Paste", action: { [weak self] in self?.paste() }))
-            }
-            editing.append(.action(title: "Select All", action: { [weak self] in self?.deliver(.selectAll) }))
-            openMenu(editing, at: point)
+            openMenu(contextEditingEntries(), at: point)
         }
     }
 
@@ -2097,20 +2117,6 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     private var canEditText: Bool { graphHost?.canEditFocusedText ?? false }
 
-    @discardableResult private func deliver(_ input: TextInputEvent) -> Bool {
-        renderPass()
-        guard graphHost?.send(input) == true else { return false }
-        renderPass()
-        needsDisplay = true
-        return true
-    }
-
-    /// Puts the keyboard in the first field of the views, as a window does when it is shown: what the Mac does.
-    func focusFirstField() {
-        guard graphHost?.hasFocusedView == false else { return }
-        deliver(.focusNext)
-    }
-
     @discardableResult
     private func copy() -> Bool {
         guard let selected = graphHost?.selectedText() else { return false }
@@ -2120,11 +2126,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private func cut() {
         guard canEditText, graphHost?.selectedText() != nil else { return }
         if copy() {
-            deliver(.deleteBackward)
+            sendTextInput(.deleteBackward)
         }
     }
     private func paste() {
-        if canEditText, let string = NSPasteboard.general.string(forType: .string) { deliver(.paste(string)) }
+        if canEditText, let string = NSPasteboard.general.string(forType: .string) { sendTextInput(.paste(string)) }
     }
 
     open override func keyDown(with event: NSEvent) {
@@ -2135,9 +2141,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             let held = input.modifiers
             if held == .command || held == [.command, .shift], host.hasKeyboardFocus {
                 switch input.key {
-                case "z": deliver(held == .command ? .undo : .redo); return
-                case "y" where held == .command: deliver(.redo); return
-                case "a" where held == .command: deliver(.selectAll); return
+                case "z": sendTextInput(held == .command ? .undo : .redo); return
+                case "y" where held == .command: sendTextInput(.redo); return
+                case "a" where held == .command: sendTextInput(.selectAll); return
                 case "c" where held == .command: copy(); return
                 case "x" where held == .command: cut(); return
                 case "v" where held == .command: paste(); return
@@ -2158,7 +2164,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             }
             #endif
         }
-        if let edit = event.edit { deliver(edit) }
+        if let edit = event.edit { sendTextInput(edit) }
     }
 
     open override func keyUp(with event: NSEvent) {
