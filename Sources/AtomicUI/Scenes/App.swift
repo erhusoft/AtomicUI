@@ -18,8 +18,6 @@ extension App {
     /// Initializes and runs the app.
     public static func main() {
         let app = Self()
-        // The backend of the system goes in before the first window or alert (on macOS there is nothing to install).
-        AtomicKitBackend.install()
         let appInstance = AtomicKit.NSApplication.shared
         appInstance.setActivationPolicy(.regular)
         #if os(macOS)

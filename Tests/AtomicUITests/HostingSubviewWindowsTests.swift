@@ -86,8 +86,6 @@ private enum HostDesktop {
     }
 
     @Test func aHostedViewHeldByAnotherViewIsDrawnOnceWhereItIsHeld() throws {
-        // A Win32 window needs the backend of Windows, which App.main installs in an app.
-        AtomicKitBackend.install()
         let root = HostFill(background, NSRect(x: 0, y: 0, width: 120, height: 120))
         // Where the root holds it: from 30 to 50 across, from 40 to 60 down.
         let hosting = NSHostingView<AnyView>(unsized: AnyView(AtomicUI.Color(red: 1, green: 0, blue: 0).frame(width: 20, height: 20)))
