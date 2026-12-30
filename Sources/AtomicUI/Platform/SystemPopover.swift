@@ -80,7 +80,7 @@ struct _SystemPopover<Panel: View>: _RemoveGlobalActorIsolation, ViewModifier, _
     fileprivate func positioningRect(in frame: LayoutRect) -> LayoutRect {
         switch anchor {
         case .rect(let source):
-            return source._part(of: LayoutRect(x: 0, y: 0, width: frame.width, height: frame.height))
+            return source._part(of: frame)
         case .point(let point):
             return LayoutRect(x: frame.origin.x + point.x * frame.width, y: frame.origin.y + point.y * frame.height, width: 0, height: 0)
         }
@@ -146,6 +146,7 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
                 .environment(\._isSceneRoot, false)
                 .environment(\._usesWindowToolbar, false)
                 .environment(\._isPresented, true)
+                .environment(\.colorScheme, modifier.isDark ? .dark : .light)
                 .environment(\.dismiss, DismissAction { presented.wrappedValue = false }))
             popover.appearance = AtomicKit.NSAppearance(named: modifier.isDark ? .darkAqua : .aqua)
             if shown, let hosting {
