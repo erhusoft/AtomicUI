@@ -22,51 +22,56 @@ import Testing
         override var isKeyWindow: Bool { reportsKey || super.isKeyWindow }
     }
 
-    /// A window with a button-sized anchor view in it, as the presenting view leaves behind itself.
-    private func makeWindow() -> (PresentingWindow, _PopoverAnchorView) {
+    /// A window with a button-sized view in it, as the presenting view leaves behind itself.
+    private func makeWindow() -> (PresentingWindow, AppKit.NSView) {
         let window = PresentingWindow(contentRect: NSRect(x: 200, y: 200, width: 340, height: 240),
                               styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         let content = AppKit.NSView(frame: NSRect(x: 0, y: 0, width: 340, height: 240))
         window.contentView = content
-        let anchor = _PopoverAnchorView(frame: NSRect(x: 40, y: 180, width: 60, height: 24))
+        let anchor = AppKit.NSView(frame: NSRect(x: 40, y: 180, width: 60, height: 24))
         content.addSubview(anchor)
         window.orderFrontRegardless()
         return (window, anchor)
     }
 
+    /// The rect of the anchor view, as the presenting view reports it, with the anchor as the view it is attached to.
+    private let anchorFrame = LayoutRect(x: 0, y: 0, width: 60, height: 24)
+
     @Test func thePopoverIsShownByTheSystemAttachedToTheViewAndReportsItsClosing() async throws {
         let (window, anchor) = makeWindow()
         let isPresented = Binding(get: { Self.shown }, set: { Self.shown = $0 })
-        anchor.isPresented = isPresented
-        let coordinator = anchor.coordinator
-        coordinator.attach(to: anchor)
+        let coordinator = _SystemPopoverCoordinator()
         let popover = coordinator.popover
 
-        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.bounds), edge: nil, isDark: false))
+        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.bounds), edge: nil, isDark: false),
+                           frame: anchorFrame, in: anchor)
         #expect(!popover.isShown, "nothing is shown while the binding is false")
 
         Self.shown = true
-        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.bounds), edge: nil, isDark: false))
+        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.bounds), edge: nil, isDark: false),
+                           frame: anchorFrame, in: anchor)
         try await Task.sleep(for: .milliseconds(300))
         #expect(popover.isShown)
-        #expect(popover.contentSize == NSSize(width: 260, height: 120))
+        #expect(_popoverSize(popover.contentSize) == NSSize(width: 260, height: 120))
         #expect(popover.behavior == .transient, "a press anywhere else closes it")
 
         // The system closing the popover, as it does when pressed elsewhere, turns the binding off.
         popover.close()
         // The system closes it with an animation, and says so when it has finished.
-        for _ in 0..<40 where popover.isShown { try await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<40 where Self.shown { try await Task.sleep(for: .milliseconds(100)) }
         #expect(Self.shown == false)
         #expect(!popover.isShown)
 
         // Turning the binding off closes it from the inside too, as its Done button does.
         Self.shown = true
-        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.bounds), edge: nil, isDark: false))
+        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.bounds), edge: nil, isDark: false),
+                           frame: anchorFrame, in: anchor)
         try await Task.sleep(for: .milliseconds(300))
         #expect(popover.isShown)
         Self.shown = false
-        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.bounds), edge: nil, isDark: false))
+        coordinator.update(_SystemPopover(isPresented: isPresented, panel: { Panel() }, anchor: .rect(.bounds), edge: nil, isDark: false),
+                           frame: anchorFrame, in: anchor)
         for _ in 0..<40 where popover.isShown { try await Task.sleep(for: .milliseconds(100)) }
         #expect(!popover.isShown)
         window.close()
@@ -77,9 +82,7 @@ import Testing
         defer { window.close() }
         var shown = true
         let binding = Binding(get: { shown }, set: { shown = $0 })
-        anchor.isPresented = binding
-        let coordinator = anchor.coordinator
-        coordinator.attach(to: anchor)
+        let coordinator = _SystemPopoverCoordinator()
         coordinator.popover.animates = false
         window.reportsKey = true
         let modifier = _SystemPopover(isPresented: binding, panel: {
@@ -95,11 +98,11 @@ import Testing
             }
                 .frame(width: 300, height: 420)
         }, anchor: .rect(.bounds), edge: nil, isDark: true)
-        coordinator.update(modifier)
+        coordinator.update(modifier, frame: anchorFrame, in: anchor)
 
         let hosting = try #require(coordinator.hosting)
         let panelWindow = try #require(hosting.window)
-        #expect(coordinator.popover.contentSize == NSSize(width: 300, height: 420))
+        #expect(_popoverSize(coordinator.popover.contentSize) == NSSize(width: 300, height: 420))
         hosting.layout()
         let controls = hosting.presentedItems.compactMap {
             if case let .control(control)? = $0.content { return control }
@@ -140,7 +143,7 @@ import Testing
         #expect(!coordinator.popover.isShown)
 
         shown = true
-        coordinator.update(modifier)
+        coordinator.update(modifier, frame: anchorFrame, in: anchor)
         let reopened = try #require(coordinator.hosting)
         reopened.layout()
         #expect(try titleY(in: reopened) == initialTitleY)
@@ -151,14 +154,13 @@ import Testing
         let (window, anchor) = makeWindow()
         defer { window.close() }
         let binding = Binding.constant(true)
-        anchor.isPresented = binding
-        let coordinator = anchor.coordinator
-        coordinator.attach(to: anchor)
+        let coordinator = _SystemPopoverCoordinator()
         coordinator.popover.animates = false
         func show(_ text: String, height: Double) throws -> NSRect {
             coordinator.update(_SystemPopover(isPresented: binding, panel: { Text(text).frame(width: 260, height: height) },
-                                              anchor: .rect(.bounds), edge: nil, isDark: false))
-            #expect(coordinator.popover.contentSize == NSSize(width: 260, height: height))
+                                              anchor: .rect(.bounds), edge: nil, isDark: false),
+                               frame: anchorFrame, in: anchor)
+            #expect(_popoverSize(coordinator.popover.contentSize) == NSSize(width: 260, height: height))
             let hosting = try #require(coordinator.hosting)
             hosting.window?.layoutIfNeeded()
             return hosting.frame
@@ -177,14 +179,13 @@ import Testing
             let (window, anchor) = makeWindow()
             defer { window.close() }
             let binding = Binding.constant(true)
-            anchor.isPresented = binding
-            let coordinator = anchor.coordinator
-            coordinator.attach(to: anchor)
+            let coordinator = _SystemPopoverCoordinator()
             coordinator.popover.animates = false
-            coordinator.update(_SystemPopover(isPresented: binding, panel: { panel }, anchor: .rect(.bounds), edge: nil, isDark: false))
+            coordinator.update(_SystemPopover(isPresented: binding, panel: { panel }, anchor: .rect(.bounds), edge: nil, isDark: false),
+                               frame: anchorFrame, in: anchor)
             defer { coordinator.popover.close() }
-            #expect(try #require(coordinator.hosting).frame.size == coordinator.popover.contentSize)
-            return coordinator.popover.contentSize
+            #expect(try #require(coordinator.hosting).frame.size == _popoverSize(coordinator.popover.contentSize))
+            return _popoverSize(coordinator.popover.contentSize)
         }
 
         #expect(try size(Color.red) == NSSize(width: 10, height: 10))
@@ -213,21 +214,19 @@ import Testing
         let (window, anchor) = makeWindow()
         defer { window.close() }
         let binding = Binding.constant(true)
-        anchor.isPresented = binding
-        let coordinator = anchor.coordinator
-        coordinator.attach(to: anchor)
+        let coordinator = _SystemPopoverCoordinator()
         coordinator.popover.animates = false
         let state = PanelState()
         coordinator.update(_SystemPopover(isPresented: binding, panel: { Growing(state: state) }, anchor: .rect(.bounds), edge: nil,
-                                          isDark: false))
+                                          isDark: false), frame: anchorFrame, in: anchor)
         defer { coordinator.popover.close() }
         let hosting = try #require(coordinator.hosting)
         hosting.layout()
-        #expect(coordinator.popover.contentSize == NSSize(width: 200, height: 100))
+        #expect(_popoverSize(coordinator.popover.contentSize) == NSSize(width: 200, height: 100))
         let origin = hosting.frame.origin
         state.height = 160
         for _ in 0..<80 where coordinator.popover.contentSize.height != 160 { try await Task.sleep(for: .milliseconds(25)) }
-        #expect(coordinator.popover.contentSize == NSSize(width: 200, height: 160))
+        #expect(_popoverSize(coordinator.popover.contentSize) == NSSize(width: 200, height: 160))
         #expect(hosting.frame == NSRect(origin: origin, size: NSSize(width: 200, height: 160)))
     }
 
@@ -258,23 +257,18 @@ import Testing
         defer { window.close() }
         window.orderFrontRegardless()
 
-        func anchors(in view: AppKit.NSView) -> [_PopoverAnchorView] {
-            if let anchor = view as? _PopoverAnchorView { return [anchor] }
-            return view.subviews.flatMap { anchors(in: $0) }
-        }
-
         state.showsOptions = true
-        var anchor: _PopoverAnchorView?
+        var panel: NSHostingView<AnyView>?
         for _ in 0..<40 {
             window.contentView?.layout()
             for item in window.toolbar?.items ?? [] { item.view?.layout() }
-            anchor = window.toolbar?.items.compactMap(\.view).flatMap { anchors(in: $0) }
-                .first { $0.coordinator.popover.isShown }
-            if anchor != nil { break }
+            panel = NSApp.windows.compactMap { $0.contentView as? NSHostingView<AnyView> }
+                .first { $0.window?.isVisible == true && $0.window !== window }
+            if panel != nil { break }
             try await Task.sleep(for: .milliseconds(25))
         }
-        let popover = try #require(anchor?.coordinator.popover)
-        #expect(popover.contentSize == NSSize(width: 300, height: 420))
+        let popoverHosting = try #require(panel, "the popover of the toolbar item is shown in its own window")
+        #expect(popoverHosting.frame.size == NSSize(width: 300, height: 420))
         let event = try #require(AppKit.NSEvent.mouseEvent(
             with: .leftMouseDown, location: NSPoint(x: 100, y: 100), modifierFlags: [],
             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
@@ -283,7 +277,6 @@ import Testing
         AppKit.NSApplication.shared.sendEvent(event)
         for _ in 0..<40 where state.showsOptions { try await Task.sleep(for: .milliseconds(25)) }
         #expect(!state.showsOptions)
-        #expect(!popover.isShown)
     }
 
     @Test func closingFromBindingEndsLifecycleAndFiresOnDisappear() throws {
@@ -291,9 +284,7 @@ import Testing
         defer { window.close() }
         var isPresented = true
         let binding = Binding(get: { isPresented }, set: { isPresented = $0 })
-        anchor.isPresented = binding
-        let coordinator = anchor.coordinator
-        coordinator.attach(to: anchor)
+        let coordinator = _SystemPopoverCoordinator()
         coordinator.popover.animates = false
 
         var events: [String] = []
@@ -304,13 +295,13 @@ import Testing
                 .onDisappear { events.append("-pop") }
         }, anchor: .rect(.bounds), edge: nil, isDark: false)
 
-        coordinator.update(modifier)
+        coordinator.update(modifier, frame: anchorFrame, in: anchor)
         let hosting = try #require(coordinator.hosting)
         hosting.layout()
         #expect(events == ["+pop"])
 
         isPresented = false
-        coordinator.update(modifier)
+        coordinator.update(modifier, frame: anchorFrame, in: anchor)
         #expect(events == ["+pop", "-pop"])
         #expect(coordinator.hosting == nil)
     }

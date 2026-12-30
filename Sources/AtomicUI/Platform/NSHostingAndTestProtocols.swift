@@ -855,10 +855,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
     }
 
-    #if os(macOS)
     /// A transient presentation can share the control emphasis of its presenting window.
-    weak var controlActivationWindow: AppKit.NSWindow?
+    weak var controlActivationWindow: NSWindow?
 
+    #if os(macOS)
     open override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
