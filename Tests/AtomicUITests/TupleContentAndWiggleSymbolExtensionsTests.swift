@@ -41,11 +41,9 @@ struct TupleContentAndWiggleSymbolExtensionsTests {
 
     @Test("Test WiggleSymbolEffect")
     func testWiggleSymbolEffect() {
-        let wiggle = WiggleSymbolEffect()
-        #expect(wiggle.angle == .degrees(15))
-
-        let customWiggle = wiggle.custom(angle: .degrees(30))
-        #expect(customWiggle.angle == .degrees(30))
+        let wiggle = WiggleSymbolEffect.wiggle
+        #expect(wiggle.left == wiggle.custom(angle: 180))
+        #expect(wiggle.custom(angle: 30) != wiggle)
     }
 
     @Test("Test TouchBar and Compact Section Spacing Traits")

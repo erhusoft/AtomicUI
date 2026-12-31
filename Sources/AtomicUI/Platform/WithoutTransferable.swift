@@ -85,6 +85,14 @@ extension Color {
                        opacity: nsColor.alphaComponent)
         }
     }
+
+    /// The color called `name` in the asset catalog of `bundle` (`SwiftUI.Color.init(_:bundle:)`).
+    ///
+    /// Asset catalogs are not read here yet, for colors as for images, so it is clear, as SwiftUI gives a color it
+    /// does not find.
+    public init(_ name: String, bundle: Bundle? = nil) {
+        self = .clear
+    }
 }
 
 extension Image {

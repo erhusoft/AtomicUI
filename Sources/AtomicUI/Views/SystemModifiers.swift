@@ -309,10 +309,8 @@ nonisolated extension View {
     nonisolated public func onPencilSqueeze(perform action: @escaping (_ phase: PencilSqueezeGesturePhase) -> Void) -> some View { self }
     nonisolated public func previewDevice(_ value: PreviewDevice?) -> some View { self }
 
-    #if canImport(DeveloperToolsSupport)
     /// The size of a preview in Xcode; the app itself does not change.
     nonisolated public func previewLayout(_ value: PreviewLayout) -> some View { self }
-    #endif
     nonisolated public func previewContext<C: PreviewContext>(_ value: C) -> some View { self }
     nonisolated public func previewInterfaceOrientation(_ value: InterfaceOrientation) -> some View { self }
     nonisolated public func touchBar<Content: View>(@ViewBuilder content: () -> Content) -> some View { self }

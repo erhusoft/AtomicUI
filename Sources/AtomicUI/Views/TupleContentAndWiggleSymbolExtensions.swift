@@ -92,15 +92,3 @@ public struct TypeSelectEquivalentKey: Sendable {
     public static var defaultValue: String? { nil }
 }
 
-/// Symbol effect for wiggle animations (`Symbols.WiggleSymbolEffect`).
-public struct WiggleSymbolEffect: Sendable, Hashable {
-    public var angle: Angle
-
-    public init(angle: Angle = .degrees(15)) {
-        self.angle = angle
-    }
-
-    public func custom(angle: Angle) -> WiggleSymbolEffect {
-        WiggleSymbolEffect(angle: angle)
-    }
-}

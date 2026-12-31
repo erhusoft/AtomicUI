@@ -1,5 +1,5 @@
-#if canImport(DeveloperToolsSupport)
-@_exported import DeveloperToolsSupport
+// Like SwiftUI, AtomicUI brings the resource types with it, which the asset catalogs of Xcode name in code.
+@_exported import AtomicDeveloperToolsSupport
 import AtomicCore
 import Foundation
 
@@ -46,7 +46,7 @@ extension PointerStyle {
 
 extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
     public init(
-        _ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource, isInserted: Binding<Bool>,
+        _ titleKey: LocalizedStringKey, image: ImageResource, isInserted: Binding<Bool>,
         @ViewBuilder content: () -> Content
     ) {
         self.init(isInserted: isInserted, content: content) { AtomicUI.Label(titleKey, image: image) }
@@ -54,7 +54,7 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init<S: StringProtocol>(
-        _ title: S, image: DeveloperToolsSupport.ImageResource, isInserted: Binding<Bool>,
+        _ title: S, image: ImageResource, isInserted: Binding<Bool>,
         @ViewBuilder content: () -> Content
     ) {
         self.init(isInserted: isInserted, content: content) { AtomicUI.Label(title, image: image) }
@@ -62,14 +62,14 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource,
+        _ titleResource: LocalizedStringResource, image: ImageResource,
         isInserted: Binding<Bool>, @ViewBuilder content: () -> Content
     ) {
         self.init(isInserted: isInserted, content: content) { AtomicUI.Label(titleResource, image: image) }
     }
 
     public init(
-        _ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource,
+        _ titleKey: LocalizedStringKey, image: ImageResource,
         @ViewBuilder content: () -> Content
     ) {
         self.init(content: content) { AtomicUI.Label(titleKey, image: image) }
@@ -77,14 +77,14 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init<S: StringProtocol>(
-        _ title: S, image: DeveloperToolsSupport.ImageResource, @ViewBuilder content: () -> Content
+        _ title: S, image: ImageResource, @ViewBuilder content: () -> Content
     ) {
         self.init(content: content) { AtomicUI.Label(title, image: image) }
     }
 
     @_disfavoredOverload
     public init(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource,
+        _ titleResource: LocalizedStringResource, image: ImageResource,
         @ViewBuilder content: () -> Content
     ) {
         self.init(content: content) { AtomicUI.Label(titleResource, image: image) }
@@ -92,24 +92,24 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
 }
 
 extension Toggle where Label == AtomicUI.Label<Text, Image> {
-    public init(_ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource, isOn: Binding<Bool>) {
+    public init(_ titleKey: LocalizedStringKey, image: ImageResource, isOn: Binding<Bool>) {
         self.init(isOn: isOn) { AtomicUI.Label(titleKey, image: image) }
     }
 
     @_disfavoredOverload
-    public init<S: StringProtocol>(_ title: S, image: DeveloperToolsSupport.ImageResource, isOn: Binding<Bool>) {
+    public init<S: StringProtocol>(_ title: S, image: ImageResource, isOn: Binding<Bool>) {
         self.init(isOn: isOn) { AtomicUI.Label(title, image: image) }
     }
 
     @_disfavoredOverload
     public init(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource, isOn: Binding<Bool>
+        _ titleResource: LocalizedStringResource, image: ImageResource, isOn: Binding<Bool>
     ) {
         self.init(isOn: isOn) { AtomicUI.Label(titleResource, image: image) }
     }
 
     public init<C>(
-        _ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource, sources: C,
+        _ titleKey: LocalizedStringKey, image: ImageResource, sources: C,
         isOn: KeyPath<C.Element, Binding<Bool>>
     ) where C : RandomAccessCollection {
         self.init(sources: sources, isOn: isOn) { AtomicUI.Label(titleKey, image: image) }
@@ -117,14 +117,14 @@ extension Toggle where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init<S: StringProtocol, C>(
-        _ title: S, image: DeveloperToolsSupport.ImageResource, sources: C, isOn: KeyPath<C.Element, Binding<Bool>>
+        _ title: S, image: ImageResource, sources: C, isOn: KeyPath<C.Element, Binding<Bool>>
     ) where C : RandomAccessCollection {
         self.init(sources: sources, isOn: isOn) { AtomicUI.Label(title, image: image) }
     }
 
     @_disfavoredOverload
     public init<C>(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource, sources: C,
+        _ titleResource: LocalizedStringResource, image: ImageResource, sources: C,
         isOn: KeyPath<C.Element, Binding<Bool>>
     ) where C : RandomAccessCollection {
         self.init(sources: sources, isOn: isOn) { AtomicUI.Label(titleResource, image: image) }
@@ -133,7 +133,7 @@ extension Toggle where Label == AtomicUI.Label<Text, Image> {
 
 extension Menu where Label == AtomicUI.Label<Text, Image> {
     public init(
-        _ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource,
+        _ titleKey: LocalizedStringKey, image: ImageResource,
         @ViewBuilder content: () -> Content
     ) {
         self.init(content: content, label: { AtomicUI.Label(titleKey, image: image) })
@@ -141,21 +141,21 @@ extension Menu where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init<S: StringProtocol>(
-        _ title: S, image: DeveloperToolsSupport.ImageResource, @ViewBuilder content: () -> Content
+        _ title: S, image: ImageResource, @ViewBuilder content: () -> Content
     ) {
         self.init(content: content, label: { AtomicUI.Label(title, image: image) })
     }
 
     @_disfavoredOverload
     public init(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource,
+        _ titleResource: LocalizedStringResource, image: ImageResource,
         @ViewBuilder content: () -> Content
     ) {
         self.init(content: content, label: { AtomicUI.Label(titleResource, image: image) })
     }
 
     public init(
-        _ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource,
+        _ titleKey: LocalizedStringKey, image: ImageResource,
         @ViewBuilder content: () -> Content, primaryAction: @escaping () -> Void
     ) {
         self.init(content: content, label: { AtomicUI.Label(titleKey, image: image) }, primaryAction: primaryAction)
@@ -163,7 +163,7 @@ extension Menu where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init<S: StringProtocol>(
-        _ title: S, image: DeveloperToolsSupport.ImageResource, @ViewBuilder content: () -> Content,
+        _ title: S, image: ImageResource, @ViewBuilder content: () -> Content,
         primaryAction: @escaping () -> Void
     ) {
         self.init(content: content, label: { AtomicUI.Label(title, image: image) }, primaryAction: primaryAction)
@@ -171,7 +171,7 @@ extension Menu where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource,
+        _ titleResource: LocalizedStringResource, image: ImageResource,
         @ViewBuilder content: () -> Content, primaryAction: @escaping () -> Void
     ) {
         self.init(content: content, label: { AtomicUI.Label(titleResource, image: image) },
@@ -181,7 +181,7 @@ extension Menu where Label == AtomicUI.Label<Text, Image> {
 
 extension Picker where Label == AtomicUI.Label<Text, Image> {
     public init(
-        _ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource, selection: Binding<SelectionValue>,
+        _ titleKey: LocalizedStringKey, image: ImageResource, selection: Binding<SelectionValue>,
         @ViewBuilder content: () -> Content
     ) {
         self.init(selection: selection, content: content, label: { AtomicUI.Label(titleKey, image: image) })
@@ -189,7 +189,7 @@ extension Picker where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init<S: StringProtocol>(
-        _ title: S, image: DeveloperToolsSupport.ImageResource, selection: Binding<SelectionValue>,
+        _ title: S, image: ImageResource, selection: Binding<SelectionValue>,
         @ViewBuilder content: () -> Content
     ) {
         self.init(selection: selection, content: content, label: { AtomicUI.Label(title, image: image) })
@@ -197,14 +197,14 @@ extension Picker where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource,
+        _ titleResource: LocalizedStringResource, image: ImageResource,
         selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content
     ) {
         self.init(selection: selection, content: content, label: { AtomicUI.Label(titleResource, image: image) })
     }
 
     public init<C>(
-        _ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource, sources: C,
+        _ titleKey: LocalizedStringKey, image: ImageResource, sources: C,
         selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content
     ) where C : RandomAccessCollection, C.Element == Binding<SelectionValue> {
         self.init(sources: sources, selection: selection, content: content, label: { AtomicUI.Label(titleKey,
@@ -213,7 +213,7 @@ extension Picker where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init<S: StringProtocol, C>(
-        _ title: S, image: DeveloperToolsSupport.ImageResource, sources: C,
+        _ title: S, image: ImageResource, sources: C,
         selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content
     ) where C : RandomAccessCollection, C.Element == Binding<SelectionValue> {
         self.init(sources: sources, selection: selection, content: content, label: { AtomicUI.Label(title,
@@ -222,7 +222,7 @@ extension Picker where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init<C>(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource, sources: C,
+        _ titleResource: LocalizedStringResource, image: ImageResource, sources: C,
         selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content
     ) where C : RandomAccessCollection, C.Element == Binding<SelectionValue> {
         self.init(sources: sources, selection: selection, content: content,
@@ -230,7 +230,7 @@ extension Picker where Label == AtomicUI.Label<Text, Image> {
     }
 
     public init(
-        _ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource, selection: Binding<SelectionValue>,
+        _ titleKey: LocalizedStringKey, image: ImageResource, selection: Binding<SelectionValue>,
         @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View
     ) {
         self.init(selection: selection, content: content, label: { AtomicUI.Label(titleKey, image: image) },
@@ -239,7 +239,7 @@ extension Picker where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init<S: StringProtocol>(
-        _ title: S, image: DeveloperToolsSupport.ImageResource, selection: Binding<SelectionValue>,
+        _ title: S, image: ImageResource, selection: Binding<SelectionValue>,
         @ViewBuilder content: () -> Content, @ViewBuilder currentValueLabel: () -> some View
     ) {
         self.init(selection: selection, content: content, label: { AtomicUI.Label(title, image: image) },
@@ -248,7 +248,7 @@ extension Picker where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource,
+        _ titleResource: LocalizedStringResource, image: ImageResource,
         selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content,
         @ViewBuilder currentValueLabel: () -> some View
     ) {
@@ -257,7 +257,7 @@ extension Picker where Label == AtomicUI.Label<Text, Image> {
     }
 
     public init<C>(
-        _ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource, sources: C,
+        _ titleKey: LocalizedStringKey, image: ImageResource, sources: C,
         selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content,
         @ViewBuilder currentValueLabel: () -> some View
     ) where C : RandomAccessCollection, C.Element == Binding<SelectionValue> {
@@ -267,7 +267,7 @@ extension Picker where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init<S: StringProtocol, C>(
-        _ title: S, image: DeveloperToolsSupport.ImageResource, sources: C,
+        _ title: S, image: ImageResource, sources: C,
         selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content,
         @ViewBuilder currentValueLabel: () -> some View
     ) where C : RandomAccessCollection, C.Element == Binding<SelectionValue> {
@@ -277,7 +277,7 @@ extension Picker where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init<C>(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource, sources: C,
+        _ titleResource: LocalizedStringResource, image: ImageResource, sources: C,
         selection: KeyPath<C.Element, Binding<SelectionValue>>, @ViewBuilder content: () -> Content,
         @ViewBuilder currentValueLabel: () -> some View
     ) where C : RandomAccessCollection, C.Element == Binding<SelectionValue> {
@@ -288,21 +288,21 @@ extension Picker where Label == AtomicUI.Label<Text, Image> {
 
 extension ControlGroup {
     public init<C>(
-        _ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource, @ViewBuilder content: () -> C
+        _ titleKey: LocalizedStringKey, image: ImageResource, @ViewBuilder content: () -> C
     ) where Content == LabeledControlGroupContent<C, AtomicUI.Label<Text, Image>>, C : View {
         self.init(content: content) { AtomicUI.Label(titleKey, image: image) }
     }
 
     @_disfavoredOverload
     public init<S: StringProtocol, C>(
-        _ title: S, image: DeveloperToolsSupport.ImageResource, @ViewBuilder content: () -> C
+        _ title: S, image: ImageResource, @ViewBuilder content: () -> C
     ) where Content == LabeledControlGroupContent<C, AtomicUI.Label<Text, Image>>, C : View {
         self.init(content: content) { AtomicUI.Label(title, image: image) }
     }
 
     @_disfavoredOverload
     public init<C>(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource,
+        _ titleResource: LocalizedStringResource, image: ImageResource,
         @ViewBuilder content: () -> C
     ) where Content == LabeledControlGroupContent<C, AtomicUI.Label<Text, Image>>, C : View {
         self.init(content: content) { AtomicUI.Label(titleResource, image: image) }
@@ -311,28 +311,28 @@ extension ControlGroup {
 
 extension Button where Label == AtomicUI.Label<Text, Image> {
     public init(
-        _ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource, action: @escaping () -> Void
+        _ titleKey: LocalizedStringKey, image: ImageResource, action: @escaping () -> Void
     ) {
         self.init(action: action) { AtomicUI.Label(titleKey, image: image) }
     }
 
     @_disfavoredOverload
     public init<S: StringProtocol>(
-        _ title: S, image: DeveloperToolsSupport.ImageResource, action: @escaping () -> Void
+        _ title: S, image: ImageResource, action: @escaping () -> Void
     ) {
         self.init(action: action) { AtomicUI.Label(title, image: image) }
     }
 
     @_disfavoredOverload
     public init(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource,
+        _ titleResource: LocalizedStringResource, image: ImageResource,
         action: @escaping () -> Void
     ) {
         self.init(action: action) { AtomicUI.Label(titleResource, image: image) }
     }
 
     public init(
-        _ titleKey: LocalizedStringKey, image: DeveloperToolsSupport.ImageResource, role: ButtonRole?,
+        _ titleKey: LocalizedStringKey, image: ImageResource, role: ButtonRole?,
         action: @escaping () -> Void
     ) {
         self.init(role: role, action: action) { AtomicUI.Label(titleKey, image: image) }
@@ -340,14 +340,14 @@ extension Button where Label == AtomicUI.Label<Text, Image> {
 
     @_disfavoredOverload
     public init<S: StringProtocol>(
-        _ title: S, image: DeveloperToolsSupport.ImageResource, role: ButtonRole?, action: @escaping () -> Void
+        _ title: S, image: ImageResource, role: ButtonRole?, action: @escaping () -> Void
     ) {
         self.init(role: role, action: action) { AtomicUI.Label(title, image: image) }
     }
 
     @_disfavoredOverload
     public init(
-        _ titleResource: LocalizedStringResource, image: DeveloperToolsSupport.ImageResource, role: ButtonRole?,
+        _ titleResource: LocalizedStringResource, image: ImageResource, role: ButtonRole?,
         action: @escaping () -> Void
     ) {
         self.init(role: role, action: action) { AtomicUI.Label(titleResource, image: image) }
@@ -355,18 +355,17 @@ extension Button where Label == AtomicUI.Label<Text, Image> {
 }
 
 extension Label where Title == Text, Icon == Image {
-    public init(_ titleKey: LocalizedStringKey, image resource: DeveloperToolsSupport.ImageResource) {
+    public init(_ titleKey: LocalizedStringKey, image resource: ImageResource) {
         self.init { Text(titleKey) } icon: { Image(resource) }
     }
 
     @_disfavoredOverload
-    public init<S: StringProtocol>(_ title: S, image resource: DeveloperToolsSupport.ImageResource) {
+    public init<S: StringProtocol>(_ title: S, image resource: ImageResource) {
         self.init { Text(title) } icon: { Image(resource) }
     }
 
     @_disfavoredOverload
-    public init(_ titleResource: LocalizedStringResource, image resource: DeveloperToolsSupport.ImageResource) {
+    public init(_ titleResource: LocalizedStringResource, image resource: ImageResource) {
         self.init { Text(titleResource) } icon: { Image(resource) }
     }
 }
-#endif

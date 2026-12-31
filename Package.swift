@@ -34,6 +34,8 @@ let package = Package(
                 .product(name: "AtomicCoreTransferable", package: "AtomicKit"),
                 .product(name: "AtomicFoundationAdditions", package: "AtomicCore"),
                 .product(name: "AtomicAccessibility", package: "AtomicCore"),
+                .product(name: "AtomicSymbols", package: "AtomicCore"),
+                .product(name: "AtomicDeveloperToolsSupport", package: "AtomicCore"),
                 .product(name: "AtomicGraphics", package: "AtomicGraphics"),
             ] + windowsExtras
         ),

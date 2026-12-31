@@ -1,6 +1,4 @@
-#if canImport(Symbols)
-import Symbols
-#endif
+import AtomicSymbols
 import AtomicCombine
 import Foundation
 import struct AtomicGraphics.CGRect
@@ -317,11 +315,9 @@ public struct SymbolEffectTransition: Sendable {
 
     public init() { speed = 1 }
 
-    #if canImport(Symbols)
     public init<T: TransitionSymbolEffect & SymbolEffect>(effect: T, options: SymbolEffectOptions) {
         speed = SymbolEffectSettings(options).speed
     }
-    #endif
 }
 
 extension SymbolEffectTransition: Transition {
@@ -338,13 +334,11 @@ nonisolated extension Transition where Self == SymbolEffectTransition {
     /// Has the symbols appear and disappear with the effect of the system (`SwiftUI.Transition.symbolEffect`).
     public static var symbolEffect: SymbolEffectTransition { SymbolEffectTransition() }
 
-    #if canImport(Symbols)
     /// Has the symbols appear and disappear with `effect` (`SwiftUI.Transition.symbolEffect(_:options:)`).
     public static func symbolEffect<T: TransitionSymbolEffect & SymbolEffect>(
         _ effect: T, options: SymbolEffectOptions = .default
     ) -> SymbolEffectTransition {
         SymbolEffectTransition(effect: effect, options: options)
     }
-    #endif
 }
 

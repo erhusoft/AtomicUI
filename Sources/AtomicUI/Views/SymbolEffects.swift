@@ -1,6 +1,6 @@
-#if canImport(Symbols)
 import Foundation
-import Symbols
+// Like SwiftUI, AtomicUI brings the names of the symbol effects with it.
+@_exported import AtomicSymbols
 @_spi(Host) import AtomicCore
 
 // MARK: - Reading effects
@@ -71,7 +71,7 @@ struct SymbolMotion: Equatable {
         case is BreatheSymbolEffect: self.init(.scale(1.1), stepDuration: 0.8)
         case is RotateSymbolEffect:
             self.init(.turn(field("isClockwise", of: effect) == false ? -360 : 360), stepDuration: 1)
-        case is Symbols.WiggleSymbolEffect: self.init(.turn(12), phases: [0, 1, -1], stepDuration: 0.12)
+        case is WiggleSymbolEffect: self.init(.turn(12), phases: [0, 1, -1], stepDuration: 0.12)
         default: return nil
         }
     }
@@ -219,29 +219,3 @@ extension ContentTransition {
     /// The replacement of the system for a symbol (`SwiftUI.ContentTransition.symbolEffect`).
     public static var symbolEffect: ContentTransition { ._symbolEffect(speed: 1) }
 }
-#else
-@_spi(Host) import AtomicCore
-
-private struct SymbolEffectsRemovedKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-extension EnvironmentValues {
-    var symbolEffectsRemoved: Bool {
-        get { self[SymbolEffectsRemovedKey.self] }
-        set { self[SymbolEffectsRemovedKey.self] = newValue }
-    }
-}
-
-nonisolated extension View {
-    /// Turns off the symbol effects of the views inside (`SwiftUI.View.symbolEffectsRemoved(_:)`).
-    nonisolated public func symbolEffectsRemoved(_ isEnabled: Bool = true) -> some View {
-        environment(\.symbolEffectsRemoved, isEnabled)
-    }
-}
-
-extension ContentTransition {
-    /// The replacement of the system for a symbol (`SwiftUI.ContentTransition.symbolEffect`).
-    public static var symbolEffect: ContentTransition { ._symbolEffect(speed: 1) }
-}
-#endif
