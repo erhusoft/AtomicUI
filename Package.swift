@@ -27,6 +27,7 @@ let package = Package(
             dependencies: [
                 .product(name: "AtomicGraph", package: "swift"),
                 .product(name: "AtomicCore", package: "AtomicCore"),
+                .product(name: "AtomicCombine", package: "AtomicCore"),
                 .product(name: "AtomicRender", package: "AtomicRender"),
                 .product(name: "AtomicKit", package: "AtomicKit"),
                 .product(name: "AtomicGraphics", package: "AtomicGraphics"),

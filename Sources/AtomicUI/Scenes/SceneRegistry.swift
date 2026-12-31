@@ -2,7 +2,7 @@ import Foundation
 @_spi(Host) import AtomicCore
 import AtomicKit
 import Observation
-import Combine
+import AtomicCombine
 #if os(macOS)
 import class AppKit.NSApplication
 import class AppKit.NSScreen

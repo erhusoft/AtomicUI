@@ -1,7 +1,7 @@
 #if canImport(Symbols)
 import Symbols
 #endif
-import Combine
+import AtomicCombine
 import Foundation
 import struct AtomicGraphics.CGRect
 import struct AtomicGraphics.CGPoint
