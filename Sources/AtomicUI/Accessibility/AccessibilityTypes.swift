@@ -25,9 +25,7 @@ public struct AccessibilityAttachmentModifier: _RemoveGlobalActorIsolation, View
     var focus: _AccessibilityFocus?
     var scroll: ((Edge) -> Void)?
     var zoom: ((AccessibilityZoomGestureAction) -> Void)?
-    #if canImport(Accessibility)
     var chart: _AccessibilityChart?
-    #endif
 
     public init(
         label: Text? = nil,
@@ -80,9 +78,7 @@ public struct AccessibilityAttachmentModifier: _RemoveGlobalActorIsolation, View
         details.zoom = zoom.map { zoom in
             { zoom(AccessibilityZoomGestureAction(direction: $0 ? .zoomIn : .zoomOut, location: $1, point: $2)) }
         }
-        #if canImport(Accessibility)
         details.chart = chart
-        #endif
         return details
     }
 }

@@ -1,7 +1,5 @@
 import Foundation
-#if canImport(Accessibility)
-import Accessibility
-#endif
+import AtomicAccessibility
 @_spi(Host) import AtomicCore
 
 private func attachment(_ change: (inout AccessibilityAttachmentModifier) -> Void) -> AccessibilityAttachmentModifier {
@@ -19,9 +17,7 @@ extension AccessibilityAttachmentModifier {
     }
 }
 
-#if canImport(Accessibility)
 private func isHigh(_ importance: AXCustomContent.Importance) -> Bool { importance == .high }
-#endif
 
 nonisolated extension View {
     /// Takes `traits` away from the view, such as those a control has of itself
@@ -37,7 +33,6 @@ nonisolated extension View {
         modifier(attachment { $0.textContentType = value })
     }
 
-    #if canImport(Accessibility)
     /// Offers `value` under `key`, apart from the label and value (`SwiftUI.View.accessibilityCustomContent(_:_:importance:)`).
     /// A `nil` value takes away what the key had.
     public func accessibilityCustomContent(_ key: AccessibilityCustomContentKey, _ value: Text?,
@@ -87,7 +82,6 @@ nonisolated extension View {
     public func accessibilityChartDescriptor<R: AXChartDescriptorRepresentable>(_ representable: R) -> some View {
         modifier(attachment { $0.chart = _AccessibilityChart(representable) })
     }
-    #endif
 }
 
 extension ModifiedContent where Modifier == AccessibilityAttachmentModifier {
@@ -108,7 +102,6 @@ extension ModifiedContent where Modifier == AccessibilityAttachmentModifier {
         changing { $0.textContentType = value }
     }
 
-    #if canImport(Accessibility)
     public func accessibilityCustomContent(_ key: AccessibilityCustomContentKey, _ value: Text?,
                                            importance: AXCustomContent.Importance = .default) -> Self {
         changing { $0.addCustomContent(key, value, isHighImportance: isHigh(importance)) }
@@ -143,5 +136,4 @@ extension ModifiedContent where Modifier == AccessibilityAttachmentModifier {
                                                               importance: AXCustomContent.Importance = .default) -> Self {
         accessibilityCustomContent(AccessibilityCustomContentKey(labelKey), Text(value), importance: importance)
     }
-    #endif
 }
