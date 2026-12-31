@@ -840,7 +840,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 guard let self, self.redrawScheduled else { return }
                 self.redrawScheduled = false
                 #if os(Windows)
-                if self.window?.hwnd != nil {
+                if (self.window?.windowNumber ?? 0) > 0 {
                     self.renderPassFresh = false
                     self.needsDisplay = true
                     return
@@ -1729,7 +1729,28 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
     private weak var windowsSizedEngine: LayoutEngineBox?
     private var windowsIdealSize: NSSize?
-    private var appliedWindowBehaviors: WindowBehaviors?
+    private var appliedWindowBehaviors = WindowBehaviors()
+    /// Whether the content was put under the title bar, for a split view or a hidden title bar.
+    private var appliedSplitWindowChrome = false
+
+    /// Turns off the buttons of the window its views do not want, as on the Mac.
+    private func updateWindowBehaviors(_ window: NSWindow, to wanted: WindowBehaviors) {
+        guard wanted != appliedWindowBehaviors else { return }
+        func set(_ mask: NSWindow.StyleMask, _ behavior: WindowInteractionBehavior?, _ last: WindowInteractionBehavior?) {
+            guard behavior != last else { return }
+            if behavior == .disabled { window.styleMask.remove(mask) } else { window.styleMask.insert(mask) }
+        }
+        set(.closable, wanted.dismiss, appliedWindowBehaviors.dismiss)
+        set(.miniaturizable, wanted.minimize, appliedWindowBehaviors.minimize)
+        set(.resizable, wanted.resize, appliedWindowBehaviors.resize)
+        if wanted.fullScreen != appliedWindowBehaviors.fullScreen {
+            window.collectionBehavior.remove([.fullScreenPrimary, .fullScreenNone])
+            if let behavior = wanted.fullScreen, behavior != .automatic {
+                window.collectionBehavior.insert(behavior == .disabled ? .fullScreenNone : .fullScreenPrimary)
+            }
+        }
+        appliedWindowBehaviors = wanted
+    }
     /// Where the last frame was drawn again.
     var paintedAreas: [RenderRect] { windowsRenderer.paintedAreas }
 
@@ -2304,19 +2325,22 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             let isSplit = splitChrome != nil
             let hidesTitleBar = graphHost?.readRootPreference(_WindowTitleBarHiddenPreferenceKey.self) ?? false
             let overContent = isSplit || hidesTitleBar
-            if window.isTitlebarOverContent != overContent { window.isTitlebarOverContent = overContent }
-            if hidesTitleBar, window.titleVisibility != .hidden { window.titleVisibility = .hidden }
+            // The content goes under the title bar as on the Mac: a full size content view under a transparent bar.
+            if overContent {
+                if !window.styleMask.contains(.fullSizeContentView) { window.styleMask.insert(.fullSizeContentView) }
+                if !window.titlebarAppearsTransparent { window.titlebarAppearsTransparent = true }
+                if hidesTitleBar, window.titleVisibility != .hidden { window.titleVisibility = .hidden }
+                appliedSplitWindowChrome = true
+            } else if appliedSplitWindowChrome {
+                window.styleMask.remove(.fullSizeContentView)
+                window.titlebarAppearsTransparent = false
+                appliedSplitWindowChrome = false
+            }
             let backdropWidth = (splitChrome?.usesTranslucentSidebar == true) ? (splitChrome?.sidebarWidth ?? 0) : 0
             window.setSidebarBackdropWidth(backdropWidth)
             if let host = graphHost {
                 let behaviors = host.readRootPreference(WindowBehaviorsKey.self) ?? WindowBehaviors()
-                if behaviors != appliedWindowBehaviors {
-                    appliedWindowBehaviors = behaviors
-                    window.applyWindowBehaviors(canClose: behaviors.dismiss != .disabled,
-                                                canMinimize: behaviors.minimize != .disabled,
-                                                canZoom: behaviors.fullScreen != .disabled,
-                                                canResize: behaviors.resize != .disabled)
-                }
+                updateWindowBehaviors(window, to: behaviors)
                 let sizeBeforeToolbar = frame.size
                 let toolbar = windowsToolbar ?? _WindowsToolbarController()
                 windowsToolbar = toolbar
@@ -2333,7 +2357,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     needsRerender = true
                 }
                 if overContent {
-                    let resolved = max(28, window.effectiveToolbarHeight)
+                    // What the title bar and the toolbar cover, as on the Mac.
+                    let inset = max(0, bounds.size.height - window.contentLayoutRect.size.height)
+                    let resolved = inset > 0 ? inset : 28
                     if abs(host.data.environment.value._sceneTitlebarHeight - resolved) > 0.5 {
                         host.data.environment.value._sceneTitlebarHeight = resolved
                         needsRerender = true

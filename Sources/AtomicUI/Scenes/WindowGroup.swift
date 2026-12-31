@@ -82,11 +82,10 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         let contentRect = AtomicGraphics.CGRect(x: 100, y: 100, width: 900, height: 450)
         let window = NSWindow(
             contentRect: contentRect,
-            styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+            styleMask: [.titled, .closable, .resizable, .miniaturizable],
             backing: .buffered,
             defer: false
         )
-        window.titlebarAppearsTransparent = true
         #endif
         if !titleString.isEmpty {
             window.title = titleString
