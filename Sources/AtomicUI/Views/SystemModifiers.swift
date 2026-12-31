@@ -494,12 +494,16 @@ extension EnvironmentValues {
     }
 
     /// The preferences of the user for the whole system (`SwiftUI.EnvironmentValues`).
-    public var accessibilityReduceMotion: Bool { MainActor.assumeIsolated { WindowsKeyboard.reduceMotion } }
-    public var accessibilityReduceTransparency: Bool { MainActor.assumeIsolated { WindowsKeyboard.reduceTransparency } }
-    public var accessibilityDifferentiateWithoutColor: Bool { MainActor.assumeIsolated { WindowsKeyboard.highContrast } }
-    public var accessibilityInvertColors: Bool { false }
-    public var accessibilityVoiceOverEnabled: Bool { MainActor.assumeIsolated { WindowsKeyboard.screenReader } }
-    public var accessibilitySwitchControlEnabled: Bool { false }
+    public var accessibilityReduceMotion: Bool { MainActor.assumeIsolated { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion } }
+    public var accessibilityReduceTransparency: Bool {
+        MainActor.assumeIsolated { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
+    }
+    public var accessibilityDifferentiateWithoutColor: Bool {
+        MainActor.assumeIsolated { NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor }
+    }
+    public var accessibilityInvertColors: Bool { MainActor.assumeIsolated { NSWorkspace.shared.accessibilityDisplayShouldInvertColors } }
+    public var accessibilityVoiceOverEnabled: Bool { MainActor.assumeIsolated { NSWorkspace.shared.isVoiceOverEnabled } }
+    public var accessibilitySwitchControlEnabled: Bool { MainActor.assumeIsolated { NSWorkspace.shared.isSwitchControlEnabled } }
     public var accessibilityEnabled: Bool { accessibilityVoiceOverEnabled || accessibilitySwitchControlEnabled }
     public var accessibilityDimFlashingLights: Bool { false }
     public var accessibilityPlayAnimatedImages: Bool { !accessibilityReduceMotion }

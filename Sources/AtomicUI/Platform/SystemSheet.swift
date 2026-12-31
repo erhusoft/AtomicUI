@@ -5,7 +5,7 @@ typealias _SheetParentWindow = AppKit.NSWindow
 typealias _SheetParentApplication = AppKit.NSApplication
 typealias _SheetHostView = AppKit.NSView
 typealias _SheetSize = AppKit.NSSize
-#elseif canImport(WinSDK)
+#elseif os(Windows)
 import AtomicKit
 typealias _SheetParentWindow = NSWindow
 typealias _SheetParentApplication = NSApplication

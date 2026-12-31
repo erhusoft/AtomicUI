@@ -53,9 +53,6 @@ import class AtomicKit.NSTrackingArea
 import class AtomicKit.NSAppearance
 #elseif os(Windows)
 import AtomicKit
-#if canImport(WinSDK)
-import WinSDK
-#endif
 #endif
 import AtomicGraph
 import AtomicRender
@@ -670,9 +667,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// Whether another drag of the pointer is already queued: a newer one will draw, so this one can leave the drawing
     /// to it, and fast scrollbar and slider drags stay with the pointer without falling behind.
     private func hasQueuedDragEvent() -> Bool {
-        #if canImport(WinSDK)
-        var queued = MSG()
-        return PeekMessageW(&queued, nil, UINT(WM_MOUSEMOVE), UINT(WM_MOUSEMOVE), UINT(PM_NOREMOVE))
+        #if os(Windows)
+        return NSApplication.shared.nextEvent(matching: .leftMouseDragged, until: .distantPast, inMode: .default, dequeue: false) != nil
         #else
         return AppKit.NSApp?.nextEvent(matching: .leftMouseDragged, until: .distantPast, inMode: .default, dequeue: false) != nil
         #endif
@@ -1781,7 +1777,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// What the views use of the system, which on the Mac comes from AppKit.
     private func setupForWindows(_ host: GraphHost) {
-        _setHeldModifiers { EventModifiers(WindowsKeyboard.modifiers) }
+        _setHeldModifiers { EventModifiers(NSEvent.modifierFlags) }
         // The graph is shared by every hosting view: what it says of the system goes in when no evaluation is running,
         // and when this view is made while another one evaluates, when it is over.
         // El motor pide el drag de OLE cuando una vista lo comienza, y el OLE de otros llega por el drop target.
@@ -1795,7 +1791,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     host.data.environment.value.textMeasurer = WindowsTextMeasurer()
                     host.data.environment.value.imageProvider = WindowsImageProvider()
                     host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: view)
-                    host.data.environment.value.colorScheme = WindowsKeyboard.isDark ? .dark : .light
+                    host.data.environment.value.colorScheme = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
                     host.data.environment.value._scrollIndicatorThickness = 8
                     host.data.environment.value._scrollerGutter = 15
                     host.data.environment.value._optionMenuPresenter = { [weak view] titles, selected, anchor, choose in
@@ -1816,7 +1812,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             host.data.environment.value.textMeasurer = WindowsTextMeasurer()
             host.data.environment.value.imageProvider = WindowsImageProvider()
             host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: self)
-            host.data.environment.value.colorScheme = WindowsKeyboard.isDark ? .dark : .light
+            host.data.environment.value.colorScheme = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
             host.data.environment.value._scrollIndicatorThickness = 8
             host.data.environment.value._scrollerGutter = 15
             host.data.environment.value._optionMenuPresenter = { [weak self] titles, selected, anchor, choose in

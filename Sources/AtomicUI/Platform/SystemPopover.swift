@@ -11,7 +11,7 @@ func _popoverRect(_ rect: LayoutRect) -> AtomicKit.NSRect {
 func _popoverSize(_ size: AtomicKit.NSSize) -> Foundation.NSSize {
     Foundation.NSSize(width: size.width, height: size.height)
 }
-#elseif canImport(WinSDK)
+#elseif os(Windows)
 import AtomicKit
 typealias _PopoverHostView = NSView
 typealias _PopoverApplication = NSApplication

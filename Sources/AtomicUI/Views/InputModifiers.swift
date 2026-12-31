@@ -208,14 +208,14 @@ private struct ModifierKeysModifier: _RemoveGlobalActorIsolation, ViewModifier {
             .onAppear {
                 MainActor.assumeIsolated {
                     watcher.action = action
-                    watcher.last = EventModifiers(WindowsKeyboard.modifiers).intersection(mask)
+                    watcher.last = EventModifiers(NSEvent.modifierFlags).intersection(mask)
                     if initial { action(watcher.last, watcher.last) }
                     watcher.observer = NotificationCenter.default.addObserver(
                         forName: NSApplication.didUpdateNotification, object: nil, queue: nil
                     ) { [weak watcher] _ in
                         MainActor.assumeIsolated {
                             guard let watcher else { return }
-                            let now = EventModifiers(WindowsKeyboard.modifiers).intersection(mask), before = watcher.last
+                            let now = EventModifiers(NSEvent.modifierFlags).intersection(mask), before = watcher.last
                             watcher.last = now
                             if now != before { watcher.action?(before, now) }
                         }
