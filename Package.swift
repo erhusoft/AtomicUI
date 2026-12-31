@@ -31,6 +31,7 @@ let package = Package(
                 .product(name: "AtomicRender", package: "AtomicRender"),
                 .product(name: "AtomicKit", package: "AtomicKit"),
                 .product(name: "AtomicUniformTypeIdentifiers", package: "AtomicKit"),
+                .product(name: "AtomicCoreTransferable", package: "AtomicKit"),
                 .product(name: "AtomicGraphics", package: "AtomicGraphics"),
             ] + windowsExtras
         ),

@@ -430,6 +430,7 @@ nonisolated extension TableRowContent {
     public func itemProvider(_ action: (() -> NSItemProvider?)?) -> ModifiedContent<Self, ItemProviderTableRowModifier> {
         ModifiedContent(content: self, modifier: ItemProviderTableRowModifier(provider: action ?? { nil }))
     }
+    #endif
 
     /// Lets the row be dragged with `payload` (`SwiftUI.TableRowContent.draggable(_:)`).
     public func draggable<T: Transferable>(_ payload: @autoclosure @escaping () -> T) -> some TableRowContent<TableRowValue> {
@@ -446,7 +447,6 @@ nonisolated extension TableRowContent {
             })
         }
     }
-    #endif
 }
 
 #if canImport(UniformTypeIdentifiers)
@@ -456,7 +456,10 @@ nonisolated extension DynamicTableRowContent {
     -> ModifiedContent<Self, OnInsertTableRowModifier> {
         ModifiedContent(content: self, modifier: OnInsertTableRowModifier(types: supportedContentTypes, action: action))
     }
+}
+#endif
 
+nonisolated extension DynamicTableRowContent {
     /// Takes what is dropped between the rows, and where
     /// (`SwiftUI.DynamicTableRowContent.dropDestination(for:action:)`).
     public func dropDestination<T: Transferable>(for payloadType: T.Type = T.self, action: @escaping (Int, [T]) -> Void)
@@ -469,4 +472,3 @@ nonisolated extension DynamicTableRowContent {
         })
     }
 }
-#endif

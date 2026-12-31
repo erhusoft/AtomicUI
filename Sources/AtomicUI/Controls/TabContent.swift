@@ -384,7 +384,6 @@ nonisolated extension TabContent {
         return decorated { $0.contextMenu { items } }
     }
 
-    #if canImport(CoreTransferable)
     public func draggable<T: Transferable>(_ payload: @autoclosure @escaping () -> T) -> some TabContent<TabValue> {
         decorated { $0.draggable(payload()) }
     }
@@ -398,7 +397,6 @@ nonisolated extension TabContent {
             }
         }
     }
-    #endif
 
     public func accessibilityLabel(_ label: Text, isEnabled: Bool = true) -> some TabContent<TabValue> {
         decorated { $0.accessibilityLabel(label, isEnabled: isEnabled) }

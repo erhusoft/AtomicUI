@@ -1,4 +1,4 @@
-// What the apps use of CoreTransferable, UniformTypeIdentifiers and AppKit, for the systems without them.
+// What the apps use of dragging, files, the clipboard and AppKit, for the systems without them.
 #if !canImport(Darwin)
 import AtomicGraphics
 import AtomicKit
@@ -10,13 +10,6 @@ import Observation
 #endif
 
 // MARK: - Dragging
-
-/// A value that can go from one view to another one.
-public protocol Transferable {}
-extension String: Transferable {}
-extension Data: Transferable {}
-extension URL: Transferable {}
-extension Image: Transferable {}
 
 nonisolated extension View {
     /// Lets this view be dragged, carrying `payload` (`SwiftUI.View.draggable(_:)`).
@@ -379,59 +372,6 @@ public struct PasteButton: _RemoveGlobalActorIsolation, View {
             AtomicUI.Label("Paste", systemImage: "doc.on.clipboard")
         }
         .disabled(!enabled)
-    }
-}
-
-/// A button that offers to copy or open what it shares (`SwiftUI.ShareLink`). Windows has no sheet of sharing in
-/// AtomicUI yet: the menu that opens offers to copy what is shared to the clipboard, and to open an address.
-public struct ShareLink<Item: Transferable, Label: View>: _RemoveGlobalActorIsolation, View {
-    let shared: _SharedText
-    let label: Label
-
-    public init(item: Item, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) {
-        nonisolated(unsafe) let item = item
-        shared = MainActor.assumeIsolated {
-            _Sharing.shared(of: item, subject: subject?.displayString, message: message?.displayString)
-        }
-        self.label = label()
-    }
-
-    public var body: some View {
-        let shared = shared
-        Button {
-            MainActor.assumeIsolated { _Sharing.present(shared) }
-        } label: {
-            label
-        }
-    }
-}
-
-extension ShareLink where Label == DefaultShareLinkLabel {
-    @_disfavoredOverload
-    public init(item: Item, subject: Text? = nil, message: Text? = nil) {
-        self.init(item: item, subject: subject, message: message, label: { DefaultShareLinkLabel() })
-    }
-
-    @_disfavoredOverload
-    public init(_ titleKey: LocalizedStringKey, item: Item, subject: Text? = nil, message: Text? = nil) {
-        self.init(item: item, subject: subject, message: message, label: { DefaultShareLinkLabel(titleKey) })
-    }
-
-    @_disfavoredOverload
-    public init<S: StringProtocol>(_ title: S, item: Item, subject: Text? = nil, message: Text? = nil) {
-        self.init(item: item, subject: subject, message: message, label: { DefaultShareLinkLabel(Text(verbatim: String(title))) })
-    }
-}
-
-extension ShareLink where Label == AtomicUI.Label<Text, Image> {
-    public init(item: Item, subject: Text? = nil, message: Text? = nil) {
-        self.init("Share…", item: item, subject: subject, message: message)
-    }
-
-    public init(_ titleKey: LocalizedStringKey, item: Item, subject: Text? = nil, message: Text? = nil) {
-        self.init(item: item, subject: subject, message: message) {
-            AtomicUI.Label(titleKey, systemImage: "square.and.arrow.up")
-        }
     }
 }
 

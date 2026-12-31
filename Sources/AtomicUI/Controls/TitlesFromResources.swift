@@ -1,7 +1,7 @@
 #if canImport(Darwin)
 import AtomicCore
 import CoreGraphics
-import CoreTransferable
+import AtomicCoreTransferable
 import Foundation
 
 // The controls, columns and scenes whose title knows where it is translated (`LocalizedStringResource`). Each does what

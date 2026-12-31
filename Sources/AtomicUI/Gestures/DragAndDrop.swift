@@ -1,7 +1,7 @@
 #if canImport(CoreTransferable) && canImport(UniformTypeIdentifiers)
 import Foundation
 import struct AtomicGraphics.CGPoint
-@_exported import CoreTransferable
+import AtomicCoreTransferable
 import AtomicUniformTypeIdentifiers
 import class AtomicKit.NSPasteboard
 @_spi(Host) import AtomicCore

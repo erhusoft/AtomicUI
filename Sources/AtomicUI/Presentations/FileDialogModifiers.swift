@@ -1,7 +1,7 @@
 #if canImport(UniformTypeIdentifiers)
 import Foundation
 import AtomicUniformTypeIdentifiers
-import CoreTransferable
+import AtomicCoreTransferable
 import AtomicKit
 import AtomicCore
 

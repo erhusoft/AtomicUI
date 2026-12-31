@@ -1,6 +1,6 @@
 #if os(macOS)
 import AppKit
-import CoreTransferable
+import AtomicCoreTransferable
 import AtomicUniformTypeIdentifiers
 @_spi(Host) import AtomicCore
 

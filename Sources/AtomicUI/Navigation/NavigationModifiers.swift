@@ -93,7 +93,6 @@ nonisolated extension View {
         preference(key: NavigationDocumentKey.self, value: url)
     }
 
-    #if canImport(CoreTransferable) && canImport(UniformTypeIdentifiers)
     /// Publishes a `Transferable` document for the window when it carries a URL
     /// (`SwiftUI.View.navigationDocument(_:)`).
     @_disfavoredOverload
@@ -107,7 +106,6 @@ nonisolated extension View {
     ) -> some View {
         preference(key: NavigationDocumentKey.self, value: document as? URL)
     }
-    #endif
 
     /// When the toolbar shows while the window fills the screen
     /// (`SwiftUI.View.windowToolbarFullScreenVisibility(_:)`).

@@ -1,7 +1,6 @@
 import Foundation
 @_spi(Host) import AtomicCore
-#if canImport(CoreTransferable) && canImport(UniformTypeIdentifiers)
-import CoreTransferable
+import AtomicCoreTransferable
 import AtomicUniformTypeIdentifiers
 #if os(macOS)
 import AppKit
@@ -352,7 +351,6 @@ extension ShareLink where PreviewImage == Never, PreviewIcon == Never, Label == 
         self.init(_items: CollectionOfOne(item), subject, message, nil, label: DefaultShareLinkLabel(title))
     }
 }
-#endif
 
 import Foundation
 @_spi(Host) import AtomicCore
@@ -442,10 +440,6 @@ import AtomicKit
         guard !items.isEmpty else { return }
         let at = window.convertPoint(fromScreen: NSEvent.mouseLocation)
         NSMenu(items: items).popUp(positioning: nil, at: view.convert(at, from: nil), in: view)
-    }
-
-    static func shared(of item: some Any, subject: String?, message: String?) -> _SharedText {
-        _WindowsShareFormat.shared(of: item, subject: subject, message: message)
     }
 }
 #endif

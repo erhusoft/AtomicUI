@@ -1,6 +1,7 @@
 import Foundation
 import struct AtomicGraphics.CGSize
 @_exported import AtomicUniformTypeIdentifiers
+@_exported import AtomicCoreTransferable
 
 #if !canImport(Darwin)
 public final class FileWrapper: @unchecked Sendable {
