@@ -1868,7 +1868,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             let work = DispatchWorkItem { [weak self] in
                 MainActor.assumeIsolated {
                     guard let view = self, let window = view.window else { return }
-                    let isDark = window.isDark
+                    let isDark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
                     let tipBg = isDark ? Color(white: 0.17) : Color(white: 0.97)
                     let tipFg = isDark ? Color(white: 0.92) : Color(white: 0.1)
                     let tipBorder = isDark ? Color(white: 1, opacity: 0.18) : Color(white: 0, opacity: 0.14)
@@ -1936,7 +1936,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 if window.appearance != wanted { window.appearance = wanted }
             }
         }
-        let scheme: ColorScheme = window.isDark ? .dark : .light
+        let scheme: ColorScheme = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
         guard host.data.environment.value.colorScheme != scheme else { return false }
         host.data.environment.value.colorScheme = scheme
         return true
