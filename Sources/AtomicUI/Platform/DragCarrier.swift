@@ -96,16 +96,16 @@ import AtomicKit
         self.isOfRows = isOfRows
     }
 
-    /// What goes on the pasteboard of the drag for something that is dragged: its text, for the apps that read text.
+    /// What goes on the pasteboard of the drag for something that is dragged: each of its types, from the first item
+    /// that has it, as on the Mac. Here they are read at once, as the drag of the system takes them when it begins.
     static func pasteboardItem(for payload: _DragPayload) -> NSPasteboardItem {
         let item = NSPasteboardItem()
-        let text = payload.items.compactMap { item -> String? in
-            if let string = item as? String { return string }
-            if let data = item as? Data { return String(data: data, encoding: .utf8) }
-            if let url = item as? URL { return url.absoluteString }
-            return nil
-        }.joined(separator: "\n")
-        if !text.isEmpty { item.setData(Data(text.utf8), forType: .string) }
+        var taken: Set<String> = []
+        for provider in itemProviders(of: payload) {
+            for type in provider.registeredTypeIdentifiers where taken.insert(type).inserted {
+                if let data = _Pasteboards.data(of: type, from: provider) { item.setData(data, forType: .init(type)) }
+            }
+        }
         item.setData(Data(), forType: type)
         return item
     }
