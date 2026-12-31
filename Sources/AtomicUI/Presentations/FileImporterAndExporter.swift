@@ -1,4 +1,3 @@
-#if canImport(UniformTypeIdentifiers)
 import Foundation
 import AtomicUniformTypeIdentifiers
 import AtomicKit
@@ -195,4 +194,3 @@ nonisolated extension View {
         })
     }
 }
-#endif

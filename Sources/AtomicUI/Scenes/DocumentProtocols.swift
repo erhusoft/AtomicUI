@@ -2,17 +2,8 @@ import Foundation
 import struct AtomicGraphics.CGSize
 @_exported import AtomicUniformTypeIdentifiers
 @_exported import AtomicCoreTransferable
+@_exported import AtomicFoundationAdditions
 
-#if !canImport(Darwin)
-public final class FileWrapper: @unchecked Sendable {
-    /// What the file has.
-    public let regularFileContents: Data?
-    public var preferredFilename: String?
-
-    public init() { regularFileContents = nil }
-    public init(regularFileWithContents contents: Data) { regularFileContents = contents }
-}
-#endif
 import AtomicCore
 
 // MARK: - DocumentBaseBox Protocol

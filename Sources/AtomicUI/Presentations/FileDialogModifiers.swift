@@ -1,4 +1,3 @@
-#if canImport(UniformTypeIdentifiers)
 import Foundation
 import AtomicUniformTypeIdentifiers
 import AtomicCoreTransferable
@@ -324,4 +323,3 @@ nonisolated extension View {
         })
     }
 }
-#endif
