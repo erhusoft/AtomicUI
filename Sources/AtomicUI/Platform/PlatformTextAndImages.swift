@@ -133,9 +133,11 @@ struct AppKitImages: PlatformImageProvider {
     }
 
     func symbol(named name: String, pointSize: Double, weight: Double, imageScale: Image.Scale, scale: Double) -> SymbolMetrics? {
-        guard let found = NativeMacRenderer.symbolMetrics(named: name, pointSize: pointSize, weight: weight, imageScale: imageScale.drawn, scale: scale)
+        guard let found = RenderSymbols.metrics(named: name, pointSize: pointSize, weight: weight, imageScale: imageScale.drawn, scale: scale)
         else { return nil }
-        return SymbolMetrics(size: found.size, baseline: found.baseline, ink: found.ink, box: found.box, boxBaseline: found.boxBaseline)
+        return SymbolMetrics(size: LayoutSize(width: found.size.width, height: found.size.height), baseline: found.baseline,
+                             ink: LayoutRect(x: found.ink.minX, y: found.ink.minY, width: found.ink.width, height: found.ink.height),
+                             box: LayoutSize(width: found.box.width, height: found.box.height), boxBaseline: found.boxBaseline)
     }
 
     func spacing(pointSize: Double) -> TextSpacing? {
@@ -242,12 +244,11 @@ struct WindowsImageProvider: PlatformImageProvider {
     }
 
     func symbol(named name: String, pointSize: Double, weight: Double, imageScale: Image.Scale, scale: Double) -> SymbolMetrics? {
-        // The icons of Windows have one weight of their own: the metrics say of the scale, not of the weight, and
-        // what draws them already takes the weight for the few that draw lines instead of an icon.
-        guard let found = WindowsSymbols.metrics(named: name, pointSize: pointSize, scale: imageScale.drawn) else { return nil }
-        let size = LayoutSize(width: found.width, height: found.height)
-        return SymbolMetrics(size: size, baseline: found.baseline, ink: LayoutRect(x: 0, y: 0, width: size.width, height: size.height),
-                             box: size, boxBaseline: found.baseline)
+        guard let found = RenderSymbols.metrics(named: name, pointSize: pointSize, weight: weight, imageScale: imageScale.drawn, scale: scale)
+        else { return nil }
+        return SymbolMetrics(size: LayoutSize(width: found.size.width, height: found.size.height), baseline: found.baseline,
+                             ink: LayoutRect(x: found.ink.minX, y: found.ink.minY, width: found.ink.width, height: found.ink.height),
+                             box: LayoutSize(width: found.box.width, height: found.box.height), boxBaseline: found.boxBaseline)
     }
 }
 
