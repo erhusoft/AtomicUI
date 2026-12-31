@@ -156,10 +156,10 @@ extension NSHostingView {
         return taken
     }
 
-    /// The drag as the views see it: what the app drags arrives as it is; from other apps, the text it carries.
+    /// The drag as the views see it: what the app drags arrives as it is; from other apps, what its pasteboard has,
+    /// as on the Mac.
     func windowsDragEvent(_ sender: any NSDraggingInfo, dropped: Bool) -> _DragEvent {
-        let payload = (sender.draggingSource as? _DragCarrier)?.payload
-            ?? _DragPayload(items: sender.draggingPasteboard.string(forType: .string).map { [$0] } ?? [])
+        let payload = (sender.draggingSource as? _DragCarrier)?.payload ?? dragPayload(from: sender.draggingPasteboard)
         let point = convert(sender.draggingLocation, from: nil)
         let location = LayoutPoint(x: point.x, y: point.y)
         return dropped ? .dropped(payload, location) : .moved(payload, location)
