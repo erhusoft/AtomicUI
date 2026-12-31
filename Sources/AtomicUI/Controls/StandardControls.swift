@@ -46,33 +46,31 @@ public struct ColorPicker<Label: View>: _RemoveGlobalActorIsolation, View {
         self.supportsOpacity = supportsOpacity
     }
 
-    #if canImport(CoreGraphics)
     /// A color that a program keeps as the system's (`SwiftUI.ColorPicker.init(selection:supportsOpacity:label:)`).
-    public init(selection: Binding<CoreGraphics.CGColor>, supportsOpacity: Bool = true, @ViewBuilder label: () -> Label) {
+    public init(selection: Binding<AtomicCore.CGColor>, supportsOpacity: Bool = true, @ViewBuilder label: () -> Label) {
         self.init(selection: Binding(get: { Color(cgColor: selection.wrappedValue) },
                                      set: { selection.wrappedValue = $0.resolve(in: EnvironmentValues()).cgColor }),
                   supportsOpacity: supportsOpacity, label: label)
     }
 
-    public init(_ titleKey: LocalizedStringKey, selection: Binding<CoreGraphics.CGColor>, supportsOpacity: Bool = true)
+    public init(_ titleKey: LocalizedStringKey, selection: Binding<AtomicCore.CGColor>, supportsOpacity: Bool = true)
     where Label == Text {
         self.init(selection: selection, supportsOpacity: supportsOpacity) { Text(titleKey) }
     }
 
     @_disfavoredOverload
-    public init<S: StringProtocol>(_ title: S, selection: Binding<CoreGraphics.CGColor>, supportsOpacity: Bool = true)
+    public init<S: StringProtocol>(_ title: S, selection: Binding<AtomicCore.CGColor>, supportsOpacity: Bool = true)
     where Label == Text {
         self.init(selection: selection, supportsOpacity: supportsOpacity) { Text(title) }
     }
 
     @_disfavoredOverload
     public init(
-        _ titleResource: LocalizedStringResource, selection: Binding<CoreGraphics.CGColor>,
+        _ titleResource: LocalizedStringResource, selection: Binding<AtomicCore.CGColor>,
         supportsOpacity: Bool = true
     ) where Label == Text {
         self.init("\(titleResource)" as LocalizedStringKey, selection: selection, supportsOpacity: supportsOpacity)
     }
-    #endif
 
     @Environment(\._formLayout) private var form
     @Environment(\.colorScheme) private var colorScheme
