@@ -1679,8 +1679,14 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         sendTextInput(input)
     }
     #elseif os(Windows)
+    /// A visual effect view behind the sidebar that never takes the pointer, as `_PassiveVisualEffectView` on the Mac.
+    private final class _WindowsSidebarBackdrop: AtomicKit.NSVisualEffectView {
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+    /// What shows what is behind the window behind the sidebar, while there is a translucent one.
+    private var windowsSidebarBackdrop: _WindowsSidebarBackdrop?
     private let windowsRenderer = WindowsRenderer(imageResolver: WindowsHostingRenderers.imageResolver)
-    private let windowsFramePacer = WindowsFramePacer()
+    private let windowsFramePacer = _FramePacer()
     /// The views of AtomicKit that the views host, with what is drawn over them.
     private let platformViews = _WindowsPlatformViewStack()
     /// What draws what is behind the views of the platform, when there are any.
@@ -2345,8 +2351,25 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 window.titlebarAppearsTransparent = false
                 appliedSplitWindowChrome = false
             }
+            // Behind the sidebar, what is behind the window shows through, as on the Mac: a visual effect view that
+            // blends with what is behind the window, at the back of the views.
             let backdropWidth = (splitChrome?.usesTranslucentSidebar == true) ? (splitChrome?.sidebarWidth ?? 0) : 0
-            window.setSidebarBackdropWidth(backdropWidth)
+            if backdropWidth > 0 {
+                let backdrop = windowsSidebarBackdrop ?? {
+                    let made = _WindowsSidebarBackdrop(frame: .zero)
+                    made.material = .sidebar
+                    made.blendingMode = .behindWindow
+                    made.state = .followsWindowActiveState
+                    subviews.insert(made, at: 0)
+                    windowsSidebarBackdrop = made
+                    return made
+                }()
+                let place = NSRect(x: 0, y: 0, width: backdropWidth, height: bounds.size.height)
+                if backdrop.frame != place { backdrop.frame = place }
+            } else if let backdrop = windowsSidebarBackdrop {
+                backdrop.removeFromSuperview()
+                windowsSidebarBackdrop = nil
+            }
             if let host = graphHost {
                 let behaviors = host.readRootPreference(WindowBehaviorsKey.self) ?? WindowBehaviors()
                 updateWindowBehaviors(window, to: behaviors)
@@ -2361,8 +2384,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                     updateWindowsSizes()
                     needsRerender = true
                 }
-                if host.data.environment.value._usesNativeSidebarBackdrop != window.isSidebarBackdropActive {
-                    host.data.environment.value._usesNativeSidebarBackdrop = window.isSidebarBackdropActive
+                // The system shows what is behind the window unless the person asked for less transparency.
+                let usesBackdrop = windowsSidebarBackdrop != nil && !NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+                if host.data.environment.value._usesNativeSidebarBackdrop != usesBackdrop {
+                    host.data.environment.value._usesNativeSidebarBackdrop = usesBackdrop
                     needsRerender = true
                 }
                 if overContent {
