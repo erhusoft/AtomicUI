@@ -78,145 +78,91 @@ private final class _DraggedData: NSObject, NSPasteboardItemDataProvider {
 
 #if os(Windows)
 import Foundation
-import CAtomicKitWin
+import AtomicKit
 @_spi(Host) import AtomicCore
 
-// ── Los payloads de los drags de esta app, mientras un drag de OLE los lleva ──
-@MainActor final class WindowsDragPayloads {
-    static let shared = WindowsDragPayloads()
-    private var map: [UInt64: _DragPayload] = [:]
-    private var next = UInt64(1)
+/// Takes what is dragged from a view to other views and apps, as the source of a drag of the system, as on the Mac.
+@MainActor final class _DragCarrier: NSDraggingSource {
+    /// Says that the drag comes from the app, for the views that take what other apps could not read.
+    static let type = NSPasteboard.PasteboardType("com.atomicui.drag")
 
-    func register(_ payload: _DragPayload) -> UInt64 {
-        let id = next
-        next += 1
-        map[id] = payload
-        return id
+    let payload: _DragPayload
+    /// Whether it takes rows of a list, which move inside the app and are copied outside.
+    let isOfRows: Bool
+    var onEnd: () -> Void = {}
+
+    init(_ payload: _DragPayload, isOfRows: Bool) {
+        self.payload = payload
+        self.isOfRows = isOfRows
     }
 
-    func payload(of id: UInt64) -> _DragPayload? { map[id] }
-
-    func release(_ id: UInt64) { map[id] = nil }
-}
-
-/// The phases of a drag over the window.
-enum WindowsDragPhase {
-    case entered, over, left, dropped
-}
-
-/// The payload of a drag over the window: the one of this app by its id, or the text of another app.
-@MainActor private func payloadOfWindowsDrop(_ payloadId: UInt64, _ text: String?) -> _DragPayload {
-    if payloadId != 0 { return WindowsDragPayloads.shared.payload(of: payloadId) ?? _DragPayload(items: []) }
-    return _DragPayload(items: text.map { [$0] } ?? [])
-}
-
-// ── El drag de una ventana de AtomicUI por OLE ─────────────────────────────
-extension NSHostingView {
-    /// Lo que el motor pide cuando un drag comienza en una vista: lo toma OLE, que lleva el id del payload en el
-    /// formato privado de la app, y el texto de lo que se arrastra para las apps de fuera.
-    func carryWindowsDrag(_ session: _DragSession) -> Bool {
-        guard let window, let hwnd = window.hwnd else { return false }
-        let id = WindowsDragPayloads.shared.register(session.payload)
-        let text = session.payload.items.compactMap { item -> String? in
+    /// What goes on the pasteboard of the drag for something that is dragged: its text, for the apps that read text.
+    static func pasteboardItem(for payload: _DragPayload) -> NSPasteboardItem {
+        let item = NSPasteboardItem()
+        let text = payload.items.compactMap { item -> String? in
             if let string = item as? String { return string }
             if let data = item as? Data { return String(data: data, encoding: .utf8) }
             if let url = item as? URL { return url.absoluteString }
             return nil
         }.joined(separator: "\n")
-        let hwndKey = UInt(bitPattern: hwnd)
-        let carriedText = text.isEmpty ? nil : text
-        // DoDragDrop corre su propio bucle modal: lo lanzamos fuera de graphHost.send(.move) igual que AppKit.
-        DispatchQueue.main.async {
-            MainActor.assumeIsolated {
-                defer { WindowsDragPayloads.shared.release(id) }
-                _ = WindowsDnDRouter.shared.beginDrag(hwnd: hwndKey, payloadId: id, text: carriedText)
-            }
-        }
+        if !text.isEmpty { item.setData(Data(text.utf8), forType: .string) }
+        item.setData(Data(), forType: type)
+        return item
+    }
+
+    func draggingSession(_ session: NSDraggingSession, sourceOperationMaskFor context: NSDraggingContext) -> NSDragOperation {
+        !isOfRows ? .every : context == .withinApplication ? .move : .copy
+    }
+
+    func draggingSession(_ session: NSDraggingSession, endedAt screenPoint: NSPoint, operation: NSDragOperation) { onEnd() }
+}
+
+extension NSHostingView {
+    /// Hands a drag that begins here to the system, as `carry(_:)` does on the Mac.
+    func carryWindowsDrag(_ drag: _DragSession) -> Bool {
+        guard let window, window.windowNumber > 0 else { return false }
+        let carrier = _DragCarrier(drag.payload, isOfRows: drag.isOfRows)
+        let event = NSEvent(type: .leftMouseDragged, location: window.mouseLocationOutsideOfEventStream,
+                            windowNumber: window.windowNumber)
+        beginDraggingSession(with: [NSDraggingItem(pasteboardWriter: _DragCarrier.pasteboardItem(for: drag.payload))],
+                             event: event, source: carrier)
         return true
     }
 
-    /// Registers the window as a drop target of OLE, with what its views decide.
+    /// The content of a window takes drags, as `updateDropTypes()` asks on the Mac: what the app drags and text.
     func registerWindowsDropTarget() {
-        guard let window, window.contentView === self, let hwnd = window.hwnd else {
-            unregisterWindowsDropTarget()
-            return
-        }
-        let key = UInt(bitPattern: hwnd)
-        if let previous = windowsRegisteredDropHwnd, previous != key {
-            WindowsDnDRouter.shared.unregister(hwnd: previous)
-        }
-        windowsRegisteredDropHwnd = key
-        WindowsDnDRouter.shared.register(hwnd: key, handler: .init(
-            enter: { [weak self] x, y, payloadId, text in
-                self?.windowsDragOver(.entered, at: NSPoint(x: CGFloat(x), y: CGFloat(y)), payloadId: payloadId, text: text) == true ? 1 : 0
-            },
-            over: { [weak self] x, y, payloadId, text in
-                self?.windowsDragOver(.over, at: NSPoint(x: CGFloat(x), y: CGFloat(y)), payloadId: payloadId, text: text) == true ? 1 : 0
-            },
-            leave: { [weak self] in self?.windowsDragLeft() },
-            drop: { [weak self] x, y, payloadId, text in
-                self?.windowsDropped(at: NSPoint(x: CGFloat(x), y: CGFloat(y)), payloadId: payloadId, text: text)
-            }))
-    }
-
-    /// Takes the registration of the drop target away.
-    func unregisterWindowsDropTarget() {
-        if let previous = windowsRegisteredDropHwnd {
-            windowsRegisteredDropHwnd = nil
-            WindowsDnDRouter.shared.unregister(hwnd: previous)
-        } else if let window, window.contentView === self, let hwnd = window.hwnd {
-            WindowsDnDRouter.shared.unregister(hwnd: UInt(bitPattern: hwnd))
+        if let window, window.contentView === self {
+            registerForDraggedTypes([_DragCarrier.type, .string])
+        } else {
+            unregisterDraggedTypes()
         }
     }
 
-    /// A drag entered or moves over the window: returns whether a target takes it.
-    func windowsDragOver(_ phase: WindowsDragPhase, at point: NSPoint, payloadId: UInt64, text: String?) -> Bool {
+    /// What is done with a drag here: a copy, unless the one who drags allows only something else.
+    func windowsDragOperation(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        guard sendWindowsDrag(windowsDragEvent(sender, dropped: false)) else { return [] }
+        let allowed = sender.draggingSourceOperationMask
+        return !allowed.contains(.copy) && allowed.contains(.move) ? .move : .copy
+    }
+
+    /// Offers a drag to the views and draws them again: returns whether one takes it.
+    @discardableResult
+    func sendWindowsDrag(_ event: _DragEvent) -> Bool {
         Update.begin()
-        let accepted = deliverWindowsDrag(phase, at: point, payloadId: payloadId, text: text)
+        let taken = graphHost?.send(drag: event) ?? false
         Update.end()
         renderPass()
         needsDisplay = true
-        return accepted
+        return taken
     }
 
-    /// The drag left the window.
-    func windowsDragLeft() {
-        Update.begin()
-        _ = deliverWindowsDrag(.left, at: nil, payloadId: 0, text: nil)
-        Update.end()
-        renderPass()
-        needsDisplay = true
-    }
-
-    /// Something was dropped on the window.
-    func windowsDropped(at point: NSPoint, payloadId: UInt64, text: String?) {
-        Update.begin()
-        _ = deliverWindowsDrag(.dropped, at: point, payloadId: payloadId, text: text)
-        Update.end()
-        renderPass()
-        needsDisplay = true
-    }
-
-    /// Puts the drag through the drop targets of the views. The point of the callbacks is on the screen; what the
-    /// views see is in their own coordinates.
-    private func deliverWindowsDrag(_ phase: WindowsDragPhase, at point: NSPoint?,
-                                    payloadId: UInt64, text: String?) -> Bool {
-        guard let window, let graphHost else { return phase == .left }
-        var local = LayoutPoint(x: 0, y: 0)
-        if let point {
-            let inWindow = window.convertPoint(fromScreen: point)
-            local = LayoutPoint(x: inWindow.x - frame.origin.x, y: inWindow.y - frame.origin.y)
-        }
-        if phase == .left {
-            graphHost.send(drag: .exited)
-            return false
-        }
-        let payload = payloadOfWindowsDrop(payloadId, text)
-        let event: _DragEvent = switch phase {
-        case .entered, .over: .moved(payload, local)
-        default: .dropped(payload, local)
-        }
-        return graphHost.send(drag: event)
+    /// The drag as the views see it: what the app drags arrives as it is; from other apps, the text it carries.
+    func windowsDragEvent(_ sender: any NSDraggingInfo, dropped: Bool) -> _DragEvent {
+        let payload = (sender.draggingSource as? _DragCarrier)?.payload
+            ?? _DragPayload(items: sender.draggingPasteboard.string(forType: .string).map { [$0] } ?? [])
+        let point = convert(sender.draggingLocation, from: nil)
+        let location = LayoutPoint(x: point.x, y: point.y)
+        return dropped ? .dropped(payload, location) : .moved(payload, location)
     }
 }
 #endif

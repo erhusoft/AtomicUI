@@ -373,7 +373,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         windowsUiaPending?.cancel()
         windowsUiaPending = nil
         hideHelp()
-        unregisterWindowsDropTarget()
+        unregisterDraggedTypes()
     }
     #else
     deinit {
@@ -1697,7 +1697,6 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private var helpPanel: NSWindow?
     /// The help that waits to be shown.
     private var helpPending: DispatchWorkItem?
-    var windowsRegisteredDropHwnd: UInt?
     var windowsLastUiaItems: [DisplayListItem]?
     var windowsUiaPending: DispatchWorkItem?
     /// The elements of the views as they were served to UI Automation the last time.
@@ -1903,6 +1902,18 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
     }
 
+    // MARK: Drags, as AppKit gives them to a destination
+
+    open override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { windowsDragOperation(sender) }
+
+    open override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { windowsDragOperation(sender) }
+
+    open override func draggingExited(_ sender: (any NSDraggingInfo)?) { sendWindowsDrag(.exited) }
+
+    open override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        sendWindowsDrag(windowsDragEvent(sender, dropped: true))
+    }
+
     open override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if window != nil {
@@ -1911,7 +1922,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             layout()
         } else {
             hideHelp()
-            unregisterWindowsDropTarget()
+            registerWindowsDropTarget()
         }
     }
 
