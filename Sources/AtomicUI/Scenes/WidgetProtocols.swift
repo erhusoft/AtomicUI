@@ -66,12 +66,10 @@ public struct WidgetBundleBuilder {
         widget
     }
 
-    public static func buildBlock<W1: Widget, W2: Widget>(_ w1: W1, _ w2: W2) -> _TupleWidget<(W1, W2)> {
-        _TupleWidget(value: (w1, w2))
-    }
-
-    public static func buildBlock<W1: Widget, W2: Widget, W3: Widget>(_ w1: W1, _ w2: W2, _ w3: W3) -> _TupleWidget<(W1, W2, W3)> {
-        _TupleWidget(value: (w1, w2, w3))
+    /// Two widgets or more, any number of them, as in Apple's.
+    @_disfavoredOverload
+    public static func buildBlock<each W: Widget>(_ widget: repeat each W) -> _TupleWidget<(repeat each W)> {
+        _TupleWidget(value: (repeat each widget))
     }
 
     public static func buildOptional<W: Widget>(_ widget: W?) -> _TupleWidget<W?> {
