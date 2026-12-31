@@ -382,6 +382,11 @@ import AtomicGraph
     private var entries: [_ToolbarEntry] = []
     private var hosts: [NSHostingView<AnyView>] = []
     private var accessoryHosts: [(id: String, host: NSHostingView<AnyView>)] = []
+    private var accessoryBars: [AtomicKit.NSTitlebarAccessoryViewController] = []
+    /// A split view with the columns of the one that is drawn, unseen: the separators of the toolbar follow its
+    /// dividers, as with the toolbar of AppKit on the Mac.
+    private let mirror = AtomicKit.NSSplitView(frame: .zero)
+    private var mirroredPositions: [Double] = []
     private var arrangement: _ToolbarArrangement?
     private var ids: [String?] = []
     private var isCompactSearch = false
@@ -393,6 +398,7 @@ import AtomicGraph
     init() {
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
+        mirror.isVertical = true
     }
 
     func update(_ window: AtomicKit.NSWindow, from graph: GraphHost) {
@@ -410,13 +416,9 @@ import AtomicGraph
         }
         let split = settings.isHidden ? nil : graph.readRootPreference(_SplitToolbarKey.self).flatMap { $0 }
         if let split, !settings.hidesSidebarToggle { entries.insert(sidebarToggle(split), at: 0) }
-        // The separators of the toolbar follow the dividers of the split view.
-        window.toolbarDividers = split.map { split in
-            let first = split.isSidebarShown ? split.sidebarWidth : 0
-            return [first] + (split.contentWidth.map { [first + $0] } ?? [])
-        } ?? []
+        if let split { follow(split, in: window) }
         guard !entries.isEmpty else {
-            if toolbar.isAttached(to: window) { toolbar.detach(from: window) }
+            if window.toolbar === toolbar { window.toolbar = nil }
             (self.entries, hosts, arrangement, ids) = ([], [], nil, [])
             return
         }
@@ -425,7 +427,7 @@ import AtomicGraph
         let newIDs = entries.map(\.id)
         let colorSchemeChanged = settings.colorScheme != appliedColorScheme
         appliedColorScheme = settings.colorScheme
-        if newArrangement == arrangement, newIDs == ids, hosts.count == entries.count, toolbar.isAttached(to: window) {
+        if newArrangement == arrangement, newIDs == ids, hosts.count == entries.count, window.toolbar === toolbar {
             var didChange = false
             for (host, entry) in zip(hosts, entries) {
                 if colorSchemeChanged, let scheme = settings.colorScheme {
@@ -437,11 +439,10 @@ import AtomicGraph
                     continue
                 }
                 host.rootView = entry.view
-                didChange = fit(host) || didChange
+                fit(host)
             }
             self.isCompactSearch = isCompactSearch
             self.entries = entries
-            if didChange { window.toolbarItemsDidChange() }
             return
         }
         self.isCompactSearch = isCompactSearch
@@ -457,33 +458,40 @@ import AtomicGraph
             return host
         }
         toolbar.centeredItemIdentifiers = Set(newArrangement.centered.map(identifier))
-        if toolbar.isAttached(to: window) {
+        if window.toolbar === toolbar {
             while !toolbar.items.isEmpty { toolbar.removeItem(at: 0) }
             for (index, id) in defaultIdentifiers.enumerated() { toolbar.insertItem(withItemIdentifier: id, at: index) }
         } else {
-            // Attaching it fills it with the default items.
-            toolbar.attach(to: window)
+            // A toolbar that goes into a window takes the default items.
+            window.toolbar = toolbar
         }
-        window.toolbarItemsDidChange()
+    }
+
+    /// Puts the dividers of the mirror where those of the split view are.
+    private func follow(_ split: _SplitToolbar, in window: AtomicKit.NSWindow) {
+        let first = split.isSidebarShown ? split.sidebarWidth : 0
+        let positions = [first] + (split.contentWidth.map { [first + $0] } ?? [])
+        guard positions != mirroredPositions else { return }
+        mirroredPositions = positions
+        while mirror.subviews.count < positions.count + 1 { mirror.addSubview(AtomicKit.NSView(frame: .zero)) }
+        while mirror.subviews.count > positions.count + 1 { mirror.subviews.last?.removeFromSuperview() }
+        for (index, position) in positions.enumerated() { mirror.setPosition(position, ofDividerAt: index) }
+        window.contentView?.needsDisplay = true
     }
 
     /// Gives the window the title and subtitle its views ask for, or the scene title while they give none.
     private func updateTitle(_ window: AtomicKit.NSWindow, from graph: GraphHost) {
         let title = graph.readRootPreference(NavigationTitleKey.self) ?? ""
         let subtitle = graph.readRootPreference(NavigationSubtitleKey.self) ?? ""
-        var changed = false
         if title != appliedTitle {
             if appliedTitle.isEmpty { titleOfScene = window.title }
             window.title = title.isEmpty ? titleOfScene : title
             appliedTitle = title
-            changed = true
         }
         if subtitle != appliedSubtitle {
             window.subtitle = subtitle
             appliedSubtitle = subtitle
-            changed = true
         }
-        if changed { window.toolbarItemsDidChange() }
     }
 
     private func updateAccessoryBars(_ all: [_ToolbarEntry], in window: AtomicKit.NSWindow) {
@@ -494,19 +502,15 @@ import AtomicGraph
         guard !bars.isEmpty else {
             if !accessoryHosts.isEmpty {
                 accessoryHosts = []
-                window.toolbarAccessoryViews = []
+                showAccessories([], in: window)
             }
             return
         }
         if accessoryHosts.map(\.id) == bars.map(\.id) {
-            var changed = false
-            for (pair, bar) in zip(accessoryHosts, bars) {
-                if !haveSameContent(pair.host.rootView, bar.view) {
-                    pair.host.rootView = bar.view
-                    changed = fit(pair.host) || changed
-                }
+            for (pair, bar) in zip(accessoryHosts, bars) where !haveSameContent(pair.host.rootView, bar.view) {
+                pair.host.rootView = bar.view
+                fit(pair.host)
             }
-            if changed { window.toolbarItemsDidChange() }
             return
         }
         accessoryHosts = bars.map { bar in
@@ -514,7 +518,23 @@ import AtomicGraph
             fit(host)
             return (bar.id, host)
         }
-        window.toolbarAccessoryViews = accessoryHosts.map(\.host)
+        showAccessories(accessoryHosts.map(\.host), in: window)
+    }
+
+    /// Shows a bar under the toolbar for each view, from top to bottom, as `_AccessoryBars` does on the Mac.
+    private func showAccessories(_ views: [AtomicKit.NSView], in window: AtomicKit.NSWindow) {
+        for bar in accessoryBars {
+            if let index = window.titlebarAccessoryViewControllers.firstIndex(where: { $0 === bar }) {
+                window.removeTitlebarAccessoryViewController(at: index)
+            }
+        }
+        accessoryBars = views.map { view in
+            let bar = AtomicKit.NSTitlebarAccessoryViewController()
+            bar.layoutAttribute = .bottom
+            bar.view = view
+            window.addTitlebarAccessoryViewController(bar)
+            return bar
+        }
     }
 
     private func sidebarToggle(_ split: _SplitToolbar) -> _ToolbarEntry {
@@ -572,8 +592,7 @@ import AtomicGraph
         willBeInsertedIntoToolbar flag: Bool
     ) -> AtomicKit.NSToolbarItem? {
         for column in 0..<2 where itemIdentifier == Self.separator(column) {
-            // On Windows the separator follows the divider the window is told of, not a view of the split.
-            return window.map { NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: $0, dividerIndex: column) }
+            return NSTrackingSeparatorToolbarItem(identifier: itemIdentifier, splitView: mirror, dividerIndex: column)
         }
         guard let index = entries.indices.first(where: { identifier($0) == itemIdentifier }), hosts.indices.contains(index) else { return nil }
         let item = NSToolbarItem(itemIdentifier: itemIdentifier)
