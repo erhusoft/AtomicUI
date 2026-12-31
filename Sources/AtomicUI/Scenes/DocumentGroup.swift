@@ -2,9 +2,7 @@ import Foundation
 import Observation
 import AtomicCore
 import AtomicKit
-#if canImport(UniformTypeIdentifiers)
-import UniformTypeIdentifiers
-#endif
+import AtomicUniformTypeIdentifiers
 #if os(macOS)
 import AppKit
 #endif
@@ -550,7 +548,7 @@ final class _HostedDocument: AtomicKit.NSDocument {
         let wrapper = _Unchecked(value: FileWrapper(regularFileWithContents: data))
         try MainActor.assumeIsolated {
             for (kind, item) in _DocumentController.kinds.enumerated() where _DocumentController.firstType(of: item.kind).identifier == typeName {
-                let configuration = FileDocumentReadConfiguration(contentType: UTType(typeName), file: wrapper.value)
+                let configuration = FileDocumentReadConfiguration(contentType: _DocumentController.firstType(of: item.kind), file: wrapper.value)
                 guard let read = try? item.kind.read(configuration) else { continue }
                 start(kind, with: read)
                 return

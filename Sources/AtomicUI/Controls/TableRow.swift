@@ -1,7 +1,5 @@
 import Foundation
-#if canImport(UniformTypeIdentifiers)
-import UniformTypeIdentifiers
-#endif
+import AtomicUniformTypeIdentifiers
 @_spi(Host) import AtomicCore
 
 /// What a table needs to draw one row, or the header of a section.

@@ -4,7 +4,7 @@ import struct AtomicGraphics.CGPoint
 @_spi(Host) import AtomicCore
 #if os(macOS)
 import AppKit
-import UniformTypeIdentifiers
+import AtomicUniformTypeIdentifiers
 #endif
 
 // MARK: - Taps and presses

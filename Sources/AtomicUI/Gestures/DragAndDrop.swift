@@ -2,7 +2,7 @@
 import Foundation
 import struct AtomicGraphics.CGPoint
 @_exported import CoreTransferable
-import UniformTypeIdentifiers
+import AtomicUniformTypeIdentifiers
 import class AtomicKit.NSPasteboard
 @_spi(Host) import AtomicCore
 

@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import CoreTransferable
-import UniformTypeIdentifiers
+import AtomicUniformTypeIdentifiers
 @_spi(Host) import AtomicCore
 
 /// What the pasteboards hold, as item providers.

@@ -1,30 +1,6 @@
 import Foundation
 import struct AtomicGraphics.CGSize
-#if canImport(UniformTypeIdentifiers)
-import UniformTypeIdentifiers
-#else
-public struct UTType: Equatable, Hashable, Sendable {
-    public var identifier: String
-
-    public init(_ identifier: String) {
-        self.identifier = identifier
-    }
-
-    public static let plainText = UTType("public.plain-text")
-    public static let utf8PlainText = UTType("public.utf8-plain-text")
-    public static let data = UTType("public.data")
-    public static let item = UTType("public.item")
-    public static let folder = UTType("public.folder")
-    public static let text = UTType("public.text")
-    public static let image = UTType("public.image")
-    public static let png = UTType("public.png")
-    public static let jpeg = UTType("public.jpeg")
-    public static let pdf = UTType("com.adobe.pdf")
-    public static let json = UTType("public.json")
-    public static let url = UTType("public.url")
-    public static let fileURL = UTType("public.file-url")
-}
-#endif
+@_exported import AtomicUniformTypeIdentifiers
 
 #if !canImport(Darwin)
 public final class FileWrapper: @unchecked Sendable {

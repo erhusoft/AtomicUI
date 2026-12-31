@@ -1,8 +1,6 @@
 import Foundation
 @_spi(Host) import AtomicCore
-#if canImport(UniformTypeIdentifiers)
-import UniformTypeIdentifiers
-#endif
+import AtomicUniformTypeIdentifiers
 
 /// What people can do to the elements of a collection in a list (`SwiftUI.EditActions`).
 public struct EditActions<Data>: OptionSet, Sendable {

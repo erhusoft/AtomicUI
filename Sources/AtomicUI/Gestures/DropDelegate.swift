@@ -1,8 +1,6 @@
 import Foundation
 import AtomicCore
-#if canImport(UniformTypeIdentifiers)
-import UniformTypeIdentifiers
-#endif
+import AtomicUniformTypeIdentifiers
 
 // MARK: - DropProposal
 

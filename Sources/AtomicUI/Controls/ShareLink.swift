@@ -2,7 +2,7 @@ import Foundation
 @_spi(Host) import AtomicCore
 #if canImport(CoreTransferable) && canImport(UniformTypeIdentifiers)
 import CoreTransferable
-import UniformTypeIdentifiers
+import AtomicUniformTypeIdentifiers
 #if os(macOS)
 import AppKit
 #endif

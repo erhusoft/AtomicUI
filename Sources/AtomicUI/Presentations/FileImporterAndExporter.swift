@@ -1,6 +1,6 @@
 #if canImport(UniformTypeIdentifiers)
 import Foundation
-import UniformTypeIdentifiers
+import AtomicUniformTypeIdentifiers
 import AtomicKit
 #if os(macOS)
 import class AppKit.NSOpenPanel

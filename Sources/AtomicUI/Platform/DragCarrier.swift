@@ -1,7 +1,7 @@
 #if os(macOS)
 import AppKit
 import enum AtomicGraphics.MacBitmapRenderer
-import UniformTypeIdentifiers
+import AtomicUniformTypeIdentifiers
 @_spi(Host) import AtomicCore
 
 /// Takes what is dragged from a view to other views and apps, as the source of a drag of the system.
