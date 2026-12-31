@@ -1,9 +1,7 @@
 import Foundation
 import AtomicCore
 import AtomicRender
-#if canImport(FoundationNetworking)
-import FoundationNetworking
-#endif
+import AtomicFoundationAdditions
 
 /// The current phase of an asynchronous image load (`SwiftUI.AsyncImagePhase`).
 public enum AsyncImagePhase {

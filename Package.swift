@@ -32,7 +32,7 @@ let package = Package(
                 .product(name: "AtomicKit", package: "AtomicKit"),
                 .product(name: "AtomicUniformTypeIdentifiers", package: "AtomicKit"),
                 .product(name: "AtomicCoreTransferable", package: "AtomicKit"),
-                .product(name: "AtomicFoundationAdditions", package: "AtomicKit"),
+                .product(name: "AtomicFoundationAdditions", package: "AtomicCore"),
                 .product(name: "AtomicGraphics", package: "AtomicGraphics"),
             ] + windowsExtras
         ),
