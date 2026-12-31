@@ -113,8 +113,13 @@ extension Scene {
         #else
         entry {
             $0.configure.append { window in
-                let z = level == .floating || level == .modalPanel ? 1 : level == .desktop ? -1 : 0
-                window.setTopLevel(z)
+                // The levels of AppKit: that of the desktop is under all the others.
+                window.level = switch level {
+                case .floating: .floating
+                case .modalPanel: .modalPanel
+                case .desktop: NSWindow.Level(rawValue: Int(Int32.min) + 20)
+                default: .normal
+                }
             }
         }
         #endif
@@ -151,8 +156,8 @@ extension Scene {
         #elseif os(Windows)
         entry {
             $0.configure.append { window in
-                if role == .associated { window.setTopLevel(1) }
-                else if role == .principal { window.setTopLevel(0) }
+                if role == .associated { window.level = .floating }
+                else if role == .principal { window.level = .normal }
             }
         }
         #else
