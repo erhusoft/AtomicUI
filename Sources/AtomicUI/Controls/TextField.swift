@@ -1,4 +1,5 @@
 import Foundation
+import AtomicFoundationAdditions
 @_spi(Host) import AtomicCore
 import AtomicKit
 import AtomicRender
@@ -88,13 +89,9 @@ public struct TextField<Label: View>: _RemoveGlobalActorIsolation, View {
 
     private static func text<V>(of value: Binding<V>, _ formatter: Formatter) -> (Binding<String>, (String) -> Void) {
         text(of: value, { formatter.string(for: $0) ?? "" }) { typed in
-            #if canImport(Darwin)
             var object: AnyObject?
             guard formatter.getObjectValue(&object, for: typed, errorDescription: nil) else { return nil }
             return object as? V
-            #else
-            _object(formatter, typed) as? V
-            #endif
         }
     }
 
