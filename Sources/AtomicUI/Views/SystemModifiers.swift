@@ -490,7 +490,7 @@ extension EnvironmentValues {
     /// The undo manager of the window of the view (`SwiftUI.EnvironmentValues.undoManager`).
     public var undoManager: UndoManager? {
         let host = _systemPopoverHost
-        return MainActor.assumeIsolated { _WindowsUndoManagers.shared.manager(for: host?.view?.window ?? AtomicKit.NSApplication.shared.keyWindow) }
+        return MainActor.assumeIsolated { (host?.view?.window ?? AtomicKit.NSApplication.shared.keyWindow)?.undoManager }
     }
 
     /// The preferences of the user for the whole system (`SwiftUI.EnvironmentValues`).
@@ -510,39 +510,6 @@ extension EnvironmentValues {
 
 #if os(Windows)
 import AtomicKit
-
-@MainActor private final class _WindowsUndoManagers {
-    static let shared = _WindowsUndoManagers()
-    private struct Entry {
-        weak var window: AtomicKit.NSWindow?
-        let manager: UndoManager
-    }
-    private var managers: [ObjectIdentifier: Entry] = [:]
-
-    init() {
-        NotificationCenter.default.addObserver(
-            forName: AtomicKit.NSWindow.willCloseNotification, object: nil, queue: nil
-        ) { notification in
-            guard let closed = notification.object as? AtomicKit.NSWindow else { return }
-            let key = ObjectIdentifier(closed)
-            MainActor.assumeIsolated {
-                _WindowsUndoManagers.shared.managers[key] = nil
-            }
-        }
-    }
-
-    func manager(for window: AtomicKit.NSWindow?) -> UndoManager? {
-        guard let window else { return nil }
-        let key = ObjectIdentifier(window)
-        if let existing = managers[key], existing.window === window { return existing.manager }
-        if managers.count >= 16 {
-            managers = managers.filter { $0.value.window != nil }
-        }
-        let made = UndoManager()
-        managers[key] = Entry(window: window, manager: made)
-        return made
-    }
-}
 #endif
 
 nonisolated extension View {
