@@ -209,6 +209,10 @@ struct WindowsImageProvider: PlatformImageProvider {
     func size(of image: Image.Storage, pointSize: Double, weight: Double?) -> LayoutSize? {
         switch image {
         case .named(let name, let bundle):
+            // One of an asset catalog has the size of its smallest scale, in points.
+            if let size = AssetCatalogs.imageSize(named: name, bundle: bundle) {
+                return LayoutSize(width: size.width, height: size.height)
+            }
             let size = RenderImages.pixelSize(of: .named(name, bundlePath: bundle))
             return LayoutSize(width: Double(size?.width ?? 0), height: Double(size?.height ?? 0))
         case .system(let name):

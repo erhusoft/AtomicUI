@@ -86,13 +86,45 @@ extension Color {
         }
     }
 
-    /// The color called `name` in the asset catalog of `bundle` (`SwiftUI.Color.init(_:bundle:)`).
-    ///
-    /// Asset catalogs are not read here yet, for colors as for images, so it is clear, as SwiftUI gives a color it
-    /// does not find.
+    /// The color called `name` in the asset catalog of `bundle` (`SwiftUI.Color.init(_:bundle:)`): its own for dark
+    /// views, when it has one, or the color of the system it stands for. One that is not found is clear, as SwiftUI
+    /// gives it.
     public init(_ name: String, bundle: Bundle? = nil) {
-        self = .clear
+        guard let found = AssetCatalogs.color(named: name, bundle: bundle?.bundlePath) else {
+            self = .clear
+            return
+        }
+        if let system = found.systemName {
+            self = Self.catalogSystemColors[system] ?? .black
+            return
+        }
+        func color(_ given: RenderColor) -> Color {
+            Color(red: given.red, green: given.green, blue: given.blue, opacity: given.alpha)
+        }
+        self = found.dark.map { Color(_light: color(found.light), dark: color($0)) } ?? color(found.light)
     }
+
+    /// The colors of the system an asset catalog may stand for, by the names it gives them.
+    private static let catalogSystemColors: [String: Color] = {
+        func gray(_ light: Double, _ lightAlpha: Double, _ dark: Double, _ darkAlpha: Double) -> Color {
+            Color(_light: Color(white: light / 255, opacity: lightAlpha / 255),
+                  dark: Color(white: dark / 255, opacity: darkAlpha / 255))
+        }
+        return [
+            "systemRedColor": .red, "systemOrangeColor": .orange, "systemYellowColor": .yellow,
+            "systemGreenColor": .green, "systemMintColor": .mint, "systemTealColor": .teal, "systemCyanColor": .cyan,
+            "systemBlueColor": .blue, "systemIndigoColor": .indigo, "systemPurpleColor": .purple,
+            "systemPinkColor": .pink, "systemBrownColor": .brown, "systemGrayColor": .gray,
+            "labelColor": .primary, "secondaryLabelColor": .secondary,
+            "tertiaryLabelColor": gray(0, 66, 255, 63), "quaternaryLabelColor": gray(0, 25, 255, 25),
+            "textColor": gray(0, 255, 255, 255), "controlTextColor": gray(0, 216, 255, 216),
+            "controlAccentColor": .accentColor, "separatorColor": gray(0, 25, 255, 25),
+            "windowBackgroundColor": gray(246, 255, 40, 255), "controlBackgroundColor": gray(255, 255, 30, 255),
+            "textBackgroundColor": gray(255, 255, 30, 255),
+            "linkColor": Color(_light: Color(red: 0, green: 0.4078, blue: 0.8549), dark: Color(red: 0.2549, green: 0.6118, blue: 1)),
+            "blackColor": .black, "whiteColor": .white, "clearColor": .clear,
+        ]
+    }()
 }
 
 extension Image {
