@@ -42,7 +42,8 @@ private enum HostDesktop {
 
     /// What the window shows, in the coordinates of its client, as red, green and blue from 0 to 255.
     private func pixelsOf(_ window: NSWindow) throws -> (Int, Int) -> [Int] {
-        let hwnd = try #require(window.hwnd)
+        // The number of a window of AppKit is its HWND on Windows.
+        let hwnd = try #require(HWND(bitPattern: window.windowNumber))
         var client = POINT(x: 0, y: 0)
         var frame = RECT()
         _ = ClientToScreen(hwnd, &client)
@@ -96,7 +97,8 @@ private enum HostDesktop {
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = root
-        let hwnd = try #require(window.hwnd)
+        // The number of a window of AppKit is its HWND on Windows.
+        let hwnd = try #require(HWND(bitPattern: window.windowNumber))
         _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE)
         _ = RedrawWindow(hwnd, nil, nil, UINT(RDW_INVALIDATE | RDW_UPDATENOW | RDW_ALLCHILDREN))
         defer { window.close() }
