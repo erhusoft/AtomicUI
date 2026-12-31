@@ -1700,7 +1700,6 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     var windowsLastUiaItems: [DisplayListItem]?
     var windowsUiaPending: DispatchWorkItem?
     /// The elements of the views as they were served to UI Automation the last time.
-    var windowsAccessibilityNodes: [_AccessibilityNode] = []
     /// What the view says of its size to the window it is the content of (`SwiftUI.NSHostingView.sizingOptions`).
     public var sizingOptions: NSHostingSizingOptions = .standardBounds {
         didSet { if sizingOptions != oldValue { needsDisplay = true } }
