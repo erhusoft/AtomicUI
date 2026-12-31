@@ -442,6 +442,275 @@ extension TableColumn where RowValue: NSObject, Sort == SortDescriptor<RowValue>
         self.init(text, value: value, comparator: comparator) { Text($0[keyPath: value]) }
     }
 }
+
+// The same, with a title that knows where it is translated.
+extension TableColumn where RowValue : NSObject, Sort == SortDescriptor<RowValue>, Label == Text {
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Bool>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Bool?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Double>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Double?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Float>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Float?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Int8>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Int8?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Int16>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Int16?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Int32>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Int32?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Int64>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Int64?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Int>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Int?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, UInt8>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, UInt8?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, UInt16>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, UInt16?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, UInt32>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, UInt32?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, UInt64>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, UInt64?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, UInt>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, UInt?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Date>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, Date?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, UUID>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, UUID?>,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, String>,
+        comparator: String.StandardComparator = .localizedStandard,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, comparator: comparator, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, String?>,
+        comparator: String.StandardComparator = .localizedStandard,
+        @ViewBuilder content: @escaping (RowValue) -> Content
+    ) {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, comparator: comparator, content: content)
+    }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, value: KeyPath<RowValue, String>,
+        comparator: String.StandardComparator = .localizedStandard
+    ) where Content == Text {
+        self.init("\(titleResource)" as LocalizedStringKey, value: value, comparator: comparator)
+    }
+}
 #endif
 
 /// The columns of `content`, changed.

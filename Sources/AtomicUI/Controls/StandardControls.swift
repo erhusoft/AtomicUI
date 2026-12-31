@@ -64,6 +64,14 @@ public struct ColorPicker<Label: View>: _RemoveGlobalActorIsolation, View {
     where Label == Text {
         self.init(selection: selection, supportsOpacity: supportsOpacity) { Text(title) }
     }
+
+    @_disfavoredOverload
+    public init(
+        _ titleResource: LocalizedStringResource, selection: Binding<CoreGraphics.CGColor>,
+        supportsOpacity: Bool = true
+    ) where Label == Text {
+        self.init("\(titleResource)" as LocalizedStringKey, selection: selection, supportsOpacity: supportsOpacity)
+    }
     #endif
 
     @Environment(\._formLayout) private var form
