@@ -300,7 +300,6 @@ extension TableColumn where Sort == KeyPathComparator<RowValue>, Label == Text {
     }
 }
 
-#if canImport(ObjectiveC)
 extension TableColumn where RowValue: NSObject, Sort == SortDescriptor<RowValue>, Label == Text {
     public init<V: Comparable>(
         _ titleKey: LocalizedStringKey, value: KeyPath<RowValue, V>, @ViewBuilder content: @escaping (RowValue) -> Content
@@ -711,7 +710,6 @@ extension TableColumn where RowValue : NSObject, Sort == SortDescriptor<RowValue
         self.init("\(titleResource)" as LocalizedStringKey, value: value, comparator: comparator)
     }
 }
-#endif
 
 /// The columns of `content`, changed.
 private struct _ModifiedTableColumn<Base: TableColumnContent>: _RemoveGlobalActorIsolation, TableColumnContent {
