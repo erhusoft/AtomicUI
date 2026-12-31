@@ -54,7 +54,7 @@ extension AppKit.NSImage {
         if let bitmap = data.bitmap {
             pixels = CFGetTypeID(bitmap.native) == CGImage.typeID ? (bitmap.native as! CGImage) : nil
         } else {
-            pixels = DecodedImages.image(for: data.data)
+            pixels = RenderImages.image(for: data.data)
         }
         guard let pixels else { return nil }
         self.init(cgImage: pixels, size: CGSize(width: data.width, height: data.height))

@@ -2,6 +2,7 @@ import Testing
 import Foundation
 import AtomicCore
 @testable import AtomicUI
+import AtomicRender
 #if os(macOS)
 #if canImport(AppKit)
 import AppKit
@@ -46,11 +47,11 @@ struct AtomicUIAsyncImageTests {
         renderer.scale = 2
         let data = try #require(renderer.nsImage?.tiffRepresentation)
 
-        let size = try #require(DecodedImages.pixelSize(for: data))
+        let size = try #require(RenderImages.pixelSize(of: .encoded(data)))
         #expect(size.width == 24)
         #expect(size.height == 16)
-        let first = try #require(DecodedImages.image(for: data))
-        let second = try #require(DecodedImages.image(for: data))
+        let first = try #require(RenderImages.image(for: data))
+        let second = try #require(RenderImages.image(for: data))
         #expect(first === second)
     }
     #endif

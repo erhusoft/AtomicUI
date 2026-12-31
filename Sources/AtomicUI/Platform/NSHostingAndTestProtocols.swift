@@ -2836,7 +2836,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
 
     private static func image(_ source: RenderImage.Source) -> CGImage? {
-        if case .encoded(let data) = source { DecodedImages.image(for: data) } else { nil }
+        if case .encoded(let data) = source { RenderImages.image(for: data) } else { nil }
     }
 
     private var cachedMacRenderList: (items: [DisplayListItem], scale: Double?, list: RenderDisplayList)?

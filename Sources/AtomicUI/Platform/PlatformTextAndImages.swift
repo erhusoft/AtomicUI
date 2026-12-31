@@ -82,8 +82,6 @@ private extension ProposedLayoutSize {
 
 #if os(macOS)
 import Foundation
-import class CoreGraphics.CGImage
-import enum AtomicGraphics.MacImageDecoder
 import AtomicKit
 import AtomicRender
 @_spi(Host) import AtomicCore
@@ -96,34 +94,6 @@ func platformImage(named name: String, bundle: String?) -> AtomicKit.NSImage? {
 /// The system symbol at a size, optionally painted in one color.
 func platformSymbol(named name: String, pointSize: Double, color: AtomicKit.NSColor? = nil) -> AtomicKit.NSImage? {
     NSImage(systemSymbolName: name, pointSize: pointSize, color: color)
-}
-
-/// Keeps decoded images available for later frames.
-enum DecodedImages {
-    /// It lets go of them by itself when there is little memory left.
-    private nonisolated(unsafe) static let cache = {
-        let cache = NSCache<NSData, MacImageDecoder.DecodedImage>()
-        // Room for what a window may show at once: those that do not fit are decoded for every frame.
-        cache.totalCostLimit = Int(ProcessInfo.processInfo.physicalMemory / 32)
-        return cache
-    }()
-
-    static func image(for data: Data) -> CGImage? {
-        decoded(for: data)?.image
-    }
-
-    static func pixelSize(for data: Data) -> (width: Int, height: Int)? {
-        guard let decoded = decoded(for: data) else { return nil }
-        return (decoded.pixelWidth, decoded.pixelHeight)
-    }
-
-    private static func decoded(for data: Data) -> MacImageDecoder.DecodedImage? {
-        let key = data as NSData
-        if let found = cache.object(forKey: key) { return found }
-        guard let decoded = MacImageDecoder.decode(data) else { return nil }
-        cache.setObject(decoded, forKey: key, cost: decoded.image.bytesPerRow * decoded.image.height)
-        return decoded
-    }
 }
 
 /// Sizes images the way AppKit draws them. An image that cannot be found takes no room.
@@ -232,14 +202,14 @@ private extension ProposedLayoutSize {
     }
 }
 
-/// Sizes images as `WindowsRenderer` draws them. An image that cannot be found takes no room.
+/// Sizes images as AtomicRender draws them. An image that cannot be found takes no room.
 struct WindowsImageProvider: PlatformImageProvider {
     func size(of image: Image.Storage, pointSize: Double) -> LayoutSize? { size(of: image, pointSize: pointSize, weight: nil) }
 
     func size(of image: Image.Storage, pointSize: Double, weight: Double?) -> LayoutSize? {
         switch image {
         case .named(let name, let bundle):
-            let size = WindowsRenderer.pixelSize(of: .named(name, bundlePath: bundle))
+            let size = RenderImages.pixelSize(of: .named(name, bundlePath: bundle))
             return LayoutSize(width: Double(size?.width ?? 0), height: Double(size?.height ?? 0))
         case .system(let name):
             return symbol(named: name, pointSize: pointSize, weight: weight ?? 400, imageScale: .medium, scale: 1)?.size ?? .zero

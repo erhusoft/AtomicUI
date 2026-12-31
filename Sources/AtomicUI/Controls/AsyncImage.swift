@@ -1,8 +1,6 @@
 import Foundation
 import AtomicCore
-#if os(Windows)
 import AtomicRender
-#endif
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -114,13 +112,13 @@ private enum _ImageLoader {
             throw URLError(.badServerResponse)
         }
 #if os(macOS)
-        guard let size = DecodedImages.pixelSize(for: data) else {
+        guard let size = RenderImages.pixelSize(of: .encoded(data)) else {
             throw URLError(.cannotDecodeContentData)
         }
         let scale = scale > 0 ? scale : 1
         return Image(_loaded: _ImageData(data, width: Double(size.width) / scale, height: Double(size.height) / scale))
 #elseif os(Windows)
-        guard let size = WindowsRenderer.pixelSize(of: .encoded(data)) else {
+        guard let size = RenderImages.pixelSize(of: .encoded(data)) else {
             throw URLError(.cannotDecodeContentData)
         }
         let scale = scale > 0 ? scale : 1
