@@ -1,12 +1,6 @@
 import Foundation
 import AtomicCore
 
-#if !canImport(Darwin)
-public final class NSItemProvider: @unchecked Sendable {
-    public init() {}
-}
-#endif
-
 // MARK: - Actions & Layout Provider
 
 /// Container for action handlers (`SwiftUI.Actions`).

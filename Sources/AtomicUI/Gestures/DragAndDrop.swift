@@ -1,4 +1,3 @@
-#if canImport(CoreTransferable) && canImport(UniformTypeIdentifiers)
 import Foundation
 import struct AtomicGraphics.CGPoint
 import AtomicCoreTransferable
@@ -293,4 +292,3 @@ func dragPayload(from pasteboard: AtomicKit.NSPasteboard) -> _DragPayload {
     }
     return _DragPayload(items: providers)
 }
-#endif

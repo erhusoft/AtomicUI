@@ -113,7 +113,6 @@ extension ForEach {
         return result
     }
 
-    #if canImport(CoreTransferable) && canImport(UniformTypeIdentifiers)
     /// Takes what is dropped between the rows of a list (`SwiftUI.DynamicViewContent.onInsert(of:perform:)`).
     public func onInsert(of supportedContentTypes: [UTType], perform action: @escaping (Int, [NSItemProvider]) -> Void) -> Self {
         var result = self
@@ -151,5 +150,4 @@ extension ForEach {
         })
         return result
     }
-    #endif
 }

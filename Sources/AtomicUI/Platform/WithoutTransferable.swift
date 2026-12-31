@@ -1,4 +1,4 @@
-// What the apps use of dragging, files, the clipboard and AppKit, for the systems without them.
+// What the apps use of files, the clipboard and AppKit, for the systems without them.
 #if !canImport(Darwin)
 import AtomicGraphics
 import AtomicKit
@@ -8,37 +8,6 @@ import Foundation
 #if os(Windows)
 import Observation
 #endif
-
-// MARK: - Dragging
-
-nonisolated extension View {
-    /// Lets this view be dragged, carrying `payload` (`SwiftUI.View.draggable(_:)`).
-    public func draggable<T: Transferable>(_ payload: @autoclosure @escaping () -> T) -> some View {
-        _onDragSource { _DragPayload(items: [payload()]) }
-    }
-
-    /// The same, while `preview` follows the pointer in its place (`SwiftUI.View.draggable(_:preview:)`).
-    public func draggable<V: View, T: Transferable>(
-        _ payload: @autoclosure @escaping () -> T, @ViewBuilder preview: () -> V
-    ) -> some View {
-        _onDragSource(preview: AnyView(preview())) { _DragPayload(items: [payload()]) }
-    }
-
-    /// Takes the values of `T` dropped on this view (`SwiftUI.View.dropDestination(for:action:isTargeted:)`). What comes
-    /// from other apps is not taken yet.
-    public func dropDestination<T: Transferable>(
-        for payloadType: T.Type = T.self,
-        action: @escaping (_ items: [T], _ location: AtomicGraphics.CGPoint) -> Bool,
-        isTargeted: @escaping (Bool) -> Void = { _ in }
-    ) -> some View {
-        _onDropTarget(_DropTarget(
-            types: [], accepts: { $0.items.contains { $0 is T } }, targeted: isTargeted, moved: { _ in },
-            perform: { payload, point in
-                let values = payload.items.compactMap { $0 as? T }
-                return !values.isEmpty && action(values, point.graphicsPoint)
-            }))
-    }
-}
 
 // MARK: - Files
 

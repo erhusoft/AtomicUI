@@ -19,7 +19,6 @@ public struct DropProposal: Sendable, Equatable, Hashable {
 public struct DropInfo: @unchecked Sendable {
     public let location: AtomicCore.CGPoint
 
-    #if canImport(UniformTypeIdentifiers)
     /// The item providers of what is dragged.
     let providers: [NSItemProvider]
 
@@ -41,11 +40,6 @@ public struct DropInfo: @unchecked Sendable {
     public func itemProviders(for contentTypes: [UTType]) -> [NSItemProvider] {
         providers.filter { provider in contentTypes.contains { provider.hasItemConformingToTypeIdentifier($0.identifier) } }
     }
-    #else
-    public init(location: AtomicCore.CGPoint) {
-        self.location = location
-    }
-    #endif
 }
 
 // MARK: - DropDelegate Protocol

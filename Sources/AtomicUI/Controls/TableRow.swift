@@ -363,7 +363,6 @@ public struct _ContextMenuTableRowModifier<MenuItems: View>: _RemoveGlobalActorI
     }
 }
 
-#if canImport(UniformTypeIdentifiers)
 public struct ItemProviderTableRowModifier: _RemoveGlobalActorIsolation, _TableRowContentModifier {
     let provider: () -> NSItemProvider?
     public init(provider: @escaping () -> NSItemProvider?) { self.provider = provider }
@@ -372,14 +371,12 @@ public struct ItemProviderTableRowModifier: _RemoveGlobalActorIsolation, _TableR
         row.dragged.append { provider().map { [$0] } ?? [] }
     }
 }
-#endif
 
 private struct _DraggableTableRowModifier: _RemoveGlobalActorIsolation, _TableRowContentModifier {
     let payload: () -> [Any]
     func _modify<Value>(_ row: inout _TableRowSpec<Value>, at index: Int) { row.dragged.append(payload) }
 }
 
-#if canImport(UniformTypeIdentifiers)
 public struct OnInsertTableRowModifier: _RemoveGlobalActorIsolation, _TableRowContentModifier {
     let types: [UTType]
     let action: (Int, [NSItemProvider]) -> Void
@@ -397,7 +394,6 @@ public struct OnInsertTableRowModifier: _RemoveGlobalActorIsolation, _TableRowCo
         }
     }
 }
-#endif
 
 nonisolated extension TableRowContent {
     fileprivate func decorated(_ decorate: @escaping (AnyView, Int) -> AnyView) -> some TableRowContent<TableRowValue> {
@@ -426,11 +422,9 @@ nonisolated extension TableRowContent {
         ModifiedContent(content: self, modifier: _RowSelectionDisabled(isDisabled: isDisabled))
     }
 
-    #if canImport(UniformTypeIdentifiers)
     public func itemProvider(_ action: (() -> NSItemProvider?)?) -> ModifiedContent<Self, ItemProviderTableRowModifier> {
         ModifiedContent(content: self, modifier: ItemProviderTableRowModifier(provider: action ?? { nil }))
     }
-    #endif
 
     /// Lets the row be dragged with `payload` (`SwiftUI.TableRowContent.draggable(_:)`).
     public func draggable<T: Transferable>(_ payload: @autoclosure @escaping () -> T) -> some TableRowContent<TableRowValue> {
@@ -449,7 +443,6 @@ nonisolated extension TableRowContent {
     }
 }
 
-#if canImport(UniformTypeIdentifiers)
 nonisolated extension DynamicTableRowContent {
     /// Takes what is dropped between the rows (`SwiftUI.DynamicTableRowContent.onInsert(of:perform:)`).
     public func onInsert(of supportedContentTypes: [UTType], perform action: @escaping (Int, [NSItemProvider]) -> Void)
@@ -457,7 +450,6 @@ nonisolated extension DynamicTableRowContent {
         ModifiedContent(content: self, modifier: OnInsertTableRowModifier(types: supportedContentTypes, action: action))
     }
 }
-#endif
 
 nonisolated extension DynamicTableRowContent {
     /// Takes what is dropped between the rows, and where
