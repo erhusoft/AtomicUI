@@ -376,14 +376,14 @@ extension Scene {
             native.setFrameTopLeftPoint(last.cascadeTopLeft(from: NSPoint(x: last.frame.minX, y: last.frame.maxY)))
         }
         #elseif os(Windows)
-        let area = window.screenMetrics.visible, size = window.frame.size
+        let area = (window.screen ?? NSScreen()).visibleFrame, size = window.frame.size
         let isFirst = windows.last?.window.isVisible != true
         if let position = position ?? (isFirst ? .center : nil) {
             let x = area.minX + (area.width - size.width) * position.x
             let y = area.minY + (area.height - size.height) * position.y
             window.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: false)
         } else if let last = windows.last?.window {
-            let prev = last.screenFrame
+            let prev = last.frame
             let x = min(prev.minX + 26, max(area.minX, area.maxX - size.width))
             let y = min(prev.minY + 26, max(area.minY, area.maxY - size.height))
             window.setFrame(NSRect(x: x, y: y, width: size.width, height: size.height), display: false)

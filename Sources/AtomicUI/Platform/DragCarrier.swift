@@ -204,8 +204,8 @@ extension NSHostingView {
         guard let window, let graphHost else { return phase == .left }
         var local = LayoutPoint(x: 0, y: 0)
         if let point {
-            let origin = window.screenFrame.origin
-            local = LayoutPoint(x: point.x - origin.x - frame.origin.x, y: point.y - origin.y - frame.origin.y)
+            let inWindow = window.convertPoint(fromScreen: point)
+            local = LayoutPoint(x: inWindow.x - frame.origin.x, y: inWindow.y - frame.origin.y)
         }
         if phase == .left {
             graphHost.send(drag: .exited)

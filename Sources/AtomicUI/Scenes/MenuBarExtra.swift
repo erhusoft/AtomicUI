@@ -345,7 +345,7 @@ private struct _InsertionWatcher: _RemoveGlobalActorIsolation, View {
         let items = windowsMenuItems(for: source.entries())
         guard !items.isEmpty, let hostWindow = AtomicKit.NSApplication.shared.keyWindow ?? AtomicKit.NSApplication.shared.windows.first,
               let view = hostWindow.contentView else { return }
-        let local = NSPoint(x: anchor.x - hostWindow.screenFrame.minX, y: anchor.y - hostWindow.screenFrame.minY)
+        let local = hostWindow.convertPoint(fromScreen: anchor)
         NSMenu(items: items).popUp(positioning: nil, at: view.convert(local, from: nil), in: view)
         _ = probe
     }

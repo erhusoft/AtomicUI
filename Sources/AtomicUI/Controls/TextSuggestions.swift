@@ -278,7 +278,7 @@ import AtomicKit
 /// A non-activating popup panel under a text field on Windows. Never steals keyboard focus from the field.
 final class _FieldPanel: @unchecked Sendable {
     var revision = 0
-    @MainActor private var window: AtomicKit.NSWindow?
+    @MainActor private var window: AtomicKit.NSPanel?
     @MainActor private(set) var hosting: NSHostingView<AnyView>?
 
     @MainActor var isShown: Bool { window?.isVisible == true }
@@ -290,16 +290,16 @@ final class _FieldPanel: @unchecked Sendable {
         self.hosting = hosting
         let size = hosting._fittingSize(.unspecified)
         guard size.height > 0 else { return close() }
-        let panel = window ?? AtomicKit.NSWindow(nonActivatingPanelRect: NSRect(x: 0, y: 0, width: max(1, size.width), height: max(1, size.height)))
+        let panel = window ?? AtomicKit.NSPanel(contentRect: NSRect(x: 0, y: 0, width: max(1, size.width), height: max(1, size.height)),
+                                                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         if panel.contentView !== hosting { panel.contentView = hosting }
         panel.appearance = NSAppearance(named: isDark ? .darkAqua : .aqua)
         self.window = panel
 
-        let parentScreen = parent.screenFrame
-        let field = NSRect(x: parentScreen.minX + view.frame.origin.x + frame.minX,
-                           y: parentScreen.minY + view.frame.origin.y + frame.minY,
-                           width: frame.width, height: frame.height)
-        let work = parent.screenMetrics.visible
+        let field = parent.convertToScreen(NSRect(x: view.frame.origin.x + frame.minX, y: view.frame.origin.y + frame.minY,
+                                                  width: frame.width, height: frame.height))
+        // The screen of Windows goes down from the top, as the window does.
+        let work = parent.screen?.visibleFrame ?? field
         let width = min(max(field.width, size.width), work.width).rounded(.up)
         let height = min(size.height, work.height / 2).rounded(.up)
         let gap = 4.0
@@ -308,11 +308,15 @@ final class _FieldPanel: @unchecked Sendable {
         let x = min(max(field.minX, work.minX), max(work.minX, work.maxX - width))
         panel.setFrame(NSRect(x: x.rounded(), y: y.rounded(), width: width, height: height), display: true)
         hosting.frame = NSRect(x: 0, y: 0, width: width, height: height)
-        panel.orderFrontNonActivating(ownedBy: parent)
+        if panel.parent !== parent || !panel.isVisible {
+            panel.parent?.removeChildWindow(panel)
+            parent.addChildWindow(panel, ordered: .above)
+        }
     }
 
     @MainActor func close() {
         guard let window, window.isVisible else { return }
+        window.parent?.removeChildWindow(window)
         window.orderOut(nil)
     }
 }

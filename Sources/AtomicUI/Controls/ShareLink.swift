@@ -408,15 +408,6 @@ enum _WindowsShareFormat {
 #if os(Windows)
 import AtomicKit
 
-@_silgen_name("GetCursorPos")
-private func _GetCursorPos(_ point: UnsafeMutablePointer<_SharePoint>?) -> Int32
-
-/// A point of the screen, as the API of Windows keeps it.
-struct _SharePoint {
-    var x: Int32 = 0
-    var y: Int32 = 0
-}
-
 /// Opens the menu of sharing of Windows (`_Sharing` on the Mac): to copy what is shared to the clipboard, and to open
 /// it, which takes the share to the app that reads it.
 @MainActor enum _Sharing {
@@ -449,10 +440,7 @@ struct _SharePoint {
             items.append(.sectionHeader(title: message))
         }
         guard !items.isEmpty else { return }
-        var where_ = _SharePoint()
-        _GetCursorPos(&where_)
-        let at = NSPoint(x: Double(where_.x) - window.screenFrame.origin.x,
-                         y: Double(where_.y) - window.screenFrame.origin.y)
+        let at = window.convertPoint(fromScreen: NSEvent.mouseLocation)
         NSMenu(items: items).popUp(positioning: nil, at: view.convert(at, from: nil), in: view)
     }
 

@@ -1851,7 +1851,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private func hideHelp() {
         helpPending?.cancel()
         helpPending = nil
-        helpPanel?.orderOut(nil)
+        if let helpPanel {
+            helpPanel.parent?.removeChildWindow(helpPanel)
+            helpPanel.orderOut(nil)
+        }
         helpPanel = nil
     }
 
@@ -1881,15 +1884,15 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                         ? ideal
                         : hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: 280, height: nil))
                     let w = max(24.0, size.width.rounded(.up)), h = max(18.0, size.height.rounded(.up))
-                    let screen = window.screenFrame.origin
-                    let rect = NSRect(x: (screen.x + view.frame.origin.x + point.x + 12).rounded(),
-                                      y: (screen.y + view.frame.origin.y + point.y + 18).rounded(),
-                                      width: w, height: h)
-                    let panel = NSWindow(nonActivatingPanelRect: rect)
+                    let at = window.convertPoint(toScreen: NSPoint(x: view.frame.origin.x + point.x + 12,
+                                                                    y: view.frame.origin.y + point.y + 18))
+                    let rect = NSRect(x: at.x.rounded(), y: at.y.rounded(), width: w, height: h)
+                    let panel = NSPanel(contentRect: rect, styleMask: [.borderless, .nonactivatingPanel],
+                                        backing: .buffered, defer: false)
                     panel.appearance = window.appearance
                     panel.contentView = hosting
                     panel.setFrame(rect, display: true)
-                    panel.orderFrontNonActivating(ownedBy: window)
+                    window.addChildWindow(panel, ordered: .above)
                     view.helpPanel = panel
                 }
             }

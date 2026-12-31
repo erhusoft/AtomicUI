@@ -186,8 +186,8 @@ import AtomicKit
     typealias Placement = @MainActor (WindowLayoutRoot, WindowPlacementContext) -> WindowPlacement
 
     static func frame(of window: AtomicKit.NSWindow, for placement: Placement) -> NSRect {
-        let metrics = window.screenMetrics
-        let area = metrics.bounds, free = metrics.visible
+        let screen = window.screen ?? NSScreen()
+        let area = screen.frame, free = screen.visibleFrame
         var context = WindowPlacementContext()
         context.defaultDisplay.bounds = AtomicGraphics.CGRect(x: 0, y: 0, width: area.width, height: area.height).platformValue
         context.defaultDisplay.visibleRect = AtomicGraphics.CGRect(
@@ -201,7 +201,7 @@ import AtomicKit
             }
         }
         let made = placement(root, context)
-        let current = window.screenFrame
+        let current = window.frame
         var size = current.size
         if let width = made.width, width.isFinite { size.width = width }
         if let height = made.height, height.isFinite { size.height = height }
