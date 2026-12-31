@@ -1,4 +1,4 @@
-// What the apps use of opened addresses, the clipboard and AppKit, for the systems without them.
+// What the apps use of opened addresses and AppKit, for the systems without them.
 #if !canImport(Darwin)
 import AtomicGraphics
 import AtomicKit
@@ -63,76 +63,6 @@ private struct _WindowsOpenURLModifier: _RemoveGlobalActorIsolation, ViewModifie
             .onDisappear {
                 MainActor.assumeIsolated { _WindowsOpenURLRegistry.unregister(id: id) }
             }
-    }
-}
-
-// MARK: - PasteButton
-
-@MainActor @Observable private final class _WindowsPasteboardWatch {
-    static let shared = _WindowsPasteboardWatch()
-    private(set) var changes = NSPasteboard.general.changeCount
-    @ObservationIgnored private var observer: (any NSObjectProtocol)?
-
-    private init() {
-        observer = NotificationCenter.default.addObserver(
-            forName: NSApplication.didUpdateNotification, object: nil, queue: nil
-        ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let count = NSPasteboard.general.changeCount
-                if count != self.changes { self.changes = count }
-            }
-        }
-    }
-}
-
-/// A button that reads the system clipboard (`SwiftUI.PasteButton`).
-public struct PasteButton: _RemoveGlobalActorIsolation, View {
-    private let hasContent: @MainActor () -> Bool
-    private let perform: @MainActor () -> Void
-
-    public init(supportedContentTypes: [String], payloadAction: @escaping ([Any]) -> Void) {
-        nonisolated(unsafe) let action = payloadAction
-        hasContent = {
-            guard let text = NSPasteboard.general.string(forType: .string) else { return false }
-            return !text.isEmpty
-        }
-        perform = {
-            if let text = NSPasteboard.general.string(forType: .string), !text.isEmpty {
-                action([text])
-            }
-        }
-    }
-
-    public init<T>(payloadType: T.Type, onPaste: @escaping ([T]) -> Void) {
-        nonisolated(unsafe) let paste = onPaste
-        hasContent = {
-            guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return false }
-            if T.self == String.self || T.self == Data.self { return true }
-            if T.self == URL.self { return URL(string: text) != nil }
-            return false
-        }
-        perform = {
-            guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else { return }
-            if let value = text as? T {
-                paste([value])
-            } else if let data = text.data(using: .utf8) as? T {
-                paste([data])
-            } else if let url = URL(string: text) as? T {
-                paste([url])
-            }
-        }
-    }
-
-    public var body: some View {
-        let _ = MainActor.assumeIsolated { _WindowsPasteboardWatch.shared.changes }
-        let enabled = MainActor.assumeIsolated { hasContent() }
-        Button {
-            MainActor.assumeIsolated { perform() }
-        } label: {
-            AtomicUI.Label("Paste", systemImage: "doc.on.clipboard")
-        }
-        .disabled(!enabled)
     }
 }
 

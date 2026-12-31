@@ -2,9 +2,10 @@ import Foundation
 import Observation
 import struct AtomicGraphics.CGPoint
 @_spi(Host) import AtomicCore
+import AtomicUniformTypeIdentifiers
+import AtomicCoreTransferable
 #if os(macOS)
 import AppKit
-import AtomicUniformTypeIdentifiers
 #endif
 
 // MARK: - Taps and presses
@@ -243,6 +244,7 @@ extension EventModifiers {
         if flags.contains(.capsLock) { insert(.capsLock) }
     }
 }
+#endif
 
 nonisolated extension View {
     /// Puts the items `payloadAction` gives on the pasteboard when Copy is chosen while this view or one inside has the
@@ -330,21 +332,20 @@ private struct Unchecked<Value>: @unchecked Sendable { let value: Value }
 /// Puts what `providers` carry on the general pasteboard, once it is read.
 private func write(_ providers: [NSItemProvider]) {
     guard !providers.isEmpty else { return }
-    let pasteboard = AppKit.NSPasteboard.general
+    let pasteboard = _Pasteboard.general
     pasteboard.clearContents()
     for provider in providers {
         for type in provider.registeredTypeIdentifiers {
             provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
                 guard let data else { return }
                 DispatchQueue.main.async {
-                    AppKit.NSPasteboard.general.addTypes([.init(type)], owner: nil)
-                    AppKit.NSPasteboard.general.setData(data, forType: .init(type))
+                    _Pasteboard.general.addTypes([.init(type)], owner: nil)
+                    _Pasteboard.general.setData(data, forType: .init(type))
                 }
             }
         }
     }
 }
-#endif
 
 // MARK: - Submitting
 

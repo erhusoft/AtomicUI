@@ -1,13 +1,22 @@
-#if os(macOS)
-import AppKit
+import Foundation
+import Observation
 import AtomicCoreTransferable
 import AtomicUniformTypeIdentifiers
 @_spi(Host) import AtomicCore
+#if os(macOS)
+import AppKit
+/// The pasteboard of the system, with AppKit's API: AppKit's on the Mac and AtomicKit's on Windows, until AtomicKit is
+/// AppKit on the Mac (K6).
+typealias _Pasteboard = AppKit.NSPasteboard
+#else
+import AtomicKit
+typealias _Pasteboard = AtomicKit.NSPasteboard
+#endif
 
 /// What the pasteboards hold, as item providers.
 enum _Pasteboards {
     /// One for each item of `pasteboard`.
-    static func providers(in pasteboard: AppKit.NSPasteboard = .general) -> [NSItemProvider] {
+    static func providers(in pasteboard: _Pasteboard = .general) -> [NSItemProvider] {
         (pasteboard.pasteboardItems ?? []).map { item in
             let provider = NSItemProvider()
             for type in item.types {
@@ -22,14 +31,14 @@ enum _Pasteboards {
     }
 
     /// Those with something of one of `types`.
-    static func providers(of types: [UTType], in pasteboard: AppKit.NSPasteboard = .general) -> [NSItemProvider] {
+    static func providers(of types: [UTType], in pasteboard: _Pasteboard = .general) -> [NSItemProvider] {
         providers(in: pasteboard).filter { provider in
             types.contains { provider.hasItemConformingToTypeIdentifier($0.identifier) }
         }
     }
 
     /// Whether there is something of one of `types`, without reading it.
-    static func has(_ types: [UTType], in pasteboard: AppKit.NSPasteboard = .general) -> Bool {
+    static func has(_ types: [UTType], in pasteboard: _Pasteboard = .general) -> Bool {
         (pasteboard.types ?? []).contains { found in
             UTType(found.rawValue).map { found in types.contains { found.conforms(to: $0) } } ?? false
         }
@@ -47,7 +56,7 @@ enum _Pasteboards {
     }
 
     /// Puts what `providers` carry on `pasteboard` and waits for it, as those who ask for it need it at once.
-    static func write(_ providers: [NSItemProvider], to pasteboard: AppKit.NSPasteboard) -> Bool {
+    static func write(_ providers: [NSItemProvider], to pasteboard: _Pasteboard) -> Bool {
         final class Loaded: @unchecked Sendable {
             let lock = NSLock()
             var data: [(type: String, item: Int, data: Data)] = []
@@ -106,7 +115,7 @@ struct _Services {
     var imports: [Import] = []
 
     /// The type a service names, which may be by the name AppKit gave it before there were identifiers.
-    static func type(_ type: AppKit.NSPasteboard.PasteboardType) -> UTType? {
+    static func type(_ type: _Pasteboard.PasteboardType) -> UTType? {
         switch type.rawValue {
         case "NSStringPboardType": .utf8PlainText
         case "NSFilenamesPboardType": .fileURL
@@ -117,22 +126,22 @@ struct _Services {
         }
     }
 
-    static func matches(_ type: AppKit.NSPasteboard.PasteboardType, _ types: [UTType]) -> Bool {
+    static func matches(_ type: _Pasteboard.PasteboardType, _ types: [UTType]) -> Bool {
         guard let type = Self.type(type) else { return false }
         return types.contains { type.conforms(to: $0) || $0.conforms(to: type) }
     }
 
-    func export(for type: AppKit.NSPasteboard.PasteboardType) -> Export? {
+    func export(for type: _Pasteboard.PasteboardType) -> Export? {
         exports.first { Self.matches(type, $0.types) }
     }
 
-    func canTake(_ type: AppKit.NSPasteboard.PasteboardType) -> Bool {
+    func canTake(_ type: _Pasteboard.PasteboardType) -> Bool {
         imports.contains { Self.matches(type, $0.types) }
             || exports.contains { $0.edit != nil && Self.matches(type, $0.types) }
     }
 
     /// Hands what a service left to who takes it: first to the view whose own things were changed.
-    func take(_ pasteboard: AppKit.NSPasteboard) -> Bool {
+    func take(_ pasteboard: _Pasteboard) -> Bool {
         for export in exports {
             guard let edit = export.edit else { continue }
             let found = _Pasteboards.providers(of: export.types, in: pasteboard)
@@ -148,11 +157,11 @@ struct _Services {
 
 /// The types the app has said it knows. The system only offers the services that take or give one of them.
 @MainActor enum _ServiceTypes {
-    private static var given: Set<AppKit.NSPasteboard.PasteboardType> = []
-    private static var taken: Set<AppKit.NSPasteboard.PasteboardType> = []
+    private static var given: Set<_Pasteboard.PasteboardType> = []
+    private static var taken: Set<_Pasteboard.PasteboardType> = []
 
     static func add(_ services: _Services) {
-        func names(_ types: [UTType]) -> [AppKit.NSPasteboard.PasteboardType] { types.map { .init($0.identifier) } }
+        func names(_ types: [UTType]) -> [_Pasteboard.PasteboardType] { types.map { .init($0.identifier) } }
         // Every field with a selection has text to give, and takes it back.
         let gives = Set(names(services.exports.flatMap(\.types)) + [.string])
         let takes = Set(names(services.imports.flatMap(\.types))
@@ -247,13 +256,13 @@ private func takingValues<T: Transferable>(_ action: @escaping ([T]) -> Bool) ->
 @MainActor @Observable final class _PasteboardWatch {
     static let shared = _PasteboardWatch()
 
-    private(set) var changes = AppKit.NSPasteboard.general.changeCount
+    private(set) var changes = _Pasteboard.general.changeCount
 
     private init() {
         for name in [NSApplication.didUpdateNotification, NSApplication.didBecomeActiveNotification] {
-            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { _ in
                 MainActor.assumeIsolated {
-                    let watch = _PasteboardWatch.shared, now = AppKit.NSPasteboard.general.changeCount
+                    let watch = _PasteboardWatch.shared, now = _Pasteboard.general.changeCount
                     if now != watch.changes { watch.changes = now }
                 }
             }
@@ -305,9 +314,8 @@ private func takingValues<T: Transferable>(_ action: @escaping ([T]) -> Bool) ->
             let found = _Pasteboards.providers(of: types)
             if !found.isEmpty { paste(found) }
         } label: {
-            Label("Paste", systemImage: "doc.on.clipboard")
+            AtomicUI.Label("Paste", systemImage: "doc.on.clipboard")
         }
         .disabled(!_Pasteboards.has(types))
     }
 }
-#endif
