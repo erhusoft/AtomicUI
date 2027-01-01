@@ -1,27 +1,12 @@
-#if canImport(AppKit)
-import AppKit
 import AtomicKit
-typealias _PopoverHostView = AppKit.NSView
-typealias _PopoverApplication = AppKit.NSApplication
+typealias _PopoverHostView = AtomicKit.NSView
+typealias _PopoverApplication = AtomicKit.NSApplication
 /// The rect of the presenting view, as the popover of AtomicKit asks for it.
 func _popoverRect(_ rect: LayoutRect) -> AtomicKit.NSRect {
     AtomicKit.NSRect(x: rect.origin.x, y: rect.origin.y, width: rect.width, height: rect.height)
 }
 /// The size the popover keeps, as the sizes of the system say it.
-func _popoverSize(_ size: AtomicKit.NSSize) -> Foundation.NSSize {
-    Foundation.NSSize(width: size.width, height: size.height)
-}
-#elseif os(Windows)
-import AtomicKit
-typealias _PopoverHostView = NSView
-typealias _PopoverApplication = NSApplication
-/// The rect of the presenting view, as the popover of AtomicKit asks for it.
-func _popoverRect(_ rect: LayoutRect) -> NSRect {
-    NSRect(x: rect.origin.x, y: rect.origin.y, width: rect.width, height: rect.height)
-}
-/// The size the popover keeps, as the sizes of the system say it.
-func _popoverSize(_ size: NSSize) -> NSSize { size }
-#endif
+func _popoverSize(_ size: AtomicKit.NSSize) -> AtomicKit.NSSize { size }
 import Foundation
 @_spi(Host) import AtomicCore
 

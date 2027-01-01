@@ -1,14 +1,8 @@
 @_exported import AtomicCore
-#if os(macOS)
-// As SwiftUI does: an app that imports it has AppKit too.
-@_exported import AppKit
-#endif
+// As SwiftUI does: an app that imports it has AppKit too, which AtomicKit is on the Mac.
+@_exported import AtomicKit
 
 #if !os(macOS)
-#if os(Windows)
-// And here it has AtomicKit.
-@_exported import AtomicKit
-#endif
 public typealias CGPoint = AtomicCore.CGPoint
 public typealias CGFloat = AtomicCore.CGFloat
 public typealias CGRect = AtomicCore.CGRect

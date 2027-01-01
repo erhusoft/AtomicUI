@@ -1,8 +1,6 @@
 import Foundation
 @_spi(Host) import AtomicCore
-#if os(macOS)
-import class AppKit.NSHelpManager
-#endif
+import AtomicKit
 
 // MARK: - GlassButtonStyle and GlassProminentButtonStyle
 /// A button style that displays a button with a translucent glass appearance (`SwiftUI.GlassButtonStyle`).
@@ -101,9 +99,7 @@ public struct HelpLink: _RemoveGlobalActorIsolation, View {
     private enum Target {
         case action(() -> Void)
         case destination(URL)
-        #if os(macOS)
         case anchor(String, book: String?)
-        #endif
     }
 
     private let target: Target
@@ -114,14 +110,12 @@ public struct HelpLink: _RemoveGlobalActorIsolation, View {
 
     public init(destination: URL) { target = .destination(destination) }
 
-    #if os(macOS)
     /// Opens the help of the app at an anchor.
-    public init(anchor: AppKit.NSHelpManager.AnchorName) { target = .anchor(anchor, book: nil) }
+    public init(anchor: AtomicKit.NSHelpManager.AnchorName) { target = .anchor(anchor, book: nil) }
 
-    public init(anchor: AppKit.NSHelpManager.AnchorName, book: AppKit.NSHelpManager.BookName) {
+    public init(anchor: AtomicKit.NSHelpManager.AnchorName, book: AtomicKit.NSHelpManager.BookName) {
         target = .anchor(anchor, book: book)
     }
-    #endif
 
     @Environment(\._isInMenu) private var isInMenu
 
@@ -138,10 +132,8 @@ public struct HelpLink: _RemoveGlobalActorIsolation, View {
             case let .action(action): action()
             case let .destination(url):
                 MainActor.assumeIsolated { openURL(url) }
-            #if os(macOS)
             case let .anchor(anchor, book):
-                MainActor.assumeIsolated { AppKit.NSHelpManager.shared.openHelpAnchor(anchor, inBook: book) }
-            #endif
+                MainActor.assumeIsolated { AtomicKit.NSHelpManager.shared.openHelpAnchor(anchor, inBook: book) }
             }
         } label: {
             ZStack {

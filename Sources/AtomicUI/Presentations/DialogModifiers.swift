@@ -1,7 +1,5 @@
 import Foundation
-#if os(macOS)
-import AppKit
-#endif
+import AtomicKit
 @_spi(Host) import AtomicCore
 import AtomicGraph
 
@@ -206,11 +204,9 @@ struct _DialogIcon: _RemoveGlobalActorIsolation, View {
         } else if settings.isCritical {
             Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 48)).foregroundStyle(.yellow)
         } else {
-            #if os(macOS)
-            if let appIcon = MainActor.assumeIsolated({ AppKit.NSApplication.shared.applicationIconImage }) {
+            if let appIcon = MainActor.assumeIsolated({ AtomicKit.NSApplication.shared.applicationIconImage }) {
                 Image(nsImage: appIcon).resizable().scaledToFit().frame(width: 64, height: 64)
             }
-            #endif
         }
     }
 }
