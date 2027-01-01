@@ -15,14 +15,11 @@ protocol _ApplicationDelegateProviding {
 
 #if os(macOS)
 import AppKit
-import class AtomicKit.NSApplication
-import protocol AtomicKit.NSApplicationDelegate
 
 /// `NSApplication` keeps its delegate weakly; the app lives as long as the process, and so does its delegate.
 @MainActor private var installedDelegate: NSObject?
 
-/// Makes the delegate an app declares with `@NSApplicationDelegateAdaptor` the one of the running application, for
-/// whichever of AppKit's and AtomicKit's delegate protocols it adopts.
+/// Makes the delegate an app declares with `@NSApplicationDelegateAdaptor` the one of the running application.
 @MainActor func _installApplicationDelegate<A: App>(of app: A) {
     let providers = Mirror(reflecting: app).children.lazy.compactMap { $0.value as? any _ApplicationDelegateProviding }
     let delegate = providers.first?._applicationDelegate
@@ -31,9 +28,6 @@ import protocol AtomicKit.NSApplicationDelegate
     let own = _AppDelegate(next: delegate as? any AppKit.NSApplicationDelegate)
     ownDelegate = own
     AppKit.NSApplication.shared.delegate = own
-    if let kit = delegate as? any AtomicKit.NSApplicationDelegate {
-        AtomicKit.NSApplication.shared.delegate = kit
-    }
 }
 
 @MainActor private var ownDelegate: _AppDelegate?

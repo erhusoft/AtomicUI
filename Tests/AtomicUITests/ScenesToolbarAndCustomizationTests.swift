@@ -33,7 +33,7 @@ private struct HalfPlusTwentyDetent: CustomPresentationDetent {
         let entry = try #require(WindowGroup("Follows") { Sized(shown: shown) }
             .windowResizability(.contentSize)._sceneEntries().first)
         let window = try #require(entry.makeWindow()?.window)
-        let native = window.ensureNativeAppKitWindow()
+        let native = window
         window.isReleasedWhenClosed = false
         defer { window.close() }
         for size in [200.0, 320] {

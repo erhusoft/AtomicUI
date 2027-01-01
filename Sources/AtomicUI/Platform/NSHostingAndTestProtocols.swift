@@ -961,7 +961,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     private func updateWindowAppearance() -> Bool {
         guard let window, window.contentView === self, let host = graphHost else { return false }
         let wanted = (host.readRootPreference(PreferredColorSchemeKey.self) ?? nil).flatMap {
-            AtomicKit.NSAppearance(named: $0 == .dark ? .darkAqua : .aqua)?.nativeAppearance
+            NSAppearance(named: $0 == .dark ? .darkAqua : .aqua)
         }
         guard wanted != nil || setsWindowAppearance, window.appearance?.name != wanted?.name else { return false }
         setsWindowAppearance = wanted != nil
@@ -1220,9 +1220,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         for area in trackingAreas where area.owner === self {
             removeTrackingArea(area)
         }
-        addTrackingArea(AtomicKit.NSTrackingArea(
+        addTrackingArea(NSTrackingArea(
             rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
-            owner: self).makeNativeTrackingArea())
+            owner: self, userInfo: nil))
     }
 
     open override func mouseEntered(with event: NSEvent) {

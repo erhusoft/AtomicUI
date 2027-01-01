@@ -103,7 +103,7 @@ struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
 /// Each item is hosted by an `NSHostingView` of its own. While the arrangement stays the same, the items keep their
 /// hosting views, and only the content that changed is replaced and measured again: the window's view asks for its
 /// toolbar on every frame.
-@MainActor final class _WindowToolbarController: AtomicKit.NSToolbarDelegate {
+@MainActor final class _WindowToolbarController: NSObject, AtomicKit.NSToolbarDelegate {
     static let prefix = "atomic.toolbar."
 
     let toolbar: AtomicKit.NSToolbar
@@ -126,6 +126,7 @@ struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
     init(customizationID: String? = nil) {
         isCustomizable = customizationID != nil
         toolbar = NSToolbar(identifier: customizationID ?? "atomic.toolbar.\(UUID().uuidString)")
+        super.init()
         toolbar.delegate = self
         toolbar.displayMode = .iconOnly
         toolbar.allowsUserCustomization = isCustomizable
@@ -158,7 +159,7 @@ struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
         self.split = split
         self.entries = entries
         guard !entries.isEmpty else {
-            toolbar.detach(fromNativeWindow: attachTarget)
+            removeToolbar(from: attachTarget)
             arrangement = nil
             hosts = []
             return
@@ -170,7 +171,7 @@ struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
                                                  sidebar: mirror == nil ? nil : split?.isSidebarShown)
         let newIDs = entries.map(\.id)
         let appearance = colorScheme.flatMap { AppKit.NSAppearance(named: $0 == .dark ? .darkAqua : .aqua) }
-        guard newArrangement != arrangement || newIDs != ids || !toolbar.isAttached(toNativeWindow: attachTarget) else {
+        guard newArrangement != arrangement || newIDs != ids || !hasToolbar(attachTarget) else {
             for (host, entry) in zip(hosts, entries) {
                 let appearanceChanged = host.appearance?.name != appearance?.name
                 if appearanceChanged { host.appearance = appearance }
@@ -202,8 +203,8 @@ struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
         }
         toolbar.centeredItemIdentifiers = Set(newArrangement.centered.map(identifier))
         let identifiers = defaultIdentifiers
-        let isNew = !toolbar.isAttached(toNativeWindow: attachTarget)
-        if isNew { toolbar.attach(toNativeWindow: attachTarget) }
+        let isNew = !hasToolbar(attachTarget)
+        if isNew { (attachTarget as? AtomicKit.NSWindow)?.toolbar = toolbar }
         if isCustomizable {
             // What the system put stays where it is, with the items that are new and without the ones that are gone.
             guard !isNew else { return }
@@ -235,9 +236,18 @@ struct _SidebarToggle: _RemoveGlobalActorIsolation, View {
     func detach(from attachTarget: AnyObject) {
         mirror?.remove()
         mirror = nil
-        toolbar.detach(fromNativeWindow: attachTarget)
+        removeToolbar(from: attachTarget)
         accessoryBars.update([], in: attachTarget)
         accessoryHosts = []
+    }
+
+    /// Whether the window shows this toolbar.
+    private func hasToolbar(_ window: AnyObject) -> Bool { (window as? AtomicKit.NSWindow)?.toolbar === toolbar }
+
+    /// Takes the toolbar away from the window, when it is the one it shows.
+    private func removeToolbar(from window: AnyObject) {
+        guard let window = window as? AtomicKit.NSWindow, window.toolbar === toolbar else { return }
+        window.toolbar = nil
     }
 
     /// - Parameter isInBar: Whether it goes in the toolbar itself, where controls look their own way and are large.

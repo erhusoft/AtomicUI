@@ -3,7 +3,7 @@ import AtomicCombine
 import Foundation
 import struct AtomicGraphics.CGRect
 import struct AtomicGraphics.CGPoint
-import class AtomicKit.NSWindow
+import AtomicKit
 @_spi(Host) import AtomicCore
 
 // MARK: - Spatial Gestures and Events
@@ -162,7 +162,7 @@ public struct Settings<Content: View>: Scene, _SceneInternal {
 
     @MainActor @preconcurrency public func makeSettingsWindow() -> NSWindow {
         let hostingView = NSHostingView(inScene: content)
-        let contentRect = AtomicGraphics.CGRect(x: 200, y: 200, width: 520, height: 360)
+        let contentRect = NSRect(x: 200, y: 200, width: 520, height: 360)
         let window = NSWindow(
             contentRect: contentRect,
             styleMask: [.titled, .closable],
@@ -171,8 +171,8 @@ public struct Settings<Content: View>: Scene, _SceneInternal {
         )
         window.title = "Settings"
         window.isReleasedWhenClosed = false
-        hostingView.frame = AtomicGraphics.CGRect(origin: .zero, size: contentRect.size).platformValue
-        window.setNativeContentView(hostingView)
+        hostingView.frame = NSRect(origin: .zero, size: contentRect.size)
+        window.contentView = hostingView
         return window
     }
 

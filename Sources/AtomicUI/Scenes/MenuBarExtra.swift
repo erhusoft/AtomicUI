@@ -163,8 +163,8 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
         let item = AtomicKit.NSStatusBar.system.statusItem(withLength: AtomicKit.NSStatusItem.variableLength)
         statusItem = item
         if title != nil || symbol != nil {
-            item.configureButton(title: title ?? "", systemImage: symbol)
-        } else if let button = item.nativeButtonView {
+            Self.show(title: title ?? "", symbol: symbol, in: item)
+        } else if let button = item.button {
             // Any other label is drawn as it is, inside the button of the item.
             let hosting = NSHostingView(unsized: AnyView(label.allowsHitTesting(false)))
             labelView = hosting
@@ -183,7 +183,7 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
         if let statusItem {
             if title != nil || symbol != nil {
                 if title != self.title || symbol != self.symbol {
-                    statusItem.configureButton(title: title ?? "", systemImage: symbol)
+                    Self.show(title: title ?? "", symbol: symbol, in: statusItem)
                 }
             } else if let shown = labelView {
                 shown.rootView = AnyView(label.allowsHitTesting(false))
@@ -193,11 +193,24 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
         (self.title, self.symbol) = (title, symbol)
     }
 
+    /// Shows the symbol in the button of the item, as a template, or the title when there is no symbol.
+    private static func show(title: String, symbol: String?, in item: AtomicKit.NSStatusItem) {
+        guard let button = item.button else { return }
+        if let symbol, let image = AppKit.NSImage(systemSymbolName: symbol, accessibilityDescription: title) {
+            image.isTemplate = true
+            button.image = image
+            button.title = ""
+        } else {
+            button.image = nil
+            button.title = title
+        }
+    }
+
     /// Gives the item of the menu bar the size of its label.
     private func fit(_ hosting: NSHostingView<AnyView>, in item: AtomicKit.NSStatusItem) {
-        guard let button = item.nativeButtonView else { return }
+        guard let button = item.button else { return }
         let size = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
-        item.setNativeLength(ceil(size.width) + 8)
+        item.length = ceil(size.width) + 8
         hosting.frame = .init(x: 4, y: (button.bounds.height - ceil(size.height)) / 2, width: ceil(size.width), height: ceil(size.height))
     }
 
@@ -220,7 +233,7 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
     }
 
     private func openMenu() {
-        guard let button = statusItem?.nativeButtonView else { return }
+        guard let button = statusItem?.button else { return }
         let menu = AppKit.NSMenu()
         menu.autoenablesItems = false
         menu.items = _nativeMenuItems(for: entries())
@@ -229,7 +242,7 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
 
     private func togglePopover() {
         if popover.isShown { return popover.performClose(nil) }
-        guard let statusItem else { return }
+        guard let button = statusItem?.button else { return }
         let hosting = NSHostingView(unsized: content)
         let fitting = hosting.calculateFittingSize(proposal: ProposedLayoutSize(width: nil, height: nil))
         hosting.frame.size.width = ceil(fitting.width)
@@ -237,7 +250,7 @@ extension MenuBarExtra where Label == AtomicUI.Label<Text, Image> {
         popover.contentSize = AtomicKit.NSSize(width: ceil(fitting.width), height: ceil(fitting.height))
         popover.behavior = .transient
         popover.contentView = hosting
-        popover.show(relativeTo: statusItem, preferredEdge: .minY)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: button.isFlipped ? .maxY : .minY)
     }
 
     func remove() {

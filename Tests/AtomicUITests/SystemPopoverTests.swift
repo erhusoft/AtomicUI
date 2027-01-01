@@ -252,7 +252,7 @@ import Testing
     @Test func aToolbarPopoverMountsItsAnchorInTheNativeWindowAndDismisses() async throws {
         let state = ToolbarState()
         let hostingWindow = WindowGroup("Toolbar popover") { ToolbarContent(state: state) }.makeNativeWindow()
-        let window = try #require(hostingWindow.nativeAppKitWindow)
+        let window = hostingWindow
         window.isReleasedWhenClosed = false
         defer { window.close() }
         window.orderFrontRegardless()
@@ -360,7 +360,7 @@ private struct EdgePopover: View {
     @Test func thePopoverOpensOverItsAnchorByDefaultAndItsArrowPointsAtTheEdgeItIsGiven() async throws {
         let state = EdgeState()
         let hosting = WindowGroup("Edge popover") { EdgePopover(state: state) }.makeNativeWindow()
-        let window = try #require(hosting.nativeAppKitWindow)
+        let window = hosting
         window.isReleasedWhenClosed = false
         Self.hostedWindow = window
         defer { Self.hostedWindow = nil; window.close() }

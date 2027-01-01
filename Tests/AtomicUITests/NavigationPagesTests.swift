@@ -71,7 +71,7 @@ import Testing
         let model = Model()
         let entry = try #require(WindowGroup("Scene") { Pages(hidesBack: hidesBack, model: model) }._sceneEntries().first)
         let window = try #require(entry.makeWindow()?.window)
-        let native = window.ensureNativeAppKitWindow()
+        let native = window
         window.isReleasedWhenClosed = false
         defer { window.close() }
         try await settle(native)

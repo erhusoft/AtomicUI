@@ -121,8 +121,8 @@ private struct Note: FileDocument {
         let window = try #require(runner.launch(in: registry).first)
         defer { registry.entries.compactMap(\.id).forEach { registry.dismissWindow(id: $0, value: nil) } }
         func strings() -> [String] {
-            let hosting = window.nativeAppKitWindow?.contentView as? any _ShownStrings
-            window.nativeAppKitWindow?.contentView?.layout()
+            let hosting = window.contentView as? any _ShownStrings
+            window.contentView?.layout()
             return hosting?._shownStrings ?? []
         }
         #expect(log.lines == ["started"] && window.title == "Count 0" && registry.entries.count == 1)
@@ -148,7 +148,7 @@ private struct Note: FileDocument {
                 return WindowPlacement(x: 40, y: 60, width: 300, height: 150)
             }
             ._sceneEntries()
-        let window = try #require(entries[0].makeWindow()).window.ensureNativeAppKitWindow()
+        let window = try #require(entries[0].makeWindow()).window
         let frame = _WindowPlacing.frame(of: window, for: try #require(entries[0].placement))
         let screen = try #require(AppKit.NSScreen.main).frame
         #expect(window.contentRect(forFrameRect: frame).size == CGSize(width: 300, height: 150))

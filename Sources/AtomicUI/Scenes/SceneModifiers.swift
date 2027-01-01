@@ -4,6 +4,7 @@ import Observation
 #endif
 @_spi(Host) import AtomicCore
 import AtomicKit
+import struct AtomicGraphics.CGSize
 #if os(macOS)
 import AppKit
 #endif
@@ -11,7 +12,7 @@ import AppKit
 #if os(macOS)
 /// Runs `change` with AppKit's window.
 @MainActor private func native(_ change: @escaping @MainActor (AppKit.NSWindow) -> Void) -> @MainActor (AtomicKit.NSWindow) -> Void {
-    { window in change(window.ensureNativeAppKitWindow()) }
+    { window in change(window) }
 }
 #endif
 

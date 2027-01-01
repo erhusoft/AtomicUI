@@ -63,7 +63,7 @@ typealias _SceneEnvironment = (inout EnvironmentValues) -> Void
         let made = window(AnyView(_SceneRoot(source: source)))
         configure.forEach { $0(made) }
         #if os(macOS)
-        _ScenePhases.shared.follow(made.ensureNativeAppKitWindow(), showing: source)
+        _ScenePhases.shared.follow(made, showing: source)
         #elseif os(Windows)
         _ScenePhases.shared.follow(made, showing: source)
         #endif
@@ -292,7 +292,7 @@ extension Scene {
         forgetClosed()
         func wishes(_ open: Open) -> _ExternalEvents? {
             #if os(macOS)
-            (open.window.nativeAppKitWindow?.contentView as? any _ExternalEventsReading)?.externalEvents
+            (open.window.contentView as? any _ExternalEventsReading)?.externalEvents
             #else
             nil
             #endif
@@ -300,7 +300,7 @@ extension Scene {
         // The one in use before the others.
         var candidates = windows
         #if os(macOS)
-        if let key = candidates.firstIndex(where: { $0.window.nativeAppKitWindow?.isKeyWindow == true }) {
+        if let key = candidates.firstIndex(where: { $0.window.isKeyWindow }) {
             candidates.insert(candidates.remove(at: key), at: 0)
         }
         #endif
@@ -312,7 +312,7 @@ extension Scene {
 
     #if os(macOS)
     /// The window of a scene that is open.
-    func nativeWindow(_ index: Int) -> AppKit.NSWindow? { windows.first { $0.entry == index }?.window.nativeAppKitWindow }
+    func nativeWindow(_ index: Int) -> AppKit.NSWindow? { windows.first { $0.entry == index }?.window }
     #endif
 
     func openWindow(id: String?, value: AnyHashable?, styles: OpenWindowAction.Styles = .init()) {
@@ -348,10 +348,8 @@ extension Scene {
         configure(window)
         place(window, at: entry.position)
         #if os(macOS)
-        if let native = window.nativeAppKitWindow {
-            if let placement = entry.placement { _WindowPlacing.place(native, as: placement) }
-            if let ideal = entry.idealPlacement { _WindowPlacing.zoom(native, to: ideal) }
-        }
+        if let placement = entry.placement { _WindowPlacing.place(window, as: placement) }
+        if let ideal = entry.idealPlacement { _WindowPlacing.zoom(window, to: ideal) }
         #elseif os(Windows)
         if let placement = entry.placement { _WindowPlacing.place(window, as: placement) }
         #endif
@@ -362,16 +360,17 @@ extension Scene {
 
     private func place(_ window: AtomicKit.NSWindow, at position: UnitPoint?) {
         #if os(macOS)
-        guard let native = window.nativeAppKitWindow, let screen = native.screen ?? AppKit.NSScreen.main else {
+        let native = window
+        guard let screen = native.screen ?? AppKit.NSScreen.main else {
             return window.center()
         }
-        let isFirst = windows.last?.window.nativeAppKitWindow?.isVisible != true
+        let isFirst = windows.last?.window.isVisible != true
         // The first window goes in the middle, without AppKit's rise above it.
         if let position = position ?? (isFirst ? .center : nil) {
             let area = screen.visibleFrame, size = native.frame.size
             native.setFrameOrigin(NSPoint(x: area.minX + (area.width - size.width) * position.x,
                                           y: area.minY + (area.height - size.height) * (1 - position.y)))
-        } else if let last = windows.last?.window.nativeAppKitWindow {
+        } else if let last = windows.last?.window {
             // Each window a little below the last one, as AppKit's are.
             native.setFrameTopLeftPoint(last.cascadeTopLeft(from: NSPoint(x: last.frame.minX, y: last.frame.maxY)))
         }
@@ -407,7 +406,7 @@ extension Scene {
     #if os(macOS)
     /// Lets go of a window that was closed and of what it shows, whose views go away.
     func letGo(of window: AppKit.NSWindow) {
-        guard let index = windows.firstIndex(where: { $0.window.nativeAppKitWindow === window }) else { return }
+        guard let index = windows.firstIndex(where: { $0.window === window }) else { return }
         windows.remove(at: index)
         window.contentView = nil
     }
@@ -425,7 +424,7 @@ extension Scene {
         // The windows of a hidden app are not on the screen, but they are not closed.
         guard NSApp?.isHidden != true else { return }
         windows.removeAll { open in
-            guard let native = open.window.nativeAppKitWindow else { return true }
+            let native = open.window
             return !native.isVisible && !native.isMiniaturized
         }
         #elseif os(Windows)

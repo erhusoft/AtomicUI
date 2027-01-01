@@ -8,11 +8,6 @@ import AtomicKit
 @_spi(Host) import AtomicCore
 import AtomicRender
 
-/// The font text is both measured and drawn with: the named one, or the system font when it is not installed.
-func platformFont(name: String, size: Double, isBold: Bool, isItalic: Bool) -> AtomicKit.NSFont {
-    NSFont(name: name, size: size, weight: isBold ? .bold : .regular, isBold: isBold, isItalic: isItalic)
-}
-
 /// Measures text the way AtomicRender draws it: the same font, attributes, lines and ellipsis.
 struct AppKitTextMeasurer: PlatformTextMeasurer {
     func size(of text: Text, proposal: ProposedLayoutSize) -> LayoutSize {
@@ -88,12 +83,8 @@ import AtomicRender
 
 /// The image of an asset, from the bundle with that identifier or the main one.
 func platformImage(named name: String, bundle: String?) -> AtomicKit.NSImage? {
-    NSImage(named: name, bundleIdentifier: bundle)
-}
-
-/// The system symbol at a size, optionally painted in one color.
-func platformSymbol(named name: String, pointSize: Double, color: AtomicKit.NSColor? = nil) -> AtomicKit.NSImage? {
-    NSImage(systemSymbolName: name, pointSize: pointSize, color: color)
+    if let bundle, let found = Bundle(identifier: bundle)?.image(forResource: name) { return found }
+    return NSImage(named: name)
 }
 
 /// Sizes images the way AppKit draws them. An image that cannot be found takes no room.

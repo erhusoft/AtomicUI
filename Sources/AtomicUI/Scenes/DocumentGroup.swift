@@ -291,7 +291,7 @@ extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
         let source = _SceneSource(content: content, environment: entry.changesToEnvironment)
         let made = WindowGroup<AnyView>.makeNativeWindow(title: nil, showing: _SceneRoot(source: source))
         entry.configure.forEach { $0(made) }
-        let native = made.ensureNativeAppKitWindow()
+        let native = made
         _ScenePhases.shared.follow(native, showing: source)
         self.source = source
         window = made

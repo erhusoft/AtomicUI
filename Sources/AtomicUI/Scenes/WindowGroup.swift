@@ -71,7 +71,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         #endif
         #if os(macOS)
         // 900 by 450 with its title bar.
-        let contentRect = AtomicGraphics.CGRect(x: 100, y: 100, width: 900, height: 422)
+        let contentRect = NSRect(x: 100, y: 100, width: 900, height: 422)
         let window = NSWindow(
             contentRect: contentRect,
             styleMask: [.titled, .closable, .resizable, .miniaturizable],
@@ -90,8 +90,8 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         if !titleString.isEmpty {
             window.title = titleString
         }
-        hostingView.frame = AtomicGraphics.CGRect(origin: .zero, size: contentRect.size).platformValue
-        window.setNativeContentView(hostingView)
+        hostingView.frame = NSRect(origin: .zero, size: contentRect.size)
+        window.contentView = hostingView
         #if os(macOS)
         hostingView.layout()
         #endif

@@ -48,23 +48,18 @@ enum FilePanel {
         panel.canCreateDirectories = true
         if !request.types.isEmpty { panel.allowedContentTypes = request.types }
         #if os(macOS)
-        panel.configure = { native in
-            native.message = settings.message ?? ""
-            if let prompt = settings.confirmationLabel ?? request.confirmation { native.prompt = prompt }
-            if let label = settings.filenameLabel { native.nameFieldLabel = label }
-            if let directory = settings.directory { native.directoryURL = directory }
-            if let id = settings.customizationID { native.identifier = NSUserInterfaceItemIdentifier(id) }
-            native.showsHiddenFiles = settings.options.contains(.includeHiddenFiles)
-            native.treatsFilePackagesAsDirectories = settings.options.contains(.enumeratePackages)
-            native.isExtensionHidden = !settings.options.contains(.displayFileExtensions)
-            native.canCreateDirectories = true
-            if let open = native as? AppKit.NSOpenPanel { open.resolvesAliases = !settings.keepsAliases }
-            if let isEnabled = settings.isEnabled {
-                let filter = FilePanelFilter(isEnabled)
-                native.delegate = filter
-                // The panel holds its delegate weakly.
-                objc_setAssociatedObject(native, &FilePanelFilter.key, filter, .OBJC_ASSOCIATION_RETAIN)
-            }
+        panel.message = settings.message ?? ""
+        if let label = settings.filenameLabel { panel.nameFieldLabel = label }
+        if let id = settings.customizationID { panel.identifier = NSUserInterfaceItemIdentifier(id) }
+        panel.showsHiddenFiles = settings.options.contains(.includeHiddenFiles)
+        panel.treatsFilePackagesAsDirectories = settings.options.contains(.enumeratePackages)
+        panel.isExtensionHidden = !settings.options.contains(.displayFileExtensions)
+        if let open = panel as? AppKit.NSOpenPanel { open.resolvesAliases = !settings.keepsAliases }
+        if let isEnabled = settings.isEnabled {
+            let filter = FilePanelFilter(isEnabled)
+            panel.delegate = filter
+            // The panel holds its delegate weakly.
+            objc_setAssociatedObject(panel, &FilePanelFilter.key, filter, .OBJC_ASSOCIATION_RETAIN)
         }
         #endif
         return panel
@@ -73,9 +68,14 @@ enum FilePanel {
     /// Shows a file panel through `AtomicKit`, attached to the key window when there is one.
     static func presentNative(_ request: Request) {
         let panel = makePanel(for: request)
-        panel.beginModalOrSheetForKeyWindow { response in
+        let finish: @MainActor (NSApplication.ModalResponse) -> Void = { response in
             guard response == .OK else { return request.complete(nil) }
             if let open = panel as? AtomicKit.NSOpenPanel { request.complete(open.urls) } else { request.complete(panel.url.map { [$0] }) }
+        }
+        if let window = NSApp.keyWindow {
+            panel.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            panel.begin(completionHandler: finish)
         }
     }
 }

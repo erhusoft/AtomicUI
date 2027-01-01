@@ -1,7 +1,6 @@
 import Foundation
 import struct AtomicGraphics.CGRect
-import class AtomicKit.NSWindow
-import class AtomicKit.NSPanel
+import AtomicKit
 @_spi(Host) import AtomicCore
 import func AtomicGraph.compareValues
 
@@ -293,7 +292,7 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
 
     @MainActor @preconcurrency public func makeUtilityPanel() -> NSPanel {
         let hostingView = NSHostingView(inScene: content)
-        let contentRect = AtomicGraphics.CGRect(x: 200, y: 200, width: 320, height: 420)
+        let contentRect = NSRect(x: 200, y: 200, width: 320, height: 420)
         let panel = NSPanel(
             contentRect: contentRect,
             styleMask: [.titled, .closable, .resizable, .utilityWindow],
@@ -304,8 +303,8 @@ public struct UtilityWindow<Content: View>: Scene, _SceneInternal {
         panel.isFloatingPanel = true
         panel.hidesOnDeactivate = true
         panel.isReleasedWhenClosed = false
-        hostingView.frame = AtomicGraphics.CGRect(origin: .zero, size: contentRect.size).platformValue
-        panel.setNativeContentView(hostingView)
+        hostingView.frame = NSRect(origin: .zero, size: contentRect.size)
+        panel.contentView = hostingView
         return panel
     }
 

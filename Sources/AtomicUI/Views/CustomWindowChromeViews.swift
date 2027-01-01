@@ -115,10 +115,11 @@ public struct WindowControlButton: _RemoveGlobalActorIsolation, View {
         let btnType = self.type
         return Button(action: {
             Task { @MainActor in
+                let window = NSApp.keyWindow ?? NSApp.windows.first
                 switch btnType {
-                case .close: NSApplication.shared.closeActiveWindow()
-                case .minimize: NSApplication.shared.miniaturizeActiveWindow()
-                case .maximize: NSApplication.shared.zoomActiveWindow()
+                case .close: window?.close()
+                case .minimize: window?.miniaturize(nil)
+                case .maximize: window?.zoom(nil)
                 }
             }
         }) {

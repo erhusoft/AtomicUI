@@ -131,9 +131,9 @@ public struct _ConfiguredWindowScene<Base: Scene>: Scene, _SceneInternal {
             window.titlebarAppearsTransparent = true
             // The window stays as large as it was: its content takes the room of the bar.
             #if os(macOS)
-            let frame = window.nativeAppKitWindow?.frame
+            let frame = window.frame
             window.styleMask.insert(.fullSizeContentView)
-            if let frame { window.nativeAppKitWindow?.setFrame(frame, display: false) }
+            window.setFrame(frame, display: false)
             #else
             window.styleMask.insert(.fullSizeContentView)
             #endif
@@ -194,7 +194,7 @@ public extension Scene {
     /// Sets the initial content size for windows created by this scene (`SwiftUI.Scene.defaultSize(width:height:)`).
     func defaultSize(width: Double, height: Double) -> some Scene {
         _ConfiguredWindowScene(base: self) { window in
-            window.setContentSize(AtomicGraphics.CGSize(width: width, height: height))
+            window.setContentSize(NSSize(width: width, height: height))
         }
     }
 

@@ -1,6 +1,6 @@
 import Foundation
 @_spi(Host) import AtomicCore
-import struct AtomicKit.NSColor
+import AtomicKit
 
 /// Properties of a progress view being created (`SwiftUI.ProgressViewStyleConfiguration`).
 public struct ProgressViewStyleConfiguration {
@@ -87,7 +87,7 @@ private func capsule(x: Double, y: Double = 0, width: Double, height: Double) ->
 
 /// The system accent color in sRGB, matching what AppKit draws for active progress indicators.
 private func systemAccentColor() -> Color {
-    let srgb = NSColor.systemControlAccentColor
+    let srgb = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? NSColor.controlAccentColor
     return Color(red: srgb.redComponent, green: srgb.greenComponent,
                  blue: srgb.blueComponent, opacity: srgb.alphaComponent)
 }

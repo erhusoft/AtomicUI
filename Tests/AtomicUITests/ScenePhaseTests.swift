@@ -31,7 +31,7 @@ import AtomicKit
         let heard = Heard()
         let entry = try #require(Window("Phase", id: "phase") { Leaf(heard: heard) }._sceneEntries().first)
         let made = try #require(entry.makeWindow())
-        let window = made.window.ensureNativeAppKitWindow()
+        let window = made.window
         #expect(made.source.phase == .background)
         window.orderFront(nil)
         try await wait(for: heard, ["appears", "background to active"])

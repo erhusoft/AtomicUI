@@ -114,7 +114,7 @@ private final class _SystemPopoverAttachment: @unchecked Sendable {
     }
 }
 
-@MainActor final class _SystemPopoverCoordinator: AtomicKit.NSPopoverDelegate {
+@MainActor final class _SystemPopoverCoordinator: NSObject, AtomicKit.NSPopoverDelegate {
     let popover = AtomicKit.NSPopover()
     var hosting: NSHostingView<AnyView>?
     /// True while the coordinator closes the popover itself, so that the closing is not reported as the user's.
