@@ -73,17 +73,10 @@ public struct WindowControlButtons: _RemoveGlobalActorIsolation, View {
 
     public var body: some View {
         HStack(spacing: 8) {
-            #if os(Windows)
-            // Windows style: Minimize, Maximize, Close placed on the trailing side
-            WindowControlButton(type: .minimize)
-            WindowControlButton(type: .maximize)
-            WindowControlButton(type: .close)
-            #elseif os(macOS)
-            // macOS style: Close, Minimize, Zoom placed on the leading side
+            // Close, Minimize, Zoom, as on the Mac.
             WindowControlButton(type: .close)
             WindowControlButton(type: .minimize)
             WindowControlButton(type: .maximize)
-            #endif
         }
         .padding(.horizontal, 8)
         .frame(height: 32)

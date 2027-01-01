@@ -170,7 +170,6 @@ private struct _StandardDisclosure: _RemoveGlobalActorIsolation, View {
         let isExpanded = configuration.$isExpanded
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                #if os(macOS)
                 if MainActor.assumeIsolated({ _isInApp }) {
                     withAnimation(.easeInOut(duration: 0.18)) {
                         isExpanded.wrappedValue.toggle()
@@ -178,9 +177,6 @@ private struct _StandardDisclosure: _RemoveGlobalActorIsolation, View {
                 } else {
                     isExpanded.wrappedValue.toggle()
                 }
-                #else
-                isExpanded.wrappedValue.toggle()
-                #endif
             } label: {
                 HStack(spacing: 0) {
                     Color.clear

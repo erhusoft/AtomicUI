@@ -7,11 +7,7 @@ import Foundation
 public struct AccessoryBarButtonStyle: _SystemButtonStyle {
     public init() {}
     public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
-        #if os(macOS)
         _AccessoryBarButton(configuration: configuration, hasLine: false)
-        #else
-        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
-        #endif
     }
 }
 
@@ -19,11 +15,7 @@ public struct AccessoryBarButtonStyle: _SystemButtonStyle {
 public struct AccessoryBarActionButtonStyle: _SystemButtonStyle {
     public init() {}
     public func _look(_ configuration: ButtonStyleConfiguration) -> some View {
-        #if os(macOS)
         _AccessoryBarButton(configuration: configuration, hasLine: true)
-        #else
-        configuration.label.opacity(configuration.isPressed ? 0.6 : 1)
-        #endif
     }
 }
 

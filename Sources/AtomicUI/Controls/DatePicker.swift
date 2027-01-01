@@ -164,13 +164,8 @@ public struct DatePicker<Label: View>: _RemoveGlobalActorIsolation, View {
     public let displayedComponents: DatePickerComponents
     private let bounds: _DateBounds
     @Environment(\.datePickerStyle) private var style
-    #if os(macOS)
     @Environment(\._formLayout) private var form
     @Environment(\.controlSize) private var controlSize
-    #else
-    @State private var showsCalendar = false
-    @State private var showsTime = false
-    #endif
 
     private init(label: Label, selection: Binding<Date>, bounds: _DateBounds, components: DatePickerComponents) {
         self.label = label
@@ -233,48 +228,26 @@ public struct DatePicker<Label: View>: _RemoveGlobalActorIsolation, View {
             ._standardSpacing()
         )
         #else
-        let selection = selection
-        let bounds = bounds
-        let showsCalendar = $showsCalendar
-        let showsTime = $showsTime
-        let date = selection.wrappedValue
-        if style is GraphicalDatePickerStyle {
-            return AnyView(VStack(alignment: .leading, spacing: 6) {
-                _HideableLabel(label)
-                if displayedComponents.contains(.date) {
-                    _DatePickerCalendar(selection: selection, bounds: bounds, dismiss: {})
-                }
-                if displayedComponents.contains(.hourAndMinute) {
-                    _DatePickerTime(selection: selection, bounds: bounds)
-                }
-            })
-        }
-        if style is FieldDatePickerStyle || style is StepperFieldDatePickerStyle {
-            return AnyView(HStack(spacing: 6) {
-                _HideableLabel(label)
-                _DatePickerField(selection: selection, components: displayedComponents, bounds: bounds,
-                                 showsStepper: style is StepperFieldDatePickerStyle)
-            })
-        }
+        // As the one of AppKit on the Mac: a field with a stepper, or only the field, or the calendar and the clock.
+        let selection = selection, bounds = bounds, components = displayedComponents
+        let isGraphical = style is GraphicalDatePickerStyle, showsStepper = !(style is FieldDatePickerStyle)
         return AnyView(
-            HStack(spacing: 6) {
-                _HideableLabel(label)
-                Spacer(minLength: 8)
-                if displayedComponents.contains(.date) {
-                    Button(date.formatted(date: .numeric, time: .omitted)) { showsCalendar.wrappedValue = true }
-                        ._anchoredPopover(isPresented: showsCalendar) {
-                            _DatePickerCalendar(selection: selection, bounds: bounds) {
-                                showsCalendar.wrappedValue = false
-                            }
+            _LabeledControl(label._bodyLabel()) {
+                if isGraphical {
+                    VStack(alignment: .leading, spacing: 6) {
+                        if components.contains(.date) {
+                            _DatePickerCalendar(selection: selection, bounds: bounds, dismiss: {})
                         }
-                }
-                if displayedComponents.contains(.hourAndMinute) {
-                    Button(date.formatted(date: .omitted, time: .shortened)) { showsTime.wrappedValue = true }
-                        ._anchoredPopover(isPresented: showsTime) {
+                        if components.contains(.hourAndMinute) {
                             _DatePickerTime(selection: selection, bounds: bounds)
                         }
+                    }
+                } else {
+                    _DatePickerField(selection: selection, components: components, bounds: bounds,
+                                     showsStepper: showsStepper)
                 }
             }
+            ._standardSpacing()
         )
         #endif
     }
@@ -401,8 +374,7 @@ private struct _DatePickerField: _RemoveGlobalActorIsolation, View {
         return HStack(spacing: 4) {
             field
             if showsStepper {
-                Button("−") { step(-1) }
-                Button("+") { step(1) }
+                _InteractiveStepper(step: { step($0) })
             }
         }
     }

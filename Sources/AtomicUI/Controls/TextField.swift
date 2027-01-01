@@ -330,9 +330,8 @@ struct _LineEditor<Label: View>: _RemoveGlobalActorIsolation, View {
     }
 
     var body: some View {
-        #if os(macOS)
-        // Outside a form the label of a field is only read by accessibility on the Mac: the title without a prompt is
-        // the placeholder of the empty box.
+        // Outside a form the label of a field is only read by accessibility, as on the Mac: the title without a
+        // prompt is the placeholder of the empty box.
         if form == .none || form == .listRow {
             field
         } else {
@@ -341,12 +340,6 @@ struct _LineEditor<Label: View>: _RemoveGlobalActorIsolation, View {
                     .multilineTextAlignment(form == .grouped ? .trailing : alignment)
             }
         }
-        #else
-        HStack(spacing: 8) {
-            if showsLabel { label }
-            field
-        }
-        #endif
     }
 
     @Environment(\.multilineTextAlignment) private var alignment
