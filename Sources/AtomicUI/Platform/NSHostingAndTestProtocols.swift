@@ -682,11 +682,13 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// Whether another drag of the pointer is already queued: a newer one will draw, so this one can leave the drawing
     /// to it, and fast scrollbar and slider drags stay with the pointer without falling behind.
-    private func hasQueuedDragEvent() -> Bool {
+    private func hasQueuedDragEvent() -> Bool { hasQueued(.leftMouseDragged) }
+
+    private func hasQueued(_ mask: NSEvent.EventTypeMask) -> Bool {
         #if os(Windows)
-        return NSApplication.shared.nextEvent(matching: .leftMouseDragged, until: .distantPast, inMode: .default, dequeue: false) != nil
+        return NSApplication.shared.nextEvent(matching: mask, until: .distantPast, inMode: .default, dequeue: false) != nil
         #else
-        return AppKit.NSApp?.nextEvent(matching: .leftMouseDragged, until: .distantPast, inMode: .default, dequeue: false) != nil
+        return AppKit.NSApp?.nextEvent(matching: mask, until: .distantPast, inMode: .default, dequeue: false) != nil
         #endif
     }
 
@@ -2327,6 +2329,12 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
         if presentedItems.isEmpty { renderPass() }
         let handled = graphHost?.send(pointerEvent) == true
+        // A control that follows the pointer by itself takes a release that already waits before the views change.
+        if handled, event.type == .leftMouseDown, graphHost?.isTrackingPointer == true, hasQueued(.leftMouseUp) {
+            needsDisplay = true
+            scheduleLongPress()
+            return handled
+        }
         if handled && !deferRender {
             renderPass()
             needsDisplay = true
