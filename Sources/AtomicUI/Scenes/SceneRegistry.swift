@@ -62,11 +62,7 @@ typealias _SceneEnvironment = (inout EnvironmentValues) -> Void
         let source = _SceneSource(content: content(value), environment: changesToEnvironment)
         let made = window(AnyView(_SceneRoot(source: source)))
         configure.forEach { $0(made) }
-        #if os(macOS)
         _ScenePhases.shared.follow(made, showing: source)
-        #elseif os(Windows)
-        _ScenePhases.shared.follow(made, showing: source)
-        #endif
         return (made, source)
     }
 
@@ -218,18 +214,16 @@ extension Scene {
         return windows.contains { $0.entry == index }
     }
 
-    #if os(macOS)
     /// Told when a window may have been opened or closed.
     static var changes: AnyPublisher<Void, Never> {
         let center = NotificationCenter.default
-        return center.publisher(for: AppKit.NSWindow.didBecomeKeyNotification)
-            .merge(with: center.publisher(for: AppKit.NSWindow.didChangeOcclusionStateNotification),
-                   center.publisher(for: AppKit.NSWindow.willCloseNotification))
+        return center.publisher(for: AtomicKit.NSWindow.didBecomeKeyNotification)
+            .merge(with: center.publisher(for: AtomicKit.NSWindow.didChangeOcclusionStateNotification),
+                   center.publisher(for: AtomicKit.NSWindow.willCloseNotification))
             .receive(on: DispatchQueue.main)
             .map { _ in }
             .eraseToAnyPublisher()
     }
-    #endif
 
     /// The command that shows or hides the windows of the scene with a name: its title and what it does.
     func toggle(forID id: String) -> (title: String, action: @MainActor () -> Void)? {
@@ -291,29 +285,21 @@ extension Scene {
     private func open(forEvent name: String) -> Open? {
         forgetClosed()
         func wishes(_ open: Open) -> _ExternalEvents? {
-            #if os(macOS)
             (open.window.contentView as? any _ExternalEventsReading)?.externalEvents
-            #else
-            nil
-            #endif
         }
         // The one in use before the others.
         var candidates = windows
-        #if os(macOS)
         if let key = candidates.firstIndex(where: { $0.window.isKeyWindow }) {
             candidates.insert(candidates.remove(at: key), at: 0)
         }
-        #endif
         return candidates.first { wishes($0).map { _SceneEntry.matches(name, $0.preferring) } ?? false }
             ?? candidates.first { open in
                 wishes(open).map { _SceneEntry.matches(name, $0.allowing) } ?? entries[open.entry].takes(event: name)
             }
     }
 
-    #if os(macOS)
     /// The window of a scene that is open.
-    func nativeWindow(_ index: Int) -> AppKit.NSWindow? { windows.first { $0.entry == index }?.window }
-    #endif
+    func nativeWindow(_ index: Int) -> AtomicKit.NSWindow? { windows.first { $0.entry == index }?.window }
 
     func openWindow(id: String?, value: AnyHashable?, styles: OpenWindowAction.Styles = .init()) {
         let type = value.map { Swift.type(of: $0.base) as Any.Type }
@@ -403,35 +389,19 @@ extension Scene {
         forgetClosed()
     }
 
-    #if os(macOS)
-    /// Lets go of a window that was closed and of what it shows, whose views go away.
-    func letGo(of window: AppKit.NSWindow) {
-        guard let index = windows.firstIndex(where: { $0.window === window }) else { return }
-        windows.remove(at: index)
-        window.contentView = nil
-    }
-    #elseif os(Windows)
     /// Lets go of a window that was closed and of what it shows, whose views go away.
     func letGo(of window: AtomicKit.NSWindow) {
         guard let index = windows.firstIndex(where: { $0.window === window }) else { return }
         windows.remove(at: index)
         window.contentView = nil
     }
-    #endif
 
     private func forgetClosed() {
-        #if os(macOS)
         // The windows of a hidden app are not on the screen, but they are not closed.
-        guard NSApp?.isHidden != true else { return }
-        windows.removeAll { open in
-            let native = open.window
-            return !native.isVisible && !native.isMiniaturized
-        }
-        #elseif os(Windows)
+        guard !AtomicKit.NSApplication.shared.isHidden else { return }
         windows.removeAll { open in
             !open.window.isVisible && !open.window.isMiniaturized
         }
-        #endif
     }
 }
 
@@ -572,10 +542,8 @@ struct _ExternalEventsKey: PreferenceKey {
     }
 }
 
-#if os(macOS)
 /// A hosted view that knows which events its views take.
 @MainActor protocol _ExternalEventsReading { var externalEvents: _ExternalEvents? { get } }
-#endif
 
 nonisolated extension View {
     /// The events from outside the app that this window would rather take, and those it lets in when no other does
@@ -646,9 +614,7 @@ nonisolated extension View {
     /// Closes the window the view is in.
     public func callAsFunction() {
         if let action { return action(nil, nil) }
-        #if os(macOS)
         window?.window?.close()
-        #endif
     }
     public func callAsFunction(id: String) { close(id, nil) }
     public func callAsFunction<D: Codable & Hashable>(value: D) { close(nil, AnyHashable(value)) }
@@ -671,25 +637,27 @@ nonisolated extension View {
 
 /// The window a hosted view is in, for the actions of its environment.
 final class _WindowReference: @unchecked Sendable {
-    #if os(macOS)
-    weak var window: AppKit.NSWindow?
+    weak var window: AtomicKit.NSWindow?
     /// The columns of the window that a menu can show or hide.
     var sidebar: _WindowPane?
     var inspector: _WindowPane?
 
-    @MainActor private static let all = NSHashTable<_WindowReference>.weakObjects()
+    private struct Weak { weak var reference: _WindowReference? }
+    @MainActor private static var all: [Weak] = []
 
-    @MainActor init() { Self.all.add(self) }
+    @MainActor init() {
+        Self.all.removeAll { $0.reference == nil }
+        Self.all.append(Weak(reference: self))
+    }
 
     /// That of the window with the keyboard.
     @MainActor static var key: _WindowReference? {
-        let app = AppKit.NSApplication.shared
+        let app = AtomicKit.NSApplication.shared
         guard let window = app.keyWindow ?? app.mainWindow else { return nil }
         // Views inside others have a reference too: the one that knows of columns.
-        let found = all.allObjects.filter { $0.window === window }
+        let found = all.compactMap(\.reference).filter { $0.window === window }
         return found.first { $0.sidebar != nil || $0.inspector != nil } ?? found.first
     }
-    #endif
 }
 
 /// A column of a window that can be shown or hidden.

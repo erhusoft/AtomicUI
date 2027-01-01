@@ -130,13 +130,9 @@ public struct _ConfiguredWindowScene<Base: Scene>: Scene, _SceneInternal {
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             // The window stays as large as it was: its content takes the room of the bar.
-            #if os(macOS)
             let frame = window.frame
             window.styleMask.insert(.fullSizeContentView)
             window.setFrame(frame, display: false)
-            #else
-            window.styleMask.insert(.fullSizeContentView)
-            #endif
         case is PlainWindowStyle:
             window.styleMask = [.borderless, .resizable]
             window.titleVisibility = .hidden

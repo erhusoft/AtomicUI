@@ -121,7 +121,7 @@ import AppKit
         observers.append(center.addObserver(forName: AtomicKit.NSWindow.willCloseNotification, object: window, queue: nil) { [weak self] _ in
             MainActor.assumeIsolated { self?.closes() }
         })
-        for name in [AtomicKit.NSWindow.didMiniaturizeNotification, AtomicKit.NSWindow.didDeminiaturizeNotification, AtomicKit.NSWindow.didChangeVisibilityNotification] {
+        for name in [AtomicKit.NSWindow.didMiniaturizeNotification, AtomicKit.NSWindow.didDeminiaturizeNotification, AtomicKit.NSWindow.didChangeOcclusionStateNotification] {
             observers.append(center.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in
                 MainActor.assumeIsolated { self?.changed() }
             })

@@ -185,10 +185,8 @@ private struct InspectorView<Main: View, Inspector: View>: _RemoveGlobalActorIso
     @Environment(\._windowReference) private var windowReference
 
     var body: some View {
-        #if os(macOS)
         let isPresented = $isPresented
         windowReference?.inspector = _WindowPane(isShown: isPresented.wrappedValue) { isPresented.wrappedValue.toggle() }
-        #endif
         return columns
     }
 

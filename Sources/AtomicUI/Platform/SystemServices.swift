@@ -3,15 +3,10 @@ import Observation
 import AtomicCoreTransferable
 import AtomicUniformTypeIdentifiers
 @_spi(Host) import AtomicCore
-#if os(macOS)
-import AppKit
-/// The pasteboard of the system, with AppKit's API: AppKit's on the Mac and AtomicKit's on Windows, until AtomicKit is
-/// AppKit on the Mac (K6).
-typealias _Pasteboard = AppKit.NSPasteboard
-#else
 import AtomicKit
+
+/// The pasteboard of the system, with AppKit's API.
 typealias _Pasteboard = AtomicKit.NSPasteboard
-#endif
 
 /// What the pasteboards hold, as item providers.
 enum _Pasteboards {

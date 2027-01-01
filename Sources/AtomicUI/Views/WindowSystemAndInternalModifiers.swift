@@ -74,14 +74,10 @@ public struct WindowVisibilityToggle<Label: View>: _RemoveGlobalActorIsolation, 
 
     public var body: some View {
         _ = changes
-        #if os(macOS)
         let found = _SceneRegistry.shared.toggle(forID: windowID)
         return Button { found?.action() } label: { label(found?.title ?? "Show Window") }
             .disabled(found == nil)
             .onReceive(_SceneRegistry.changes) { changes += 1 }
-        #else
-        return Button {} label: { label("Show Window") }.disabled(true)
-        #endif
     }
 }
 
