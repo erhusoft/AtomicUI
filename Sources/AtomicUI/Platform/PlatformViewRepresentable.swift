@@ -1,7 +1,5 @@
 import Foundation
-#if os(macOS)
-import AppKit
-#endif
+import AtomicKit
 @_spi(Host) import AtomicCore
 
 /// Layout options for platform view representables.
@@ -17,7 +15,6 @@ public struct _PlatformViewRepresentableLayoutOptions: OptionSet, Sendable {
     public static let isOpaque = _PlatformViewRepresentableLayoutOptions(rawValue: 1 << 2)
 }
 
-#if os(macOS)
 /// Without an animation what is changed is changed when this returns, and so is it told [O: small program].
 @MainActor private func _animate(with transaction: Transaction, changes: () -> Void, completion: (() -> Void)?) {
     guard transaction.animation != nil, !transaction.disablesAnimations else {
@@ -25,12 +22,11 @@ public struct _PlatformViewRepresentableLayoutOptions: OptionSet, Sendable {
         completion?()
         return
     }
-    AppKit.NSAnimationContext.runAnimationGroup({ context in
+    AtomicKit.NSAnimationContext.runAnimationGroup({ context in
         context.allowsImplicitAnimation = true
         changes()
     }, completionHandler: completion)
 }
-#endif
 
 // MARK: - NSViewRepresentable
 
@@ -47,7 +43,6 @@ public struct NSViewRepresentableContext<Representable: NSViewRepresentable>: @u
     }
 }
 
-#if os(macOS)
 public extension NSViewRepresentableContext {
     /// Makes changes to the view that go with the animation of the update, or at once when it has none
     /// (`SwiftUI.NSViewRepresentableContext.animate(changes:completion:)`).
@@ -55,7 +50,6 @@ public extension NSViewRepresentableContext {
         _animate(with: transaction, changes: changes, completion: completion)
     }
 }
-#endif
 
 public extension NSViewRepresentableContext where Representable.Coordinator == Void {
     init(environment: EnvironmentValues = EnvironmentValues(), transaction: Transaction = Transaction()) {
@@ -85,21 +79,11 @@ nonisolated public extension NSViewRepresentable {
     }
 
     var body: AnyView {
-        #if os(macOS)
-        return AnyView(_PlatformViewPrimitive(self) { given in
+        AnyView(_PlatformViewPrimitive(self) { given in
             // The hierarchy is made on the main thread.
             nonisolated(unsafe) let (view, environment) = (self, given)
             return MainActor.assumeIsolated { _HostedViewRepresentable(view, environment: environment) }
         })
-        #elseif os(Windows)
-        return AnyView(_PlatformViewPrimitive(self) { given in
-            // The hierarchy is made on the main thread.
-            nonisolated(unsafe) let (view, environment) = (self, given)
-            return MainActor.assumeIsolated { _HostedViewRepresentable(view, environment: environment) }
-        })
-        #else
-        return AnyView(EmptyView())
-        #endif
     }
 }
 
@@ -124,7 +108,6 @@ public struct NSViewControllerRepresentableContext<Representable: NSViewControll
     }
 }
 
-#if os(macOS)
 public extension NSViewControllerRepresentableContext {
     /// Makes changes to the view that go with the animation of the update, or at once when it has none
     /// (`SwiftUI.NSViewControllerRepresentableContext.animate(changes:completion:)`).
@@ -132,7 +115,6 @@ public extension NSViewControllerRepresentableContext {
         _animate(with: transaction, changes: changes, completion: completion)
     }
 }
-#endif
 
 public extension NSViewControllerRepresentableContext where Representable.Coordinator == Void {
     init(environment: EnvironmentValues = EnvironmentValues(), transaction: Transaction = Transaction()) {
@@ -162,21 +144,11 @@ nonisolated public extension NSViewControllerRepresentable {
     }
 
     var body: AnyView {
-        #if os(macOS)
-        return AnyView(_PlatformViewPrimitive(self) { given in
+        AnyView(_PlatformViewPrimitive(self) { given in
             // The hierarchy is made on the main thread.
             nonisolated(unsafe) let (view, environment) = (self, given)
             return MainActor.assumeIsolated { _HostedViewControllerRepresentable(view, environment: environment) }
         })
-        #elseif os(Windows)
-        return AnyView(_PlatformViewPrimitive(self) { given in
-            // The hierarchy is made on the main thread.
-            nonisolated(unsafe) let (view, environment) = (self, given)
-            return MainActor.assumeIsolated { _HostedViewControllerRepresentable(view, environment: environment) }
-        })
-        #else
-        return AnyView(EmptyView())
-        #endif
     }
 }
 

@@ -173,19 +173,10 @@ struct _Unchecked<Value>: @unchecked Sendable { let value: Value }
 
 extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
     func _entries() -> [_SceneEntry] {
-        #if os(macOS)
         [_SceneEntry(kind: .document, title: "", run: { entry in
             _DocumentController.add(kind, entry)
             return []
         }, follow: { entry, index in _DocumentController.follow(kind, entry, at: index) })]
-        #elseif os(Windows)
-        [_SceneEntry(kind: .document, title: "", run: { entry in
-            _DocumentController.add(kind, entry)
-            return []
-        }, follow: { entry, index in _DocumentController.follow(kind, entry, at: index) })]
-        #else
-        []
-        #endif
     }
 
     @MainActor @preconcurrency public func _makeAndPresentNativeWindows() -> [AtomicKit.NSWindow] { _entries().flatMap { $0.makeWindows() } }
@@ -352,45 +343,27 @@ extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
     /// Opens a window with a new document of the first group that creates them.
     public func callAsFunction() {
         if let handler { return handler() }
-        #if os(macOS)
-        AppKit.NSDocumentController.shared.newDocument(nil)
-        #elseif os(Windows)
         AtomicKit.NSDocumentController.shared.newDocument(nil)
-        #endif
     }
 
     /// Opens a window with a document that is a value.
     public func callAsFunction<D: FileDocument>(_ newDocument: @autoclosure @escaping @Sendable () -> D) {
         if let handler { return handler() }
-        #if os(macOS)
         show(D.self, _OpenValue(newDocument()))
-        #elseif os(Windows)
-        show(D.self, _OpenValue(newDocument()))
-        #endif
     }
 
     /// Opens a window with a document that is an object.
     public func callAsFunction<D: ReferenceFileDocument>(_ newDocument: @escaping @Sendable () -> D) {
         if let handler { return handler() }
-        #if os(macOS)
         show(D.self, _OpenReference(newDocument()))
-        #elseif os(Windows)
-        show(D.self, _OpenReference(newDocument()))
-        #endif
     }
 
     /// Opens a new document of a type of file.
     public func callAsFunction(contentType: UTType) {
         if let handler { return handler() }
-        #if os(macOS)
         guard let index = _DocumentController.index(for: contentType.identifier, toMake: true),
               let open = _DocumentController.kinds[index].kind.make?() else { return }
         show(_DocumentController.kinds[index].kind.documentType, open)
-        #elseif os(Windows)
-        guard let index = _DocumentController.index(for: contentType.identifier, toMake: true),
-              let open = _DocumentController.kinds[index].kind.make?() else { return }
-        show(_DocumentController.kinds[index].kind.documentType, open)
-        #endif
     }
 
     #if os(macOS)
@@ -416,11 +389,7 @@ extension DocumentGroup: _SceneInternal, _SceneEntryProviding {
     /// Opens the document of a file, or brings its window to the front.
     public func callAsFunction(at url: URL) async throws {
         if let handler { return handler(url) }
-        #if os(macOS)
-        _ = try await AppKit.NSDocumentController.shared.openDocument(withContentsOf: url, display: true)
-        #elseif os(Windows)
         _ = try await AtomicKit.NSDocumentController.shared.openDocument(withContentsOf: url, display: true)
-        #endif
     }
 }
 

@@ -297,10 +297,8 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
     @Environment(\.navigationSplitViewStyle) private var splitStyle
 
     public var body: some View {
-        #if os(macOS)
         // What the commands of the sidebar act on.
         windowReference?.sidebar = _WindowPane(isShown: showsSidebar, toggle: toggleSidebar)
-        #endif
         let isDark = colorScheme == .dark
         let sidebarSurface = _ListMetrics.sidebarSurface(isDark: isDark)
         let sidebarNavigator = sidebarLinks.navigator($sidebarLinks), contentNavigator = contentLinks.navigator($contentLinks)

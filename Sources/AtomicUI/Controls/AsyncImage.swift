@@ -109,21 +109,10 @@ private enum _ImageLoader {
         if let status = (response as? HTTPURLResponse)?.statusCode, !(200..<300).contains(status) {
             throw URLError(.badServerResponse)
         }
-#if os(macOS)
         guard let size = RenderImages.pixelSize(of: .encoded(data)) else {
             throw URLError(.cannotDecodeContentData)
         }
         let scale = scale > 0 ? scale : 1
         return Image(_loaded: _ImageData(data, width: Double(size.width) / scale, height: Double(size.height) / scale))
-#elseif os(Windows)
-        guard let size = RenderImages.pixelSize(of: .encoded(data)) else {
-            throw URLError(.cannotDecodeContentData)
-        }
-        let scale = scale > 0 ? scale : 1
-        return Image(_loaded: _ImageData(data, width: Double(size.width) / scale, height: Double(size.height) / scale))
-#else
-        // Images made of bytes are not drawn on this platform yet.
-        throw URLError(.cannotDecodeContentData)
-#endif
     }
 }
