@@ -65,7 +65,7 @@ private struct Fields: View {
     }
 
     private func width(_ string: String) -> Double {
-        AppKitTextMeasurer().size(of: Text(string), proposal: .unspecified).width
+        SystemTextMeasurer().size(of: Text(string), proposal: .unspecified).width
     }
 
     private var highlights: Int {

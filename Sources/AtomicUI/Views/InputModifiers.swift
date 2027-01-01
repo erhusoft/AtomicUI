@@ -4,9 +4,7 @@ import struct AtomicGraphics.CGPoint
 @_spi(Host) import AtomicCore
 import AtomicUniformTypeIdentifiers
 import AtomicCoreTransferable
-#if os(macOS)
-import AppKit
-#endif
+import AtomicKit
 
 // MARK: - Taps and presses
 
@@ -154,7 +152,6 @@ nonisolated extension View {
     }
 }
 
-#if os(macOS)
 private struct ModifierKeysModifier: _RemoveGlobalActorIsolation, ViewModifier {
     let mask: EventModifiers
     let initial: Bool
@@ -187,52 +184,6 @@ private struct ModifierKeysModifier: _RemoveGlobalActorIsolation, ViewModifier {
             }
     }
 }
-#elseif os(Windows)
-import AtomicKit
-
-private struct ModifierKeysModifier: _RemoveGlobalActorIsolation, ViewModifier {
-    let mask: EventModifiers
-    let initial: Bool
-    let action: (EventModifiers, EventModifiers) -> Void
-    @State private var watcher = Watcher()
-
-    final class Watcher: @unchecked Sendable {
-        var observer: (any NSObjectProtocol)?
-        var last: EventModifiers = []
-        var action: ((EventModifiers, EventModifiers) -> Void)?
-        deinit { if let observer { NotificationCenter.default.removeObserver(observer) } }
-    }
-
-    func body(content: Content) -> some View {
-        let watcher = watcher, mask = mask, initial = initial, action = action
-        return content
-            .onAppear {
-                MainActor.assumeIsolated {
-                    watcher.action = action
-                    watcher.last = EventModifiers(NSEvent.modifierFlags).intersection(mask)
-                    if initial { action(watcher.last, watcher.last) }
-                    watcher.observer = NotificationCenter.default.addObserver(
-                        forName: NSApplication.didUpdateNotification, object: nil, queue: nil
-                    ) { [weak watcher] _ in
-                        MainActor.assumeIsolated {
-                            guard let watcher else { return }
-                            let now = EventModifiers(NSEvent.modifierFlags).intersection(mask), before = watcher.last
-                            watcher.last = now
-                            if now != before { watcher.action?(before, now) }
-                        }
-                    }
-                }
-            }
-            .onDisappear {
-                if let observer = watcher.observer { NotificationCenter.default.removeObserver(observer) }
-                watcher.observer = nil
-                watcher.action = nil
-            }
-    }
-}
-#endif
-
-#if os(macOS)
 
 extension EventModifiers {
     init(_ flags: NSEvent.ModifierFlags) {
@@ -244,7 +195,6 @@ extension EventModifiers {
         if flags.contains(.capsLock) { insert(.capsLock) }
     }
 }
-#endif
 
 nonisolated extension View {
     /// Puts the items `payloadAction` gives on the pasteboard when Copy is chosen while this view or one inside has the
@@ -420,13 +370,11 @@ public struct SensoryFeedback: Sendable, Hashable {
 
     /// Plays it. A Mac's trackpad has only two of these patterns; the others play nothing, as in SwiftUI.
     func play() {
-        #if os(macOS)
         switch kind {
         case .alignment: NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .default)
         case .levelChange: NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .default)
         default: break
         }
-        #endif
     }
 }
 

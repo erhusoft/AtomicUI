@@ -421,7 +421,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         #if os(macOS)
         _setHeldModifiers { EventModifiers(NSEvent.modifierFlags) }
         // Lay text out with the fonts it is drawn with.
-        host.data.environment.value.textMeasurer = AppKitTextMeasurer()
+        host.data.environment.value.textMeasurer = SystemTextMeasurer()
         host.data.environment.value.colorScheme = systemColorScheme
         host.data.environment.value.colorSchemeContrast = Self.systemContrast
         host.data.environment.value._systemAccent = Color(nsColor: .controlAccentColor)
@@ -1794,7 +1794,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             nonisolated(unsafe) let (host, view) = (host, self)
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    host.data.environment.value.textMeasurer = WindowsTextMeasurer()
+                    host.data.environment.value.textMeasurer = SystemTextMeasurer()
                     host.data.environment.value.imageProvider = WindowsImageProvider()
                     host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: view)
                     host.data.environment.value.colorScheme = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light
@@ -1815,7 +1815,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
                 }
             }
         } else {
-            host.data.environment.value.textMeasurer = WindowsTextMeasurer()
+            host.data.environment.value.textMeasurer = SystemTextMeasurer()
             host.data.environment.value.imageProvider = WindowsImageProvider()
             host.data.environment.value._systemPopoverHost = _SystemPopoverHost(view: self)
             host.data.environment.value.colorScheme = NSApplication.shared.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? .dark : .light

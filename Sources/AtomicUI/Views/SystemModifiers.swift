@@ -1,8 +1,9 @@
 import Foundation
 @_spi(Host) import AtomicCore
+import AtomicKit
+import Observation
 #if os(macOS)
 import AppKit
-import Observation
 #endif
 
 // MARK: - The buttons of the window
@@ -324,12 +325,10 @@ nonisolated extension View {
     nonisolated public func searchDictationBehavior(_ dictationBehavior: TextInputDictationBehavior) -> some View { self }
 }
 
-#if os(macOS)
 nonisolated extension View {
     /// What the text is for, which the fields do not offer to complete yet (`SwiftUI.View.textContentType(_:)`).
     nonisolated public func textContentType(_ textContentType: NSTextContentType?) -> some View { self }
 }
-#endif
 
 // MARK: - Settings the environment carries
 
@@ -463,32 +462,11 @@ extension EnvironmentValues {
         set { self[LuminanceReducedKey.self] = newValue }
     }
 
-    #if os(macOS)
     /// The undo manager of the window of the view (`SwiftUI.EnvironmentValues.undoManager`).
     public var undoManager: UndoManager? {
-        let window = _windowReference?.window
-        nonisolated(unsafe) let unsafeWindow = window
-        return MainActor.assumeIsolated { unsafeWindow?.undoManager }
-    }
-
-    /// The preferences of the user for the whole system (`SwiftUI.EnvironmentValues`).
-    public var accessibilityReduceMotion: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
-    public var accessibilityReduceTransparency: Bool { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
-    public var accessibilityDifferentiateWithoutColor: Bool { NSWorkspace.shared.accessibilityDisplayShouldDifferentiateWithoutColor }
-    public var accessibilityInvertColors: Bool { NSWorkspace.shared.accessibilityDisplayShouldInvertColors }
-    public var accessibilityVoiceOverEnabled: Bool { NSWorkspace.shared.isVoiceOverEnabled }
-    public var accessibilitySwitchControlEnabled: Bool { NSWorkspace.shared.isSwitchControlEnabled }
-    /// Whether something that reads the screen is running.
-    public var accessibilityEnabled: Bool { accessibilityVoiceOverEnabled || accessibilitySwitchControlEnabled }
-    public var accessibilityDimFlashingLights: Bool { false }
-    public var accessibilityPlayAnimatedImages: Bool { !accessibilityReduceMotion }
-    public var accessibilityQuickActionsEnabled: Bool { false }
-    public var accessibilityLargeContentViewerEnabled: Bool { false }
-    #elseif os(Windows)
-    /// The undo manager of the window of the view (`SwiftUI.EnvironmentValues.undoManager`).
-    public var undoManager: UndoManager? {
+        nonisolated(unsafe) let window = _windowReference?.window
         let host = _systemPopoverHost
-        return MainActor.assumeIsolated { (host?.view?.window ?? AtomicKit.NSApplication.shared.keyWindow)?.undoManager }
+        return MainActor.assumeIsolated { (window ?? host?.view?.window ?? AtomicKit.NSApplication.shared.keyWindow)?.undoManager }
     }
 
     /// The preferences of the user for the whole system (`SwiftUI.EnvironmentValues`).
@@ -507,12 +485,7 @@ extension EnvironmentValues {
     public var accessibilityPlayAnimatedImages: Bool { !accessibilityReduceMotion }
     public var accessibilityQuickActionsEnabled: Bool { false }
     public var accessibilityLargeContentViewerEnabled: Bool { false }
-    #endif
 }
-
-#if os(Windows)
-import AtomicKit
-#endif
 
 nonisolated extension View {
     /// Whether the system may correct what is typed within (`SwiftUI.View.autocorrectionDisabled(_:)`).
