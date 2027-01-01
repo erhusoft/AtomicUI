@@ -168,7 +168,8 @@ struct VirtualRows<Rows: RandomAccessCollection, RowID: Hashable, Row: View>: _R
             return MountedRow(id: id(element), element: element, index: index)
         }
 
-        return VStack(alignment: .leading, spacing: 0) {
+        // The rows of the Mac's tables are made one after another, and hear that they appear in that order.
+        return _ElementsInOrder { VStack(alignment: .leading, spacing: 0) {
             if offsets[first] > 0 { Color.clear.frame(height: offsets[first]).hidden() }
             ForEach(visibleRows) { entry in
                 row(entry.element, entry.index)
@@ -185,7 +186,7 @@ struct VirtualRows<Rows: RandomAccessCollection, RowID: Hashable, Row: View>: _R
             if let total = offsets.last, total > offsets[mounted.upperBound] {
                 Color.clear.frame(height: total - offsets[mounted.upperBound]).hidden()
             }
-        }
+        } }
         ._virtualScrollTargets { requested in
             guard let index = rows.firstIndex(where: { scrollID($0) == requested }) else { return nil }
             let offset = rows.distance(from: rows.startIndex, to: index)

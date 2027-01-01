@@ -24,7 +24,24 @@ private func redFills<V: View>(_ screen: Screen<V>) -> [(x: Double, y: Double, w
     }
 }
 
+final class ListAppearLog: @unchecked Sendable { var events: [String] = [] }
+
 @MainActor @Suite(.serialized) struct ListRowModifierTests {
+    /// The rows of a list appear from the top, as the Mac's table makes them, where those of a stack appear from the
+    /// last, as in SwiftUI of macOS 15.8.3.
+    @Test func theRowsOfAListAppearFromTheTop() {
+        func appeared<V: View>(_ view: (ListAppearLog) -> V) -> [String] {
+            let log = ListAppearLog()
+            let screen = Screen(view(log), width: 200, height: 140)
+            screen.settle()
+            return log.events
+        }
+        func row(_ log: ListAppearLog, _ id: Int) -> some View { Text("Row \(id)").onAppear { log.events.append("+r\(id)") } }
+        #expect(appeared { log in List([1, 2], id: \.self) { row(log, $0) } } == ["+r1", "+r2"])
+        #expect(appeared { log in List { row(log, 1); row(log, 2) } } == ["+r1", "+r2"])
+        #expect(appeared { log in VStack { ForEach([1, 2], id: \.self) { row(log, $0) } } } == ["+r2", "+r1"])
+    }
+
     @Test func aRowBackgroundFillsItsRowOnly() throws {
         let screen = Screen(Rows(), width: 300, height: 200)
         let fills = redFills(screen)
