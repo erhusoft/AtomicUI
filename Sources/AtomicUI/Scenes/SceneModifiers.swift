@@ -1,19 +1,10 @@
 import Foundation
-#if os(Windows)
 import Observation
-#endif
 @_spi(Host) import AtomicCore
 import AtomicKit
 import struct AtomicGraphics.CGSize
 #if os(macOS)
 import AppKit
-#endif
-
-#if os(macOS)
-/// Runs `change` with AppKit's window.
-@MainActor private func native(_ change: @escaping @MainActor (AppKit.NSWindow) -> Void) -> @MainActor (AtomicKit.NSWindow) -> Void {
-    { window in change(window) }
-}
 #endif
 
 extension Scene {
@@ -92,16 +83,12 @@ extension Scene {
     /// Controls whether the system restores windows of this scene across launches
     /// (`SwiftUI.Scene.restorationBehavior(_:)`).
     public func restorationBehavior(_ behavior: SceneRestorationBehavior) -> some Scene {
-        #if os(macOS)
         entry {
-            $0.configure.append(native { window in
+            $0.configure.append { window in
                 window.isRestorable = behavior != .disabled
                 if behavior == .disabled { window.setFrameAutosaveName("") }
-            })
+            }
         }
-        #else
-        self
-        #endif
     }
 
     /// macOS has no overlays of the system over a window (`SwiftUI.Scene.persistentSystemOverlays(_:)`).
@@ -109,61 +96,28 @@ extension Scene {
 
     /// How much above the others the windows are (`SwiftUI.Scene.windowLevel(_:)`).
     public func windowLevel(_ level: WindowLevel) -> some Scene {
-        #if os(macOS)
-        entry { $0.configure.append(native { $0.level = level.native }) }
-        #else
-        entry {
-            $0.configure.append { window in
-                // The levels of AppKit: that of the desktop is under all the others.
-                window.level = switch level {
-                case .floating: .floating
-                case .modalPanel: .modalPanel
-                case .desktop: NSWindow.Level(rawValue: Int(Int32.min) + 20)
-                default: .normal
-                }
-            }
-        }
-        #endif
+        entry { $0.configure.append { $0.level = level.native } }
     }
 
     /// Whether the windows can be made smaller or larger than their content
     /// (`SwiftUI.Scene.windowResizability(_:)`).
     public func windowResizability(_ resizability: WindowResizability) -> some Scene {
-        #if os(macOS)
-        entry { $0.configure.append(native { _WindowResizing.apply(resizability, to: $0) }) }
-        #else
         entry { $0.configure.append { _WindowResizing.apply(resizability, to: $0) } }
-        #endif
     }
 
     /// Whether the windows move when their background is dragged (`SwiftUI.Scene.windowBackgroundDragBehavior(_:)`).
     public func windowBackgroundDragBehavior(_ behavior: WindowInteractionBehavior) -> some Scene {
-        #if os(macOS)
-        entry { $0.configure.append(native { $0.isMovableByWindowBackground = behavior == .enabled }) }
-        #else
         entry { $0.configure.append { $0.isMovableByWindowBackground = behavior == .enabled } }
-        #endif
     }
 
     /// What the windows are for the window manager (`SwiftUI.Scene.windowManagerRole(_:)`).
     public func windowManagerRole(_ role: WindowManagerRole) -> some Scene {
-        #if os(macOS)
-        entry {
-            $0.configure.append(native { window in
-                if role == .principal { window.collectionBehavior.insert(.fullScreenPrimary) }
-                if role == .associated { window.collectionBehavior.insert(.fullScreenAuxiliary) }
-            })
-        }
-        #elseif os(Windows)
         entry {
             $0.configure.append { window in
-                if role == .associated { window.level = .floating }
-                else if role == .principal { window.level = .normal }
+                if role == .principal { window.collectionBehavior.insert(.fullScreenPrimary) }
+                if role == .associated { window.collectionBehavior.insert(.fullScreenAuxiliary) }
             }
         }
-        #else
-        self
-        #endif
     }
 }
 
@@ -246,27 +200,19 @@ extension Scene {
 
     /// Whether the toolbars show the titles of their items (`SwiftUI.Scene.windowToolbarLabelStyle(fixed:)`).
     public func windowToolbarLabelStyle(fixed: ToolbarLabelStyle) -> some Scene {
-        #if os(macOS)
         entry {
-            $0.configure.append(native { window in
+            $0.configure.append { window in
                 window.toolbar?.displayMode = fixed.displayMode
                 window.toolbar?.allowsDisplayModeCustomization = false
-            })
+            }
         }
         .views { $0._toolbarLabelStyle = fixed }
-        #else
-        views { $0._toolbarLabelStyle = fixed }
-        #endif
     }
 
     public func windowToolbarLabelStyle(_ toolbarLabelStyle: Binding<ToolbarLabelStyle>) -> some Scene {
         let style = toolbarLabelStyle.wrappedValue
-        #if os(macOS)
-        return entry { $0.configure.append(native { $0.toolbar?.displayMode = style.displayMode }) }
+        return entry { $0.configure.append { $0.toolbar?.displayMode = style.displayMode } }
             .views { $0._toolbarLabelStyle = style }
-        #else
-        return views { $0._toolbarLabelStyle = style }
-        #endif
     }
 
     /// Shows `icon` in the dialogs of the scene (`SwiftUI.Scene.dialogIcon(_:)`).
@@ -300,17 +246,19 @@ extension Scene {
     }
 }
 
-#if os(macOS)
 extension WindowLevel {
-    var native: AppKit.NSWindow.Level {
+    /// The level of AppKit. That of the desktop, `CGWindowLevelForKey(.desktopWindow)`, is under all the others.
+    var native: AtomicKit.NSWindow.Level {
         switch self {
         case .floating: .floating
         case .modalPanel: .modalPanel
-        case .desktop: NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopWindow)))
+        case .desktop: AtomicKit.NSWindow.Level(rawValue: Int(Int32.min) + 20)
         default: .normal
         }
     }
 }
+
+#if os(macOS)
 
 /// Keeps a window within the sizes its content can take.
 @MainActor enum _WindowResizing {

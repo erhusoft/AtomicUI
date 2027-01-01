@@ -1,7 +1,5 @@
 @_spi(Host) import AtomicCore
-#if os(macOS)
-import class AppKit.NSToolbar
-#endif
+import AtomicKit
 
 // MARK: - LabelStyle
 
@@ -88,9 +86,8 @@ public struct ToolbarLabelStyle: _RemoveGlobalActorIsolation, LabelStyle, Hashab
         }
     }
 
-    #if os(macOS)
     /// What a native toolbar shows of its items.
-    var displayMode: AppKit.NSToolbar.DisplayMode {
+    var displayMode: AtomicKit.NSToolbar.DisplayMode {
         switch kind {
         case .automatic: .default
         case .titleAndIcon: .iconAndLabel
@@ -98,7 +95,6 @@ public struct ToolbarLabelStyle: _RemoveGlobalActorIsolation, LabelStyle, Hashab
         case .iconOnly: .iconOnly
         }
     }
-    #endif
 }
 
 public struct DefaultLabelStyle: _RemoveGlobalActorIsolation, LabelStyle {
