@@ -2760,6 +2760,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// Has the next frame drawn whole: the same things look different.
     private func drawAllAgain() {
         NativeMacRenderer.forgetDrawings()
+        skiaRenderer?.drawAllAgain()
         teardownTransformSession()
         guard let windowLayer else { return }
         windowLayer.shown = nil
