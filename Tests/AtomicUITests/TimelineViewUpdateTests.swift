@@ -70,6 +70,21 @@ private func texts(_ hosting: NSHostingView<some View>) -> [String] {
         #expect(shown({ .periodic(from: $0 - 10, by: 60) }, at: [0, 49, 51, 200]) == [-10, -10, 50, 170])
     }
 
+    /// As the last date is not shown, reaching it changes nothing, and the view does not ask to be worked out then.
+    @Test func theLastDateIsNotWaitedFor() {
+        let start = Date(timeIntervalSinceReferenceDate: 1000)
+        var clock = TimelineClock<ExplicitTimelineSchedule<[Date]>>()
+        let schedule = ExplicitTimelineSchedule([start - 30, start - 5, start + 0.7, start + 1.2])
+        _ = clock.date(of: schedule, at: start)
+        #expect(clock.nextChange == start + 0.7)
+        _ = clock.date(of: schedule, at: start + 0.8)
+        #expect(clock.next == start + 1.2)
+        #expect(clock.nextChange == nil)
+        var future = TimelineClock<ExplicitTimelineSchedule<[Date]>>()
+        _ = future.date(of: ExplicitTimelineSchedule([start + 0.7, start + 1.1]), at: start)
+        #expect(future.nextChange == nil)
+    }
+
     @Test func pausingKeepsTheDateAndGoingOnStartsFromNow() {
         let start = Date(timeIntervalSinceReferenceDate: 1000)
         var clock = TimelineClock<AnimationTimelineSchedule>()

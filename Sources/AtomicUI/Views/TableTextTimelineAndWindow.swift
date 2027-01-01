@@ -105,6 +105,12 @@ struct TimelineClock<Schedule: TimelineSchedule> {
     private var date: Date?
     /// When there is something to do again, if ever.
     private(set) var next: Date?
+    /// The date after `next`: the last date of a schedule is not shown, as in SwiftUI, so reaching `next` changes
+    /// what is shown only when there is one.
+    private var afterNext: Date?
+
+    /// When what is shown changes next, if it ever does.
+    var nextChange: Date? { afterNext == nil ? nil : next }
 
     /// The date that is shown `now`. The dates are asked for again only when the schedule is another one.
     mutating func date(of schedule: Schedule, at now: Date) -> Date {
@@ -112,9 +118,11 @@ struct TimelineClock<Schedule: TimelineSchedule> {
             self.schedule = schedule
             var dates = schedule.entries(from: now, mode: .normal).makeIterator()
             next = nil
+            afterNext = nil
             if let first = dates.next() {
                 date = first
                 next = dates.next()
+                if next != nil { afterNext = dates.next() }
             }
             self.dates = dates
         }
@@ -131,7 +139,8 @@ struct TimelineClock<Schedule: TimelineSchedule> {
     mutating func advance(to now: Date) -> Bool {
         let before = date
         while let passed = next, passed <= now {
-            next = dates?.next()
+            next = afterNext
+            afterNext = next == nil ? nil : dates?.next()
             if next != nil { date = passed }
             // Dates that do not go forward would never end.
             if let next, next <= passed { break }
@@ -162,7 +171,7 @@ private struct _TimelineRunner<Schedule: TimelineSchedule, Content: View>: _Remo
     var body: some View {
         // The date of the frame being made, which is shown at the next refresh of the screen.
         let date = storage.clock.date(of: schedule, at: nextUpdate.now)
-        if let next = storage.clock.next { nextUpdate.at(next) }
+        if let next = storage.clock.nextChange { nextUpdate.at(next) }
         return content(TimelineView<Schedule, Content>.Context(date: date, cadence: .live))
     }
 }
