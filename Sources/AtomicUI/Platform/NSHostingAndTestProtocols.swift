@@ -2806,7 +2806,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         guard let list = renderList(of: backItems) else {
             teardownTransformSession()
             content.shown = nil
-            skiaRenderer?.render(RenderDisplayList(commands: []), origin: origin, frame: frame, scale: scale)
+            skiaRenderer?.render(RenderDisplayList(commands: []), origin: origin, frame: frame, scale: scale,
+                                 wideColor: window.canRepresent(.p3))
             return true
         }
         // With Skia the GPU draws the content, and CoreGraphics only what Skia does not draw yet, apart.
@@ -2817,7 +2818,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             if skia.layer.superlayer !== layer { layer.insertSublayer(skia.layer, above: content) }
             content.isHidden = true
             teardownTransformSession()
-            skia.render(list, origin: origin, frame: frame, scale: scale)
+            // The colors of wider gamuts show where the screen shows them.
+            skia.render(list, origin: origin, frame: frame, scale: scale, wideColor: window.canRepresent(.p3))
             return true
         }
         /// Draws in a layer, in the coordinates of the view.
