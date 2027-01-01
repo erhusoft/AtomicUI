@@ -1,8 +1,5 @@
 import AtomicCore
-@_spi(NativeWindowDrag) import AtomicKit
-#if os(macOS)
-import AppKit
-#endif
+import AtomicKit
 
 // MARK: - Window Custom Chrome Modifiers
 
@@ -40,16 +37,11 @@ private struct _WindowDragHandleModifier: _RemoveGlobalActorIsolation, ViewModif
                 DragGesture(minimumDistance: 1)
                     .onChanged { _ in
                         MainActor.assumeIsolated {
-                            #if os(macOS)
-                            if let window = windowReference?.window ?? AppKit.NSApp.keyWindow,
-                               let event = AppKit.NSApp.currentEvent {
+                            let app = AtomicKit.NSApplication.shared
+                            if let window = windowReference?.window ?? popoverHost?.view?.window ?? app.keyWindow,
+                               let event = app.currentEvent {
                                 window.performDrag(with: event)
                             }
-                            #elseif os(Windows)
-                            if let window = popoverHost?.view?.window ?? AtomicKit.NSApplication.shared.keyWindow {
-                                window.requestNativeWindowDrag()
-                            }
-                            #endif
                         }
                     }
             )

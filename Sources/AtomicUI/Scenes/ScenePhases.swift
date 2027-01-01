@@ -1,12 +1,7 @@
 import Foundation
-#if os(Windows)
 import Observation
-#endif
 import AtomicCore
 import AtomicKit
-#if os(macOS)
-import AppKit
-#endif
 
 /// Tells the views of each window, and the app, in which phase they are (`SwiftUI.ScenePhase`).
 ///
@@ -23,11 +18,7 @@ import AppKit
     /// Makes the app hear its phase at once, before its windows hear theirs.
     @ObservationIgnored var tellApp: (@MainActor () -> Void)?
 
-    #if os(macOS)
-    typealias _PhaseWindow = AppKit.NSWindow
-    #else
     typealias _PhaseWindow = AtomicKit.NSWindow
-    #endif
     @ObservationIgnored private var followed: [_FollowedWindow] = []
 
     /// Keeps the phase of what a window shows for as long as there is a window.
@@ -62,52 +53,6 @@ import AppKit
     }
 }
 
-#if os(macOS)
-@MainActor private final class _FollowedWindow: NSObject {
-    private(set) weak var window: AppKit.NSWindow?
-    private weak var source: _SceneSource?
-    private var isClosing = false
-    private var visibility: NSKeyValueObservation?
-
-    init(_ window: AppKit.NSWindow, source: _SceneSource) {
-        self.window = window
-        self.source = source
-        super.init()
-        visibility = window.observe(\.isVisible) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.changed() }
-        }
-        let center = NotificationCenter.default
-        center.addObserver(self, selector: #selector(closes), name: AppKit.NSWindow.willCloseNotification, object: window)
-        center.addObserver(self, selector: #selector(changed), name: AppKit.NSWindow.didMiniaturizeNotification, object: window)
-        center.addObserver(self, selector: #selector(changed), name: AppKit.NSWindow.didDeminiaturizeNotification, object: window)
-    }
-
-    @objc private func closes() {
-        isClosing = true
-        // Its views go away with it, not when another window is opened.
-        DispatchQueue.main.async { [weak self] in
-            MainActor.assumeIsolated {
-                if let window = self?.window, !window.isVisible { _SceneRegistry.shared.letGo(of: window) }
-            }
-        }
-    }
-
-    @objc private func changed() {
-        if window?.isVisible == true { isClosing = false }
-        _ScenePhases.shared.updateSoon()
-    }
-
-    var phase: ScenePhase? {
-        guard let window else { return nil }
-        return window.isMiniaturized ? .inactive : window.isVisible ? .active : .background
-    }
-
-    func tellViews() {
-        guard !isClosing, let source, let phase, source.phase != phase else { return }
-        source.phase = phase
-    }
-}
-#elseif os(Windows)
 @MainActor private final class _FollowedWindow {
     private(set) weak var window: AtomicKit.NSWindow?
     private weak var source: _SceneSource?
@@ -121,7 +66,9 @@ import AppKit
         observers.append(center.addObserver(forName: AtomicKit.NSWindow.willCloseNotification, object: window, queue: nil) { [weak self] _ in
             MainActor.assumeIsolated { self?.closes() }
         })
-        for name in [AtomicKit.NSWindow.didMiniaturizeNotification, AtomicKit.NSWindow.didDeminiaturizeNotification, AtomicKit.NSWindow.didChangeOcclusionStateNotification] {
+        // Shown or hidden, it is covered or uncovered too.
+        for name in [AtomicKit.NSWindow.didMiniaturizeNotification, AtomicKit.NSWindow.didDeminiaturizeNotification,
+                     AtomicKit.NSWindow.didChangeOcclusionStateNotification] {
             observers.append(center.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in
                 MainActor.assumeIsolated { self?.changed() }
             })
@@ -156,7 +103,6 @@ import AppKit
         source.phase = phase
     }
 }
-#endif
 
 /// Gives the views of a window its phase, without making them again when it changes.
 struct _WindowPhase: _RemoveGlobalActorIsolation, ViewModifier {

@@ -1,6 +1,4 @@
-#if os(Windows)
 import Foundation
-#endif
 import AtomicCore
 import AtomicKit
 

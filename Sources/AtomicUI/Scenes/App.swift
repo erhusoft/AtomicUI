@@ -20,13 +20,8 @@ extension App {
         let app = Self()
         let appInstance = AtomicKit.NSApplication.shared
         appInstance.setActivationPolicy(.regular)
-        #if os(macOS)
         _isInApp = true
         _installApplicationDelegate(of: app)
-        #elseif os(Windows)
-        _isInApp = true
-        _installApplicationDelegate(of: app)
-        #endif
         let runner = _AppRunner(app)
         runner.launch()
         #if os(macOS)

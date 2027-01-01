@@ -66,9 +66,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
                 .environment(\._isSceneRoot, true)
                 .environment(\._usesWindowToolbar, _usesToolbars)
         )
-        #if os(macOS)
         hostingView.resizability = .automatic
-        #endif
         #if os(macOS)
         // 900 by 450 with its title bar.
         let contentRect = NSRect(x: 100, y: 100, width: 900, height: 422)
@@ -92,9 +90,7 @@ public struct WindowGroup<Content: View>: Scene, _SceneInternal {
         }
         hostingView.frame = NSRect(origin: .zero, size: contentRect.size)
         window.contentView = hostingView
-        #if os(macOS)
         hostingView.layout()
-        #endif
         return window
     }
 
@@ -196,46 +192,4 @@ extension Text {
     }
 }
 
-/// Internal wrapper that automatically injects the titlebar and window controls in environments requiring custom chrome.
-public struct _WindowChromeRootView<Content: View>: _RemoveGlobalActorIsolation, View {
-    public let title: Text?
-    public let content: Content
-
-    public init(title: Text?, content: Content) {
-        self.title = title
-        self.content = content
-    }
-
-    public var body: some View {
-        VStack(spacing: 0) {
-            // Automatic macOS-style or Windows-style titlebar chrome
-            HStack(spacing: 12) {
-                #if os(Windows)
-                (title ?? Text(""))
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Color.black)
-                    .padding(.leading, 12)
-                Spacer()
-                WindowControlButtons()
-                #elseif os(macOS)
-                WindowControlButtons()
-                Spacer()
-                (title ?? Text(""))
-                    .font(.system(size: 13, weight: .semibold))
-                Spacer()
-                #endif
-            }
-            .frame(height: 38)
-            .background(Color(white: 0.96))
-            .controlSize(.small)
-            .windowDragHandle()
-
-            Divider()
-
-            // User application content
-            content
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-}
 
