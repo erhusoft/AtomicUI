@@ -363,8 +363,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     #if os(Windows)
     isolated deinit {
-        animationTimer?.invalidate()
+        animationTimer?.cancel()
         animationTimer = nil
+        frameLink?.invalidate()
         longPressTimer?.invalidate()
         longPressTimer = nil
         windowsUiaPending?.cancel()
@@ -374,8 +375,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     }
     #else
     deinit {
-        animationTimer?.invalidate()
+        animationTimer?.cancel()
         animationTimer = nil
+        // It keeps what it calls until then.
+        frameLink?.invalidate()
         longPressTimer?.invalidate()
         longPressTimer = nil
         NotificationCenter.default.removeObserver(self)
@@ -480,7 +483,18 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     // MARK: - Animation
 
     /// The time animations are measured with, in seconds.
-    var animationClock: () -> Double = { ProcessInfo.processInfo.systemUptime }
+    var animationClock: () -> Double = { ProcessInfo.processInfo.systemUptime } {
+        didSet { usesFrameTimes = false }
+    }
+
+    /// Whether the animations go by the times the display link gives, as in SwiftUI: not when a test sets the clock.
+    private var usesFrameTimes = true
+
+    /// The time of the frame being made: when the display link says it will be shown, or now without one.
+    private func frameClock() -> Double {
+        guard usesFrameTimes, let frameTime else { return animationClock() }
+        return frameTime
+    }
 
     /// What is drawn now: the display list, or a step on the way to it.
     private(set) var presentedItems: [DisplayListItem] = [] {
@@ -621,7 +635,9 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     @_spi(Host) public private(set) var renderingError: String?
 
     private var animator = DisplayListAnimator()
-    nonisolated(unsafe) private var animationTimer: Foundation.Timer?
+    /// The frame asked for with a timer, and when.
+    nonisolated(unsafe) private var animationTimer: DispatchWorkItem?
+    private var animationTimerDate: Date?
 
     nonisolated(unsafe) private var longPressTimer: Foundation.Timer?
     private var scheduledLongPressDeadline: Double?
@@ -734,7 +750,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     /// Whether frames are being asked for.
     var isAnimationRunning: Bool {
-        animationTimer != nil
+        animationTimer != nil || frameLink?.isPaused == false
     }
 
     /// Whether two item arrays share the exact same contiguous storage buffer.
@@ -757,7 +773,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
             host.hasPresentedDeferredPaths = true
         }
         let next = animator.items(
-            for: items, transaction: host.takeChangeTransaction(), at: animationClock())
+            for: items, transaction: host.takeChangeTransaction(), at: frameClock())
         if !Self.sameBuffer(presentedItems, next) {
             presentedItems = next
         }
@@ -789,7 +805,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         present(displayList, of: host)
         if !animator.isAnimating, host.stopDrawingHiddenViews(at: Time(seconds: 0)),
            let list = host.readWeakRootOutput(weakDisplayList) {
-            presentedItems = animator.items(for: list.items, transaction: Transaction(), at: animationClock())
+            presentedItems = animator.items(for: list.items, transaction: Transaction(), at: frameClock())
         }
         host.finishDepartures()
 
@@ -797,31 +813,90 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         placePlatformViews()
         #endif
 
-        if animator.isAnimating || host.isMoving {
-            guard animationTimer == nil else { return }
-            let timer = Foundation.Timer(timeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
-                guard let self else {
-                    timer.invalidate()
-                    return
-                }
+        scheduleFrames()
+    }
+
+    // MARK: - Frames
+
+    /// What makes the frames while something moves, or a view asked for a date soon: the refreshes of the screen, as
+    /// SwiftUI's hosting view does with a display link.
+    nonisolated(unsafe) private var frameLink: CADisplayLink?
+    /// When the frame being made will be shown, in the seconds of `animationClock` and as a date.
+    private var frameTime: Double?
+    private var frameDate: Date?
+
+    /// Asks for the next frame when the views want one: at the next refresh of the screen when it is near, as SwiftUI
+    /// does, and with a timer when it is a quarter of a second away or more, or when the view is in no window.
+    private func scheduleFrames() {
+        let wantsFrame = animator.isAnimating || graphHost?.isMoving == true
+        guard let next = wantsFrame ? Date.distantPast : graphHost?.nextUpdate else { return stopFrames() }
+        if window == nil || next.timeIntervalSinceNow >= 0.25 {
+            pauseFrameLink()
+            // Without a screen, no more than 60 frames a second.
+            let fireDate = window == nil ? max(next, Date(timeIntervalSinceNow: 1.0 / 60)) : next
+            if animationTimer != nil, let animationTimerDate, abs(animationTimerDate.timeIntervalSince(fireDate)) < 0.001 {
+                return
+            }
+            animationTimer?.cancel()
+            // On the main queue, which runs while menus are open or the window is being resized too.
+            let timer = DispatchWorkItem { [weak self] in
                 MainActor.assumeIsolated {
-                    #if os(Windows)
-                    self.showNextFrame()
-                    #else
-                    self.advanceAnimations()
-                    // The pass is not skipped: views that animate their own data (`Animatable`) draw each step, and
-                    // their last one, only when the graph is updated, even if nothing on screen moves.
-                    self.needsDisplay = true
-                    #endif
+                    guard let self else { return }
+                    self.animationTimer = nil
+                    self.showFrame()
+                    // A frame the pacer left out asks for the next one here.
+                    if self.animationTimer == nil, self.frameLink?.isPaused != false { self.scheduleFrames() }
                 }
             }
-            // Keep moving while menus are open or the window is being resized.
-            RunLoop.main.add(timer, forMode: .common)
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0, fireDate.timeIntervalSinceNow), execute: timer)
             animationTimer = timer
+            animationTimerDate = fireDate
         } else {
-            animationTimer?.invalidate()
+            animationTimer?.cancel()
             animationTimer = nil
+            if frameLink == nil {
+                let link = displayLink { [weak self] link in self?.frameLinkFired(link) }
+                link.add(to: .main, forMode: .common)
+                frameLink = link
+            }
+            frameLink?.isPaused = false
         }
+    }
+
+    private func frameLinkFired(_ link: CADisplayLink) {
+        frameTime = link.targetTimestamp
+        // It fires at a refresh; the frame is shown at the next one.
+        frameDate = Date(timeIntervalSinceNow: max(0, link.targetTimestamp - link.timestamp))
+        showFrame()
+    }
+
+    /// Makes the next frame.
+    private func showFrame() {
+        #if os(Windows)
+        showNextFrame()
+        #else
+        // A view that asked for this frame is worked out again now, as when its state changes.
+        if let next = graphHost?.nextUpdate, next != .distantPast, next <= (frameDate ?? Date()) {
+            renderPass()
+        } else {
+            advanceAnimations()
+        }
+        // The pass is not skipped: views that animate their own data (`Animatable`) draw each step, and
+        // their last one, only when the graph is updated, even if nothing on screen moves.
+        needsDisplay = true
+        #endif
+    }
+
+    private func pauseFrameLink() {
+        frameLink?.isPaused = true
+        frameTime = nil
+        frameDate = nil
+    }
+
+    private func stopFrames() {
+        pauseFrameLink()
+        animationTimer?.cancel()
+        animationTimer = nil
     }
 
     private var redrawScheduled = false
@@ -2277,10 +2352,11 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         }
         #endif
         guard let renderer = rendererHost else { return }
-        graphHost?.advanceMotions(at: animationClock())
+        graphHost?.advanceMotions(at: frameClock())
+        graphHost?.wakeViews(shownAt: frameDate ?? Date())
         if let host = graphHost, host.drawHiddenViewsBeforeAnimating(at: Time(seconds: 0)),
            let list = currentDisplayListOutput.flatMap({ host.readWeakRootOutput($0) }) {
-            _ = animator.items(for: list.items, transaction: Transaction(), at: animationClock())
+            _ = animator.items(for: list.items, transaction: Transaction(), at: frameClock())
         }
         renderer.render(at: Time(seconds: 0)) { h in
             h.instantiateIfNeeded()

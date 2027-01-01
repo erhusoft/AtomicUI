@@ -140,7 +140,9 @@ struct TimelineClock<Schedule: TimelineSchedule> {
     }
 }
 
-/// Shows the content of a `TimelineView` for each date of its schedule, and sleeps until the next one.
+/// Shows the content of a `TimelineView` for each date of its schedule, and asks the host to be worked out again at
+/// the next one, as SwiftUI's does with `ViewGraph.nextUpdate.views.at(_:)`: the hosting view draws that frame at the
+/// refresh of the screen, or with a timer when it is far.
 private struct _TimelineRunner<Schedule: TimelineSchedule, Content: View>: _RemoveGlobalActorIsolation, View {
     let schedule: Schedule
     let content: (TimelineView<Schedule, Content>.Context) -> Content
@@ -149,31 +151,19 @@ private struct _TimelineRunner<Schedule: TimelineSchedule, Content: View>: _Remo
         var clock = TimelineClock<Schedule>()
     }
 
-    private struct Wake: Equatable {
-        let next: Date?
-        let count: Int
+    @State private var storage = Storage()
+    private var nextUpdate = NextViewUpdate()
+
+    init(schedule: Schedule, content: @escaping (TimelineView<Schedule, Content>.Context) -> Content) {
+        self.schedule = schedule
+        self.content = content
     }
 
-    @State private var storage = Storage()
-    /// How many times it woke up.
-    @State private var count = 0
-
     var body: some View {
-        let now = Date()
-        let date = storage.clock.date(of: schedule, at: now)
-        // No more often than the screen is drawn: 60 times a second on most, 100 or 120 on others.
-        let frame = 1.0 / Double(max(24, AtomicKit.NSScreen.main?.maximumFramesPerSecond ?? 60))
-        content(TimelineView<Schedule, Content>.Context(date: date, cadence: .live))
-            .task(id: Wake(next: storage.clock.next, count: count)) {
-                var last = now
-                while let next = storage.clock.next {
-                    let wait = max(next.timeIntervalSinceNow, frame + last.timeIntervalSinceNow, 0)
-                    try? await Task.sleep(nanoseconds: UInt64(min(wait, 1e9) * 1_000_000_000))
-                    guard !Task.isCancelled else { return }
-                    last = Date()
-                    if storage.clock.advance(to: last) { return count += 1 }
-                }
-            }
+        // The date of the frame being made, which is shown at the next refresh of the screen.
+        let date = storage.clock.date(of: schedule, at: nextUpdate.now)
+        if let next = storage.clock.next { nextUpdate.at(next) }
+        return content(TimelineView<Schedule, Content>.Context(date: date, cadence: .live))
     }
 }
 
