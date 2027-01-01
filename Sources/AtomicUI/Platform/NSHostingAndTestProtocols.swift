@@ -2729,6 +2729,8 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
 
     #if os(macOS)
     private var windowLayer: _WindowContentLayer?
+    /// What draws the content with Skia on the GPU, when windows draw so.
+    private var skiaRenderer: SkiaLayerRenderer?
     private var transformSession: _TransformedGroupSession?
     private var transformSettleTimer: Foundation.Timer?
     /// Where the last frame was drawn again in the layer of the window.
@@ -2799,9 +2801,22 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         if content.wantsExtendedDynamicRangeContent != wantsEDR {
             content.wantsExtendedDynamicRangeContent = wantsEDR
         }
+        let origin = RenderPoint(x: area.minX, y: area.minY)
         guard let list = renderList(of: backItems) else {
             teardownTransformSession()
             content.shown = nil
+            skiaRenderer?.render(RenderDisplayList(commands: []), origin: origin, frame: frame, scale: scale)
+            return true
+        }
+        // With Skia the GPU draws the content, and CoreGraphics only what Skia does not draw yet, apart.
+        if SkiaLayerRenderer.isEnabled, let skia = skiaRenderer ?? SkiaLayerRenderer.make(drawingApart: { [unowned self] in
+            NativeMacRenderer(imageResolver: Self.image, shadowOffsetYSign: -1, effectColorSpace: self.window?.colorSpace?.cgColorSpace)
+        }) {
+            skiaRenderer = skia
+            if skia.layer.superlayer !== layer { layer.insertSublayer(skia.layer, above: content) }
+            content.isHidden = true
+            teardownTransformSession()
+            skia.render(list, origin: origin, frame: frame, scale: scale)
             return true
         }
         /// Draws in a layer, in the coordinates of the view.

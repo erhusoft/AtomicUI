@@ -7,8 +7,8 @@ import Testing
 @_spi(Host) @testable import AtomicCore
 @testable import AtomicUI
 
-/// Where the content of a window is drawn.
-@MainActor @Suite struct WindowLayerTests {
+/// Where the content of a window is drawn, by CoreGraphics; with Skia (ATOMIC_SKIA=1) the GPU draws there instead.
+@MainActor @Suite(.enabled(if: !SkiaLayerRenderer.isEnabled)) struct WindowLayerTests {
     /// The layers inside the one of `view` that belong to no view.
     private func drawn(_ view: NSView) -> [CALayer] { (view.layer?.sublayers ?? []).filter { $0.delegate == nil && $0.zPosition < 0 } }
 
