@@ -876,7 +876,7 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         showNextFrame()
         #else
         // A view that asked for this frame is worked out again now, as when its state changes.
-        if let next = graphHost?.nextUpdate, next != .distantPast, next <= (frameDate ?? Date()) {
+        if graphHost?.wakesViews(shownAt: frameDate ?? Date()) == true {
             renderPass()
         } else {
             advanceAnimations()
@@ -2980,8 +2980,10 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
     /// Moves what is animated, and asks for the window to be drawn only when something in it looks different: an animation
     /// scrolled out of sight changes nothing.
     private func showNextFrame() {
-        // AtomicKit slows the clock down while the frames change nothing on screen.
-        guard windowsFramePacer.shouldMakeFrame() else { return }
+        // AtomicKit slows the clock down while the frames change nothing on screen, but a view that asked for this
+        // frame, such as a `TimelineView`, gets it, as in SwiftUI, whether what changes is in sight or not.
+        let wakesViews = graphHost?.wakesViews(shownAt: frameDate ?? Date()) == true
+        guard wakesViews || windowsFramePacer.shouldMakeFrame() else { return }
         renderPass()
         renderPassFresh = true
         let isUnchanged = (try? windowsDisplayList()).map { windowsRenderer.isShowing($0, width: frame.size.width, height: frame.size.height, scale: 1) } ?? false
