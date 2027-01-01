@@ -161,12 +161,13 @@ private struct _TimelineRunner<Schedule: TimelineSchedule, Content: View>: _Remo
     var body: some View {
         let now = Date()
         let date = storage.clock.date(of: schedule, at: now)
+        // No more often than the screen is drawn: 60 times a second on most, 100 or 120 on others.
+        let frame = 1.0 / Double(max(24, AtomicKit.NSScreen.main?.maximumFramesPerSecond ?? 60))
         content(TimelineView<Schedule, Content>.Context(date: date, cadence: .live))
             .task(id: Wake(next: storage.clock.next, count: count)) {
                 var last = now
                 while let next = storage.clock.next {
-                    // No more often than the screen is drawn.
-                    let wait = max(next.timeIntervalSinceNow, 1.0 / 60 + last.timeIntervalSinceNow, 0)
+                    let wait = max(next.timeIntervalSinceNow, frame + last.timeIntervalSinceNow, 0)
                     try? await Task.sleep(nanoseconds: UInt64(min(wait, 1e9) * 1_000_000_000))
                     guard !Task.isCancelled else { return }
                     last = Date()
