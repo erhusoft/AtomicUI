@@ -26,6 +26,8 @@ private enum HostDesktop {
         super.init(frame: frame)
     }
 
+    required init?(coder: NSCoder) { nil }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let context = drawingContext else { return }
         context.setFillColor(color)

@@ -344,7 +344,6 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         #endif
     }
 
-    #if os(macOS)
     public required init?(coder: NSCoder) {
         fatalError("init(coder:) must be implemented in a subclass and call super.init(coder:, rootView:)")
     }
@@ -355,7 +354,6 @@ open class NSHostingView<Content: View>: _KeyboardInputView, @unchecked Sendable
         super.init(coder: coder)
         setupHost()
     }
-    #endif
 
     public override init(frame: NSRect) {
         fatalError("init(frame:) has not been implemented. Use init(rootView:)")
