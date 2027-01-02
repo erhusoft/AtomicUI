@@ -20,6 +20,13 @@ public struct NavigationSplitViewVisibility: Equatable, Hashable, Sendable {
     public static let all = NavigationSplitViewVisibility(kind: .all)
     public static let doubleColumn = NavigationSplitViewVisibility(kind: .doubleColumn)
     public static let detailOnly = NavigationSplitViewVisibility(kind: .detailOnly)
+
+    /// The columns it shows: in SwiftUI `automatic` is `doubleColumn` left to the split view, and compares equal to it.
+    private var shownKind: Kind { kind == .automatic ? .doubleColumn : kind }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool { lhs.shownKind == rhs.shownKind }
+
+    public func hash(into hasher: inout Hasher) { hasher.combine(shownKind) }
 }
 
 /// Kept in the form SwiftUI uses, so that what one wrote the other reads [O: small program].
@@ -185,6 +192,8 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
     @State private var sidebarBounds: _SplitColumnWidth?
     @State private var resizedSidebar: CGFloat?
     @State private var sidebarDragStart: CGFloat?
+    /// Whether the divider of the sidebar is held, which keeps it while the drag closes the sidebar.
+    @State private var isDraggingSidebar = false
     @State private var contentBounds: _SplitColumnWidth?
     @State private var detailBounds: _SplitColumnWidth?
     @State private var availableWidth: CGFloat?
@@ -282,6 +291,36 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
         }
     }
 
+    /// The divider after the sidebar. Dragged to less than half of the narrowest the sidebar can be, it closes the
+    /// sidebar, and dragged back to half of the width the sidebar likes, it opens it again, before the pointer is let
+    /// go, as the sidebar of an `NSSplitView` does. While the sidebar is closed the divider takes no room.
+    private func sidebarDivider(width: CGFloat, minimum: CGFloat, maximum: CGFloat) -> some View {
+        let ideal = sidebarBounds?.ideal ?? CGFloat(Self.defaultSidebarWidth)
+        return _ResizableSplitDivider(axis: .horizontal, isSidebarEdge: true, onStart: {
+            sidebarDragStart = width
+            isDraggingSidebar = true
+        }, onEnd: {
+            isDraggingSidebar = false
+        }, showsLine: showsSidebar) { offset in
+            guard let sidebarDragStart else { return }
+            let proposed = sidebarDragStart + offset
+            if showsSidebar {
+                if proposed < minimum / 2 {
+                    // A closed sidebar comes back with the width it likes.
+                    resizedSidebar = nil
+                    setVisibility(Self.hasMiddleColumn ? .doubleColumn : .detailOnly)
+                    return
+                }
+                if offset == 0, resizedSidebar == nil { return }
+                resizedSidebar = min(maximum, max(minimum, proposed))
+            } else if proposed >= ideal / 2 {
+                resizedSidebar = min(maximum, max(minimum, proposed))
+                setVisibility(.all)
+            }
+        }
+        .frame(width: showsSidebar ? nil : 0)
+    }
+
     private func toggleSidebar() {
         withAnimation(.easeInOut(duration: 0.22)) {
             if showsSidebar {
@@ -309,8 +348,10 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
         let detailMinimum: CGFloat = detailBounds?.min ?? min(Self.defaultDetailMinimumWidth, detailBounds?.max ?? .infinity)
         let sidebarMinimum: CGFloat = sidebarBounds?.min ?? min(Self.defaultSidebarWidth, sidebarBounds?.max ?? .infinity)
         let sidebarRoom: CGFloat? = availableWidth.map { $0 - contentMinimum - detailMinimum - 2 * Self.dividerWidth }
-        let sidebarLimit: CGFloat = showsContent ? sidebarRoom ?? .infinity : .infinity
-        let sidebarMaximum: CGFloat = max(sidebarMinimum, min(sidebarBounds?.max ?? 420, sidebarLimit))
+        // Without a maximum of its own the sidebar can take all the room the other columns leave, as in SwiftUI.
+        let sidebarLimit: CGFloat = showsContent ? sidebarRoom ?? .infinity
+            : availableWidth.map { $0 - detailMinimum - Self.dividerWidth } ?? .infinity
+        let sidebarMaximum: CGFloat = max(sidebarMinimum, min(sidebarBounds?.max ?? .infinity, sidebarLimit))
         let sidebarWidth: CGFloat = min(sidebarMaximum, max(sidebarMinimum, resizedSidebar ?? sidebarBounds?.ideal ?? CGFloat(Self.defaultSidebarWidth)))
         let remainingWidth: CGFloat? = availableWidth.map { $0 - (showsSidebar ? sidebarWidth + Self.dividerWidth : 0) }
         let contentRoom: CGFloat? = remainingWidth.map { $0 - detailMinimum - Self.dividerWidth }
@@ -428,16 +469,10 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
             AnyView(
                 ZStack(alignment: .leading) {
                     detailRegion
-                    if showsSidebar {
+                    if showsSidebar || isDraggingSidebar {
                         HStack(spacing: 0) {
                             sidebarColumn
-                            _ResizableSplitDivider(axis: .horizontal, isSidebarEdge: true, onStart: {
-                                sidebarDragStart = sidebarWidth
-                            }) { offset in
-                                guard let sidebarDragStart else { return }
-                                if offset == 0, resizedSidebar == nil { return }
-                                resizedSidebar = min(sidebarMaximum, max(sidebarMinimum, sidebarDragStart + offset))
-                            }
+                            sidebarDivider(width: sidebarWidth, minimum: sidebarMinimum, maximum: sidebarMaximum)
                         }
                         .shadow(color: Color.black.opacity(isDark ? 0.45 : 0.18), radius: 10, x: 2, y: 0)
                     }
@@ -450,16 +485,10 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
                     // A column that is closed keeps its views, with their state and what they ask of the toolbar.
                     sidebarColumn
 
-                    if showsSidebar {
+                    if showsSidebar || isDraggingSidebar {
                         // Only the sidebar divider extends all the way to y = 0 through the titlebar.
-                        _ResizableSplitDivider(axis: .horizontal, isSidebarEdge: true, onStart: {
-                            sidebarDragStart = sidebarWidth
-                        }) { offset in
-                            guard let sidebarDragStart else { return }
-                            if offset == 0, resizedSidebar == nil { return }
-                            resizedSidebar = min(sidebarMaximum, max(sidebarMinimum, sidebarDragStart + offset))
-                        }
-                        .zIndex(1)
+                        sidebarDivider(width: sidebarWidth, minimum: sidebarMinimum, maximum: sidebarMaximum)
+                            .zIndex(1)
                     }
 
                     detailRegion
@@ -471,7 +500,11 @@ public struct NavigationSplitView<Sidebar: View, Content: View, Detail: View>: _
         return splitLayout
             ._expanding()
             ._accessibilityContainer(.split)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { availableWidth = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: {
+                availableWidth = $0
+                // A visibility left to the split view says what it shows once it is laid out, as in SwiftUI.
+                if externalVisibility?.wrappedValue.kind == .automatic { externalVisibility?.wrappedValue = .all }
+            }
             .transformPreference(SplitColumnWidthPreference.self) { $0 = nil }
             .transformPreference(_SplitToolbarKey.self) {
                 $0 = _SplitToolbar(isSidebarShown: showsSidebar, sidebarWidth: Double(sidebarWidth),

@@ -177,5 +177,116 @@ import Testing
         #expect(maximum[1].x - maximum[0].x == 291)
     }
 
+    private final class VisibilityBox { var value = NavigationSplitViewVisibility.automatic; var changes = 0 }
+
+    private func split(_ box: VisibilityBox, sized: Bool = false) -> some View {
+        let binding = Binding(get: { box.value }, set: { box.value = $0; box.changes += 1 })
+        return NavigationSplitView(columnVisibility: binding) {
+            if sized {
+                Color.gray.navigationSplitViewColumnWidth(min: 100, ideal: 160, max: 260)
+            } else {
+                Color.gray
+            }
+        } detail: {
+            Color.white
+        }
+    }
+
+    @Test func sidebarDividerClosesThenReopensTheSidebarBeforeItIsLetGo() throws {
+        let box = VisibilityBox()
+        let screen = Screen(split(box), width: 600, height: 300)
+        // A visibility left to the split view is `all` once it is laid out.
+        #expect(box.value.kind == .all)
+        let start = try divider(in: screen, axis: .horizontal)
+        #expect(abs(start.x - 140.5) < 1)
+        let host = try #require(screen.hosting.graphHost)
+        #expect(host.send(.down(start, time: 0)))
+        // Narrower than it can be is still as narrow as it can be, until less than half of that is asked.
+        #expect(host.send(.move(LayoutPoint(x: start.x - 70, y: start.y), time: 0.1)))
+        screen.settle()
+        #expect(box.value.kind == .all)
+        #expect(host.send(.move(LayoutPoint(x: start.x - 71, y: start.y), time: 0.2)))
+        screen.settle()
+        #expect(box.value.kind == .detailOnly)
+        // Still held: back to half of the width it likes brings it back.
+        #expect(host.send(.move(LayoutPoint(x: start.x - 71, y: start.y), time: 0.3)))
+        #expect(host.send(.move(LayoutPoint(x: start.x - 70, y: start.y), time: 0.4)))
+        screen.settle()
+        #expect(box.value.kind == .all)
+        #expect(host.send(.move(LayoutPoint(x: start.x + 20, y: start.y), time: 0.5)))
+        screen.settle()
+        #expect(host.send(.up(LayoutPoint(x: start.x + 20, y: start.y), time: 0.6)))
+        screen.settle()
+        #expect(abs(try divider(in: screen, axis: .horizontal).x - 160.5) < 1)
+    }
+
+    @Test func closedSidebarComesBackAtHalfOfItsIdealWidthAndKeepsItsMinimum() throws {
+        let box = VisibilityBox()
+        let screen = Screen(split(box, sized: true), width: 600, height: 300)
+        let start = try divider(in: screen, axis: .horizontal)
+        #expect(abs(start.x - 160.5) < 1)
+        let host = try #require(screen.hosting.graphHost)
+        #expect(host.send(.down(start, time: 0)))
+        // Half of the minimum of 100 still shows it; less closes it.
+        #expect(host.send(.move(LayoutPoint(x: start.x - 110, y: start.y), time: 0.1)))
+        screen.settle()
+        #expect(box.value.kind == .all)
+        #expect(host.send(.move(LayoutPoint(x: start.x - 111, y: start.y), time: 0.2)))
+        screen.settle()
+        #expect(box.value.kind == .detailOnly)
+        // It does not come back at half of its minimum, only at half of the width of 160 it likes.
+        #expect(host.send(.move(LayoutPoint(x: start.x - 81, y: start.y), time: 0.3)))
+        screen.settle()
+        #expect(box.value.kind == .detailOnly)
+        #expect(host.send(.move(LayoutPoint(x: start.x - 80, y: start.y), time: 0.4)))
+        screen.settle()
+        #expect(box.value.kind == .all)
+        #expect(host.send(.up(LayoutPoint(x: start.x - 80, y: start.y), time: 0.5)))
+        screen.settle()
+        #expect(abs(try divider(in: screen, axis: .horizontal).x - 100.5) < 1)
+    }
+
+    @Test func sidebarClosedByDraggingCannotBeDraggedOutFromTheEdge() throws {
+        let box = VisibilityBox()
+        let screen = Screen(split(box), width: 600, height: 300)
+        let start = try divider(in: screen, axis: .horizontal)
+        try drag(screen, from: start, to: LayoutPoint(x: start.x - 120, y: start.y))
+        #expect(box.value.kind == .detailOnly)
+        let host = try #require(screen.hosting.graphHost)
+        #expect(host.cursor(at: LayoutPoint(x: 1, y: start.y)) != .resizeLeftRight)
+        _ = host.send(.down(LayoutPoint(x: 1, y: start.y), time: 1))
+        _ = host.send(.move(LayoutPoint(x: 200, y: start.y), time: 1.1))
+        _ = host.send(.up(LayoutPoint(x: 200, y: start.y), time: 1.2))
+        screen.settle()
+        #expect(box.value.kind == .detailOnly)
+    }
+
+    @Test func sidebarWithoutAMaximumTakesAllTheRoomTheDetailLeaves() throws {
+        let box = VisibilityBox()
+        let screen = Screen(split(box), width: 600, height: 300)
+        let start = try divider(in: screen, axis: .horizontal)
+        try drag(screen, from: start, to: LayoutPoint(x: 700, y: start.y))
+        #expect(abs(try divider(in: screen, axis: .horizontal).x - 599.5) < 1)
+    }
+
+    @Test func sidebarDividerTakesTheClickThatBringsItsWindowToTheFront() throws {
+        let box = VisibilityBox()
+        let screen = Screen(split(box), width: 600, height: 300)
+        let start = try divider(in: screen, axis: .horizontal)
+        let place = screen.hosting.convert(NSPoint(x: start.x, y: start.y), to: nil)
+        let event = try #require(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: place, modifierFlags: [], timestamp: 0, windowNumber: 0,
+            context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+        #expect(screen.hosting.acceptsFirstMouse(for: event))
+    }
+
+    @Test func automaticVisibilityIsDoubleColumnLeftToTheSplitView() {
+        let automatic = NavigationSplitViewVisibility.automatic
+        #expect(automatic == .doubleColumn)
+        #expect(automatic != .all)
+        #expect(automatic != .detailOnly)
+        #expect(Set([automatic, .doubleColumn]).count == 1)
+        #expect(automatic.kind == .automatic)
+    }
 }
 #endif

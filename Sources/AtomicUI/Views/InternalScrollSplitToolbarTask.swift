@@ -306,18 +306,23 @@ struct _ResizableSplitDivider: _RemoveGlobalActorIsolation, View {
     /// Whether the panel before it is the sidebar of a split view.
     var isSidebarEdge = false
     let onStart: () -> Void
+    var onEnd: () -> Void = {}
+    /// Whether the line is drawn: a divider that is still held after its panel closed has only the part to drag.
+    var showsLine = true
     let resize: (Double) -> Void
     @Environment(\.layoutDirection) private var direction
 
     var body: some View {
-        _SplitLine(axis: axis, isSidebarEdge: isSidebarEdge).overlay {
+        _SplitLine(axis: axis, isSidebarEdge: isSidebarEdge).opacity(showsLine ? 1 : 0).overlay {
             Color.clear
                 .frame(width: axis == .horizontal ? 8 : nil, height: axis == .vertical ? 8 : nil)
                 ._onPointerDrag(onStart: onStart, onTranslation: { translation in
                     let offset = axis == .horizontal ? translation.x : translation.y
                     resize(axis == .horizontal && direction == .rightToLeft ? -offset : offset)
-                })
+                }, onEnd: onEnd)
                 ._pointerCursor(axis == .horizontal ? .resizeLeftRight : .resizeUpDown)
+                // A divider is dragged with the click that brings its window to the front, as in an `NSSplitView`.
+                .allowsWindowActivationEvents(true)
         }
     }
 }
